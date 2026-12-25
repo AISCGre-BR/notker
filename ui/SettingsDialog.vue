@@ -6,7 +6,7 @@ import type { Shortcuts } from './shortcuts'
 import { themes, type Theme } from './theme'
 
 export type SettingsSection = 'general' | 'shortcuts'
-const props = defineProps<{ section: SettingsSection; theme: Theme }>()
+const props = defineProps<{ section: SettingsSection; theme: Theme; score: boolean }>()
 const emit = defineEmits<{ close: []; theme: [value: Theme]; appearance: [] }>()
 const preferences = defineModel<Preferences>('preferences', { required: true })
 const shortcuts = defineModel<Shortcuts>('shortcuts', { required: true })
@@ -64,7 +64,12 @@ function setTempo(event: Event) {
         </div>
         <div class="row">
           <span>Aparência da partitura<small>Fontes, cores, espaços e NABC, ao lado da pauta.</small></span>
-          <button class="sc-btn sc-btn--elevated" @click="emit('appearance')">Abrir painel</button>
+          <button
+            class="sc-btn sc-btn--elevated"
+            :disabled="!score"
+            :title="score ? undefined : 'Abra uma partitura para ver o efeito'"
+            @click="emit('appearance')"
+          >Abrir painel</button>
         </div>
         <h3>Ao abrir o Notker</h3>
         <label class="row">

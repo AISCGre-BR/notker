@@ -11,6 +11,7 @@ const {
   defaults,
   nabcCatalog,
   nabcIssues,
+  tradition,
   shapeNabc,
   moveUnit,
   changeAddition,
@@ -99,6 +100,18 @@ assert(main.x > 0)
 assert(Math.abs(main.x - wide.bodyCenter + body.center) < 1e-6)
 assert(wide.center < wide.bodyCenter)
 assert.deepEqual(nabcIssues(score, defaults), [])
+// O 1º campo automático segue os códigos da peça; a escolha manual prevalece.
+const guess = (...fields) => {
+  const page = { nabc: true, groups: [{ segments: [{ first: 0, count: 1, fields }] }] }
+  return ['auto', 'gregall', 'grelaon'].map((firstNabc) =>
+    tradition(page, { ...defaults, firstNabc }, 0),
+  )
+}
+assert.deepEqual(guess('un1hg'), ['grelaon', 'gregall', 'grelaon'])
+assert.deepEqual(guess('peS'), ['gregall', 'gregall', 'grelaon'])
+assert.deepEqual(guess('vi'), ['gregall', 'gregall', 'grelaon'])
+assert.deepEqual(guess('un1hg', 'peS'), ['grelaon', 'gregall', 'grelaon'])
+assert.deepEqual(guess('', 'un1hg'), ['gregall', 'gregall', 'grelaon'])
 const broken = structuredClone(score)
 broken.groups[1].segments[1].fields[1] = 'zz'
 assert.deepEqual(nabcIssues(broken, { ...defaults, nabcMode: 'hidden' }), [

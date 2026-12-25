@@ -106,6 +106,13 @@ const FAMILIES: &[(&str, [i32; 4])] = &[
     ("PesDescendensOriscus", [0xe1b4, 0, 0, 0]),
     ("Flexa", [0xe1c8, 0xe1f8, 0xe212, 0xe242]),
     ("FlexusOriscus", [0xe1be, 0xe1ee, 0xe208, 0xe238]),
+    ("FlexusOriscusInusitatus", [0xe1c3, 0xe1f3, 0xe20d, 0xe23d]),
+    // A fonte não tem a forma deminuta com haste.
+    ("FlexusOriscusScapus", [0xe1d3, 0xe1ee, 0xe21d, 0xe24d]),
+    (
+        "FlexusOriscusScapusInusitatus",
+        [0xe1de, 0xe1f3, 0xe228, 0xe258],
+    ),
     ("Scandicus", [0xe263, 0xe27c, 0, 0]),
     ("Ancus", [0, 0xe295, 0, 0]),
     ("Salicus", [0xe2c7, 0xe2f9, 0xe312, 0xe32b]),
@@ -118,8 +125,14 @@ const FAMILIES: &[(&str, [i32; 4])] = &[
     ("FlexaFused", [0xe1b9, 0xe1e9, 0xe203, 0xe233]),
     ("PorrectusFused", [0xe77c, 0xe835, 0xe7b3, 0xe7ea]),
     ("PorrectusFlexus", [0xe8fd, 0xec36, 0xeb23, 0xea10]),
+    // Sem a haste inicial, para seguir o ataque escolhido em `lead`.
+    ("TorculusResupinusFlexus", [0xe880, 0xebb9, 0xeaa6, 0xe993]),
     ("TorculusResupinus", [0xeccc, 0xee43, 0xf131, 0xf2a8]),
     ("TorculusResupinusDebilis", [0xed49, 0xeec0, 0xf1ae, 0xf325]),
+    (
+        "TorculusResupinusQuilisma",
+        [0xedc6, 0xef3d, 0xf22b, 0xf3a2],
+    ),
     ("Porrectus", [0xe75e, 0xe803, 0xe795, 0xe7cc]),
 ];
 
@@ -133,6 +146,9 @@ fn family(first: &NoteView) -> Option<String> {
     {
         return Some(format!("{kind}Fused"));
     }
+    if kind == "TorculusResupinusFlexus" {
+        return Some(kind.into());
+    }
     if glyph.onset == "InitioDebilis" {
         return match kind {
             "TorculusResupinus" => Some("TorculusResupinusDebilis".into()),
@@ -145,15 +161,50 @@ fn family(first: &NoteView) -> Option<String> {
         "QuilismaQuadratum" if kind == "PesQuadratum" => Some("QuilismaPesQuadratum".into()),
         "Quilisma" => match kind {
             "Podatus" => Some("QuilismaPes".into()),
-            "Torculus" | "TorculusLiquescens" => Some(format!("{kind}Quilisma")),
+            "Torculus" | "TorculusLiquescens" | "TorculusResupinus" => {
+                Some(format!("{kind}Quilisma"))
+            }
             _ => None,
         },
         "Oriscus" | "OriscusScapus" => match kind {
             "Podatus" => Some("PesQuassus".into()),
-            "Flexa" => Some("FlexusOriscus".into()),
+            "Flexa" => {
+                let scapus = first.shape.strip_prefix("Oriscus")?;
+                let ascending = glyph.orientation.as_deref() == Some("Ascending");
+                let unusual = if ascending { "Inusitatus" } else { "" };
+                Some(format!("FlexusOriscus{scapus}{unusual}"))
+            }
             _ => None,
         },
         _ => Some(kind.into()),
+    }
+}
+
+/// O torculus resupinus flexus une dois caracteres: o ataque e o porrectus flexus.
+fn lead(first: &NoteView, interval: i32) -> char {
+    let weak = first
+        .glyph
+        .as_ref()
+        .is_some_and(|glyph| glyph.onset == "InitioDebilis");
+    let base = match first.shape.as_str() {
+        _ if weak => 0xf424,
+        "Quilisma" | "QuilismaQuadratum" => 0xf429,
+        "Oriscus" | "OriscusScapus" => 0xf42e,
+        _ => 0xf41f,
+    };
+    code(base + interval - 1)
+}
+
+/// Deslocamento até a variante de haste longa (5) ou aberta (10) da clivis.
+/// A haste aberta só existe no intervalo de segunda.
+fn queue_offset(lower: i32, interval: i32) -> i32 {
+    let second = interval == 1;
+    if second && lower <= 3 {
+        10
+    } else if (lower % 2 == 0) == second {
+        5
+    } else {
+        0
     }
 }
 
@@ -172,7 +223,7 @@ fn centers_for(name: &str, intervals: &[i32], ending: &str) -> Vec<f64> {
         "Podatus" | "QuilismaPes" if plain || small => return vec![83.0, 83.0],
         "PesQuassus" if small => return vec![83.0, 83.0],
         // Um torculus resupinus acrescenta um ataque ao desenho do porrectus.
-        "TorculusResupinus" | "TorculusResupinusDebilis" => {
+        "TorculusResupinus" | "TorculusResupinusDebilis" | "TorculusResupinusQuilisma" => {
             let weak = name.ends_with("Debilis");
             let advance = if weak { 65.0 } else { step(a) };
             let mut centers = vec![if weak { 42.0 } else { 83.0 }];
@@ -180,6 +231,15 @@ fn centers_for(name: &str, intervals: &[i32], ending: &str) -> Vec<f64> {
                 centers_for("Porrectus", &intervals[1..], ending)
                     .iter()
                     .map(|x| x + advance),
+            );
+            return centers;
+        }
+        "TorculusResupinusFlexus" => {
+            let mut centers = vec![83.0];
+            centers.extend(
+                centers_for("PorrectusFlexus", &intervals[1..], ending)
+                    .iter()
+                    .map(|x| x + step(a)),
             );
             return centers;
         }
@@ -224,6 +284,8 @@ fn centers_for(name: &str, intervals: &[i32], ending: &str) -> Vec<f64> {
 }
 
 pub struct Compound {
+    /// Ataque unido ao caractere principal, na altura da segunda nota.
+    pub lead: Option<char>,
     pub sign: char,
     pub width: f64,
     pub centers: Vec<f64>,
@@ -231,10 +293,10 @@ pub struct Compound {
 
 /// Procura um único caractere da fonte para o neuma inteiro.
 pub fn compound(notes: &[&NoteView]) -> Option<Compound> {
-    let (last, before) = notes.split_last()?;
-    if before.is_empty() || before.iter().any(|n| n.mora > 0) {
+    if notes.len() < 2 {
         return None;
     }
+    let last = notes.last()?;
     let name = family(notes[0])?;
     let name = name.as_str();
     let ending = last.liquescence.unwrap_or("Normal");
@@ -252,42 +314,47 @@ pub fn compound(notes: &[&NoteView]) -> Option<Compound> {
     if intervals.iter().any(|d| !(1..=5).contains(d)) {
         return None;
     }
-    let variant = intervals.iter().fold(0, |offset, d| offset * 5 + d - 1);
-    // Para a clivis e o pes quadratum, as famílias com haste longa ficam
-    // cinco posições depois. A haste aberta só existe no intervalo de segunda.
-    let mut queue = 0;
+    let lead = (name == "TorculusResupinusFlexus").then(|| lead(notes[0], intervals[0]));
+    let own = &intervals[usize::from(lead.is_some())..];
+    let variant = own.iter().fold(0, |offset, d| offset * 5 + d - 1);
     let first = staff_index(notes[0].position);
-    if name == "Flexa"
-        || ending == "Normal"
-            && matches!(name, "PesQuadratum" | "QuilismaPesQuadratum" | "PesQuassus")
-    {
-        let lower = if name == "Flexa" {
-            staff_index(notes[1].position)
-        } else {
-            first
-        };
-        let second = intervals[0] == 1;
-        if second && lower <= 3 {
-            queue = 10;
-        } else if (lower % 2 == 0) == second {
-            queue = 5;
+    let second = staff_index(notes[1].position);
+    let small = ending == "Deminutus";
+    // No porrectus, só a primeira nota em linha acima da base alonga a haste.
+    let long = first % 2 == 1 && first > 3;
+    let queue = match name {
+        "Flexa" => queue_offset(second, intervals[0]),
+        "FlexusOriscusScapus" | "FlexusOriscusScapusInusitatus" if !small => {
+            queue_offset(second, intervals[0])
         }
+        "PesQuadratum" | "QuilismaPesQuadratum" | "PesQuassus" if ending == "Normal" => {
+            queue_offset(first, intervals[0])
+        }
+        "Ancus" if queue_offset(second, intervals[0]) == 5 => 25,
+        "Salicus" if ending == "Normal" && queue_offset(second, intervals[1]) == 5 => 25,
+        "Porrectus" if long && (small || intervals[0] == 1) => 25,
+        "PorrectusFlexus" if long && intervals[0] == 1 => 125,
+        _ => 0,
+    };
+    let mut centers = centers_for(name, &intervals, ending);
+    if lead.is_some_and(|sign| ('\u{f424}'..='\u{f428}').contains(&sign)) {
+        let shift = centers[1] - (65.0 + 83.0);
+        centers[0] = 42.0;
+        centers[1..].iter_mut().for_each(|x| *x -= shift);
     }
-    if name == "Porrectus" && intervals[0] == 1 && first % 2 == 1 && first > 3 {
-        queue = 25;
-    }
-    let centers = centers_for(name, &intervals, ending);
     if centers.len() != notes.len() {
         return None;
     }
+    let end = centers[centers.len() - 1];
     let tail = if name == "PesDebilis" && ending == "Deminutus" {
         41.0
     } else {
         83.0
     };
     Some(Compound {
+        lead,
         sign: code(base + variant + queue),
-        width: (centers[centers.len() - 1] + tail) * SCALE,
+        width: (end + tail) * SCALE,
         centers: centers.iter().map(|x| x * SCALE).collect(),
     })
 }

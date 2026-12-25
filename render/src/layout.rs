@@ -29,9 +29,15 @@ pub struct Glyph<'a> {
 }
 
 /// Um neuma composto usa um só caractere, desenhado com a primeira nota.
+/// Quando há um ataque unido a ele, os dois ficam na altura da segunda nota.
 pub enum Figure {
     Single,
-    Compound { sign: char, offset: f64 },
+    Compound {
+        lead: Option<char>,
+        sign: char,
+        offset: f64,
+        rise: f64,
+    },
     Continued,
 }
 
@@ -239,10 +245,7 @@ fn arrange_music<'a>(symbols: &'a [Symbol], lines: u8, style: &Engraving) -> Mus
                         }
                         previous = None;
                     }
-                    orientation = start
-                        .orientation
-                        .as_deref()
-                        .or((start.kind == "InclinataAscending").then_some("Ascending"));
+                    orientation = start.orientation.as_deref();
                     let end = (i - 1 + start.count).min(symbols.len());
                     if start.count > 1
                         && let Some((notes, advance)) = place_compound(&symbols[i - 1..end], lines)
@@ -256,7 +259,25 @@ fn arrange_music<'a>(symbols: &'a [Symbol], lines: u8, style: &Engraving) -> Mus
                         let tail = &glyphs[glyphs.len() - 1];
                         previous = Some(tail.y);
                         let mora = tail.note().is_some_and(|n| n.mora > 0);
-                        cursor += advance + if mora { NOTE_WIDTH } else { 0.0 };
+                        let mut width = advance + if mora { NOTE_WIDTH } else { 0.0 };
+                        // Em g.h!iwj, a nota seguinte sobe o bastante para o ponto
+                        // do pes ficar embaixo dela.
+                        let next = match symbols.get(end..end + 2) {
+                            Some([Symbol::Space { sign }, Symbol::Note(next)])
+                                if start.kind == "Podatus" && sign == "!" =>
+                            {
+                                Some(note_y(next.position, lines))
+                            }
+                            _ => None,
+                        };
+                        // O ponto de uma nota interna também precisa caber.
+                        for glyph in &glyphs[first..glyphs.len() - 1] {
+                            let under = next.is_some_and(|y| y <= glyph.y - LINE_GAP);
+                            if !under && glyph.note().is_some_and(|n| n.mora > 0) {
+                                width = width.max(glyph.x - cursor + NOTE_WIDTH * 1.5);
+                            }
+                        }
+                        cursor += width;
                         i = end;
                         continue;
                     }
@@ -355,8 +376,12 @@ fn place_compound(symbols: &[Symbol], lines: u8) -> Option<(Vec<Glyph<'_>>, f64)
             let mut glyph = Glyph::new(symbol, *center, note_y(note.position, lines));
             glyph.figure = if i == 0 {
                 Figure::Compound {
+                    lead: compound.lead,
                     sign: compound.sign,
                     offset: *center,
+                    rise: compound.lead.map_or(0.0, |_| {
+                        note_y(notes[1].position, lines) - note_y(note.position, lines)
+                    }),
                 }
             } else {
                 Figure::Continued
@@ -401,7 +426,7 @@ fn align_nabc<'a>(
         let mut shift: f64 = 0.0;
         let mut current = Vec::new();
         for (layer, source) in segment.fields.iter().take(2).enumerate() {
-            let font = Tradition::for_layer(style, layer);
+            let font = placement.first.for_layer(layer);
             let visible = [placement.above, placement.below].contains(&Some(font));
             if source.trim().is_empty() || !visible {
                 continue;

@@ -72,6 +72,23 @@ fn positions_follow_real_notes_through_comments_fusions_escapes_and_nabc() {
 }
 
 #[test]
+fn a_shape_after_a_capital_wins_and_keeps_the_spelling() {
+    use notker::music::{Shape, parse_segments};
+    for (source, shape) in [
+        ("Fs", Shape::Stropha),
+        ("Fss<", Shape::Distropha),
+        ("Fv.", Shape::Virga),
+        ("F1", Shape::Inclinatum),
+        ("F", Shape::Inclinatum),
+    ] {
+        let segment = &parse_segments(source, 0)[0];
+        assert_eq!(segment.events.len(), 1, "{source}");
+        assert_eq!(segment.events[0].note().unwrap().shape, shape, "{source}");
+        assert_eq!(segment.events[0].to_string(), source);
+    }
+}
+
+#[test]
 fn locations_agree_with_the_music_model_across_scores() {
     for source in [
         include_str!("../ui/ave-maris-stella.gabc"),

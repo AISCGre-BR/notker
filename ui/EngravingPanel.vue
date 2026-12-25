@@ -6,7 +6,7 @@ import { fontRoles, musicFonts, textFonts } from './fonts'
 import { pixelBases } from './layout'
 import type { Score } from './model'
 import { loadSystemFont, systemFonts } from './systemFonts'
-import { nabcFonts, nabcPlacement, otherTradition, traditions } from './nabc'
+import { nabcFonts, nabcPlacement, otherTradition, tradition, traditions } from './nabc'
 
 const props = defineProps<{ score?: Score }>()
 const style = defineModel<Engraving>({ required: true })
@@ -149,9 +149,13 @@ function update(event: Event, key: Dimension, min: number, max: number) {
       <label
         >1º campo
         <select v-model="style.firstNabc" aria-label="Tradição do primeiro campo GABC">
+          <option value="auto">Automática</option>
           <option v-for="(name, font) in traditions" :key="font" :value="font">{{ name }}</option>
         </select>
       </label>
+      <p v-if="style.firstNabc === 'auto' && score && fonts.length">
+        Nesta peça: {{ traditions[tradition(score, style, 0)] }}, pelos códigos usados.
+      </p>
       <label v-for="key in ['gallAlignment', 'laonAlignment'] as const" :key="key">
         {{ key === 'gallAlignment' ? 'São Galo' : 'Laon' }}
         <select

@@ -24,7 +24,7 @@ const value = computed({
     fields.value[segment.value][layer.value] = v
   },
 })
-const font = computed(() => tradition(props.engraving, layer.value))
+const font = computed(() => tradition(props.score, props.engraving, layer.value))
 const hidden = computed(() => {
   const fonts = nabcFonts(props.score, props.engraving)
   // Ao editar um campo ainda vazio, antecipe a disposição após aplicar.
@@ -100,7 +100,7 @@ const pair = computed(() => {
     .map((n) => n.position)
     .join('')
   const layers = Array.from({ length: Math.min(2, props.score.nabcLines ?? 0) }, (_, i) => ({
-    name: traditions[tradition(props.engraving, i)],
+    name: traditions[tradition(props.score, props.engraving, i)],
     first: a.fields[i] ?? '',
     second: b.fields[i] ?? '',
   }))
@@ -134,7 +134,7 @@ function label(i: number) {
     <template v-if="!aligning">
       <div class="sc-seg">
         <button v-for="i in [0, 1]" :key="i" :aria-pressed="layer === i" @click="layer = i">
-          {{ traditions[tradition(engraving, i)] }}
+          {{ traditions[tradition(score, engraving, i)] }}
         </button>
       </div>
       <svg

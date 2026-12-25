@@ -40,12 +40,21 @@ export function placeSigns(glyphs: Signs[]) {
     const side = stacked && prev.y > glyph.y ? -1 : 1
     if (n.vertical) glyph.vertical = (n.ictus || side) * half
     if (n.mora) {
+      // Em i.h. e h.i., a nota vizinha no mesmo glifo já ocupa o espaço de
+      // cima. O ponto da nota em linha desce, como no Gregorio.
+      const next = glyphs[index + 1]
+      const follows =
+        !n.glyph &&
+        prev?.y === glyph.y - half &&
+        prev.symbol.kind === 'note' &&
+        prev.symbol.mora > 0
+      const down = follows || (next?.x === glyph.x && next.y === glyph.y - half)
       const positions: number[] = []
       for (let i = 0; i < n.mora; i++) {
         const paired = n.mora === 2 && i === 1 && prev && prev.y !== glyph.y
         const y = paired ? prev!.y - glyph.y : 0
         const forced = n.dots[i]
-        const direction = forced || (paired && y > 0 ? 1 : -1)
+        const direction = forced || ((paired && y > 0) || (i === 0 && down) ? 1 : -1)
         let dot = (glyph.y + y) % lineGap === 0 ? y + direction * half : y
         if (positions.includes(dot)) dot += (forced || (dot < 0 ? 1 : -1)) * lineGap
         positions.push(dot)

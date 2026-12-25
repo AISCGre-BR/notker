@@ -5,8 +5,29 @@ import type { Engraving } from './engraving'
 
 export const traditions = { gregall: 'São Galo', grelaon: 'Laon' }
 export type Tradition = keyof typeof traditions
-export function tradition(style: Engraving, layer: number): Tradition {
-  return (style.firstNabc === 'gregall') === (layer === 0) ? 'gregall' : 'grelaon'
+// O GABC não diz a tradição do primeiro campo, mas muitos códigos só existem em
+// uma das fontes. No automático, vale a ordem que deixa menos campos sem desenho.
+// O empate fica com São Galo, como no Gregorio. O renderizador em Rust repete a regra.
+const detected = new WeakMap<Score, Tradition>()
+function detect(score: Score): Tradition {
+  let first = detected.get(score)
+  if (!first) {
+    const segments = score.groups.flatMap((g) => g.segments ?? [])
+    const missing = (first: Tradition) =>
+      segments.flatMap((s) =>
+        s.fields.slice(0, 2).filter((source, layer) => {
+          const font = layer === 0 ? first : otherTradition(first)
+          return shapeNabc(source, font, 1).unsupported.length
+        }),
+      ).length
+    first = missing('grelaon') < missing('gregall') ? 'grelaon' : 'gregall'
+    detected.set(score, first)
+  }
+  return first
+}
+export function tradition(score: Score, style: Engraving, layer: number): Tradition {
+  const first = style.firstNabc === 'auto' ? detect(score) : (style.firstNabc as Tradition)
+  return layer === 0 ? first : otherTradition(first)
 }
 export const otherTradition = (font: string): Tradition =>
   font === 'gregall' ? 'grelaon' : 'gregall'
@@ -19,7 +40,7 @@ export type NabcPlacement = { above?: Tradition; below?: Tradition }
 export function nabcFonts(score: Score, style: Engraving) {
   return [0, 1]
     .filter((i) => score.groups.some((g) => g.segments?.some((s) => s.fields[i]?.trim())))
-    .map((i) => tradition(style, i))
+    .map((i) => tradition(score, style, i))
 }
 
 export function nabcPlacement(fonts: Tradition[], style: Engraving): NabcPlacement {
@@ -39,7 +60,7 @@ export function nabcPlacement(fonts: Tradition[], style: Engraving): NabcPlaceme
 // campo. Não mude as preferências nem a disposição de uma exportação.
 export function insertionPlacement(score:Score,style:Engraving,font:Tradition) {
   const fonts=nabcFonts(score,style)
-  if(!fonts.includes(font)) fonts.splice(style.firstNabc===font?0:1,0,font)
+  if(!fonts.includes(font)) fonts.splice(tradition(score,style,0)===font?0:1,0,font)
   const placement=nabcPlacement(fonts,style)
   const hidden=placement.above!==font && placement.below!==font
   if(hidden) {
@@ -347,7 +368,7 @@ export function nabcIssues(score: Score, style: Engraving) {
       g.segments?.forEach((s, segment) =>
         s.fields.slice(0, 2).forEach((source, layer) => {
           if (!source) return
-          const { unsupported } = shapeNabc(source, tradition(style, layer), 1)
+          const { unsupported } = shapeNabc(source, tradition(score, style, layer), 1)
           if (unsupported.length)
             issues.push({
               group,

@@ -36,6 +36,17 @@ pub fn place_signs(glyphs: &mut [Glyph]) {
             };
             glyphs[index].vertical = Some(side * half);
         }
+        // Em i.h. e h.i., a nota vizinha no mesmo glifo já ocupa o espaço de
+        // cima. O ponto da nota em linha desce, como no Gregorio.
+        let above = |i: usize| glyphs[i].y == y - half;
+        let follows = n.glyph.is_none()
+            && notes.last().is_some_and(|&i| {
+                above(i) && matches!(glyphs[i].symbol, Symbol::Note(p) if p.mora > 0)
+            });
+        let under = glyphs
+            .get(index + 1)
+            .is_some_and(|next| next.x == x && above(index + 1));
+        let down = follows || under;
         let mut dots: Vec<f64> = Vec::new();
         for i in 0..n.mora {
             let paired = prev
@@ -43,7 +54,11 @@ pub fn place_signs(glyphs: &mut [Glyph]) {
                 .filter(|dy| n.mora == 2 && i == 1 && *dy != 0.0);
             let offset = paired.unwrap_or(0.0);
             let forced = n.dots.get(i).copied().filter(|d| *d != 0).map(f64::from);
-            let direction = forced.unwrap_or(if offset > 0.0 { 1.0 } else { -1.0 });
+            let direction = forced.unwrap_or(if offset > 0.0 || i == 0 && down {
+                1.0
+            } else {
+                -1.0
+            });
             let mut dot = offset;
             if (y + offset) % LINE_GAP == 0.0 {
                 dot += direction * half;

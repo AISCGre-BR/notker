@@ -26,6 +26,7 @@ impl Score {
             })
             .collect();
         resolve_oriscus(groups.iter_mut().flatten().rev());
+        resolve_inclinata(&mut groups);
         groups
     }
 }
@@ -33,8 +34,10 @@ impl Score {
 impl Segment {
     /// Para trechos isolados, a última nota é o fim do contexto disponível.
     pub fn elements(&self) -> Vec<Element<'_>> {
-        let mut elements = self.group_events();
-        resolve_oriscus(elements.iter_mut().rev());
+        let mut groups = [self.group_events()];
+        resolve_oriscus(groups.iter_mut().flatten().rev());
+        resolve_inclinata(&mut groups);
+        let [elements] = groups;
         elements
     }
 
@@ -123,6 +126,105 @@ fn resolve_oriscus<'a, 'b: 'a>(reversed: impl Iterator<Item = &'a mut Element<'b
                 next = Some(note.position);
             }
         }
+    }
+}
+
+/// Sequência de inclinata que ainda espera a orientação automática.
+struct Inclinata {
+    orientation: Option<Orientation>,
+    /// Subidas menos descidas, incluindo a chegada e a saída da sequência.
+    running: i32,
+    count: usize,
+    unison: bool,
+    /// Elemento e glifo de cada figura pendente na sílaba atual.
+    pending: Vec<(usize, usize)>,
+}
+
+impl Inclinata {
+    fn finish(&mut self, elements: &mut [Element<'_>]) {
+        if !self.pending.is_empty() {
+            let alone = self.count > 1 || self.count == 1 && self.running == 0;
+            let orientation = *self.orientation.get_or_insert(if self.unison && alone {
+                Orientation::Upright
+            } else if self.running > 0 {
+                Orientation::Ascending
+            } else {
+                Orientation::Descending
+            });
+            for (element, glyph) in self.pending.drain(..) {
+                if let Element::Musical(glyphs) = &mut elements[element] {
+                    glyphs[glyph].orientation.get_or_insert(orientation);
+                }
+            }
+        }
+        self.unison = true;
+    }
+}
+
+/// Um inclinatum isolado ou em uníssono fica reto. Os demais seguem o movimento
+/// da sequência e das notas vizinhas, conforme gabc-score-determination.c.
+fn resolve_inclinata(groups: &mut [Vec<Element<'_>>]) {
+    let mut state = Inclinata {
+        orientation: None,
+        running: 0,
+        count: 0,
+        unison: true,
+        pending: vec![],
+    };
+    // Sílaba e altura da nota anterior.
+    let mut previous: Option<(usize, StaffPosition)> = None;
+    for (syllable, elements) in groups.iter_mut().enumerate() {
+        for e in 0..elements.len() {
+            let Element::Musical(glyphs) = &elements[e] else {
+                continue;
+            };
+            let notes: Vec<_> = glyphs
+                .iter()
+                .enumerate()
+                .flat_map(|(g, glyph)| glyph.notes().map(move |note| (g, note)))
+                .collect();
+            for (g, note) in notes {
+                let near = previous.is_some_and(|(s, _)| s == syllable);
+                let direction =
+                    previous.map_or(0, |(_, position)| (note.position.cmp(&position)) as i32);
+                let inclinatum = note.shape == Shape::Inclinatum;
+                let fixed = note
+                    .liquescence()
+                    .map(|_| Orientation::Descending)
+                    .or(note.orientation());
+                if inclinatum && fixed.is_none() {
+                    if state.orientation.is_none() && (near || !state.pending.is_empty()) {
+                        state.running += direction;
+                        if direction != 0 && state.count > 0 {
+                            state.unison = false;
+                        }
+                    }
+                    state.pending.push((e, g));
+                    if state.orientation.is_some() {
+                        state.finish(elements);
+                    }
+                    state.count += 1;
+                } else {
+                    if inclinatum {
+                        state.orientation = fixed;
+                        state.unison &= note.liquescence().is_none();
+                    } else if !state.pending.is_empty() && (near || direction < 0) {
+                        state.running += direction;
+                    }
+                    state.finish(elements);
+                    if inclinatum {
+                        state.count += 1;
+                    } else {
+                        state.running = 0;
+                        state.count = 0;
+                        state.orientation = None;
+                    }
+                }
+                previous = Some((syllable, note.position));
+            }
+        }
+        state.finish(elements);
+        state.count = 0;
     }
 }
 

@@ -8,6 +8,7 @@
     "docs:imagens": "node tools/capturas.mjs",
     "test:docs": "node tests/docs.mjs",
     "test:render": "node tests/render.mjs",
+    "test:gregorio": "python3 -B tools/comparar-gregorio.py --minimo 99.93",
     "test:advanced": "node tests/advanced.mjs",
     "test:triplex": "node tests/triplex.mjs",
     "test:nabc": "node tests/nabc.mjs",

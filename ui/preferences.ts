@@ -1,6 +1,6 @@
 // Preferências do editor. A aparência da partitura fica em engraving.ts.
 export const startViews = { score: 'Partitura', split: 'Dividido', code: 'Código' } as const
-export const startScreens = { search: 'Busca no GregoBase', blank: 'Partitura em branco' } as const
+export const startScreens = { welcome: 'Tela inicial', blank: 'Partitura em branco' } as const
 export type Preferences = {
   view: keyof typeof startViews
   start: keyof typeof startScreens
@@ -10,7 +10,7 @@ export type Preferences = {
 }
 export const preferenceDefaults: Preferences = {
   view: 'score',
-  start: 'search',
+  start: 'welcome',
   audition: true,
   tempo: 90,
 }

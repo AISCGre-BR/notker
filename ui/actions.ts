@@ -9,6 +9,8 @@ export type MenuAction = {
   separator?: boolean
   /** Aparece só na busca de ações, para não alongar os menus. */
   searchOnly?: boolean
+  /** Vale também na tela inicial, sem partitura aberta. */
+  anytime?: boolean
 }
 export type Menu = { label: string; actions: MenuAction[] }
 

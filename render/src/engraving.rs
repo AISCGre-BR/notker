@@ -92,7 +92,7 @@ engraving! {
         title_font "titleFont" = TEXT_FONTS;
         initial_font "initialFont" = TEXT_FONTS;
         mode_font "modeFont" = TEXT_FONTS;
-        first_nabc "firstNabc" = ["gregall", "grelaon"];
+        first_nabc "firstNabc" = ["auto", "gregall", "grelaon"];
         nabc_mode "nabcMode" = ["auto", "above", "below", "triplex", "hidden"];
         nabc_top "nabcTop" = ["grelaon", "gregall"];
         nabc_single "nabcSingle" = ["auto", "gregall", "grelaon"];

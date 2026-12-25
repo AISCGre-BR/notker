@@ -155,7 +155,7 @@ for (const nabcSingle of ['gregall', 'grelaon']) {
 // Somente o segundo campo contém neumas na peça inteira.
 const sparse = structuredClone(nabc)
 for (const group of sparse.groups) for (const s of group.segments) s.fields[0] = ''
-assert.deepEqual(layout(sparse, style).placement, { above: 'grelaon' })
+assert.deepEqual(layout(sparse, style).placement, { above: 'grelaon', first: 'gregall' })
 assert.equal(runs(layout(sparse, { ...style, nabcMode: 'below', nabcSingle: 'gregall' })).length, 0)
 const preferences = (saved) => {
   globalThis.localStorage = { getItem: () => JSON.stringify(saved) }
@@ -170,6 +170,10 @@ assert.equal(preferences({ gall: false, laon: false }).nabcMode, 'hidden')
 assert.equal(preferences({ gall: false }).nabcSingle, 'grelaon')
 assert.equal(preferences({ laon: false }).nabcMode, 'below')
 assert.equal(preferences({ nabcMode: 'invalid' }).nabcMode, 'auto')
+// São Galo gravado pela 0.2.0 era só o valor inicial; gravado depois, é uma escolha.
+assert.equal(preferences({ firstNabc: 'gregall' }).firstNabc, 'auto')
+assert.equal(preferences({ firstNabc: 'gregall', version: 2 }).firstNabc, 'gregall')
+assert.equal(preferences({ firstNabc: 'grelaon' }).firstNabc, 'grelaon')
 assert.equal(preferences({ gallAlignment: 'neume' }).gallAlignment, 'neume')
 assert.equal(preferences({ laonAlignment: 'invalid' }).laonAlignment, 'full')
 assert.equal(

@@ -5,10 +5,12 @@ import { brackets, type Bracket } from './brackets'
 import {
   alignment,
   shapeNabc,
+  otherTradition,
   tradition,
   nabcFonts,
   nabcPlacement,
-  insertionPlacement, type NabcTool,
+  insertionPlacement,
+  type NabcTool,
   type NabcPlacement,
   type Tradition,
   type NabcRun,
@@ -43,6 +45,7 @@ type Glyph = Signs & {
   stacked?: boolean
   orientation?: Orientation
   inkOffset?: number
+  inkRise?: number
 }
 type Column = {
   runs: Transcription[]
@@ -73,7 +76,7 @@ type System = {
   left: number
   right: number
   y: number
-  nabcY?:number
+  nabcY?: number
   ascent: number
   arcs: Bracket[]
   below: number
@@ -137,19 +140,40 @@ function spaceWidth(sign: string, space: number) {
 }
 
 // Um único caractere de fonte mantém um alvo de edição por nota.
-function placeCompound(symbols: MusicSymbol[], cursor: number, lines: number) {
+function placeCompound(
+  symbols: MusicSymbol[],
+  [space, next]: MusicSymbol[],
+  cursor: number,
+  lines: number,
+) {
   if (!symbols.every((s): s is Note => s.kind === 'note')) return
   const figure = compound(symbols)
   if (!figure || figure.centers.length !== symbols.length) return
-  const { centers, width, text } = figure
+  const { centers, text, fused } = figure
+  const height = (note: Note) => noteY(note.position, lines)
   const parts = symbols.map((symbol, i) => ({
     symbol,
     x: cursor + centers[i],
-    y: noteY(symbol.position, lines),
+    y: height(symbol),
     compound: i === 0 ? text : '',
     inkOffset: centers[0],
+    inkRise: fused ? height(symbols[1]) - height(symbols[0]) : 0,
     stacked: centers[i] === centers[i - 1] || centers[i] === centers[i + 1],
   }))
+  let width = figure.width + (symbols[symbols.length - 1].mora ? noteWidth : 0)
+  // Em g.h!iwj, a nota seguinte sobe o bastante para o ponto do pes ficar
+  // embaixo dela.
+  const reach =
+    symbols[0].glyph?.kind === 'Podatus' &&
+    space?.kind === 'space' &&
+    space.sign === '!' &&
+    next?.kind === 'note'
+      ? height(next)
+      : Infinity
+  // O ponto de uma nota interna também precisa caber.
+  for (const [i, note] of symbols.slice(0, -1).entries())
+    if (note.mora && reach > height(note) - lineGap)
+      width = Math.max(width, centers[i] + noteWidth * 1.5)
   return { parts, width }
 }
 
@@ -173,23 +197,28 @@ function arrangeMusic(symbols: MusicSymbol[], lines: number, style: Engraving) {
       continue
     }
     if (symbol.kind === 'note' && symbol.glyph) {
-      const { count, newElement, kind } = symbol.glyph
+      const { count, newElement } = symbol.glyph
       const fused = symbol.glyph.onset === 'Fused' && !newElement
       if (!fused) {
         if (previous) cursor += newElement ? space : (space * 3) / 4
         previous = undefined
       }
-      orientation =
-        symbol.glyph.orientation ?? (kind === 'InclinataAscending' ? 'Ascending' : undefined)
+      orientation = symbol.glyph.orientation ?? undefined
       const figure =
-        count > 1 ? placeCompound(symbols.slice(i, i + count), cursor, lines) : undefined
+        count > 1
+          ? placeCompound(
+              symbols.slice(i, i + count),
+              symbols.slice(i + count, i + count + 2),
+              cursor,
+              lines,
+            )
+          : undefined
       if (figure) {
         const first: Glyph = figure.parts[0]
         if (previous && previous.y !== first.y) first.join = previous.y - first.y
         glyphs.push(...figure.parts)
         previous = figure.parts.at(-1)
-        const tail = previous?.symbol
-        cursor += figure.width + (tail?.kind === 'note' && tail.mora ? noteWidth : 0)
+        cursor += figure.width
         i += count - 1
         continue
       }
@@ -251,9 +280,12 @@ export type Transcription = {
   first?: number
 }
 
+/** As colunas não conhecem a peça: leve junto a tradição do primeiro campo. */
+type Placement = NabcPlacement & { first: Tradition }
+
 // A posição vem das notas do segmento, mesmo quando várias transcrições
 // ocupam a mesma sílaba. Desloque o segmento inteiro se os sinais se tocam.
-function alignNabc(group: Group, glyphs: Glyph[], style: Engraving, placement: NabcPlacement) {
+function alignNabc(group: Group, glyphs: Glyph[], style: Engraving, placement: Placement) {
   const runs: Transcription[] = []
   const size = (lineGap * style.nabcSize) / 100
   const ends = [-Infinity, -Infinity]
@@ -268,7 +300,7 @@ function alignNabc(group: Group, glyphs: Glyph[], style: Engraving, placement: N
       const current: Transcription[] = []
       let shift = 0
       for (const [layer, source] of s.fields.slice(0, 2).entries()) {
-        const font = tradition(style, layer)
+        const font = layer === 0 ? placement.first : otherTradition(placement.first)
         if (!source.trim() || (font !== placement.above && font !== placement.below)) continue
         const run = shapeNabc(source, font, size)
         const x = center - (alignment(style, font) === 'neume' ? run.bodyCenter : run.center)
@@ -301,17 +333,23 @@ function alignNabc(group: Group, glyphs: Glyph[], style: Engraving, placement: N
   return { runs, extra }
 }
 
-function band(columns: Column[], font: Tradition | undefined, edge: number, above: boolean, preview?:NabcRun) {
-  const items = font ? columns.flatMap(col=>col.runs.filter(r=>r.font===font)) : []
-  const runs=items.map(item=>item.run)
-  if(preview) runs.push(preview)
-  if (!runs.length) return {height:0}
-  const top = Math.min(...runs.map(r=>r.top)),
-    bottom = Math.max(...runs.map(r=>r.bottom))
+function band(
+  columns: Column[],
+  font: Tradition | undefined,
+  edge: number,
+  above: boolean,
+  preview?: NabcRun,
+) {
+  const items = font ? columns.flatMap((col) => col.runs.filter((r) => r.font === font)) : []
+  const runs = items.map((item) => item.run)
+  if (preview) runs.push(preview)
+  if (!runs.length) return { height: 0 }
+  const top = Math.min(...runs.map((r) => r.top)),
+    bottom = Math.max(...runs.map((r) => r.bottom))
   const gap = lineGap * 0.35
-  const y=above ? edge - gap - bottom : edge + gap - top
+  const y = above ? edge - gap - bottom : edge + gap - top
   for (const item of items) item.y = y
-  return {height:bottom-top+gap,y}
+  return { height: bottom - top + gap, y }
 }
 
 function column(
@@ -321,7 +359,7 @@ function column(
   lines: number,
   size: number,
   style: Engraving,
-  placement: NabcPlacement,
+  placement: Placement,
 ): Column {
   const {
     glyphs,
@@ -397,7 +435,7 @@ export function previewGlyphs(
   group: Group,
   lines: number,
   style: Engraving,
-  placement: NabcPlacement,
+  placement: Placement,
 ) {
   const symbols = group.symbols.slice()
   if (symbols[0]?.kind === 'clef' && col.glyphs[0]?.symbol.kind !== 'clef') symbols.shift()
@@ -439,10 +477,17 @@ export function layout(
   style: Engraving = defaults,
   inserting = false,
   paper?: { width: number; margin: number },
-  tool?:NabcTool,
+  tool?: NabcTool,
 ) {
-  const placement = tool ? insertionPlacement(score,style,tool.font).placement : nabcPlacement(nabcFonts(score, style), style)
-  const sample=tool ? shapeNabc(tool.code,tool.font,lineGap*style.nabcSize/100) : undefined
+  const placement: Placement = {
+    ...(tool
+      ? insertionPlacement(score, style, tool.font).placement
+      : nabcPlacement(nabcFonts(score, style), style)),
+    first: tradition(score, style, 0),
+  }
+  const sample = tool
+    ? shapeNabc(tool.code, tool.font, (lineGap * style.nabcSize) / 100)
+    : undefined
   // Mudar o papel redistribui a música mantendo a altura física da pauta.
   const a4 = (74 * lineGap * 100) / style.scale
   const width = paper ? (a4 * paper.width) / 210 : a4
@@ -561,7 +606,13 @@ export function layout(
       -Math.max(-high, lineGap * 0.55),
     )
     if (arcs.length) clearance += lineGap * (arcs.some((a) => a.kind === 'ocba') ? 1.5 : 0.9)
-    const upper=band(columns, placement.above, -clearance, true, tool?.font===placement.above?sample:undefined)
+    const upper = band(
+      columns,
+      placement.above,
+      -clearance,
+      true,
+      tool?.font === placement.above ? sample : undefined,
+    )
     let ascent = clearance + upper.height
     if (columns.some((c) => c.above)) {
       for (const col of columns) col.aboveY = -ascent - textSize * 0.3
@@ -572,8 +623,14 @@ export function layout(
       bottom + (((textSize * 3) / 2) * style.textGap) / 100,
       low + (textSize * 2) / 3,
     )
-    const lower=band(columns, placement.below, lyricY + textSize * 0.35, false, tool?.font===placement.below?sample:undefined)
-    let below=lower.height
+    const lower = band(
+      columns,
+      placement.below,
+      lyricY + textSize * 0.35,
+      false,
+      tool?.font === placement.below ? sample : undefined,
+    )
+    let below = lower.height
     if (columns.some((c) => c.translation)) {
       let translationStart: Column | undefined
       for (const col of columns) {
@@ -591,7 +648,7 @@ export function layout(
     }
     const short = last && style.lastLine === 'short'
     systems.push({
-      nabcY: tool ? (tool.font===placement.above ? upper.y : lower.y) : undefined,
+      nabcY: tool ? (tool.font === placement.above ? upper.y : lower.y) : undefined,
       arcs,
       clefComments,
       left: left(),

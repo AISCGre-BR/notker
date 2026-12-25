@@ -53,6 +53,8 @@ const edits = [],
 const view = (page) => ({ pages: [page], dirty: page !== original, canUndo: page !== original })
 const commands = []
 let opened = study
+// Sem resposta, o app começa no editor; null leva à tela inicial.
+let incomingFile
 let source = readFileSync(insertedPath, 'utf8')
 let delayCode
 const codeEdits = []
@@ -73,6 +75,8 @@ window.__TAURI_INTERNALS__ = {
     switch (command) {
       case 'print_files':
         return [original, lab]
+      case 'incoming_file':
+        return incomingFile
       case 'start_document':
         return view(original)
       case 'gabc_source':
@@ -1006,6 +1010,26 @@ await key('S', { ctrlKey: true, shiftKey: true })
 await tick()
 assert.deepEqual(commands.at(-1), { format: 'gabc', name: 'salvo.gabc', choose: true })
 app.unmount()
+// Sem arquivo, a tela inicial vem antes do editor e só libera o que faz sentido nela.
+incomingFile = null
+const welcomeRoot = node('root')
+const fresh = renderer.createApp(App)
+fresh.mount(welcomeRoot)
+await tick()
+const newCard = () => find((a, n) => a.class === 'card primary', welcomeRoot)
+const sheetShown = () => !!find((a) => a.class?.split(' ').includes('sheet'), welcomeRoot)
+assert(newCard() && !sheetShown())
+const sent = commands.length
+window.dispatchEvent(Object.assign(new Event('keydown'), { key: 's', ctrlKey: true }))
+window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Insert' }))
+await tick()
+assert.equal(commands.length, sent)
+newCard().attrs.onClick()
+await tick()
+await tick()
+assert(!newCard() && sheetShown())
+fresh.unmount()
+
 console.log('Também verificados: teclado sequencial, metadados, anotações e busca regex.')
 console.log(
   'Arrasto, prévia, cancelamento, áudio e seleção de ' +

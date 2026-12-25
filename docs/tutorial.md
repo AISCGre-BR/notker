@@ -22,7 +22,7 @@ esquerda; a pauta ao centro; e o canto inferior, que diz o que está selecionado
 
 ## 1. Criar a partitura
 
-Ao abrir sem arquivo, o Notker oferece a busca no GregoBase. Feche-a com `Esc`.
+Na tela inicial do Notker, clique em **Nova partitura**.
 Para recomeçar em qualquer momento, use **Arquivo → Nova partitura** (`Ctrl+N`).
 
 Acima da pauta aparece **Comece pela letra**. Digite:

@@ -97,7 +97,7 @@ onBeforeUnmount(() => {
         </li>
       </ul>
       <div class="sc-dialog__actions">
-        <button class="sc-btn sc-btn--elevated" @click="emit('close')">Começar sem buscar</button>
+        <button class="sc-btn sc-btn--elevated" @click="emit('close')">Fechar</button>
       </div>
     </section>
   </div>

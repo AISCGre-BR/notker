@@ -227,7 +227,8 @@ pub fn start_document(
     example: bool,
 ) -> Result<View, String> {
     let source = if example {
-        include_str!("../../ui/ave-maris-stella.gabc")
+        // Peça real com NABC, da documentação do Gregorio.
+        include_str!("../../examples/omnes-qui-in-christo.gabc")
     } else {
         "name: Sem título;\n%%\n(c4) A(g) (::)\n"
     };

@@ -75,6 +75,7 @@ pub(crate) fn apply(
         following.push(Event::Note(Note {
             position: step(offset)?,
             shape,
+            capital: false,
             onset: Onset::Normal,
             marks: vec![],
         }));
@@ -88,6 +89,7 @@ pub(crate) fn apply(
         }
         Edit::Shape { shape } => {
             note.shape = shape;
+            note.capital = false;
         }
         Edit::Mora => toggle(&mut note.marks, Mark::Mora(Placement::Auto)),
         Edit::Horizontal => toggle(&mut note.marks, Mark::HorizontalEpisema(String::new())),
@@ -99,6 +101,7 @@ pub(crate) fn apply(
         Edit::Insert => add_note(0, Shape::Punctum)?,
         Edit::Climacus => {
             note.shape = Shape::Virga;
+            note.capital = false;
             add_note(-1, Shape::Inclinatum)?;
             add_note(-2, Shape::Inclinatum)?;
         }
@@ -113,6 +116,7 @@ pub(crate) fn apply(
                 _ => return Err("Neuma não reconhecido.".into()),
             };
             note.shape = Shape::Punctum;
+            note.capital = false;
             for &offset in offsets {
                 add_note(offset, Shape::Punctum)?;
             }
@@ -218,6 +222,7 @@ fn insert(score: &mut Score, slot: Insertion) -> Result<usize, String> {
     let event = Event::Note(Note {
         position,
         shape: slot.shape,
+        capital: false,
         onset: Onset::Normal,
         marks: vec![],
     });

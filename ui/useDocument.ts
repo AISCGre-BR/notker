@@ -32,7 +32,7 @@ type Opened = { name: string; format: Format; view: View }
 export type Recent = { path: string; name: string; folder: string }
 type Saved = { name: string; count: number }
 
-export function useDocument(codeVisible: Ref<boolean>) {
+export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
   const name = ref('Ave maris stella.gabc')
   const format = ref<Format>('gabc')
   const changed = ref(false)
@@ -165,10 +165,14 @@ export function useDocument(codeVisible: Ref<boolean>) {
     }, 5000)
   }
 
+  // Sem arquivo na linha de comando, a tela inicial oferece por onde começar.
+  const welcome = ref(false)
   watch(
-    [name, dirty],
+    [name, dirty, welcome],
     () => {
-      void getCurrentWindow().setTitle((dirty.value ? '• ' : '') + name.value + ' — Notker')
+      void getCurrentWindow().setTitle(
+        welcome.value ? 'Notker' : (dirty.value ? '• ' : '') + name.value + ' — Notker',
+      )
     },
     { immediate: true },
   )
@@ -316,6 +320,7 @@ export function useDocument(codeVisible: Ref<boolean>) {
     selected.value = piece.value = 0
     notice.value = ''
     show(file.view)
+    welcome.value = false
     opened.value++
     void refreshRecent()
   }
@@ -350,14 +355,14 @@ export function useDocument(codeVisible: Ref<boolean>) {
     }, true)
   }
 
-  function load(create = false) {
+  function load(create = false, example = false) {
     return run(async () => {
       if (!(await confirmDiscard())) return
       const file: Opened | null = create
         ? {
-            name: 'Sem título.gabc',
+            name: example ? 'Omnes qui in Christo.gabc' : 'Sem título.gabc',
             format: 'gabc',
-            view: await invoke<View>('start_document', { example: false }),
+            view: await invoke<View>('start_document', { example }),
           }
         : await invoke<Opened | null>('open_file')
       if (file) adopt(file)
@@ -439,8 +444,6 @@ export function useDocument(codeVisible: Ref<boolean>) {
     })
   }
 
-  // Sem arquivo na linha de comando, ofereça a busca para começar.
-  const startBlank = ref(false)
   // Um arquivo aberto com dois cliques chega pela linha de comando.
   // Sem ele, comece uma partitura nova.
   void run(async () => {
@@ -453,7 +456,7 @@ export function useDocument(codeVisible: Ref<boolean>) {
     if (file) format.value = file.format
     name.value = file?.name ?? 'Sem título.gabc'
     show(file?.view ?? (await invoke<View>('start_document', { example: false })))
-    startBlank.value = file === null && !recovery.value
+    welcome.value = welcomeOnStart && file === null && !recovery.value
     opened.value++
     void refreshRecent()
   })
@@ -489,7 +492,7 @@ export function useDocument(codeVisible: Ref<boolean>) {
     load,
     openGregobase,
     startWithLyrics,
-    startBlank,
+    welcome,
     save,
     recent,
     openRecent,

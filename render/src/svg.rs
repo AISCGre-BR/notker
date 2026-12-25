@@ -169,7 +169,7 @@ impl Drawing<'_> {
     }
 
     /// Texto na fonte musical. Os atributos começam com espaço.
-    fn sign(&mut self, sign: char, x: f64, y: f64, attributes: &str) {
+    fn sign(&mut self, sign: impl Display, x: f64, y: f64, attributes: &str) {
         put!(
             self,
             r#"<text font-family="{}" font-size="{}""#,
@@ -531,7 +531,15 @@ impl Drawing<'_> {
         }
         match g.figure {
             Figure::Single => self.single(g, note),
-            Figure::Compound { sign, offset } => self.sign(sign, -offset, BASELINE, &hollow(g)),
+            Figure::Compound {
+                lead,
+                sign,
+                offset,
+                rise,
+            } => {
+                let text: String = lead.into_iter().chain([sign]).collect();
+                self.sign(text, -offset, BASELINE + rise, &hollow(g));
+            }
             Figure::Continued => (),
         }
         let special = match note.special {

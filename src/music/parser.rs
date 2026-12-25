@@ -166,13 +166,13 @@ fn pitched_event(text: &str) -> Option<(Event, &str)> {
             return Some((Event::Accidental { position, kind }, tail));
         }
     }
-    let shape = if letter.is_ascii_uppercase() {
-        Shape::Inclinatum
-    } else {
-        let (shape, tail) = shape(rest);
-        rest = tail;
-        shape
-    };
+    let (mut shape, tail) = shape(rest);
+    rest = tail;
+    // Sem sufixo de forma, a maiúscula é um inclinatum. Com ele, vale o sufixo.
+    let capital = letter.is_ascii_uppercase() && shape != Shape::Punctum;
+    if letter.is_ascii_uppercase() && !capital {
+        shape = Shape::Inclinatum;
+    }
     let mut marks = Vec::new();
     if matches!(
         shape,
@@ -190,6 +190,7 @@ fn pitched_event(text: &str) -> Option<(Event, &str)> {
         Event::Note(Note {
             position,
             shape,
+            capital,
             onset,
             marks,
         }),

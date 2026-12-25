@@ -72,8 +72,8 @@ arquivos `.gabc` e `.nabc`.
 
 ### GregoBase
 
-Ao abrir sem arquivo, o app oferece a busca no GregoBase (também em
-**Arquivo → Buscar no GregoBase**). Ele baixa a base do dia de
+Abra a busca na tela inicial ou em **Arquivo → Buscar no GregoBase**. O app
+baixa a base do dia de
 [gregobase.net/downloads](https://gregobase.net/downloads/) e guarda as três
 últimas cópias, usadas quando não há conexão ou o site está fora do ar. Cada
 resultado mostra a primeira pauta, e um selo com um neuma indica os cantos com NABC.
@@ -350,8 +350,10 @@ Em **Aparência → Notações antigas · NABC**, escolha a **Exibição**.
 
 No Triplex, ao mudar uma posição, a outra se ajusta automaticamente. Para
 uma linha, escolha São Galo, Laon ou **1ª disponível** na ordem do arquivo.
-A opção **1º campo** define como interpretar o GABC e começa em São Galo.
-Mude-a para Laon se essa for a primeira tradição da transcrição.
+O GABC não diz a qual tradição pertence o **1º campo**. Em **Automática**, o
+Notker compara os códigos da peça com as duas fontes e usa a ordem que deixa
+menos campos sem desenho; no empate, São Galo. Se uma peça curta só tiver
+códigos comuns às duas, escolha a tradição à mão.
 As preferências valem para todas as peças e são salvas localmente.
 Trocar a posição ou ocultar linhas preserva o GABC.
 
@@ -809,6 +811,23 @@ python3 tools/gregobase.py "Dominus dixit" --nabc --check
 python3 tools/gregobase.py --file reference/scribio-main/test/gregobase-test/grego.json --check
 ```
 
+### Comparação de glifos com o Gregorio
+
+Os testes que comparam o editor com o renderizador em Rust não percebem um neuma
+que falta nos dois. Este comando extrai do GregoBase os grupos musicais distintos, cerca
+de 36 mil, e confere se o Notker escolhe os mesmos glifos que o Gregorio instalado:
+
+```sh
+python3 tools/gregobase.py --download
+npm run test:gregorio
+```
+
+As divergências saem agrupadas por tipo, das mais usadas às mais raras, com exemplos.
+A lista completa fica em `target/comparar-gregorio.json`. O comando termina com erro
+se menos de 99,93% dos usos forem iguais. O que resta são sobretudo ligações com `@`
+e hastes de virga. Ele não roda no GitHub, porque depende da base baixada, e não compara
+posições, pontos, episemas, claves, barras, alterações nem NABC. Requer Gregorio e texlua.
+
 ## Materiais de referência
 
 Alguns testes opcionais comparam o Notker com outros projetos. Eles procuram cópias
@@ -818,6 +837,9 @@ locais em `reference/`, que não faz parte do repositório: `gregorio/gregorio-6
 `tests/reference.rb` nem os testes ignorados de `tests/engraving.rs`.
 
 ## Licença
+
+A partitura de exemplo, [Omnes qui in Christo](examples/omnes-qui-in-christo.gabc), vem da
+documentação do Gregorio (GPL-3.0), transcrita por Andrew Hinkley e Jakub Jelínek.
 
 O Notker é distribuído sob a [GNU GPL, versão 3](LICENSE). As fontes incluídas
 conservam as próprias licenças, em [public/fonts](public/fonts).

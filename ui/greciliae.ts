@@ -106,6 +106,25 @@ const families: Record<string, Partial<Record<Ending, number>>> = {
     AuctusAscending: 0xe208,
     AuctusDescending: 0xe238,
   },
+  FlexusOriscusInusitatus: {
+    Normal: 0xe1c3,
+    Deminutus: 0xe1f3,
+    AuctusAscending: 0xe20d,
+    AuctusDescending: 0xe23d,
+  },
+  // A fonte não tem a forma deminuta com haste.
+  FlexusOriscusScapus: {
+    Normal: 0xe1d3,
+    Deminutus: 0xe1ee,
+    AuctusAscending: 0xe21d,
+    AuctusDescending: 0xe24d,
+  },
+  FlexusOriscusScapusInusitatus: {
+    Normal: 0xe1de,
+    Deminutus: 0xe1f3,
+    AuctusAscending: 0xe228,
+    AuctusDescending: 0xe258,
+  },
   Scandicus: { Normal: 0xe263, Deminutus: 0xe27c },
   Ancus: { Deminutus: 0xe295 },
   Salicus: { Normal: 0xe2c7, Deminutus: 0xe2f9, AuctusAscending: 0xe312, AuctusDescending: 0xe32b },
@@ -148,6 +167,13 @@ const families: Record<string, Partial<Record<Ending, number>>> = {
     AuctusAscending: 0xeb23,
     AuctusDescending: 0xea10,
   },
+  // Sem a haste inicial, para seguir o ataque escolhido em `lead`.
+  TorculusResupinusFlexus: {
+    Normal: 0xe880,
+    Deminutus: 0xebb9,
+    AuctusAscending: 0xeaa6,
+    AuctusDescending: 0xe993,
+  },
   TorculusResupinus: {
     Normal: 0xeccc,
     Deminutus: 0xee43,
@@ -159,6 +185,12 @@ const families: Record<string, Partial<Record<Ending, number>>> = {
     Deminutus: 0xeec0,
     AuctusAscending: 0xf1ae,
     AuctusDescending: 0xf325,
+  },
+  TorculusResupinusQuilisma: {
+    Normal: 0xedc6,
+    Deminutus: 0xef3d,
+    AuctusAscending: 0xf22b,
+    AuctusDescending: 0xf3a2,
   },
   Porrectus: {
     Normal: 0xe75e,
@@ -179,6 +211,7 @@ function family(first: Note) {
     (kind === 'Flexa' || kind === 'Porrectus')
   )
     return kind + 'Fused'
+  if (kind === 'TorculusResupinusFlexus') return kind
   if (onset === 'InitioDebilis') {
     if (kind === 'TorculusResupinus') return kind + 'Debilis'
     if (kind === 'Podatus' || kind === 'PesQuadratum') return 'PesDebilis'
@@ -188,15 +221,34 @@ function family(first: Note) {
   if (first.shape === 'QuilismaQuadratum' && kind === 'PesQuadratum') return 'QuilismaPesQuadratum'
   if (first.shape === 'Quilisma') {
     if (kind === 'Podatus') return 'QuilismaPes'
-    if (kind === 'Torculus' || kind === 'TorculusLiquescens') return kind + 'Quilisma'
+    if (['Torculus', 'TorculusLiquescens', 'TorculusResupinus'].includes(kind))
+      return kind + 'Quilisma'
     return
   }
   if (first.shape === 'Oriscus' || first.shape === 'OriscusScapus') {
     if (kind === 'Podatus') return 'PesQuassus'
-    if (kind === 'Flexa') return 'FlexusOriscus'
+    if (kind === 'Flexa')
+      return 'Flexus' + first.shape + (glyph.orientation === 'Ascending' ? 'Inusitatus' : '')
     return
   }
   return kind
+}
+
+// O torculus resupinus flexus une dois caracteres: o ataque e o porrectus flexus.
+function lead(first: Note, interval: number) {
+  let base = 0xf41f
+  if (first.glyph?.onset === 'InitioDebilis') base = 0xf424
+  else if (first.shape.startsWith('Quilisma')) base = 0xf429
+  else if (first.shape.startsWith('Oriscus')) base = 0xf42e
+  return String.fromCodePoint(base + interval - 1)
+}
+
+// Deslocamento até a variante de haste longa (5) ou aberta (10) da clivis.
+// A haste aberta só existe no intervalo de segunda.
+function queueOffset(lower: number, interval: number) {
+  const second = interval === 1
+  if (second && lower <= 3) return 10
+  return (lower % 2 === 0) === second ? 5 : 0
 }
 
 // Posições dos centros em unidades da fonte. No pes e nas terminações
@@ -208,6 +260,13 @@ function centersFor(name: string, intervals: number[], ending: Ending): number[]
   if (name === 'PesDebilis') return small ? [42, 42] : [42, 148]
   if ((name === 'Podatus' || name === 'QuilismaPes') && (plain || small)) return [83, 83]
   if (name === 'PesQuassus' && small) return [83, 83]
+  if (name === 'TorculusResupinusFlexus') {
+    const advance = a === 1 ? 166 : 148
+    return [
+      83,
+      ...centersFor('PorrectusFlexus', intervals.slice(1), ending).map((x) => x + advance),
+    ]
+  }
   // Um torculus resupinus acrescenta um ataque ao desenho do porrectus.
   if (name.startsWith('TorculusResupinus')) {
     const weak = name.endsWith('Debilis')
@@ -243,7 +302,7 @@ function centersFor(name: string, intervals: number[], ending: Ending): number[]
 }
 
 export function compound(notes: Note[]) {
-  if (notes.length < 2 || notes.slice(0, -1).some((n) => n.mora)) return
+  if (notes.length < 2) return
   const name = family(notes[0])
   if (!name) return
   const ending = notes.at(-1)?.liquescence ?? 'Normal'
@@ -253,31 +312,37 @@ export function compound(notes: Note[]) {
     .slice(1)
     .map((note, i) => Math.abs(staffIndex(note.position) - staffIndex(notes[i].position)))
   if (intervals.some((d) => d < 1 || d > 5)) return
-  const variant = intervals.reduce((offset, d) => offset * 5 + d - 1, 0)
-  // Para a clivis e o pes quadratum, as famílias com haste longa ficam
-  // cinco posições depois. A haste aberta só existe no intervalo de segunda.
-  let queueOffset = 0
-  if (
-    name === 'Flexa' ||
-    (ending === 'Normal' && ['PesQuadratum', 'QuilismaPesQuadratum', 'PesQuassus'].includes(name))
-  ) {
-    const lower = staffIndex(notes[name === 'Flexa' ? 1 : 0].position)
-    const second = intervals[0] === 1
-    if (second && lower <= 3) queueOffset = 10
-    else if ((lower % 2 === 0) === second) queueOffset = 5
-  }
-  if (
-    name === 'Porrectus' &&
-    intervals[0] === 1 &&
-    staffIndex(notes[0].position) % 2 === 1 &&
-    staffIndex(notes[0].position) > 3
+  const fused = name === 'TorculusResupinusFlexus'
+  const variant = intervals.slice(fused ? 1 : 0).reduce((offset, d) => offset * 5 + d - 1, 0)
+  const [first, second] = notes.map((note) => staffIndex(note.position))
+  const small = ending === 'Deminutus'
+  // No porrectus, só a primeira nota em linha acima da base alonga a haste.
+  const long = first % 2 === 1 && first > 3
+  let queue = 0
+  if (name === 'Flexa' || (name.startsWith('FlexusOriscusScapus') && !small))
+    queue = queueOffset(second, intervals[0])
+  else if (
+    ending === 'Normal' &&
+    ['PesQuadratum', 'QuilismaPesQuadratum', 'PesQuassus'].includes(name)
   )
-    queueOffset = 25
-  const centers = centersFor(name, intervals, ending)
+    queue = queueOffset(first, intervals[0])
+  else if (name === 'Ancus') queue = queueOffset(second, intervals[0]) === 5 ? 25 : 0
+  else if (name === 'Salicus' && ending === 'Normal')
+    queue = queueOffset(second, intervals[1]) === 5 ? 25 : 0
+  else if (name === 'Porrectus' && long && (small || intervals[0] === 1)) queue = 25
+  else if (name === 'PorrectusFlexus' && long && intervals[0] === 1) queue = 125
+  let centers = centersFor(name, intervals, ending)
+  if (fused && notes[0].glyph?.onset === 'InitioDebilis') {
+    const shift = centers[1] - (65 + 83)
+    centers = [42, ...centers.slice(1).map((x) => x - shift)]
+  }
   const last = centers[centers.length - 1]
   const width = last + (name === 'PesDebilis' && ending === 'Deminutus' ? 41 : 83)
   return {
-    text: String.fromCodePoint(base + variant + queueOffset),
+    text:
+      (fused ? lead(notes[0], intervals[0]) : '') + String.fromCodePoint(base + variant + queue),
+    // O ataque e o corpo unidos ficam na altura da segunda nota.
+    fused,
     width: width * scale,
     centers: centers.map((x) => x * scale),
   }

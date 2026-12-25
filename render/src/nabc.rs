@@ -2,8 +2,9 @@
 use crate::{Engraving, Page};
 use std::{collections::HashMap, sync::OnceLock};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tradition {
+    #[default]
     Gall,
     Laon,
 }
@@ -23,12 +24,44 @@ impl Tradition {
         }
     }
 
-    pub fn for_layer(style: &Engraving, layer: usize) -> Self {
-        if (style.first_nabc == "gregall") == (layer == 0) {
-            Self::Gall
-        } else {
-            Self::Laon
+    fn other(self) -> Self {
+        match self {
+            Self::Gall => Self::Laon,
+            Self::Laon => Self::Gall,
         }
+    }
+
+    /// Tradição do primeiro campo. O GABC não a declara; no automático, vale a
+    /// ordem que deixa menos campos sem desenho e o empate fica com São Galo.
+    /// A mesma regra está em `ui/nabc.ts`.
+    fn first(page: &Page, style: &Engraving) -> Self {
+        match style.first_nabc {
+            "gregall" => return Self::Gall,
+            "grelaon" => return Self::Laon,
+            _ => (),
+        }
+        let missing = |first: Self| {
+            page.groups
+                .iter()
+                .flat_map(|g| &g.segments)
+                .flat_map(|s| s.fields.iter().take(2).enumerate())
+                .filter(|(layer, source)| {
+                    !shape(source, first.for_layer(*layer), 1.0)
+                        .unsupported
+                        .is_empty()
+                })
+                .count()
+        };
+        if missing(Self::Laon) < missing(Self::Gall) {
+            Self::Laon
+        } else {
+            Self::Gall
+        }
+    }
+
+    /// Tradição de uma camada, a partir da tradição da primeira.
+    pub fn for_layer(self, layer: usize) -> Self {
+        if layer == 0 { self } else { self.other() }
     }
 
     pub fn color(self, style: &Engraving) -> &str {
@@ -49,6 +82,7 @@ impl Tradition {
 
 #[derive(Clone, Copy, Default)]
 pub struct Placement {
+    pub first: Tradition,
     pub above: Option<Tradition>,
     pub below: Option<Tradition>,
 }
@@ -57,6 +91,7 @@ impl Placement {
     /// A disposição vale para a peça inteira. Um campo vazio em uma sílaba
     /// não desloca a outra tradição.
     pub fn new(page: &Page, style: &Engraving) -> Self {
+        let first = Tradition::first(page, style);
         let fonts: Vec<_> = (0..2)
             .filter(|&i| {
                 page.groups
@@ -64,7 +99,7 @@ impl Placement {
                     .flat_map(|g| &g.segments)
                     .any(|s| s.fields.get(i).is_some_and(|f| !f.trim().is_empty()))
             })
-            .map(|i| Tradition::for_layer(style, i))
+            .map(|i| first.for_layer(i))
             .collect();
         let find =
             |wanted: &dyn Fn(&str) -> bool| fonts.iter().copied().find(|f| wanted(f.family()));
@@ -82,7 +117,11 @@ impl Placement {
                 find(&|f| f != style.nabc_top),
             ),
         };
-        Self { above, below }
+        Self {
+            first,
+            above,
+            below,
+        }
     }
 }
 

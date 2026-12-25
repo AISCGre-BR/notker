@@ -97,7 +97,7 @@ function nabcCommands(
   const coral = score.groups.some(g => g.symbols.some(s => s.kind === 'note' && s.extras?.some(t => t.startsWith('[cn:'))))
   const coralFont = coral ? tex`\gresetnabcfont{gregall}{${points}}` : ''
   if (!score.nabc) return coralFont
-  const first = tradition(style, 0)
+  const first = tradition(score, style, 0)
   if (!above && !below) return tex`${coralFont}
 \renewcommand{\GreNABCNeumes}[4]{}`
   const top = above ?? otherTradition(below!)

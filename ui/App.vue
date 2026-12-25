@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   ArrowDown,
@@ -43,7 +43,7 @@ import ScoreMenu from './ScoreMenu.vue'
 import PrintPreview from './PrintPreview.vue'
 import Sheet from './Sheet.vue'
 import { pitchedSigns, shapeLabels } from './summary'
-import { readEngraving } from './engraving'
+import { engravingText, readEngraving } from './engraving'
 import { nabcIssues, type NabcTool } from './nabc'
 import NabcTools from './NabcTools.vue'
 import type { NabcInsertion } from './nabcInsertion'
@@ -78,6 +78,7 @@ import { useSession } from './useSession'
 import SyllableWindow from './SyllableWindow.vue'
 import ReferencePanel from './ReferencePanel.vue'
 import GregoBaseSearch from './GregoBaseSearch.vue'
+import WelcomeScreen from './WelcomeScreen.vue'
 import HelpDialog from './HelpDialog.vue'
 import AboutDialog from './AboutDialog.vue'
 import type { Guide } from './GuidePanel.vue'
@@ -119,7 +120,7 @@ const {
   confirmDiscard,
   load,
   openGregobase,
-  startBlank,
+  welcome,
   startWithLyrics,
   save: write,
   recent,
@@ -137,7 +138,7 @@ const {
   select,
   undo,
   notify,
-} = useDocument(codeVisible)
+} = useDocument(codeVisible, preferences.value.start === 'welcome')
 const { pending, applying } = code
 const sourceEditor = ref<InstanceType<typeof GabcEditor>>()
 const { playing, tempo, toggle, stop, audition } = usePlayback(
@@ -179,7 +180,7 @@ watch(
   engraving,
   (value) => {
     try {
-      localStorage.setItem('notker.engraving', JSON.stringify(value))
+      localStorage.setItem('notker.engraving', engravingText(value))
     } catch {
       notify('Os ajustes de aparência serão mantidos só nesta sessão.')
     }
@@ -466,13 +467,12 @@ function selectBar(bar: NonNullable<typeof selectedBar.value>) {
   selectedBar.value = bar
   if (erasing.value) apply('remove')
 }
-watch(startBlank, (value) => {
-  if (value && preferences.value.start === 'search') gregobase.value = true
-})
 async function chooseChant(id: number) {
   stop()
   if (await openGregobase(id)) gregobase.value = false
 }
+// Nada é desenhado até o Rust dizer se há um arquivo a abrir.
+const editorOpen = computed(() => !welcome.value && opened.value > 0)
 const starter = ref('')
 const blank = computed(
   () =>
@@ -482,6 +482,10 @@ const blank = computed(
     fields.value.length === 1 &&
     fields.value[0].lyric === 'A',
 )
+function declineRecovery() {
+  discardRecovery()
+  if (blank.value && preferences.value.start === 'welcome') welcome.value = true
+}
 async function createSyllables() {
   if (starter.value.trim() && (await startWithLyrics(starter.value))) starter.value = ''
 }
@@ -938,9 +942,11 @@ function keydown(event: KeyboardEvent) {
       },
     }
     event.preventDefault()
-    if (!locked || !['new', 'open', 'print'].includes(command)) commands[command]()
+    if (welcome.value ? ['new', 'open'].includes(command) : !locked || !['new', 'open', 'print'].includes(command))
+      commands[command]()
     return
   }
+  if (welcome.value) return
   if (event.key === 'Escape' && event.target instanceof HTMLElement) event.target.blur()
   if (event.key === 'Escape') {
     const active =
@@ -1087,14 +1093,15 @@ const menus = computed<Menu[]>(() => {
   const noGroup = !editing || currentGroup.value < 0
   const locked = pending.value || applying.value
   const keys = shortcuts.value
-  return [
+  const list: Menu[] = [
     {
       label: 'Arquivo',
       actions: [
-        { label: 'Nova partitura', shortcut: keys.new, run: () => load(true) },
-        { label: 'Abrir…', shortcut: keys.open, run: () => load() },
+        { label: 'Nova partitura', shortcut: keys.new, anytime: true, run: () => load(true) },
+        { label: 'Abrir…', shortcut: keys.open, anytime: true, run: () => load() },
         {
           label: 'Buscar no GregoBase…',
+          anytime: true,
           disabled: !editable.value,
           run: () => (gregobase.value = true),
         },
@@ -1158,6 +1165,7 @@ const menus = computed<Menu[]>(() => {
         ...recent.value.map((file, i) => ({
           label: file.name + (file.folder ? ' — ' + file.folder : ''),
           disabled: busy.value,
+          anytime: true,
           separator: !i,
           run: () => openRecent(file.path),
         })),
@@ -1250,6 +1258,7 @@ const menus = computed<Menu[]>(() => {
         {
           label: 'Configurações…',
           shortcut: 'Ctrl+,',
+          anytime: true,
           separator: true,
           run: () => openSettings(),
         },
@@ -1332,6 +1341,7 @@ const menus = computed<Menu[]>(() => {
           label: 'Tema ' + themes[id],
           checked: theme.value === id,
           searchOnly: true,
+          anytime: true,
           run: () => chooseTheme(id),
         })),
       ],
@@ -1351,16 +1361,23 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Ajuda',
       actions: [
-        { label: 'Buscar ações…', shortcut: 'Ctrl+Shift+P', run: openSearch },
-        { label: 'Tutorial', separator: true, run: () => (guide.value = 'tutorial') },
-        { label: 'Manual', run: () => (guide.value = 'manual') },
-        { label: 'Como fazer', run: () => (help.value = true) },
-        { label: 'Configurar atalhos…', searchOnly: true, run: () => openSettings('shortcuts') },
-        { label: 'Sobre o Notker', separator: true, run: () => (about.value = true) },
+        { label: 'Buscar ações…', shortcut: 'Ctrl+Shift+P', anytime: true, run: openSearch },
+        { label: 'Tutorial', separator: true, anytime: true, run: () => (guide.value = 'tutorial') },
+        { label: 'Manual', anytime: true, run: () => (guide.value = 'manual') },
+        { label: 'Partitura de exemplo', anytime: true, run: () => load(true, true) },
+        { label: 'Como fazer', anytime: true, run: () => (help.value = true) },
+        { label: 'Configurar atalhos…', searchOnly: true, anytime: true, run: () => openSettings('shortcuts') },
+        { label: 'Sobre o Notker', separator: true, anytime: true, run: () => (about.value = true) },
       ],
     },
   ]
+  if (!welcome.value) return list
+  return list.map((menu) => ({
+    ...menu,
+    actions: menu.actions.map((a) => ({ ...a, disabled: a.disabled || !a.anytime })),
+  }))
 })
+onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
 onMounted(() => {
   window.addEventListener('keydown', keydown)
   getCurrentWindow().onCloseRequested(async (event) => {
@@ -1401,7 +1418,7 @@ onMounted(() => {
       </p>
       <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
       <div class="sc-dialog__actions">
-        <button class="sc-btn sc-btn--danger" :disabled="busy" @click="discardRecovery">
+        <button class="sc-btn sc-btn--danger" :disabled="busy" @click="declineRecovery">
           Descartar cópia
         </button>
         <span class="sc-spacer" />
@@ -1414,6 +1431,7 @@ onMounted(() => {
     v-model:preferences="preferences"
     :section="settings"
     :theme="theme"
+    :score="!welcome"
     :shortcuts="shortcuts"
     @update:shortcuts="saveShortcuts"
     @theme="chooseTheme"
@@ -1441,7 +1459,7 @@ onMounted(() => {
     <div class="sc-menubar">
       <img class="sc-menubar__brand" src="./logo.svg" alt="Notker" />
       <MenuBar :menus="menus" />
-      <div class="sc-menubar__title" :title="name + ' · ' + format.toUpperCase()">
+      <div v-if="editorOpen" class="sc-menubar__title" :title="name + ' · ' + format.toUpperCase()">
         <span class="sc-serif">{{ name }}</span>
         <span v-if="dirty" class="sc-menubar__state">— Editado</span>
       </div>
@@ -1452,7 +1470,7 @@ onMounted(() => {
         >● Gravando teste</span
       >
     </div>
-    <div class="sc-toolbar">
+    <div v-if="editorOpen" class="sc-toolbar">
       <div class="sc-seg views" role="tablist" aria-label="Vista">
         <button
           v-for="(item, i) in views"
@@ -1642,7 +1660,20 @@ onMounted(() => {
     </div>
   </header>
 
-  <main class="sc-workspace" :inert="printing || modal">
+  <main v-if="welcome" class="sc-workspace" :inert="modal">
+    <WelcomeScreen
+      :recent="recent"
+      :busy="busy"
+      :notice="notice || recoveryWarning"
+      @create="load(true)"
+      @open="load()"
+      @search="gregobase = true"
+      @example="load(true, true)"
+      @recent="openRecent"
+    />
+    <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
+  </main>
+  <main v-else-if="editorOpen" class="sc-workspace" :inert="printing || modal">
     <aside v-if="inspecting" id="inspector" class="sc-panel"></aside>
     <Teleport v-else-if="sidebar && view !== 2" :to="docked ? '#syllable-panel' : 'body'" :disabled="!docked">
       <aside class="sc-panel">

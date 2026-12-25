@@ -7,7 +7,7 @@ export const defaults = {
   titleFont: textFonts[0],
   initialFont: textFonts[0],
   modeFont: textFonts[0],
-  firstNabc: 'gregall',
+  firstNabc: 'auto',
   nabcMode: 'auto',
   nabcTop: 'grelaon',
   nabcSingle: 'auto',
@@ -69,7 +69,7 @@ export const colors = [
   ['rubricColor', 'Modo e rubricas'],
 ] as const
 export const choices = {
-  firstNabc: ['gregall', 'grelaon'],
+  firstNabc: ['auto', 'gregall', 'grelaon'],
   nabcMode: ['auto', 'above', 'below', 'triplex', 'hidden'],
   nabcTop: ['grelaon', 'gregall'],
   gallAlignment: ['full', 'neume'],
@@ -86,6 +86,8 @@ export const choices = {
   mode: ['lower', 'upper', 'hidden'],
 }
 
+export const engravingText = (style: Engraving) => JSON.stringify({ ...style, version: 2 })
+
 export function readEngraving(): Engraving {
   const style = { ...defaults }
   try {
@@ -96,6 +98,8 @@ export function readEngraving(): Engraving {
     for (const [key] of colors) if (/^#[0-9a-f]{6}$/i.test(saved[key])) style[key] = saved[key]
     for (const key of Object.keys(choices) as (keyof typeof choices)[])
       if (choices[key].includes(saved[key])) style[key] = saved[key]
+    // Até a 0.2.0, São Galo era só o valor inicial e não uma escolha.
+    if (!saved.version && saved.firstNabc === 'gregall') style.firstNabc = 'auto'
     // Uma fonte desinstalada volta ao padrão.
     for (const [key] of fontRoles) if (loadedFonts.has(saved[key])) style[key] = saved[key]
     // Conserve as escolhas de quem ocultou uma ou ambas as tradições na 0.6.

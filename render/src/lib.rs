@@ -181,6 +181,49 @@ mod tests {
     }
 
     #[test]
+    fn a_porrectus_after_a_quilisma_keeps_its_stroke() {
+        // Glifos TorculusResupinusQuilisma da fonte, como no Gregorio.
+        for (notes, glyph) in [
+            ("hwihi", '\u{edc6}'),
+            ("hwihi~", '\u{ef3d}'),
+            ("hwihi<", '\u{f22b}'),
+            ("hwihi>", '\u{f3a2}'),
+        ] {
+            let image = svg(&format!("%%\n(f3) A({notes})"), &Options::default());
+            assert!(image.contains(glyph), "{notes}");
+        }
+    }
+
+    /// Um grupo por tipo de divergência que tools/comparar-gregorio.py encontrou.
+    #[test]
+    fn glyph_variants_match_gregorio() {
+        for (notes, glyphs) in [
+            ("H", "\u{e05d}"),
+            ("HH", "\u{e05d}\u{e05d}"),
+            ("HG", "\u{e017}\u{e017}"),
+            ("GHivHGh", "\u{e007}\u{e007}\u{e109}\u{e017}\u{e017}\u{e046}"),
+            ("g.h.", "\u{e11e}"),
+            ("i.h.", "\u{e1c8}"),
+            ("ffO1e", "\u{e046}\u{e1e3}"),
+            ("ggO1f", "\u{e046}\u{e1de}"),
+            ("ddO0c", "\u{e046}\u{e1dd}"),
+            ("hghf", "\u{e97b}"),
+            ("dfefe", "\u{f420}\u{e880}"),
+            ("hgf~", "\u{e2ae}"),
+            ("fgOh", "\u{e2e0}"),
+            ("egfFs", "\u{e53d}\u{e05e}"),
+        ] {
+            let image = svg(&format!("%%\n(f3) A({notes})"), &Options::default());
+            let music = image.split_once("data-note=\"0\"").unwrap().1;
+            let drawn: String = music
+                .chars()
+                .filter(|c| ('\u{e000}'..='\u{f8ff}').contains(c))
+                .collect();
+            assert_eq!(drawn, glyphs, "{notes}");
+        }
+    }
+
+    #[test]
     fn embedded_fonts_make_the_file_self_contained() {
         let document = Format::Gabc
             .parse("nabc-lines: 1;\n%%\n(c4) <sp>V/</sp>. A(g|vi)")

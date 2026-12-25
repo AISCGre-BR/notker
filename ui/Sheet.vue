@@ -766,7 +766,7 @@ function ledger(y: number) {
               v-bind="g.hollow ? hollowInk : {}"
               :font-size="fontSize"
               :x="-(g.inkOffset ?? 0)"
-              :y="baseline"
+              :y="baseline + (g.inkRise ?? 0)"
             >
               {{ g.compound }}
             </text>

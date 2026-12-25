@@ -45,6 +45,10 @@ pauta, para copiar de um livro.
 
 ## Arquivos
 
+Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
+**Buscar no GregoBase**, **Partitura de exemplo** e os arquivos recentes. O exemplo
+é a comunhão *Omnes qui in Christo*, com os neumas de Laon.
+
 | Tarefa | Onde |
 | --- | --- |
 | Nova partitura | **Arquivo → Nova partitura** |
@@ -254,7 +258,7 @@ interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
 | --- | --- |
 | **Tema** | **Automático** segue o sistema; **Pergaminho** é claro e **Vigília** é escuro. A folha continua branca. |
 | **Vista inicial** | Partitura, Dividido ou Código ao abrir o app. |
-| **Começar com** | Busca no GregoBase ou partitura em branco, quando nenhum arquivo é aberto. |
+| **Começar com** | Tela inicial ou partitura em branco, quando nenhum arquivo é aberto. |
 | **Ouvir a nota ao editar** | Toca a nota inserida ou movida. |
 | **Andamento padrão, em BPM** | Andamento ao abrir o app. O campo ao lado do botão de tocar vale só para a sessão. |
 | **Atalhos** | Troca as combinações das nove ações principais. |

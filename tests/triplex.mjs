@@ -28,7 +28,7 @@ const cases = [
   ['triplex', 0, { nabcMode: 'triplex', gallAlignment: 'neume' }],
   ['invertido', 0, { nabcMode: 'triplex', nabcTop: 'gregall', gallAlignment: 'neume' }],
   ['veni', 1, {}],
-  ['omnes', 2, { firstNabc: 'grelaon' }],
+  ['omnes', 2, {}],
 ]
 const gregorio = process.env.GREGORIO || 'gregorio'
 const compare = process.argv.includes('--gregorio')

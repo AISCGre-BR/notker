@@ -1,5 +1,5 @@
 import { lineGap, type SheetLayout } from './layout'
-import { alignment, shapeNabc, traditions, type NabcTool } from './nabc'
+import { alignment, shapeNabc, tradition, traditions, type NabcTool } from './nabc'
 import { plainText, type Score, type Operation } from './model'
 import type { Engraving } from './engraving'
 
@@ -13,7 +13,7 @@ export function insertionAt(score: Score, style: Engraving, tool: NabcTool, addr
   const field = score.groups[group].segments![segment]
   return {
     type:'insertNabc', group, segment,
-    layer: style.firstNabc === tool.font ? 0 : 1,
+    layer: tradition(score, style, 0) === tool.font ? 0 : 1,
     code:tool.code,
     split:tool.split && index !== undefined && index > field.first ? index : null,
   }

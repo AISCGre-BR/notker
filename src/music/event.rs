@@ -134,6 +134,8 @@ pub enum Division {
 pub struct Note {
     pub position: StaffPosition,
     pub shape: Shape,
+    /// Em Fs, a forma vem do sufixo. A maiúscula fica só para preservar a grafia.
+    pub capital: bool,
     pub onset: Onset,
     pub marks: Vec<Mark>,
 }
@@ -288,6 +290,11 @@ impl Display for Note {
         if self.shape == Shape::Inclinatum {
             write!(f, "{}", letter.to_ascii_uppercase())?;
         } else {
+            let letter = if self.capital {
+                letter.to_ascii_uppercase()
+            } else {
+                letter
+            };
             write!(f, "{letter}{}", self.shape.suffix())?;
         }
         for mark in &self.marks {
