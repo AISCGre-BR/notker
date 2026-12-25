@@ -1,0 +1,455 @@
+import { computed, ref, shallowRef, watch, onBeforeUnmount, type Ref } from 'vue'
+import { invoke } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import type { LyricChange } from './lyrics'
+import type { Engraving } from './engraving'
+import { useGabc } from './useGabc'
+import type { SourceGroup } from './gabcPositions'
+import { latexSource } from './latex'
+import { readRecovery, writeRecovery, clearRecovery, type Recovery } from './recovery'
+import {
+  simpleShapes,
+  type Action,
+  type Format,
+  type Group,
+  type Insertion,
+  type Operation,
+  type Passage,
+  type Range,
+  type Score,
+} from './model'
+
+type View = {
+  pages: Score[]
+  dirty: boolean
+  canUndo: boolean
+  canRedo: boolean
+}
+
+type Opened = { name: string; format: Format; view: View }
+type Saved = { name: string; count: number }
+
+export function useDocument(codeVisible: Ref<boolean>) {
+  const name = ref('Ave maris stella.gabc')
+  const format = ref<Format>('gabc')
+  const changed = ref(false)
+  const canUndo = ref(false)
+  const canRedo = ref(false)
+  const busy = ref(false)
+  const notice = ref('')
+  const pages = shallowRef<Score[]>([])
+  const piece = ref(0)
+  const score = computed(() => pages.value[piece.value])
+  const selected = ref(0)
+  const anchor = ref<number>()
+  const range = computed<Range | undefined>(() =>
+    anchor.value === undefined
+      ? undefined
+      : {
+          first: Math.min(anchor.value, selected.value),
+          last: Math.max(anchor.value, selected.value),
+        },
+  )
+  const notes = computed(
+    () => score.value?.groups.flatMap((g) => g.symbols.filter((s) => s.kind === 'note')) ?? [],
+  )
+  const note = computed(() => notes.value[selected.value])
+  const code = useGabc(codeVisible, piece, score, busy, async (piece, text) => {
+    const [view, locations] = await invoke<[View, SourceGroup[]]>('apply_gabc', { piece, text })
+    code.accept(view.pages[piece])
+    show(view)
+    return locations
+  })
+  const dirty = computed(() => changed.value || code.pending.value || recoveredDirty.value)
+  const editable = computed(() => !busy.value && !code.pending.value)
+  let timer: ReturnType<typeof setTimeout>
+  const recovery = shallowRef(readRecovery())
+  const recoveryWarning = ref('')
+  const recoveredDirty = ref(false)
+  const recoveredDraft = ref<string | null>(null)
+  function acceptRecoveryDraft() {
+    recoveredDraft.value = null
+  }
+  let recoveryGeneration = 0
+  let recoveryTimer: ReturnType<typeof setTimeout>
+  function discardRecovery() {
+    recoveryGeneration++
+    clearTimeout(recoveryTimer)
+    try {
+      clearRecovery()
+    } catch {
+      recoveryWarning.value = 'O armazenamento local não está disponível.'
+    }
+    recovery.value = undefined
+  }
+  async function restoreRecovery() {
+    const copy = recovery.value
+    if (!copy) return
+    return run(async () => {
+      const view = await invoke<View>('restore_recovery', { format: copy.format, text: copy.text })
+      code.reset()
+      name.value = copy.name
+      format.value = copy.format
+      show(view)
+      piece.value = Math.min(copy.piece, pages.value.length - 1)
+      recoveredDirty.value = true
+      recoveredDraft.value = copy.draft
+      recovery.value = undefined
+      return copy
+    }, true)
+  }
+  watch(
+    [
+      pages,
+      changed,
+      code.text,
+      code.pending,
+      name,
+      format,
+      piece,
+      recoveredDirty,
+      recoveredDraft,
+      busy,
+    ],
+    () => {
+      const generation = ++recoveryGeneration
+      clearTimeout(recoveryTimer)
+      if (recovery.value) return
+      if (!dirty.value) {
+        try {
+          clearRecovery()
+        } catch {
+          /* não há revisão pendente */
+        }
+        return
+      }
+      recoveryTimer = setTimeout(async () => {
+        if (busy.value) return
+        try {
+          const [text, recoveryFormat] = await invoke<[string, Format]>('recovery_text')
+          if (generation !== recoveryGeneration || recovery.value) return
+          const copy: Recovery = {
+            format: recoveryFormat,
+            name: name.value,
+            piece: piece.value,
+            text,
+            draft: code.pending.value ? code.text.value : recoveredDraft.value,
+            time: Date.now(),
+          }
+          writeRecovery(copy)
+          recoveryWarning.value = ''
+        } catch (error) {
+          if (generation === recoveryGeneration)
+            recoveryWarning.value = 'Recuperação: ' + String(error)
+        }
+      }, 700)
+    },
+  )
+
+  onBeforeUnmount(() => {
+    clearTimeout(timer)
+    clearTimeout(recoveryTimer)
+    recoveryGeneration++
+  })
+
+  function notify(message: string) {
+    notice.value = message
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      notice.value = ''
+    }, 5000)
+  }
+
+  watch(
+    [name, dirty],
+    () => {
+      void getCurrentWindow().setTitle((dirty.value ? '• ' : '') + name.value + ' — Notker')
+    },
+    { immediate: true },
+  )
+
+  function select(index: number, extend = false) {
+    anchor.value = extend ? (anchor.value ?? selected.value) : undefined
+    selected.value = Math.max(0, Math.min(index, notes.value.length - 1))
+  }
+
+  function show(view: View) {
+    pages.value = view.pages
+    changed.value = view.dirty
+    canUndo.value = view.canUndo
+    canRedo.value = view.canRedo
+    piece.value = Math.max(0, Math.min(piece.value, pages.value.length - 1))
+    select(selected.value)
+  }
+
+  async function run<T>(task: () => Promise<T>, discard = false) {
+    if (busy.value || (code.pending.value && !discard)) return
+    busy.value = true
+    try {
+      return await task()
+    } catch (e) {
+      notify(String(e))
+    } finally {
+      busy.value = false
+    }
+  }
+
+  function previewStep(group: number, index: number, delta: number) {
+    return invoke<Group>('preview_step', { piece: piece.value, group, index, delta })
+  }
+
+  function edit(type: Action, value?: number) {
+    if (!editable.value || !note.value) return
+    return run(async () => {
+      const index = selected.value
+      const edit =
+        type in simpleShapes ? { type: 'shape', value: { shape: type } } : { type, value }
+      const target = piece.value
+      show(await invoke<View>('edit_note', { piece: target, index, edit }))
+      if (piece.value !== target) return
+      if (type === 'step') {
+        select(index)
+        return note.value
+      }
+      if (type === 'insert') {
+        select(index + 1)
+        return note.value
+      }
+    })
+  }
+
+  function insert(slot: Insertion) {
+    return run(async () => {
+      const target = piece.value
+      const [view, index] = await invoke<[View, number]>('insert_note', { piece: target, slot })
+      show(view)
+      if (piece.value !== target) return
+      select(index)
+      return note.value
+    })
+  }
+
+  function change(operation: Operation) {
+    return run(async () => {
+      show(await invoke<View>('change_score', { piece: piece.value, operation }))
+      return true
+    })
+  }
+  const copied = ref(0)
+  const inlineCopy = ref(false)
+  function passage(type: Passage, delta = 0) {
+    const { first, last } = range.value ?? { first: selected.value, last: selected.value }
+    return run(async () => {
+      const target = piece.value
+      const [view, start, end] = await invoke<[View, number, number]>('edit_passage', {
+        piece: target,
+        first,
+        last,
+        action: { type, delta },
+      })
+      if (type === 'copy' || type === 'cut') {
+        copied.value = last - first + 1
+        inlineCopy.value = pages.value[target].groups.some((g) => {
+          const groupNotes = g.symbols.filter((s) => s.kind === 'note')
+          return (
+            groupNotes.length > copied.value &&
+            groupNotes.some((n) => n.index === first) &&
+            groupNotes.some((n) => n.index === last)
+          )
+        })
+      }
+      if (type === 'copy') {
+        notify(copied.value + ' nota(s) copiadas no Notker.')
+        return true
+      }
+      show(view)
+      if (piece.value === target) {
+        select(start)
+        if (end > start) select(end, true)
+      }
+      return true
+    })
+  }
+
+  function setMetadata(changes: { name: string; value: string }[]) {
+    return run(async () => {
+      show(await invoke<View>('set_metadata', { piece: piece.value, changes }))
+      return true
+    })
+  }
+
+  function setLyrics(changes: LyricChange[]) {
+    return run(async () => {
+      show(await invoke<View>('set_lyrics', { piece: piece.value, changes }))
+      return true
+    })
+  }
+
+  function undo(redo = false) {
+    return run(async () => show(await invoke<View>('history', { redo })))
+  }
+
+  const confirmDiscard = async (draft = false) =>
+    (!dirty.value && !draft) || (await invoke<boolean>('confirm_discard'))
+
+  function load(create = false) {
+    return run(async () => {
+      if (!(await confirmDiscard())) return
+      const file: Opened | null = create
+        ? {
+            name: 'Sem título.gabc',
+            format: 'gabc',
+            view: await invoke<View>('start_document', { example: false }),
+          }
+        : await invoke<Opened | null>('open_file')
+      if (!file) return
+      code.reset()
+      recoveredDirty.value = false
+      recoveredDraft.value = null
+      name.value = file.name
+      format.value = file.format
+      selected.value = piece.value = 0
+      notice.value = ''
+      show(file.view)
+    }, true)
+  }
+
+  function openGregobase(id: number) {
+    return run(async () => {
+      if (!(await confirmDiscard())) return
+      const file = await invoke<Opened>('gregobase_open', { id })
+      code.reset()
+      recoveredDirty.value = false
+      recoveredDraft.value = null
+      name.value = file.name
+      format.value = file.format
+      selected.value = piece.value = 0
+      notice.value = ''
+      show(file.view)
+      return true
+    }, true)
+  }
+
+  // Uma nota em cada sílaba da letra digitada; a melodia é ajustada depois.
+  function startWithLyrics(text: string) {
+    return run(async () => {
+      const words = text.trim().split(/\s+/)
+      const syllables = words.map((word) => word.split('-'))
+      if (syllables.flat().some((s) => !s || /[()%]/.test(s)))
+        throw 'Use hífen só entre sílabas, sem parênteses nem %.'
+      const body = syllables.map((word) => word.map((s) => s + '(g)').join('')).join(' ')
+      const [view] = await invoke<[View, SourceGroup[]]>('apply_gabc', {
+        piece: piece.value,
+        text: 'name: Sem título;\n%%\n(c4) ' + body + ' (::)\n',
+      })
+      code.reset()
+      selected.value = 0
+      show(view)
+      return true
+    })
+  }
+
+  function exportLatex(engraving: Engraving) {
+    return run(async () => {
+      const folder = await invoke<string | null>('export_latex', {
+        latex: latexSource(score.value, engraving),
+        name: name.value,
+        piece: piece.value,
+      })
+      if (folder) notify('LaTeX e GABC exportados para ' + folder + '.')
+    })
+  }
+
+  function exportScore(extension: 'svg' | 'png' | 'pdf', engraving: Engraving) {
+    return run(async () => {
+      const { exportData } = await import('./export')
+      const data = await exportData(score.value, extension, engraving)
+      const file = await invoke<string | null>('export_score', {
+        name: name.value,
+        extension,
+        data,
+      })
+      if (file) notify(`Partitura exportada para ${file}.`)
+    })
+  }
+
+  function saveAs(target: Format) {
+    if (!editable.value) return
+    return run(async () => {
+      const result = await invoke<Saved | null>('save_as', { format: target, name: name.value })
+      if (!result) return
+      changed.value = false
+      recoveredDirty.value = false
+      recoveredDraft.value = null
+      name.value = result.name
+      format.value = target
+      notify(
+        result.count === 1
+          ? 'Salvo em ' + result.name
+          : result.count + ' peças salvas na pasta ' + result.name,
+      )
+    })
+  }
+
+  // Sem arquivo na linha de comando, ofereça a busca para começar.
+  const startBlank = ref(false)
+  // Um arquivo aberto com dois cliques chega pela linha de comando.
+  // Sem ele, comece uma partitura nova.
+  void run(async () => {
+    let file: Opened | null | undefined
+    try {
+      file = await invoke<Opened | null>('startup_file')
+    } catch (error) {
+      notify(String(error))
+    }
+    if (file) format.value = file.format
+    name.value = file?.name ?? 'Sem título.gabc'
+    show(file?.view ?? (await invoke<View>('start_document', { example: false })))
+    startBlank.value = file === null && !recovery.value
+  })
+
+  return {
+    code,
+    recovery,
+    recoveryWarning,
+    restoreRecovery,
+    acceptRecoveryDraft,
+    discardRecovery,
+    name,
+    format,
+    dirty,
+    notice,
+    pages,
+    piece,
+    score,
+    selected,
+    anchor,
+    range,
+    change,
+    passage,
+    copied,
+    inlineCopy,
+    notes,
+    note,
+    busy,
+    editable,
+    canUndo,
+    canRedo,
+    confirmDiscard,
+    load,
+    openGregobase,
+    startWithLyrics,
+    startBlank,
+    saveAs,
+    exportScore,
+    exportLatex,
+    previewStep,
+    edit,
+    insert,
+    setLyrics,
+    setMetadata,
+    select,
+    undo,
+    notify,
+  }
+}

@@ -1,0 +1,223 @@
+import { alignment, tradition, otherTradition, type NabcPlacement, type Tradition } from './nabc'
+import type { Engraving } from './engraving'
+import { layout, lineGap, paperWidth, pixelBases } from './layout'
+import type { Score } from './model'
+
+const tex = String.raw
+const a4WidthPt = (210 * 72.27) / 25.4
+
+// Cabeçalhos GABC são dados, mesmo quando contêm caracteres especiais do TeX.
+function escapeTitle(value: string) {
+  const symbols: Record<string, string> = {
+    '\\': tex`\textbackslash{}`,
+    '^': tex`\textasciicircum{}`,
+    '~': tex`\textasciitilde{}`,
+  }
+  return value.replace(/\s+/g, ' ').replace(/[\\{}%$&#_^~]/g, (c) => symbols[c] ?? '\\' + c)
+}
+
+const number = (value: number) => Number(value.toFixed(4))
+const visible = (on: boolean) => (on ? 'visible' : 'invisible')
+
+// A distância entre pautas no Notker é medida depois da letra. No GregorioTeX,
+// baselineskip vai de uma linha de base à seguinte e inclui a própria pauta.
+function spacing(score: Score, style: Engraving) {
+  const base = pixelBases(style, score.lines)
+  const pt = a4WidthPt / paperWidth
+  const gap = (base.scale * style.scale) / 100
+  const textGap = (base.textGap * style.textGap) / 100
+  const systems =
+    gap * (score.lines - 1 + 7 / 8) + textGap + (base.systemGap * style.systemGap) / 100
+  const dash = (base.hyphenThreshold * style.hyphenThreshold) / 100
+  const dimensions = [
+    tex`\grechangedim{spacelinestext}{${number(textGap * pt)}pt}{fixed}`,
+    tex`\grechangedim{baselineskip}{${number(systems * pt)}pt plus ${number(gap * pt * 0.6)}pt minus ${number(gap * pt * 0.6)}pt}{fixed}`,
+    tex`\grechangedim{maximumspacewithoutdash}{${number(dash * pt)}pt}{fixed}`,
+  ]
+
+  // Conservar a elasticidade de cada espaço do Gregorio, inclusive nas barras
+  // que têm medidas distintas conforme a posição e a presença de texto.
+  const relative: string[] = []
+  function scale(percent: number, names: string[]) {
+    if (percent === 100) return
+    for (const name of names) {
+      relative.push(tex`  \gre@changeonedimenfactor{${name}}{10000}{${Math.round(percent * 100)}}`)
+    }
+  }
+  scale(style.syllableGap, ['intersyllablespacenotes', 'intersyllablespacenotes@alteration'])
+  scale(style.wordGap, [
+    'interwordspacenotes',
+    'interwordspacetext',
+    'interwordspacenotes@alteration',
+    'interwordspacenotes@euouae',
+    'interwordspacetext@euouae',
+  ])
+  scale(style.neumeGap, ['interelementspace', 'interglyphspace'])
+  scale(style.barGap, [
+    'notebarspace',
+    'textbartextspace',
+    'interwordspacetext@bars',
+    'interwordspacetext@bars@notext',
+    'bar@rubber',
+  ])
+  for (const kind of [
+    'virgula',
+    'minimis',
+    'minima',
+    'minor',
+    'dominican',
+    'maior',
+    'finalis',
+    'finalfinalis',
+  ]) {
+    const names = ['', '@standalone@text', '@standalone@notext'].map((s) => 'bar@' + kind + s)
+    if (['virgula', 'minimis', 'minima'].includes(kind))
+      names.push(...names.map((s) => s + '@short'))
+    scale(style.barGap, names)
+  }
+  if (relative.length)
+    dimensions.push(
+      tex`\ifdefined\gre@changeonedimenfactor`,
+      ...relative,
+      tex`\else
+  \PackageWarning{Notker}{Espacamento relativo indisponivel nesta versao do GregorioTeX}
+\fi`,
+    )
+  return dimensions.join('\n')
+}
+
+// GregorioTeX 6.2 coloca a voz 1 acima e a voz 2 abaixo. Só remapeie
+// a chamada de desenho, mantendo a ordem dos campos no GABC exportado.
+function nabcCommands(
+  score: Score,
+  style: Engraving,
+  points: number,
+  { above, below }: NabcPlacement,
+) {
+  const coral = score.groups.some(g => g.symbols.some(s => s.kind === 'note' && s.extras?.some(t => t.startsWith('[cn:'))))
+  const coralFont = coral ? tex`\gresetnabcfont{gregall}{${points}}` : ''
+  if (!score.nabc) return coralFont
+  const first = tradition(style, 0)
+  if (!above && !below) return tex`${coralFont}
+\renewcommand{\GreNABCNeumes}[4]{}`
+  const top = above ?? otherTradition(below!)
+  const bottom = otherTradition(top)
+  const one = first === top ? 1 : 2
+  const two = first === top ? 2 : 1
+  const color = (font: Tradition) => (font === 'gregall' ? 'nkGall' : 'nkLaon')
+  const single = above ?? below!
+  return tex`\definecolor{nkGall}{HTML}{${style.gallColor.slice(1)}}
+\definecolor{nkLaon}{HTML}{${style.laonColor.slice(1)}}
+\let\NotkerNeumes\GreNABCNeumes
+\ifdefined\gre@setnabcvoicefont
+  \gresetnabcfont[1]{${top}}{${points}}
+  \gresetnabcfont[2]{${bottom}}{${points}}
+  \gresetnabcalignment[1]{${alignment(style, top)}}
+  \gresetnabcalignment[2]{${alignment(style, bottom)}}
+  \gresetnabc{1}{${visible(!!above)}}
+  \gresetnabc{2}{${visible(!!below)}}
+  \grechangestyle{abovelinesnabc}{\color{${color(top)}}}
+  \grechangestyle{belowlinesnabc}{\color{${color(bottom)}}}
+  ${coral ? tex`\let\NotkerNabcChar\GreNABCChar
+  \renewcommand{\GreNABCChar}{\@ifnextchar[{\NotkerNabcChar}{\NotkerNabcChar[${top === 'gregall' ? 1 : 2}]}}` : ''}
+  \renewcommand{\GreNABCNeumes}[4]{%
+    \ifcase#1\relax\or\NotkerNeumes{${one}}{#2}{#3}{#4}\or\NotkerNeumes{${two}}{#2}{#3}{#4}\fi}
+\else
+  % GregorioTeX 6.1 aceita somente uma voz, acima da pauta.
+  \gresetnabcfont{${single}}{${points}}
+  \gresetnabc{1}{visible}
+  \grechangestyle{nabc}{\color{${color(single)}}}
+  \renewcommand{\GreNABCNeumes}[4]{\ifnum#1=${first === single ? 1 : 2}\relax\NotkerNeumes{1}{#2}{#3}{#4}\fi}
+\fi`
+}
+
+export function latexSource(score: Score, style: Engraving) {
+  const sheet = layout(score, style)
+  const pt = (value: number) => number((value * a4WidthPt) / sheet.width)
+  // O fontspec encontra também os pesos e itálicos pelo nome da família.
+  const font = (name: string) => (name === 'Latin Modern Caps' ? 'Latin Modern Roman Caps' : name)
+  const size = (value: number) => tex`\fontsize{${pt(value)}}{${pt(value * 1.2)}}\selectfont`
+  const staff = Math.round((17 * style.scale) / 100)
+  const op = style.musicFont.endsWith('-op')
+  const last =
+    style.lastLine === 'short'
+      ? tex`\ifdefined\gre@count@lastline
+  \gresetlastline{trimmed}
+\else
+  \gresetlastline{ragged}% GregorioTeX 6.1
+\fi`
+      : tex`\gresetlastline{${style.lastLine === 'justify' ? 'justified' : 'ragged'}}`
+  const mode =
+    style.mode === 'hidden'
+      ? tex`\renewcommand{\GreMode}[3]{}`
+      : tex`\gresetmodenumbersystem{roman-${style.mode === 'upper' ? 'majuscule' : 'minuscule'}}`
+  const title = sheet.title
+    ? tex`{\centering\NotkerTitle${size(sheet.titleSize)}\color{nkText}
+${escapeTitle(sheet.title)}\par}
+\vspace{${pt(lineGap / 2)}pt}
+`
+    : ''
+  return tex`% Na pasta exportada, execute após cada edição de partitura.gabc:
+% gregorio -o partitura.gtex partitura.gabc
+% lualatex main.tex
+% lualatex main.tex
+\documentclass{article}
+\usepackage[a4paper,margin=${number((20 * style.margin) / 100)}mm]{geometry}
+\usepackage{fontspec}
+\usepackage{gregoriotex}
+\pagestyle{empty}
+
+\setmainfont{${font(style.textFont)}}${style.textFont === 'Latin Modern Roman' ? '[SmallCapsFont=Latin Modern Roman Caps]' : ''}
+\newfontfamily\NotkerInitial{${font(style.initialFont)}}
+\newfontfamily\NotkerTitle{${font(style.titleFont)}}
+\newfontfamily\NotkerMode{${font(style.modeFont)}}
+\definecolor{nkStaff}{HTML}{${style.staffColor.slice(1)}}
+\definecolor{nkMusic}{HTML}{${style.musicColor.slice(1)}}
+\definecolor{nkText}{HTML}{${style.textColor.slice(1)}}
+\definecolor{nkInitial}{HTML}{${style.initialColor.slice(1)}}
+\definecolor{gregoriocolor}{HTML}{${style.rubricColor.slice(1)}}
+
+\begin{document}
+${size(sheet.textSize)}
+\gresetgregoriofont${op ? '[op]' : ''}{${style.musicFont.replace(/-op$/, '')}}
+\grechangestaffsize{${staff}}
+\grechangestafflinethickness{${Math.round((staff * style.staffWeight) / 100)}}
+\gresetlinecolor{nkStaff}
+\gresetlines{${visible(style.staff)}}
+\gresetclef{${visible(style.clef)}}
+\greseteolcustos{${style.custos && style.notes ? 'auto' : 'manual'}}
+\gresetinitiallines{${style.initialLines}}
+\gresetlyriccentering{${style.centering}}
+\grechangestyle{initial}{\NotkerInitial${size(sheet.initialSize)}\color{nkInitial}}
+\grechangestyle{annotation}{\NotkerMode\color{gregoriocolor}}
+\grechangestyle{modeline}{\NotkerMode\color{gregoriocolor}}
+\renewcommand{\GreStar}{\GreColored{\gresixstar}}
+\gresetspecial{V/}{\GreColored{\Vbar{}}}
+\gresetspecial{R/}{\GreColored{\Rbar{}}}
+${mode}
+
+\makeatletter
+${nabcCommands(score, style, pt((lineGap * style.nabcSize) / 100), sheet.placement)}
+${last}
+${
+  style.notes
+    ? tex`\gresetnotes{visible}`
+    : tex`\ifdefined\gre@notes@phantomwrapper
+  \gresetnotes{phantom}
+\else
+  \gresetnotes{invisible}
+\fi`
+}
+${spacing(score, style)}
+% O GregorioTeX não oferece um estilo separado para a cor de toda a letra.
+\ifdefined\gre@emit@syllabletext
+  \let\NotkerSyllable\gre@emit@syllabletext
+  \renewcommand{\gre@emit@syllabletext}[1]{{\color{nkText}\NotkerSyllable{#1}}}
+\fi
+\makeatother
+
+${title}\color{nkMusic}
+\IfFileExists{partitura.gtex}{\input{partitura.gtex}}{\gregorioscore{partitura}}
+\end{document}
+`
+}

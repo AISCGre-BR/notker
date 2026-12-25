@@ -1,0 +1,91 @@
+import { lyricAnnotations } from './annotations'
+export const formats = {
+  b: 'Negrito',
+  i: 'Itálico',
+  e: 'Elisão',
+  c: 'Cor da rubrica',
+  ul: 'Sublinhado',
+  sc: 'Versalete',
+}
+export const lyricSymbols: Record<string, string> = {
+  'V/': '℣',
+  'R/': '℟',
+  'A/': 'Ⱥ',
+  "'oe": 'œ́',
+  "'ae": 'ǽ',
+  '+': '†',
+  '*': '∗',
+}
+export type Tag = keyof typeof formats
+export type LyricRun = {
+  text: string
+  bold: boolean
+  italic: boolean
+  color: boolean
+  underline: boolean
+  small: boolean
+}
+
+export function formatLyric(value: string, start: number, end: number, key: string) {
+  const tag = Object.hasOwn(formats, key)
+  if (tag && start === end) {
+    start = 0
+    end = value.length
+  }
+  const before = value.slice(0, start),
+    after = value.slice(end),
+    content = value.slice(start, end)
+  const open = '<' + key + '>',
+    close = '</' + key + '>'
+  let replacement: string
+  if (!tag) replacement = key === '+' || key === '*' ? key : '<sp>' + key + '</sp>'
+  else if (content.startsWith(open) && content.endsWith(close)) {
+    const inside = content.slice(open.length, -close.length)
+    return { value: before + inside + after, start, end: start + inside.length }
+  } else if (before.endsWith(open) && after.startsWith(close))
+    return {
+      value: before.slice(0, -open.length) + content + after.slice(close.length),
+      start: start - open.length,
+      end: end - open.length,
+    }
+  else replacement = open + content + close
+  const cursor = start + replacement.length
+  return {
+    value: before + replacement + after,
+    start: tag ? start + open.length : cursor,
+    end: tag ? cursor - close.length : cursor,
+  }
+}
+
+// As marcas de texto podem começar em uma sílaba e terminar em outra.
+// Só os atributos conhecidos chegam ao SVG, sempre como texto.
+export function lyricRuns(raw: string, active: Set<Tag>) {
+  const runs: LyricRun[] = []
+  const text = lyricAnnotations(raw)
+    .lyric.replace(/<sp>([^<]+)<\/sp>/g, (_, key) => lyricSymbols[key] ?? key)
+    .replace(/[{}]/g, '')
+    .replace(/\+/g, '†')
+    .replace(/\*/g, '∗')
+  for (const part of text.split(/(<[^>]+>)/g)) {
+    const tag = /^<(\/?)(b|i|e|c|ul|sc)>$/.exec(part)
+    if (tag) {
+      if (tag[1]) active.delete(tag[2] as Tag)
+      else active.add(tag[2] as Tag)
+      continue
+    }
+    if (!part || part.startsWith('<')) continue
+    for (const segment of active.has('sc') ? part.split(/(\p{Ll}+)/u) : [part]) {
+      if (!segment) continue
+      const small = active.has('sc') && /\p{Ll}/u.test(segment)
+      runs.push({
+        text: small ? segment.toUpperCase() : segment,
+        small,
+        bold: active.has('b'),
+        italic: active.has('i') || active.has('e'),
+        color: active.has('c'),
+        underline: active.has('ul'),
+      })
+    }
+  }
+  return runs
+}

@@ -1,0 +1,103 @@
+# Tutorial: sua primeira peça no Notker
+
+Neste tutorial você vai escrever um *Kyrie* curto, ouvir, salvar e imprimir.
+Leva poucos minutos e não exige conhecer GABC. Para consultar uma função
+específica, veja o [manual](manual.md).
+
+Para abrir o editor a partir do código-fonte, execute `cargo run` na raiz do
+projeto. A instalação está no [README](../README.md).
+
+![Janela do Notker](tutorial/tela.png)
+
+A janela tem, de cima para baixo: os **menus** e botões principais; as vistas
+**Partitura**, **Dividido**, **Código** e **Inspecionar**; a **paleta** à
+esquerda; a **pauta** ao centro; e o **rodapé**, que diz o que está selecionado.
+
+> Se você não lembrar onde fica um comando, pressione `Ctrl+Shift+P` e digite
+> o que quer fazer.
+
+## 1. Criar a partitura
+
+Ao abrir sem arquivo, o Notker oferece a busca no GregoBase. Feche-a com `Esc`.
+Para recomeçar em qualquer momento, use **Arquivo → Nova partitura** (`Ctrl+N`).
+
+Acima da pauta aparece **Comece pela letra**. Digite:
+
+```
+Ky-ri-e e-le-i-son
+```
+
+O hífen separa sílabas e o espaço separa palavras. Clique em **Criar sílabas**.
+Cada sílaba recebe uma nota (um *punctum*), que você ajustará a seguir.
+
+## 2. Dar um título
+
+Clique em **Metadados** (`Ctrl+Shift+M`), preencha **Título** com `Kyrie` e,
+se quiser, **Modo** com `1`. Aplique.
+
+Para que o título apareça na pauta, abra **Exibir → Aparência…**, seção
+**Composição**, e marque **Título e parte litúrgica**.
+
+## 3. Ajustar a melodia
+
+Há três maneiras de mudar a altura de uma nota:
+
+- **arraste** a nota para cima ou para baixo;
+- clique nela e use `↑` ou `↓`;
+- use os botões de seta na barra acima da pauta.
+
+Ao passar o ponteiro, o rodapé mostra a altura e a sílaba. Errou? `Ctrl+Z`.
+
+## 4. Acrescentar notas
+
+1. Na paleta, em **Neumas simples**, clique em **Punctum**.
+2. Aponte para a pauta. A prévia verde mostra onde a nota vai entrar.
+3. Clique. A ferramenta continua ativa; `Esc` termina.
+
+Para transformar uma nota em um neuma, selecione-a e clique em **Pes**,
+**Clivis**, **Torculus** ou outro item de **Neumas compostos**.
+
+Para um melisma longo, selecione uma nota da sílaba, clique em **Abrir sílaba**
+e vá clicando na pauta ampliada. Clique em **Concluir** ao terminar.
+
+Quem prefere o teclado: selecione uma nota, pressione `Ctrl+K` e digite as
+posições GABC (`a` a `m` numa pauta de quatro linhas).
+
+## 5. Ritmo e divisões
+
+- Com uma nota selecionada, clique em **Mora**, **Episema H** ou **Episema V**.
+- Para uma barra, escolha **Mínima**, **Menor**, **Maior** ou **Final** em
+  **Divisões** e clique na pauta onde ela deve ficar.
+
+## 6. Corrigir a letra
+
+Clique em uma sílaba (ou pressione `F2`) e escreva na própria pauta. `Enter`
+confirma, hífen passa à próxima sílaba da mesma palavra e espaço começa outra.
+
+Para revisar a letra inteira de uma vez, use o botão **Texto** (`Ctrl+L`).
+
+## 7. Ouvir
+
+Pressione `Espaço`, ou o botão ▶. Para ouvir só um trecho, selecione-o antes:
+arraste a partir de um espaço vazio da pauta, ou use `Shift` + clique.
+O andamento, em BPM, fica ao lado do botão de tocar.
+
+## 8. Ver o código (opcional)
+
+Clique em **Dividido**. O GABC aparece ao lado da pauta, e as duas formas de
+edição andam juntas: mude uma e a outra acompanha.
+
+## 9. Salvar
+
+Pressione `Ctrl+S` e escolha o nome. Para outro formato, use
+**Arquivo → Salvar como GABC…** ou **Salvar como GLY…**.
+
+![Menu Arquivo](tutorial/menu-arquivo.png)
+
+## 10. Imprimir ou gerar PDF
+
+Pressione `Ctrl+P`. Escolha o papel (A4, A5 ou personalizado), ajuste a margem
+e clique em **PDF vetorial…** ou **Imprimir…**. `Esc` volta ao editor.
+
+Pronto. O [manual](manual.md) cobre o restante: NABC, coleções, passagens,
+exportação para LaTeX e o uso no terminal.

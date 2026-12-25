@@ -1,0 +1,33 @@
+{
+  "name": "notker",
+  "private": true,
+  "version": "0.9.0",
+  "type": "module",
+  "scripts": {
+    "test:advanced": "node tests/advanced.mjs",
+    "test:triplex": "node tests/triplex.mjs",
+    "test:nabc": "node tests/nabc.mjs",
+    "test:drag": "node tests/drag.mjs",
+    "test:dominus": "node tests/dominus-dixit/run.mjs",
+    "test:summary": "node tests/summary.mjs",
+    "test:print": "node tests/print.mjs",
+    "test:visual": "python3 tests/visual/run.py",
+    "tauri": "tauri",
+    "dev": "vite --port 1420 --strictPort",
+    "build": "vue-tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.94.0",
+    "@tauri-apps/api": "2.12.5",
+    "pdfjs-dist": "^6.5.438",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "@vitejs/plugin-vue": "^6",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3",
+    "vite": "^7",
+    "vue-tsc": "^3"
+  }
+}

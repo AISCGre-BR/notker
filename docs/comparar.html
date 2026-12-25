@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ave maris stella · Notker</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 880px;
+        margin: auto;
+        padding: 24px;
+        background: #fff;
+        color: #221f1b;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0;
+        font:
+          600 36px Georgia,
+          serif;
+      }
+      p {
+        margin: 6px 0 18px;
+        color: #56514c;
+      }
+      fieldset {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 0;
+        border: none;
+        margin: 0;
+      }
+      legend {
+        padding: 0;
+        margin-bottom: 8px;
+        font-weight: 600;
+      }
+      label {
+        border-radius: 6px;
+        cursor: pointer;
+        padding: 7px 12px;
+        background: #f1efec;
+      }
+      label:has(:checked) {
+        background: #e2edff;
+        color: #173f7c;
+      }
+      input {
+        accent-color: #1a58b1;
+        margin: 0 5px 0 0;
+      }
+      section {
+        margin-top: 22px;
+        padding-top: 14px;
+        border-top: 1px solid #ddd8d0;
+      }
+      h2 {
+        margin: 0 0 8px;
+        font-size: 17px;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      body:has(#s:checked) section:not(.scribio),
+      body:has(#g:checked) section:not(.gregorio),
+      body:has(#n:checked) section:not(.notker),
+      .changed,
+      section:has(#edit:checked) .original {
+        display: none;
+      }
+      section:has(#edit:checked) .changed {
+        display: block;
+      }
+      .notker label {
+        display: inline-block;
+        margin: 12px 0 4px;
+      }
+      small {
+        color: #56514c;
+        display: block;
+        margin-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Ave maris stella</h1>
+    <p>
+      Compare a inicial, a ligação entre as sílabas de <i>atque</i> e a barra no fim da segunda
+      pauta.
+    </p>
+    <fieldset>
+      <legend>Exibir</legend>
+      <label><input type="radio" name="view" checked />Todos</label>
+      <label><input type="radio" name="view" id="s" />Scribio</label>
+      <label><input type="radio" name="view" id="g" />Gregorio + LuaLaTeX</label>
+      <label><input type="radio" name="view" id="n" />Protótipo com Greciliae</label>
+    </fieldset>
+    <section class="scribio">
+      <h2>1. Scribio com a rotina do Augustinus</h2>
+      <img src="scribio.png" alt="Primeiras duas pautas no SVG do Scribio" />
+    </section>
+    <section class="gregorio">
+      <h2>2. Gregorio + LuaLaTeX</h2>
+      <img src="gregorio.png" alt="Primeiras duas pautas do PDF composto pelo GregorioTeX" />
+    </section>
+    <section class="notker">
+      <h2>3. Protótipo do Notker com Greciliae</h2>
+      <img
+        src="greciliae.png"
+        class="original"
+        alt="Duas pautas do protótipo com a melodia original"
+      />
+      <img
+        src="greciliae-edicao.png"
+        class="changed"
+        alt="Nota central do torculus em stel elevada um grau e destacada em azul"
+      />
+      <label
+        ><input type="checkbox" id="edit" />Mostrar a nota central de “stel” um grau acima</label
+      >
+      <small
+        >A opção alterna entre duas capturas do ensaio. A partitura original permanece
+        intacta.</small
+      >
+    </section>
+  </body>
+</html>

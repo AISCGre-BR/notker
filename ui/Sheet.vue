@@ -1,0 +1,1130 @@
+<script setup lang="ts">
+import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
+import { pitchedSigns } from './summary'
+import { bracketPath } from './brackets'
+import { choralSign, fixedLedger, nabcChoral } from './noteExtras'
+import { nabcSlots, previewNabc, type NabcInsertion } from './nabcInsertion'
+import { layerColor, traditions, type NabcTool } from './nabc'
+import Inspector from './Inspector.vue'
+import CommentMarker from './CommentMarker.vue'
+import Clef from './Clef.vue'
+import Glyph from './Glyph.vue'
+import { accidentals, baseline, clefWidth, custos, fontSize, noteWidth } from './greciliae'
+import {
+  type SheetLayout,
+  type Transcription,
+  layout,
+  lineGap,
+  paperWidth,
+  previewGlyphs,
+  staffY,
+  textFamily,
+} from './layout'
+import { useNabcDrag } from './useNabcDrag'
+import { useSweep } from './useSweep'
+import { useNoteDrag, type PreviewStep, nearestNote } from './useNoteDrag'
+import { defaults, type Engraving } from './engraving'
+import {
+  pitchNames,
+  simpleShapes,
+  type Insertion,
+  type Score,
+  signs,
+  type Tool,
+  type Range,
+  type ContextTarget,
+  type Action,
+  type Operation,
+  type MusicSymbol,
+} from './model'
+import { slotsFor, snap } from './insertion'
+
+const props = defineProps<{
+  score: Score
+  selected: number
+  selectedBar?: MusicSymbol
+  erasing?: boolean
+  zoom: number
+  inspect: boolean
+  tool?: Tool
+  nabcTool?: NabcTool
+  anchor?: number
+  range?: Range
+  highlight?: Range
+  paletteDrag?: Action
+  inline?: number
+  previewStep?: PreviewStep
+  engraving?: Engraving
+  printLayout?: SheetLayout
+  exportFont?: string
+  exportTextFont?: string
+}>()
+const emit = defineEmits<{
+  select: [index: number]
+  shift: [index: number, delta: number]
+  hint: [text: string]
+  error: [message: string]
+  lyric: [group: number]
+  context: [target: ContextTarget]
+  nabc: [op: Operation]
+  span: [first: number, last: number]
+  dropAction: [index: number, action: Action]
+  insert: [slot: Insertion]
+  insertNabc: [op: NabcInsertion, index?: number]
+  hover: [slot?: Insertion]
+  cancel: []
+  erase: [index: number]
+  bar: [bar: { group: number; ordinal: number; symbol: MusicSymbol }]
+}>()
+const svg = ref<SVGSVGElement>()
+const style = computed(() => props.engraving ?? defaults)
+const clean = computed(() => !!props.exportFont || !!props.printLayout)
+const tool = computed(() =>
+  !props.inspect && !clean.value && style.value.notes ? props.tool : undefined,
+)
+const insertingNabc = computed(() => !props.inspect && !clean.value ? props.nabcTool : undefined)
+const sheet = computed(
+  () =>
+    props.printLayout ??
+    layout(props.score, style.value, !!tool.value || props.inline !== undefined, undefined, insertingNabc.value),
+)
+const draggable = computed(
+  () => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !props.erasing && !insertingNabc.value && style.value.notes,
+)
+const ancient = useNabcDrag(
+  computed(() => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !insertingNabc.value),
+  (op) => emit('nabc', op),
+)
+const { preview: moving } = ancient
+function ancientMenu(event: MouseEvent, group: number, item: Transcription) {
+  const selected = ancient.click(event)
+  if (selected)
+    context(event, group, item.first, undefined, {
+      segment: item.segment,
+      layer: item.layer,
+      unit: selected.unit,
+    })
+}
+const drag = useNoteDrag(
+  svg,
+  sheet,
+  props,
+  draggable,
+  (index, delta) => {
+    if (delta) emit('shift', index, delta)
+    else emit('select', index)
+  },
+  (message) => emit('error', message),
+)
+const { target, gesture, invalid, projection } = drag
+const sweep = useSweep(svg, sheet, (first, last) => emit('span', first, last))
+const selection = computed(() => props.highlight ?? sweep.span.value ?? props.range)
+function included(index: number) {
+  const span = selection.value
+  return (
+    !!span && index >= Math.min(span.first, span.last) && index <= Math.max(span.first, span.last)
+  )
+}
+function down(event: PointerEvent) {
+  if (!draggable.value || (event.target as Element).closest('foreignObject, .syllable, .nabc'))
+    return
+  if (event.shiftKey) return sweep.down(event, props.anchor ?? props.selected)
+  drag.down(event)
+  if (!gesture.value) sweep.down(event)
+}
+function up(event: PointerEvent) {
+  if (ancient.up(event)) return
+  sweep.up(event)
+  drag.up(event)
+}
+function lost(event: PointerEvent) {
+  ancient.lost(event)
+  drag.lost(event)
+  sweep.cancel()
+}
+function context(
+  event: MouseEvent,
+  group: number,
+  index?: number,
+  ordinal?: number,
+  nabc?: ContextTarget['nabc'],
+) {
+  if (
+    tool.value ||
+    insertingNabc.value ||
+    gesture.value ||
+    sweep.span.value ||
+    props.inspect ||
+    !props.previewStep ||
+    clean.value
+  )
+    return
+  event.stopPropagation()
+  event.preventDefault()
+  emit('context', { group, index, ordinal, nabc, x: event.clientX, y: event.clientY })
+}
+function controlMenu(event: MouseEvent, symbol: MusicSymbol) {
+  const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
+  if (group < 0) return
+  const ordinal = props.score.groups[group].symbols
+    .filter((s) => ['clef', 'break', 'division', 'accidental', 'custos'].includes(s.kind))
+    .indexOf(symbol)
+  if (ordinal >= 0) context(event, group, undefined, ordinal)
+}
+function pickBar(event: PointerEvent, symbol: MusicSymbol) {
+  if (event.button !== 0 || tool.value || insertingNabc.value || props.inspect) return
+  const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
+  if (group < 0) return
+  const ordinal = props.score.groups[group].symbols
+    .filter((s) => ['clef', 'break', 'division', 'accidental', 'custos'].includes(s.kind))
+    .indexOf(symbol)
+  // Sem isso, o arrasto de seleção captura o ponteiro e escolhe uma nota.
+  event.stopPropagation()
+  emit('bar', { group, ordinal, symbol })
+}
+function dragOver(event: DragEvent) {
+  if (!props.paletteDrag) return
+  event.preventDefault()
+  if (tool.value) preview.value = locate(event)
+  else drag.move(event as unknown as PointerEvent)
+}
+function drop(event: DragEvent) {
+  if (!props.paletteDrag) return
+  event.preventDefault()
+  dragOver(event)
+  if (tool.value && preview.value) emit('insert', preview.value.slot)
+  else if (target.value) emit('dropAction', target.value.note.index, props.paletteDrag)
+  clear()
+}
+function lyricPoint(group: number) {
+  const matrix = svg.value?.getScreenCTM()
+  if (!matrix) return
+  for (const row of sheet.value.systems) {
+    const col = row.columns.find((c) => c.index === group)
+    if (col)
+      return new DOMPoint(col.x, row.y + row.lyricY - sheet.value.textSize / 3).matrixTransform(
+        matrix,
+      )
+  }
+}
+defineExpose({ lyricPoint })
+
+const ancientTargets=computed(()=>nabcSlots(sheet.value,props.score))
+const ghost=shallowRef<ReturnType<typeof previewNabc>>()
+function locateNabc(event:MouseEvent) {
+  if (!insertingNabc.value || !props.previewStep) return
+  const matrix=svg.value?.getScreenCTM()
+  if(!matrix)return
+  const {x,y}=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse())
+  return previewNabc(ancientTargets.value, props.score,style.value,insertingNabc.value,x,y)
+}
+watch([drag.description, moving,ghost], ([text, m,hit]) =>
+  emit(
+    'hint',
+    hit ? hit.hint : m ? (m.value ? m.value + ' · Esc cancela' : 'Altura fora do intervalo · soltar cancela') : text,
+  ),
+)
+const projectedGlyphs = computed(() => {
+  if (!projection.value || !gesture.value) return
+  const index = gesture.value.group
+  for (const row of sheet.value.systems) {
+    const col = row.columns.find((c) => c.index === index)
+    if (col)
+      return previewGlyphs(
+        col,
+        projection.value,
+        props.score.lines,
+        style.value,
+        sheet.value.placement,
+      )
+  }
+})
+const targets = computed(() => sheet.value.systems.map((row) => ({ row, slots: slotsFor(row) })))
+const preview = shallowRef<ReturnType<typeof snap>>()
+
+function locate(event: MouseEvent) {
+  if (!tool.value || (event.target as Element).closest('foreignObject')) return
+  const matrix = svg.value?.getScreenCTM()
+  if (!matrix) return
+  const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+  for (const { row, slots } of targets.value) {
+    const hit = snap(row, slots, props.score.lines, x, y, tool.value)
+    if (hit) return hit
+  }
+}
+let pointerX = 0
+let pointerY = 0
+function hover(event: PointerEvent) {
+  if (ancient.move(event) || sweep.move(event)) return
+  pointerX = event.clientX
+  pointerY = event.clientY
+  if (insertingNabc.value) {
+    const hit=locateNabc(event)
+    if(hit?.operation.group!==ghost.value?.operation.group || hit?.operation.segment!==ghost.value?.operation.segment || hit?.index!==ghost.value?.index) ghost.value=hit
+    return
+  }
+  if (!tool.value) return drag.move(event)
+  const hit = locate(event)
+  if (hit?.x !== preview.value?.x || hit?.y !== preview.value?.y) preview.value = hit
+}
+function clear() {
+  ghost.value=undefined
+  ancient.cancel()
+  preview.value = undefined
+  drag.cancel()
+}
+function leave() {
+  ghost.value=undefined
+  preview.value = undefined
+  drag.leave()
+}
+function place(event: MouseEvent) {
+  if (props.erasing) {
+    const matrix = svg.value?.getScreenCTM()
+    if (!matrix) return
+    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+    const hit = nearestNote(sheet.value, p.x, p.y, matrix.d)
+    event.stopPropagation()
+    if (hit) emit('erase', hit.note.index)
+    return
+  }
+  // O clique pode arredondar os pixels fracionários do movimento do ponteiro.
+  const samePoint = Math.abs(event.clientX - pointerX) < 1 && Math.abs(event.clientY - pointerY) < 1
+  if(insertingNabc.value) {
+    event.stopPropagation()
+    const hit=samePoint && ghost.value ? ghost.value : locateNabc(event)
+    clear()
+    if(hit && props.previewStep) emit('insertNabc',hit.operation,hit.index)
+    return
+  }
+  const hit = samePoint && preview.value ? preview.value : locate(event)
+  if (hit) {
+    event.stopPropagation()
+    clear()
+    emit('insert', hit.slot)
+  }
+}
+function cancel(event: MouseEvent) {
+  if (sweep.span.value) {
+    event.preventDefault()
+    sweep.cancel()
+    return
+  }
+  if (gesture.value) {
+    event.preventDefault()
+    drag.cancel()
+    return
+  }
+  if (!tool.value && !insertingNabc.value) return
+  event.preventDefault()
+  emit('cancel')
+}
+watch([sheet, tool, () => props.zoom], clear)
+watch(preview, (hit) => emit('hover', hit?.slot))
+onMounted(() => {
+  if (clean.value) return
+  window.addEventListener('blur', clear)
+  window.addEventListener('scroll', clear, true)
+})
+onBeforeUnmount(() => {
+  if (clean.value) return
+  emit('hint', '')
+  window.removeEventListener('blur', clear)
+  window.removeEventListener('scroll', clear, true)
+})
+const bottom = computed(() => sheet.value.bottom)
+const weight = computed(() => ((lineGap / 13) * style.value.staffWeight) / 100)
+const barWidth = lineGap / 16
+
+function division(sign: string) {
+  const h = bottom.value
+  if ([',', '^', '`'].includes(sign)) return `M0 ${-lineGap / 2}v${lineGap}`
+  if (/^;[1-8]$/.test(sign)) {
+    const center =
+      h - [0, 0.75, 0.25, 1.75, 1.25, 2.75, 2.25, 3.75, 3.25][Number(sign[1])] * lineGap
+    return `M0 ${center - 0.75 * lineGap}v${1.5 * lineGap}`
+  }
+  if (sign.startsWith(';')) return `M0 ${(h - 2 * lineGap) / 2}v${2 * lineGap}`
+  if (sign === '::') return `M${-noteWidth / 2} 0V${h}M${noteWidth / 2} 0V${h}`
+  return 'M0 0V' + h
+}
+const specialMarks = ['', '\ue000', '\ue001', '\ue00c', '\ue057', '\ue058']
+function ledger(y: number) {
+  const distance = y < 0 ? -y : y - bottom.value
+  return Array.from(
+    { length: Math.floor(distance / lineGap) },
+    (_, i) => (y < 0 ? -(i + 1) * lineGap : bottom.value + (i + 1) * lineGap) - y,
+  )
+}
+</script>
+
+<template>
+  <svg
+    ref="svg"
+    class="sheet"
+    :class="{ erasing, inspecting: inspect, inserting: tool || insertingNabc, 'inserting-nabc': insertingNabc, dragging: gesture, invalid, pointing: target }"
+    @pointerdown="down"
+    @dragover="dragOver"
+    @drop="drop"
+    @dragleave="leave"
+    @pointermove="hover"
+    @pointerup="up"
+    @pointerleave="leave"
+    @pointercancel="lost"
+    @lostpointercapture="lost"
+    @click.capture="place"
+    @contextmenu="cancel"
+    :style="{
+      '--music-font': style.musicFont,
+      width: printLayout ? undefined : (paperWidth * zoom) / 100 + 'px',
+    }"
+    :width="printLayout ? sheet.width : paperWidth"
+    :height="printLayout ? sheet.height : exportFont ? sheet.height : undefined"
+    :viewBox="
+      printLayout
+        ? undefined
+        : '0 0 ' + sheet.width + ' ' + (sheet.width * sheet.height) / paperWidth
+    "
+    :aria-label="score.title"
+    :font-family="textFamily(style.textFont, !!printLayout)"
+    :color="style.musicColor"
+    fill="currentColor"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <template v-if="exportFont">
+      <component :is="'style'">
+        {{
+          `@font-face{font-family:${style.musicFont};src:url(${exportFont}) format('truetype')}
+        ${exportTextFont}
+        .greciliae{font-family:${style.musicFont};fill:currentColor}`
+        }}
+      </component>
+      <rect width="100%" height="100%" fill="white" />
+    </template>
+    <text
+      v-if="sheet.title"
+      data-box="Cabeçalho"
+      :font-family="textFamily(style.titleFont, !!printLayout)"
+      text-anchor="middle"
+      :fill="style.textColor"
+      :x="sheet.width / 2"
+      :y="sheet.margin + sheet.titleSize"
+      :font-size="sheet.titleSize"
+    >
+      {{ sheet.title }}
+    </text>
+    <CommentMarker
+      v-if="!clean && sheet.comments.length"
+      :comments="sheet.comments"
+      :x="sheet.width - sheet.margin"
+      :y="sheet.margin / 2"
+    />
+    <text
+      v-if="sheet.annotation && sheet.initialIndex >= 0 && sheet.systems.length"
+      :x="sheet.initialX"
+      :y="sheet.modeY"
+      text-anchor="middle"
+      :font-size="sheet.textSize"
+      :fill="style.rubricColor"
+      data-box="Modo"
+      :font-family="textFamily(style.modeFont, !!printLayout)"
+    >
+      {{ sheet.annotation }}
+    </text>
+    <text
+      v-if="sheet.initial && sheet.systems.length"
+      :x="sheet.initialX"
+      text-anchor="middle"
+      data-box="Inicial"
+      :font-family="textFamily(style.initialFont, !!printLayout)"
+      :y="sheet.initialY"
+      class="syllable"
+      :class="{ target: preview?.slot.group === sheet.initialIndex }"
+      @contextmenu="context($event, sheet.initialIndex)"
+      @click="$emit('lyric', sheet.initialIndex)"
+      :fill="style.initialColor"
+      :font-size="sheet.initialSize"
+    >
+      {{ sheet.initial }}
+    </text>
+    <g
+      v-for="(row, r) in sheet.systems"
+      :key="r"
+      :data-box="'Sistema ' + (r + 1)"
+      :transform="'translate(0 ' + row.y + ')'"
+    >
+      <line
+        v-for="i in style.staff ? score.lines : 0"
+        :key="i"
+        :x1="row.left"
+        :x2="row.right"
+        :y1="(i - 1) * lineGap"
+        :y2="(i - 1) * lineGap"
+        :stroke="style.staffColor"
+        :stroke-width="weight"
+      />
+      <g v-if="style.notes" v-for="(arc, ai) in row.arcs" :key="'arc' + ai" data-box="Arco">
+        <path :d="bracketPath(arc)" fill="none" stroke="currentColor" :stroke-width="barWidth" />
+        <text
+          v-if="arc.kind === 'ocba'"
+          class="greciliae"
+          :font-size="fontSize"
+          text-anchor="middle"
+          :x="(arc.x + arc.end) / 2"
+          :y="arc.y - lineGap * 0.65"
+        >
+          {{ specialMarks[1] }}
+        </text>
+      </g>
+      <CommentMarker
+        v-if="!clean && row.clefComments.length"
+        :comments="row.clefComments"
+        :x="row.left + lineGap"
+        :y="-2 * lineGap"
+      />
+      <Clef
+        v-if="style.clef"
+        data-box="Clave"
+        :clef="row.clef"
+        :transform="
+          'translate(' +
+          (row.left + clefWidth(row.clef.key) / 2) +
+          ' ' +
+          staffY(row.clef.line, score.lines) +
+          ')'
+        "
+      />
+      <rect
+        v-if="style.clef && row.clefGroup !== undefined && !clean && !inspect"
+        class="clef-hit"
+        :x="row.left - lineGap / 4"
+        :y="staffY(row.clef.line, score.lines) - lineGap"
+        :width="clefWidth(row.clef.key) + (row.clef.flat ? lineGap : 0) + lineGap / 2"
+        :height="2 * lineGap"
+        fill="transparent"
+        @contextmenu="context($event, row.clefGroup, undefined, 0)"
+      >
+        <title>Clave escrita · botão direito para editar</title>
+      </rect>
+      <line
+        v-for="offset in style.notes && style.staff && row.custos !== undefined
+          ? ledger(row.custos)
+          : []"
+        :key="'custos' + offset"
+        :x1="row.right - lineGap"
+        :x2="row.right"
+        :y1="row.custos! + offset"
+        :y2="row.custos! + offset"
+        :stroke="style.staffColor"
+        :stroke-width="weight"
+      />
+      <text
+        v-if="row.custos !== undefined && style.notes"
+        class="greciliae"
+        data-box="Custos"
+        :font-size="fontSize"
+        text-anchor="end"
+        :x="row.right"
+        :y="row.custos + baseline"
+      >
+        {{ row.custos < bottom / 2 ? custos.down : custos.up }}
+      </text>
+      <text
+        v-if="!clean && !inspect && row.forced"
+        :x="row.right + lineGap / 2"
+        :y="bottom / 2"
+        :font-size="lineGap * 1.3"
+        fill="#51709b"
+        class="break-marker"
+        @contextmenu="controlMenu($event, row.forced)"
+      >
+        ↵
+        <title>Quebra explícita · botão direito para editar</title>
+      </text>
+      <g
+        v-for="col in row.columns"
+        :key="col.index"
+        :class="{ projected: projection && gesture?.group === col.index }"
+        :data-group="col.index"
+        @contextmenu="context($event, col.index)"
+        :data-box="'Grupo ' + col.index + ' · ' + (score.groups[col.index]?.lyric ?? '')"
+        :transform="'translate(' + col.x + ' 0) scale(' + row.stretch + ' 1)'"
+      >
+        <g
+          v-for="item in col.runs"
+          :key="'n' + item.segment + '-' + item.layer"
+          class="nabc"
+          :visibility="ghost && ghost.operation.group===col.index && ghost.operation.segment===item.segment && ghost.operation.layer===item.layer && ghost.operation.split===null ? 'hidden' : undefined"
+          :data-box="traditions[item.font] + ' · ' + item.source"
+          :data-segment="item.segment"
+          :data-layer="item.layer"
+          :transform="'translate(' + item.x + ' ' + item.y + ')'"
+          :fill="layerColor(style, item.font)"
+          :font-size="item.size"
+          :font-family="item.font"
+          @pointerdown="ancient.down($event, col.index, item)"
+          @click="ancientMenu($event, col.index, item)"
+          @contextmenu="ancientMenu($event, col.index, item)"
+        >
+          <title>
+            {{ traditions[item.font] }} · {{ item.source
+            }}{{
+              item.run.unsupported.length
+                ? ' · Sem glifo para ' + item.run.unsupported.join(', ')
+                : clean
+                  ? ''
+                  : ' · Clique para editar ou arraste para posicionar'
+            }}
+          </title>
+          <rect
+            v-if="!clean"
+            :x="item.run.left"
+            :y="item.run.top"
+            :width="item.run.right - item.run.left"
+            :height="item.run.bottom - item.run.top"
+            fill="transparent"
+          />
+          <text
+            v-for="(sign, si) in item.run.signs"
+            :key="si"
+            :data-unit="clean ? undefined : sign.unit"
+            :transform="
+              moving?.item === item && moving.unit === sign.unit ? moving.transform : undefined
+            "
+            :class="{
+              moving: moving?.item === item && moving.unit === sign.unit,
+              invalid: moving?.item === item && moving.unit === sign.unit && !moving.value,
+            }"
+            :x="sign.x"
+            :y="sign.y"
+            :font-family="sign.missing ? textFamily(style.textFont) : undefined"
+          >
+            {{ sign.char }}
+          </text>
+        </g>
+        <CommentMarker
+          v-if="!clean && col.comments.length"
+          :comments="col.comments"
+          :x="0"
+          :y="Math.min(-2 * lineGap, ...col.glyphs.map((g) => g.y - 2 * lineGap))"
+        />
+        <g
+          v-for="(g, i) in projectedGlyphs && gesture?.group === col.index
+            ? projectedGlyphs
+            : col.glyphs"
+          :key="i"
+          :data-box="
+            g.symbol.kind === 'note'
+              ? 'Nota ' + g.symbol.index + ' · ' + g.symbol.shape
+              : g.symbol.kind
+          "
+          :visibility="style.notes || g.symbol.kind === 'clef' ? undefined : 'hidden'"
+          :data-glyph="i"
+          @contextmenu="
+            g.symbol.kind === 'note'
+              ? context($event, col.index, g.symbol.index)
+              : controlMenu($event, g.symbol)
+          "
+          :transform="'translate(' + g.x + ' ' + g.y + ')'"
+        >
+          <rect
+            v-if="!clean && g.symbol.kind === 'division'"
+            class="bar-hit"
+            :class="{ 'bar-selected': selectedBar === g.symbol }"
+            :x="-noteWidth * 0.4"
+            :y="Math.min(0, -lineGap / 2)"
+            :width="noteWidth * 0.8"
+            :height="bottom + lineGap / 2"
+            fill="transparent"
+            @pointerdown="pickBar($event, g.symbol)"
+          />
+          <rect
+            v-if="!clean && g.symbol.kind === 'clef'"
+            :x="-noteWidth"
+            :width="2 * noteWidth"
+            :height="bottom"
+            fill="transparent"
+          />
+          <rect
+            v-if="!clean && (g.symbol.kind === 'accidental' || g.symbol.kind === 'custos')"
+            :x="-noteWidth / 2"
+            :y="(g.custos ?? 0) - lineGap * 0.8"
+            :width="noteWidth"
+            :height="lineGap * 1.6"
+            fill="transparent"
+          />
+          <g
+            v-if="style.notes && g.custos !== undefined"
+            data-box="Custos"
+            :transform="
+              'translate(' +
+              (g.symbol.kind === 'clef' ? -(clefWidth(g.symbol.key) + lineGap) / 2 : 0) +
+              ' ' +
+              g.custos +
+              ')'
+            "
+          >
+            <line
+              v-for="offset in style.staff ? ledger(g.custos) : []"
+              :key="offset"
+              :x1="-lineGap / 2"
+              :x2="lineGap / 2"
+              :y1="offset"
+              :y2="offset"
+              :stroke="style.staffColor"
+              :stroke-width="weight"
+            />
+            <text class="greciliae" :font-size="fontSize" text-anchor="middle" :y="baseline">
+              {{ g.custos < bottom / 2 ? custos.down : custos.up }}
+            </text>
+          </g>
+          <g
+            v-if="g.symbol.kind === 'note'"
+            class="note"
+            :class="{
+              selected: selected === g.symbol.index,
+              'nabc-target': ghost && g.symbol.index>=ghost.first && g.symbol.index<ghost.end,
+              ranged: included(g.symbol.index),
+              pointed: target?.note.index === g.symbol.index,
+            }"
+            :data-note="g.symbol.index"
+          >
+            <title>{{ pitchNames[g.symbol.pitch ?? ''] }} · {{ g.symbol.shape }}</title>
+            <line
+              v-for="offset in style.staff ? ledger(g.y) : []"
+              :key="offset"
+              :x1="-lineGap / 2"
+              :x2="lineGap / 2"
+              :y1="offset"
+              :y2="offset"
+              :stroke="style.staffColor"
+              :stroke-width="weight"
+            />
+            <line
+              v-for="(custom, k) in style.staff
+                ? fixedLedger(g.symbol, (74 * lineGap * 100) / style.scale / 210, bottom, g.y)
+                : []"
+              :key="'ledger' + k"
+              :x1="custom.x1"
+              :x2="custom.x2"
+              :y1="custom.y"
+              :y2="custom.y"
+              :stroke="style.staffColor"
+              :stroke-width="weight"
+            />
+            <text
+              v-if="choralSign(g.symbol)"
+              class="choral-sign"
+              :font-size="sheet.textSize * 0.65"
+              :y="Math.min(-lineGap * 0.85, -g.y - lineGap * 0.2)"
+              text-anchor="middle"
+              :fill="style.rubricColor"
+              :font-family="textFamily(style.textFont)"
+            >
+              {{ choralSign(g.symbol) }}
+            </text>
+            <g
+              v-if="nabcChoral(g.symbol)"
+              :transform="
+                'translate(0 ' +
+                (Math.min(-lineGap * 0.85, -g.y - lineGap * 0.2) -
+                  (choralSign(g.symbol) ? lineGap * 0.75 : 0) -
+                  nabcChoral(g.symbol)!.bottom) +
+                ')'
+              "
+              :font-size="lineGap * 0.65"
+              fill="currentColor"
+            >
+              <text
+                v-for="(item, k) in nabcChoral(g.symbol)!.signs"
+                :key="'choral' + k"
+                :x="item.x"
+                :y="item.y"
+                :font-family="item.missing ? textFamily(style.textFont) : 'gregall'"
+              >
+                {{ item.char }}
+              </text>
+            </g>
+            <path
+              v-if="g.join"
+              :d="'M' + -noteWidth / 2 + ' 0v' + g.join"
+              stroke="currentColor"
+              :stroke-width="barWidth"
+            />
+            <Glyph
+              v-if="g.compound === undefined"
+              :shape="g.symbol.linea ? 'LineaPunctum' : g.symbol.shape"
+              :position="g.symbol.position"
+              :orientation="g.symbol.orientation ?? g.orientation"
+              :tail="g.symbol.liquescence"
+              :transform="g.symbol.glyph?.onset === 'InitioDebilis' ? 'scale(.7)' : undefined"
+            />
+            <text
+              v-else-if="g.compound"
+              class="greciliae compound"
+              :font-size="fontSize"
+              :x="-(g.inkOffset ?? 0)"
+              :y="baseline"
+            >
+              {{ g.compound }}
+            </text>
+            <text
+              v-if="g.symbol.cavum"
+              class="greciliae"
+              color="#ffffff"
+              fill="#ffffff"
+              :font-size="fontSize"
+              text-anchor="middle"
+              :y="baseline"
+              transform="scale(.74 .67)"
+            >
+              {{ '\ue046' }}
+            </text>
+            <text
+              v-if="g.symbol.special"
+              class="greciliae"
+              :font-size="fontSize"
+              text-anchor="middle"
+              :y="Math.min(-g.y - lineGap, -lineGap)"
+              :data-box="'Sinal r' + g.symbol.special"
+            >
+              {{ specialMarks[g.symbol.special] }}
+            </text>
+            <circle
+              v-for="(dot, d) in g.dots"
+              :key="'m' + d"
+              :cx="noteWidth"
+              :cy="dot"
+              :r="lineGap / 9"
+              fill="currentColor"
+            />
+            <line
+              v-for="(stroke, h) in g.strokes"
+              :key="'e' + h"
+              :x1="stroke.start"
+              :x2="stroke.end"
+              :y1="stroke.y"
+              :y2="stroke.y"
+              stroke="currentColor"
+              :stroke-width="lineGap / 12"
+            />
+            <line
+              v-if="g.vertical"
+              :y1="g.vertical"
+              :y2="g.vertical + (Math.sign(g.vertical) * lineGap) / 3"
+              stroke="currentColor"
+              :stroke-width="lineGap / 10"
+            />
+            <rect
+              v-if="!clean"
+              class="hit"
+              :x="-noteWidth / 2"
+              :width="noteWidth"
+              :y="g.stacked ? -lineGap / 4 : -lineGap / 2"
+              :height="g.stacked ? lineGap / 2 : lineGap"
+            />
+          </g>
+          <text
+            v-else-if="g.symbol.kind === 'division' && g.symbol.sign === '`'"
+            class="greciliae"
+            :font-size="fontSize"
+            :y="baseline + 1.5 * lineGap"
+            text-anchor="middle"
+          >
+            {{ '\ue065' }}
+          </text>
+          <path
+            v-else-if="g.symbol.kind === 'division'"
+            :d="division(g.symbol.sign)"
+            stroke="currentColor"
+            :stroke-width="barWidth"
+          />
+          <Clef
+            v-else-if="g.symbol.kind === 'clef' && style.clef"
+            :clef="g.symbol"
+            :transform="'translate(0 ' + staffY(g.symbol.line, score.lines) + ')'"
+          />
+          <text
+            v-else-if="g.symbol.kind === 'accidental'"
+            class="greciliae"
+            :font-size="fontSize"
+            text-anchor="middle"
+            :y="baseline"
+          >
+            {{ accidentals[g.symbol.sign[0].toLowerCase()] }}
+          </text>
+        </g>
+        <text
+          v-if="col.above"
+          class="above-annotation"
+          text-anchor="middle"
+          :y="col.aboveY"
+          :font-size="sheet.textSize * 0.85"
+          :fill="style.rubricColor"
+        >
+          {{ col.above }}
+        </text>
+        <text
+          v-if="col.translation"
+          class="translation"
+          text-anchor="middle"
+          :x="col.translationX"
+          :y="col.translationY"
+          :font-size="sheet.textSize * 0.8"
+          font-style="italic"
+          :fill="style.textColor"
+        >
+          <tspan font-style="italic">{{ col.translation }}</tspan>
+        </text>
+        <g
+          :transform="'translate(0 ' + row.lyricY + ')'"
+          :font-size="sheet.textSize"
+          :fill="style.textColor"
+        >
+          <text
+            v-if="col.lyric"
+            class="syllable"
+            :class="{ target: preview?.slot.group === col.index || ghost?.operation.group===col.index }"
+            :x="-col.textLeft"
+            :data-box="'Sílaba · ' + col.lyric"
+            @click="$emit('lyric', col.index)"
+          >
+            <template v-if="col.formatted">
+              <tspan
+                v-for="(part, index) in col.formatted"
+                :key="index"
+                :font-weight="part.bold ? 'bold' : undefined"
+                :font-style="part.italic ? 'italic' : undefined"
+                :text-decoration="part.underline ? 'underline' : undefined"
+                :font-size="part.small ? sheet.textSize * 0.8 : undefined"
+                :fill="
+                  part.color
+                    ? style.rubricColor === style.textColor
+                      ? '#b22222'
+                      : style.rubricColor
+                    : undefined
+                "
+              >
+                {{ part.text }}
+              </tspan>
+            </template>
+            <template v-else>
+              <tspan v-if="col.rubric" :fill="style.rubricColor">{{ col.rubric }}</tspan>
+              {{ col.lyric.slice(col.rubric.length) }}
+            </template>
+          </text>
+          <text v-if="col.hyphen !== undefined" :x="col.hyphen" text-anchor="middle">-</text>
+        </g>
+      </g>
+    </g>
+    <g v-if="ghost && insertingNabc" class="nabc-ghost" aria-hidden="true"
+      :transform="'translate('+ghost.x+' '+ghost.y+') scale('+ghost.stretch+' 1)'"
+      :font-size="ghost.size" :font-family="insertingNabc.font">
+      <rect :x="ghost.run.left-12" :y="ghost.run.top-10" :width="ghost.run.right-ghost.run.left+24" :height="ghost.run.bottom-ghost.run.top+20" rx="12" fill="#d4f6eb" stroke="#007c72" stroke-width="4"/>
+      <text v-for="(sign,i) in ghost.run.signs" :key="i" :x="sign.x" :y="sign.y"
+        :font-family="sign.missing ? 'serif':undefined"
+        :fill="sign.unit===ghost.run.units.length-1?'#006b61':layerColor(style,insertingNabc.font)">{{sign.char}}</text>
+    </g>
+    <g
+      v-if="preview"
+      class="preview"
+      :transform="'translate(' + preview.x + ' ' + preview.y + ')'"
+      aria-hidden="true"
+    >
+      <line
+        v-for="offset in style.staff && preview.slot.shape in simpleShapes
+          ? ledger(preview.offset)
+          : []"
+        :key="offset"
+        :x1="-lineGap / 2"
+        :x2="lineGap / 2"
+        :y1="offset"
+        :y2="offset"
+        stroke="currentColor"
+        :stroke-width="weight"
+      />
+      <Glyph
+        v-if="preview.slot.shape in simpleShapes"
+        :shape="simpleShapes[preview.slot.shape as keyof typeof simpleShapes]"
+        :position="preview.slot.position"
+      />
+      <text
+        v-else-if="preview.slot.shape in pitchedSigns"
+        class="greciliae"
+        :font-size="fontSize"
+        text-anchor="middle"
+        :y="baseline"
+      >
+        {{
+          preview.slot.shape === 'manualCustos'
+            ? preview.offset < bottom / 2
+              ? custos.down
+              : custos.up
+            : accidentals[pitchedSigns[preview.slot.shape as keyof typeof pitchedSigns]]
+        }}
+      </text>
+      <text
+        v-else-if="preview.slot.shape === 'virgula'"
+        class="greciliae"
+        :font-size="fontSize"
+        :y="baseline + 1.5 * lineGap"
+        text-anchor="middle"
+      >
+        {{ '\ue065' }}
+      </text>
+      <Clef
+        v-else-if="
+          preview.slot.shape === 'c' || preview.slot.shape === 'f' || preview.slot.shape === 'cb'
+        "
+        :clef="{
+          kind: 'clef',
+          key: preview.slot.shape === 'f' ? 'f' : 'c',
+          line: preview.slot.line!,
+          flat: preview.slot.shape === 'cb',
+        }"
+      />
+      <g v-else-if="preview.slot.shape === 'break'">
+        <path
+          :d="'M0 ' + -lineGap + 'V' + (bottom + lineGap)"
+          stroke="currentColor"
+          :stroke-width="barWidth * 1.7"
+          stroke-dasharray="32 22"
+        />
+        <text :y="-lineGap / 3" :font-size="lineGap * 1.5">↵</text>
+      </g>
+      <path
+        v-else
+        :d="division(signs[preview.slot.shape as keyof typeof signs])"
+        stroke="currentColor"
+        :stroke-width="barWidth * 1.6"
+      />
+    </g>
+    <text
+      v-if="!sheet.systems.length"
+      :x="sheet.width / 2"
+      :y="sheet.margin + 5 * lineGap"
+      text-anchor="middle"
+      :font-size="sheet.textSize"
+    >
+      Esta peça não contém uma melodia.
+    </text>
+  </svg>
+  <Inspector v-if="inspect && svg" :svg="svg" :sheet="sheet" :score="score" />
+</template>
+
+<style scoped>
+.erasing,
+.erasing * {
+  cursor: crosshair !important;
+}
+.bar-selected {
+  fill: #2f6fed33;
+  stroke: #2f6fed;
+  stroke-width: 8;
+}
+.inspecting {
+  pointer-events: none;
+}
+.sheet {
+  display: block;
+  background: white;
+  box-shadow: 0 3px 14px #0005;
+  margin: auto;
+  user-select: none;
+}
+.note,
+.syllable {
+  cursor: pointer;
+}
+.nabc {
+  cursor: pointer;
+}
+.nabc text[data-unit] {
+  cursor: grab;
+  touch-action: none;
+}
+.nabc text.moving {
+  cursor: grabbing;
+  fill: #007c72;
+}
+.nabc text.moving.invalid {
+  fill: #b1221a;
+}
+.nabc text:hover {
+  fill: #1764d7;
+}
+.syllable:hover {
+  fill: #1764d7;
+  text-decoration: underline;
+}
+.hit {
+  fill: transparent;
+}
+.inserting {
+  cursor: crosshair;
+}
+.inserting-nabc .nabc,
+.nabc-ghost,
+.inserting .note,
+.inserting .syllable,
+.preview {
+  pointer-events: none;
+}
+.preview {
+  color: #007c72;
+  opacity: 0.85;
+}
+.preview :deep(.greciliae) {
+  stroke: white;
+  stroke-width: 0.04em;
+  paint-order: stroke;
+}
+.syllable.target {
+  fill: #007c72;
+  text-decoration: underline;
+}
+.pointing,
+.pointing .note {
+  cursor: ns-resize;
+}
+.invalid {
+  cursor: not-allowed;
+}
+.note {
+  touch-action: none;
+}
+.pointed .hit,
+.selected .hit {
+  fill: #367bff55;
+  stroke: #1764d7;
+  vector-effect: non-scaling-stroke;
+}
+.pointed .hit {
+  stroke-width: 2px;
+}
+.projected .note {
+  color: #007c72;
+}
+.note.nabc-target .hit,
+.dragging .pointed .hit {
+  fill: #007c7233;
+  stroke: #007c72;
+}
+.invalid .pointed .hit {
+  fill: #b6202033;
+  stroke: #b62020;
+}
+.ranged .hit {
+  fill: #3277df42;
+  stroke: #1259ba;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.ranged .hit:not(:hover) {
+  stroke-dasharray: 3 1;
+}
+.break-marker,
+.clef-hit {
+  cursor: context-menu;
+}
+</style>

@@ -1,0 +1,900 @@
+import { choralSign, fixedLedger, nabcChoral } from './noteExtras'
+import { annotationText, lyricAnnotations } from './annotations'
+import { lyricRuns, type LyricRun, type Tag } from './markup'
+import { brackets, type Bracket } from './brackets'
+import {
+  alignment,
+  shapeNabc,
+  tradition,
+  nabcFonts,
+  nabcPlacement,
+  insertionPlacement, type NabcTool,
+  type NabcPlacement,
+  type Tradition,
+  type NabcRun,
+} from './nabc'
+import { placeSigns, type Signs } from './signs'
+import { clefWidth, compound, lineGap, noteWidth, repeatStep } from './greciliae'
+import { defaults, type Engraving } from './engraving'
+import {
+  plainText,
+  staffIndex,
+  type Clef,
+  type Group,
+  type MusicSymbol,
+  type Note,
+  type Orientation,
+  type Score,
+} from './model'
+
+export const paperWidth = 920
+export const textFamily = (name: string, print = false) =>
+  '"' + name + '", ' + (print ? 'Junicode, ' : '') + '"Liberation Serif", serif'
+export { lineGap }
+export const staffY = (line: number, count: number) => (count - line) * lineGap
+export const noteY = (position: string, lines: number) =>
+  ((2 * lines + 1 - staffIndex(position)) * lineGap) / 2
+
+type Glyph = Signs & {
+  custos?: number
+  join?: number
+  compound?: string
+  stacked?: boolean
+  orientation?: Orientation
+  inkOffset?: number
+}
+type Column = {
+  runs: Transcription[]
+  comments: string[]
+  index: number
+  x: number
+  musicLeft: number
+  musicRight: number
+  textLeft: number
+  textRight: number
+  bar: boolean
+  shrink: number
+  hyphen?: number
+  lyric: string
+  translation: string
+  translationX: number
+  above: string
+  aboveY: number
+  translationY: number
+  formatted?: LyricRun[]
+  rubric: string
+  joined: boolean
+  clear: boolean
+  glyphs: Glyph[]
+}
+type System = {
+  clefComments: string[]
+  left: number
+  right: number
+  y: number
+  nabcY?:number
+  ascent: number
+  arcs: Bracket[]
+  below: number
+  lyricY: number
+  stretch: number
+  clef: Clef
+  clefGroup?: number
+  columns: Column[]
+  custos?: number
+  endClef: Clef
+  forced?: Extract<MusicSymbol, { kind: 'break' }>
+}
+
+// Meça em milésimos de em para evitar arredondar cada letra na resolução da tela.
+const measure = document.createElement('canvas').getContext('2d')!
+export function textWidth(text: string, size: number, family: string) {
+  measure.font = '1000px ' + textFamily(family)
+  return (measure.measureText(text).width * size) / 1000
+}
+
+function lyricCenter(text: string, source: string, size: number, style: Engraving) {
+  if (style.centering === 'firstletter')
+    return textWidth(Array.from(text)[0] ?? '', size, style.textFont) / 2
+  if (style.centering === 'vowel') {
+    const explicit = source.match(/{([^{}]+)}/)
+    const marked = explicit && plainText(explicit[1])
+    const prefix = explicit && plainText(source.slice(0, explicit.index))
+    const offset = prefix
+      ? Math.max(0, prefix.length - (plainText(source).length - text.length))
+      : 0
+    // No latim, i e u antes de outra vogal podem ser consonantais.
+    const match = /[aeiouyæœáéíóúýǽàèìòùâêîôûãõäëïöü]+/iu.exec(text)
+    let start = match?.index ?? 0
+    let vowel = match?.[0] ?? ''
+    if (marked && text.startsWith(marked, offset)) {
+      vowel = marked
+      start = offset
+    } else {
+      while (vowel.length > 1 && /^[iu]/i.test(vowel)) {
+        vowel = vowel.slice(1)
+        start++
+      }
+    }
+    if (vowel)
+      return (
+        textWidth(text.slice(0, start), size, style.textFont) +
+        textWidth(vowel, size, style.textFont) / 2
+      )
+  }
+  return textWidth(text, size, style.textFont) / 2
+}
+
+function spaceWidth(sign: string, space: number) {
+  const raw = sign.replace(/^!/, '')
+  if (!raw) return 0
+  if (raw === '/0' || raw === '/!') return space / 2
+  const custom = /^\/\[(-?(?:\d+(?:\.\d*)?|\.\d+))\]$/.exec(raw)
+  if (custom) return space * 3 * Math.max(-10, Math.min(10, Number(custom[1])))
+  // Mantenha a métrica histórica dos espaços simples; o fator usa o espaço grande.
+  return raw === '//' ? space * 2 : space
+}
+
+// Um único caractere de fonte mantém um alvo de edição por nota.
+function placeCompound(symbols: MusicSymbol[], cursor: number, lines: number) {
+  if (!symbols.every((s): s is Note => s.kind === 'note')) return
+  const figure = compound(symbols)
+  if (!figure || figure.centers.length !== symbols.length) return
+  const { centers, width, text } = figure
+  const parts = symbols.map((symbol, i) => ({
+    symbol,
+    x: cursor + centers[i],
+    y: noteY(symbol.position, lines),
+    compound: i === 0 ? text : '',
+    inkOffset: centers[0],
+    stacked: centers[i] === centers[i - 1] || centers[i] === centers[i + 1],
+  }))
+  return { parts, width }
+}
+
+function arrangeMusic(symbols: MusicSymbol[], lines: number, style: Engraving) {
+  const space = ((lineGap / 4) * style.neumeGap) / 100
+  const glyphs: Glyph[] = []
+  let cursor = 0
+  let previous: Glyph | undefined
+  let orientation: Orientation | undefined
+  for (let i = 0; i < symbols.length; i++) {
+    const symbol = symbols[i]
+    if (
+      symbol.kind === 'break' ||
+      (symbol.kind === 'custos' && (symbol.suppressed || (!symbol.pitch && !style.custos))) ||
+      (symbol.kind === 'clef' && !style.clef)
+    )
+      continue
+    if (symbol.kind === 'space') {
+      cursor += spaceWidth(symbol.sign, space)
+      previous = undefined
+      continue
+    }
+    if (symbol.kind === 'note' && symbol.glyph) {
+      const { count, newElement, kind } = symbol.glyph
+      const fused = symbol.glyph.onset === 'Fused' && !newElement
+      if (!fused) {
+        if (previous) cursor += newElement ? space : (space * 3) / 4
+        previous = undefined
+      }
+      orientation =
+        symbol.glyph.orientation ?? (kind === 'InclinataAscending' ? 'Ascending' : undefined)
+      const figure =
+        count > 1 ? placeCompound(symbols.slice(i, i + count), cursor, lines) : undefined
+      if (figure) {
+        const first: Glyph = figure.parts[0]
+        if (previous && previous.y !== first.y) first.join = previous.y - first.y
+        glyphs.push(...figure.parts)
+        previous = figure.parts.at(-1)
+        const tail = previous?.symbol
+        cursor += figure.width + (tail?.kind === 'note' && tail.mora ? noteWidth : 0)
+        i += count - 1
+        continue
+      }
+    }
+    const y = 'position' in symbol ? noteY(symbol.position, lines) : 0
+    let width = noteWidth
+    if (symbol.kind === 'clef') width = clefWidth(symbol.key) + lineGap
+    if (symbol.kind === 'division')
+      width = ['::', '`'].includes(symbol.sign) ? noteWidth : lineGap / 16
+    if (symbol.kind === 'note' && (symbol.linea || symbol.shape === 'LineaPunctum'))
+      width = (noteWidth * 266) / 166
+    if (symbol.kind === 'accidental') width = noteWidth + space
+    if (symbol.kind === 'note' && symbol.shape === 'Inclinatum') width = (lineGap * 3) / 5
+    // Dentro da sílaba, a barra precisa de respiro próprio dos dois lados.
+    // Sozinha no grupo, o espaço vem de `advance`.
+    const air = symbol.kind === 'division' ? (lineGap * style.barGap) / 300 : 0
+    if (air && glyphs.length) cursor += air
+    const glyph: Glyph = { symbol, x: cursor + width / 2, y }
+    if (air && symbols.slice(i + 1).some((s) => s.kind === 'note')) width += air
+    if (symbol.kind === 'note') {
+      glyph.orientation = orientation
+      if (previous && previous.y !== y && symbol.shape !== 'Inclinatum') {
+        glyph.join = previous.y - y
+      }
+      if (/^(Bi|Di)/.test(symbol.shape)) width += repeatStep
+      if (symbol.shape.startsWith('Tri')) width += 2 * repeatStep
+      if (symbol.mora) width += noteWidth
+    }
+    glyphs.push(glyph)
+    previous = symbol.kind === 'note' ? glyph : undefined
+    if (symbol.kind === 'note' && symbol.overlay) previous = undefined
+    else cursor += width
+  }
+  // A primeira nota ancora o núcleo da sílaba. Pares usam o centro do glifo.
+  const first = glyphs.findIndex((g) => g.symbol.kind === 'note')
+  const head = glyphs[first]
+  const pair = head?.symbol.kind === 'note' && head.symbol.glyph?.count === 2 && glyphs[first + 1]
+  const musicLeft = pair ? (head.x + pair.x) / 2 : (head?.x ?? cursor / 2)
+  for (const glyph of glyphs) glyph.x -= musicLeft
+  return { glyphs, musicLeft, musicRight: cursor - musicLeft }
+}
+
+export type Transcription = {
+  segment: number
+  layer: number
+  font: Tradition
+  size: number
+  source: string
+  x: number
+  y: number
+  run: NabcRun
+  first?: number
+}
+
+// A posição vem das notas do segmento, mesmo quando várias transcrições
+// ocupam a mesma sílaba. Desloque o segmento inteiro se os sinais se tocam.
+function alignNabc(group: Group, glyphs: Glyph[], style: Engraving, placement: NabcPlacement) {
+  const runs: Transcription[] = []
+  const size = (lineGap * style.nabcSize) / 100
+  const ends = [-Infinity, -Infinity]
+  let extra = 0
+  if (group.nabc) {
+    const notes = glyphs.filter((g) => g.symbol.kind === 'note')
+    let offset = 0
+    for (const [segment, s] of (group.segments ?? []).entries()) {
+      const first = notes[offset],
+        last = notes[offset + s.count - 1]
+      const center = s.count && first && last ? (first.x + last.x) / 2 : (first?.x ?? last?.x ?? 0)
+      const current: Transcription[] = []
+      let shift = 0
+      for (const [layer, source] of s.fields.slice(0, 2).entries()) {
+        const font = tradition(style, layer)
+        if (!source.trim() || (font !== placement.above && font !== placement.below)) continue
+        const run = shapeNabc(source, font, size)
+        const x = center - (alignment(style, font) === 'neume' ? run.bodyCenter : run.center)
+        shift = Math.max(shift, ends[layer] + size * 0.15 - x - run.left)
+        current.push({
+          segment,
+          layer,
+          font,
+          source,
+          size,
+          x,
+          y: 0,
+          run,
+          first: s.count ? s.first : undefined,
+        })
+      }
+      if (shift && first) {
+        for (let j = glyphs.indexOf(first); j < glyphs.length; j++) glyphs[j].x += shift
+        extra += shift
+      }
+      for (const item of current) {
+        item.x += shift
+        ends[item.layer] = item.x + item.run.right
+        runs.push(item)
+      }
+      offset += s.count
+    }
+  }
+  placeSigns(glyphs)
+  return { runs, extra }
+}
+
+function band(columns: Column[], font: Tradition | undefined, edge: number, above: boolean, preview?:NabcRun) {
+  const items = font ? columns.flatMap(col=>col.runs.filter(r=>r.font===font)) : []
+  const runs=items.map(item=>item.run)
+  if(preview) runs.push(preview)
+  if (!runs.length) return {height:0}
+  const top = Math.min(...runs.map(r=>r.top)),
+    bottom = Math.max(...runs.map(r=>r.bottom))
+  const gap = lineGap * 0.35
+  const y=above ? edge - gap - bottom : edge + gap - top
+  for (const item of items) item.y = y
+  return {height:bottom-top+gap,y}
+}
+
+function column(
+  index: number,
+  group: Group,
+  lyric: string,
+  lines: number,
+  size: number,
+  style: Engraving,
+  placement: NabcPlacement,
+): Column {
+  const {
+    glyphs,
+    musicLeft: originalLeft,
+    musicRight: originalRight,
+  } = arrangeMusic(group.symbols, lines, style)
+  const { runs, extra } = alignNabc(group, glyphs, style, placement)
+  const annotations = lyricAnnotations(group.lyric)
+  const above = annotationText(annotations.above)
+  const translation = annotationText(annotations.translation)
+  const annotationWidth =
+    Math.max(
+      textWidth(above, size * 0.85, style.textFont),
+      textWidth(translation, size * 0.8, style.textFont),
+    ) / 2
+  let musicLeft = Math.max(originalLeft, annotationWidth, ...runs.map((r) => -r.x - r.run.left))
+  let musicRight = Math.max(
+    originalRight + extra,
+    annotationWidth,
+    ...runs.map((r) => r.x + r.run.right),
+  )
+  for (const g of glyphs) {
+    if (g.symbol.kind !== 'note') continue
+    const width = textWidth(choralSign(g.symbol), size * 0.65, style.textFont) / 2
+    if (width) {
+      musicLeft = Math.max(musicLeft, -g.x + width)
+      musicRight = Math.max(musicRight, g.x + width)
+    }
+    const ancient = nabcChoral(g.symbol)
+    if (ancient) {
+      musicLeft = Math.max(musicLeft, -g.x - ancient.left)
+      musicRight = Math.max(musicRight, g.x + ancient.right)
+    }
+    for (const ledger of fixedLedger(
+      g.symbol,
+      (74 * lineGap * 100) / style.scale / 210,
+      (lines - 1) * lineGap,
+      g.y,
+    )) {
+      musicLeft = Math.max(musicLeft, -g.x - ledger.x1)
+      musicRight = Math.max(musicRight, g.x + ledger.x2)
+    }
+  }
+  const textLeft = lyricCenter(lyric, group.lyric, size, style)
+  return {
+    index,
+    runs,
+    comments: [...group.comments],
+    glyphs,
+    lyric,
+    above,
+    translation,
+    aboveY: 0,
+    translationY: 0,
+    translationX: 0,
+    rubric: lyric.match(/^(?:[*∗†]+|[℣℟Ⱥ]\.?|Ps\.)/)?.[0] ?? '',
+    joined: group.joined,
+    clear: /<clear\/?>/.test(group.lyric),
+    x: 0,
+    shrink: 0,
+    musicLeft,
+    musicRight,
+    textLeft,
+    textRight: textWidth(lyric, size, style.textFont) - textLeft,
+    bar: glyphs.length === 1 && glyphs[0].symbol.kind === 'division',
+  }
+}
+
+// Durante o arrasto, recomponha apenas a música da sílaba, mantendo as
+// âncoras, as quebras de pauta e a letra nas posições originais.
+export function previewGlyphs(
+  col: Column,
+  group: Group,
+  lines: number,
+  style: Engraving,
+  placement: NabcPlacement,
+) {
+  const symbols = group.symbols.slice()
+  if (symbols[0]?.kind === 'clef' && col.glyphs[0]?.symbol.kind !== 'clef') symbols.shift()
+  const { glyphs } = arrangeMusic(symbols, lines, style)
+  alignNabc(group, glyphs, style, placement)
+  return glyphs
+}
+
+// As duas faixas compartilham a âncora, mas só disputam espaço na própria faixa.
+function advance(columns: Column[], col: Column, style: Engraving) {
+  const prev = columns.at(-1)!
+  const bar = prev.bar || col.bar
+  const word = (lineGap * style.wordGap) / 100
+  const syllable = (lineGap * style.syllableGap) / 100
+  const spacing = bar ? (lineGap * style.barGap) / 150 : col.joined ? (syllable * 4) / 5 : word
+  const notes = prev.x + prev.musicRight + col.musicLeft
+  // Uma barra sem texto pode ficar sobre a letra anterior ou seguinte.
+  // Uma ou mais divisões ou melismas sem texto não anulam o limite da última letra.
+  let at = columns.length - 1
+  while (at >= 0 && !columns[at].lyric) at--
+  const anchor = columns[at]
+  const lyrics = !col.lyric || !anchor ? 0 : anchor.x + anchor.textRight + col.textLeft
+  const blank = col.joined ? 0 : (word * 3) / 5
+  const cleared = col.clear ? prev.x + prev.musicRight + col.textLeft + spacing : 0
+  col.x = Math.max(notes + spacing, lyrics + blank, cleared)
+  // A justificação pode ceder parte do branco, preservando os glifos e as letras.
+  const tight = Math.max(
+    notes + (spacing * 5) / 6,
+    cleared,
+    lyrics + (blank * 4) / 5 + prev.shrink - (anchor?.shrink ?? prev.shrink),
+  )
+  col.shrink = prev.shrink + Math.max(0, col.x - tight)
+}
+
+export type SheetLayout = ReturnType<typeof layout>
+
+export function layout(
+  score: Score,
+  style: Engraving = defaults,
+  inserting = false,
+  paper?: { width: number; margin: number },
+  tool?:NabcTool,
+) {
+  const placement = tool ? insertionPlacement(score,style,tool.font).placement : nabcPlacement(nabcFonts(score, style), style)
+  const sample=tool ? shapeNabc(tool.code,tool.font,lineGap*style.nabcSize/100) : undefined
+  // Mudar o papel redistribui a música mantendo a altura física da pauta.
+  const a4 = (74 * lineGap * 100) / style.scale
+  const width = paper ? (a4 * paper.width) / 210 : a4
+  const margin = paper ? (a4 * paper.margin) / 210 : (a4 * (20 / 210) * style.margin) / 100
+  const right = width - margin
+  const bottom = (score.lines - 1) * lineGap
+  const textSize = (((lineGap * 5) / 4) * style.textSize) / 100
+  const dash = textWidth('-', textSize, style.textFont)
+  const initialLines = Number(style.initialLines)
+  const initialSize =
+    (((bottom + 2 * lineGap) * style.initialSize) / 100) * Math.max(1, initialLines)
+  const mode =
+    ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][Number(score.mode)] || score.mode
+  const annotation =
+    style.mode === 'hidden' ? '' : style.mode === 'lower' ? mode.toLowerCase() : mode
+  const title = style.title
+    ? [plainText(score.title), score.office].filter(Boolean).join(' · ')
+    : ''
+  const titleSize = Math.min(
+    2 * lineGap,
+    (right - margin) / Math.max(1, textWidth(title, 1, style.titleFont)),
+  )
+  let y = margin + (title ? 3 * lineGap : 0)
+  let initial = ''
+  let initialWidth = 0
+  let initialIndex = -1
+  let clef: Clef = { kind: 'clef', key: 'c', line: score.lines, flat: false }
+  const systems: System[] = []
+  const drawArcs = brackets(a4 / 210)
+  let columns: Column[] = []
+  let clefComments: string[] = []
+  let startClef = clef
+  let clefGroup: number | undefined
+
+  function left() {
+    return margin + (systems.length < Math.max(1, initialLines) ? initialWidth : 0)
+  }
+  function start() {
+    const key = style.clef ? clefWidth(startClef.key) + (startClef.flat ? lineGap : 0) : 0
+    return left() + key + (lineGap * 3) / 4
+  }
+
+  function flush(last: boolean, continued = false, forced?: System['forced']) {
+    if (!columns.length) return
+    const end = columns.at(-1)!
+    const limit = right - (!last && (forced?.custos ?? style.custos) ? lineGap : 0)
+    // Uma sílaba longa pode avançar sob a barra final.
+    const extent = (shrink: number) =>
+      columns.reduce((edge, col) => {
+        const hyphen = continued && col === end ? dash : 0
+        return Math.max(
+          edge,
+          col.x - col.shrink * shrink + Math.max(col.musicRight, col.textRight + hyphen),
+        )
+      }, 0)
+    const used = extent(0)
+    const slack = limit - used
+    const justify = !forced?.ragged && (!last || style.lastLine === 'justify')
+    const extra = justify && columns.length > 1 ? Math.max(0, slack) / (columns.length - 1) : 0
+    // Só comprima se um grupo indivisível sozinho ultrapassar a largura disponível.
+    const shrink = end.shrink ? Math.min(1, Math.max(0, -slack) / end.shrink) : 0
+    const origin = start()
+    const stretch = Math.min(1, (limit - origin) / Math.max(1, extent(shrink) - origin))
+    let high = 0
+    let low = bottom
+    for (const [i, col] of columns.entries()) {
+      col.x = (col.x - origin + i * extra - col.shrink * shrink) * stretch + origin
+      for (const g of col.glyphs) {
+        if (g.symbol.kind !== 'note') continue
+        if (choralSign(g.symbol))
+          high = Math.min(high, Math.min(g.y - lineGap * 0.85, -lineGap * 0.2) - lineGap * 0.6)
+        const ancient = nabcChoral(g.symbol)
+        if (ancient)
+          high = Math.min(
+            high,
+            Math.min(g.y - lineGap * 0.85, -lineGap * 0.2) -
+              (choralSign(g.symbol) ? lineGap * 0.75 : 0) -
+              ancient.bottom +
+              ancient.top,
+          )
+        for (const ledger of fixedLedger(g.symbol, a4 / 210, bottom, g.y)) {
+          high = Math.min(high, g.y + ledger.y - lineGap / 4)
+          low = Math.max(low, g.y + ledger.y + lineGap / 4)
+        }
+        if (g.symbol.special) high = Math.min(high, Math.min(g.y, 0) - lineGap * 1.3)
+        high = Math.min(high, g.y - (g.symbol.horizontal ? (lineGap * 3) / 4 : (lineGap * 3) / 8))
+        low = Math.max(low, g.y + (g.symbol.vertical ? lineGap : lineGap / 2))
+      }
+    }
+    // O hífen fica junto do texto, mesmo quando um melisma continua sem letra.
+    let prev: Column | undefined
+    for (const col of columns) {
+      if (col.bar || (!col.lyric && col.index !== initialIndex)) continue
+      if (col.joined && prev) {
+        const gap = (col.x - prev.x) / stretch - col.textLeft - prev.textRight
+        if (gap >= (dash * style.hyphenThreshold) / 150)
+          prev.hyphen = prev.textRight + Math.min((dash * 3) / 4, gap / 2)
+      }
+      prev = col
+    }
+    if (continued && prev) prev.hyphen = prev.textRight + dash / 2
+    // Na primeira pauta, reserve somente a altura acima da linha superior
+    // usada pela clave ou pelas notas. Entre pautas, mantenha o ritmo vertical.
+    const topClef = style.clef && startClef.line === score.lines
+    let clearance = Math.max((lineGap * (systems.length || topClef ? 7 : 1)) / 8, -high)
+    const arcs = drawArcs(
+      columns.flatMap((c) =>
+        c.glyphs.flatMap((g) =>
+          g.symbol.kind === 'note' && g.symbol.bracket
+            ? [{ code: g.symbol.bracket, x: c.x + g.x * stretch }]
+            : [],
+        ),
+      ),
+      start(),
+      right,
+      -Math.max(-high, lineGap * 0.55),
+    )
+    if (arcs.length) clearance += lineGap * (arcs.some((a) => a.kind === 'ocba') ? 1.5 : 0.9)
+    const upper=band(columns, placement.above, -clearance, true, tool?.font===placement.above?sample:undefined)
+    let ascent = clearance + upper.height
+    if (columns.some((c) => c.above)) {
+      for (const col of columns) col.aboveY = -ascent - textSize * 0.3
+      ascent += textSize * 1.2
+    }
+    y += ascent
+    const lyricY = Math.max(
+      bottom + (((textSize * 3) / 2) * style.textGap) / 100,
+      low + (textSize * 2) / 3,
+    )
+    const lower=band(columns, placement.below, lyricY + textSize * 0.35, false, tool?.font===placement.below?sample:undefined)
+    let below=lower.height
+    if (columns.some((c) => c.translation)) {
+      let translationStart: Column | undefined
+      for (const col of columns) {
+        col.translationY = lyricY + below + textSize * 1.15
+        if (col.translation) translationStart = col
+        if (
+          lyricAnnotations(score.groups[col.index]?.lyric ?? '').translationEnd &&
+          translationStart
+        ) {
+          translationStart.translationX = (col.x - translationStart.x) / (2 * stretch)
+          translationStart = undefined
+        }
+      }
+      below += textSize * 1.3
+    }
+    const short = last && style.lastLine === 'short'
+    systems.push({
+      nabcY: tool ? (tool.font===placement.above ? upper.y : lower.y) : undefined,
+      arcs,
+      clefComments,
+      left: left(),
+      right: short ? Math.min(right, used) : right,
+      y,
+      ascent,
+      below,
+      lyricY,
+      stretch,
+      columns,
+      clef: startClef,
+      endClef: clef,
+      forced,
+      clefGroup,
+    })
+    y += lyricY + below + (((lineGap * 3) / 4 + textSize / 4) * style.systemGap) / 100
+    clefComments = []
+    columns = []
+    startClef = clef
+    clefGroup = undefined
+  }
+
+  // A área <nlba> bloqueia quebras automáticas internas. Uma quebra explícita
+  // continua tendo precedência. Se ela for larga demais, o sistema é comprimido.
+  const protectedAfter = new Set<number>()
+  let noBreak = false
+  let translationStartIndex: number | undefined
+  for (const [i, group] of score.groups.entries()) {
+    const markers = [...(group.lyric.match(/<\/?nlba>/g) ?? []), ...(group.layoutControls ?? [])]
+    for (const marker of markers) noBreak = marker === '<nlba>'
+    const ann = lyricAnnotations(group.lyric)
+    if (ann.translation) translationStartIndex = i
+    if (ann.translationEnd && translationStartIndex !== undefined) {
+      for (let j = translationStartIndex; j < i; j++) protectedAfter.add(j)
+      translationStartIndex = undefined
+    }
+    const forcedBreak = group.symbols.some((s) => s.kind === 'break')
+    if (forcedBreak) {
+      translationStartIndex = undefined
+      protectedAfter.delete(i)
+    } else if (noBreak) protectedAfter.add(i)
+  }
+  const tags = new Set<Tag>()
+  for (const [index, group] of score.groups.entries()) {
+    const formatted = lyricRuns(group.lyric, tags)
+    let lyric = formatted.map((r) => r.text).join('')
+    if (initialIndex < 0 && !columns.length && !systems.length && /^\p{L}/u.test(lyric)) {
+      initialIndex = index
+      if (initialLines) {
+        const letter = Array.from(lyric)[0]
+        initial = letter.toUpperCase()
+        lyric = lyric.slice(letter.length)
+        formatted[0].text = formatted[0].text.slice(letter.length)
+      }
+      const block = Math.max(
+        textWidth(initial, initialSize, style.initialFont),
+        textWidth(annotation, textSize, style.modeFont),
+      )
+      if (block) initialWidth = block + lineGap
+    }
+    const symbols = [...group.symbols]
+    function makeColumn() {
+      if (!columns.length && symbols[0]?.kind === 'clef') {
+        startClef = clef = symbols[0]
+        clefGroup = index
+        symbols.shift()
+      }
+      const col = column(
+        index,
+        { ...group, symbols },
+        lyric,
+        score.lines,
+        textSize,
+        style,
+        placement,
+      )
+      if (formatted.some((r) => r.bold || r.italic || r.underline || r.small || r.color))
+        col.formatted = formatted
+      return col
+    }
+    let col = makeColumn()
+    if (
+      col.glyphs.length ||
+      col.runs.length ||
+      col.above ||
+      col.translation ||
+      lyric ||
+      (tool && group.lyric) ||
+      (inserting && (group.lyric || !group.symbols.length))
+    ) {
+      const prev = columns.at(-1)
+      if (prev) {
+        advance(columns, col, style)
+        const next = score.groups[index + 1]
+        let reserve = next?.joined ? dash : 0
+        // Evite abrir uma frase com uma única sílaba no fim da pauta.
+        const bar = prev.glyphs[0]?.symbol
+        const afterNext = score.groups[index + 2]
+        const lastSyllable =
+          !afterNext ||
+          (index + 3 === score.groups.length && afterNext.symbols[0]?.kind === 'division')
+        // Evite também deixar a última sílaba da peça sozinha em uma pauta.
+        if (
+          next?.joined &&
+          ((prev.bar && bar.kind === 'division' && bar.sign === '::') ||
+            (lastSyllable && !col.joined && next.lyric))
+        ) {
+          const second = column(
+            index + 1,
+            next,
+            plainText(next.lyric),
+            score.lines,
+            textSize,
+            style,
+            placement,
+          )
+          advance([col], second, style)
+          reserve =
+            second.x -
+            col.x +
+            Math.max(second.musicRight, second.textRight) -
+            Math.max(col.musicRight, col.textRight)
+        }
+        // Uma divisão interna pode separar dois trechos da mesma sílaba.
+        if (next?.symbols[0]?.kind === 'division') {
+          reserve = lineGap * (style.barGap / 100 + 1 / 2)
+          const after = score.groups[index + 2]
+          if (next.joined && after?.joined && !after.lyric) {
+            const tail = column(index + 2, after, '', score.lines, textSize, style, placement)
+            reserve += tail.musicLeft + tail.musicRight
+          }
+        }
+        if (protectedAfter.has(index) && !protectedAfter.has(index - 1)) {
+          const future = [col]
+          for (let j = index + 1; j < score.groups.length && protectedAfter.has(j - 1); j++) {
+            const g = score.groups[j]
+            const following = column(
+              j,
+              g,
+              plainText(g.lyric),
+              score.lines,
+              textSize,
+              style,
+              placement,
+            )
+            advance(future, following, style)
+            future.push(following)
+          }
+          const tail = future.at(-1)!
+          reserve = Math.max(
+            reserve,
+            tail.x -
+              col.x +
+              Math.max(tail.musicRight, tail.textRight) -
+              Math.max(col.musicRight, col.textRight),
+          )
+        }
+        const limit = right - (next && style.custos ? lineGap : 0)
+        if (
+          !protectedAfter.has(index - 1) &&
+          !col.bar &&
+          col.x - col.shrink + Math.max(col.musicRight, col.textRight) + reserve > limit
+        ) {
+          flush(false, col.joined)
+          // A clave escrita no início da nova pauta substitui a repetição automática.
+          if (symbols[0]?.kind === 'clef') {
+            col = makeColumn()
+            if (!symbols.length && !group.lyric && !col.runs.length) {
+              clefComments.push(...group.comments)
+              continue
+            }
+          }
+        }
+      }
+      if (!columns.length) {
+        col.x = start() + Math.max(col.musicLeft, col.textLeft - lineGap / 2)
+        col.shrink = 0
+      }
+      for (const symbol of symbols) if (symbol.kind === 'clef') clef = symbol
+      columns.push(col)
+    } else {
+      const anchor = columns.at(-1)?.comments ?? clefComments
+      anchor.push(...group.comments)
+    }
+    const forced = symbols.find((s) => s.kind === 'break')
+    if (forced && index < score.groups.length - 1) {
+      flush(false, score.groups[index + 1].joined, forced)
+    }
+  }
+  // Uma peça vazia recebe uma pauta provisória só durante a inserção.
+  if (inserting && !systems.length && !columns.length) {
+    const empty = { comments: [], lyric: '', joined: false, symbols: [] }
+    const col = column(score.groups.length, empty, '', score.lines, textSize, style, placement)
+    col.x = start() + noteWidth / 2
+    columns.push(col)
+  }
+  flush(true)
+  placeCustodes(systems, score, style)
+  const comments = [...score.comments]
+  if (clefComments.length) {
+    const anchor = systems.at(-1)?.columns.at(-1)?.comments ?? comments
+    anchor.push(...clefComments)
+  }
+  const first = systems[0]
+  const lastInitial = systems[Math.min(initialLines, systems.length) - 1] ?? first
+  const initialY = lastInitial ? lastInitial.y + lastInitial.lyricY : 0
+  // Se a peça for curta ou a inicial for grande, mova o modo acima dela.
+  const visibleSize = systems.length < initialLines ? initialSize / initialLines : initialSize
+  const capTop = initialY - (visibleSize * 4) / 5
+  const modeY = first ? Math.min(first.y + lineGap / 2, capTop) : 0
+  const top = annotation ? modeY - (textSize * 2) / 3 : capTop
+  const offset = initial ? Math.max(0, margin + (title ? 3 * lineGap : 0) - top) : 0
+  for (const row of systems) row.y += offset
+  const height = Math.ceil(paperWidth * Math.max(297 / 210, (y + offset + margin) / width))
+  return {
+    placement,
+    systems,
+    initial,
+    initialIndex,
+    comments,
+    margin,
+    width,
+    height,
+    bottom,
+    textSize,
+    initialSize: visibleSize,
+    title,
+    titleSize,
+    annotation,
+    initialX: margin + initialWidth / 2,
+    initialY: initialY + offset,
+    modeY: modeY + offset,
+  }
+}
+
+// O custos antecipa a nota seguinte na clave que o músico ainda está lendo.
+// Atravessar uma mudança de clave pode exigir um deslocamento de oitava.
+function placeCustodes(rows: System[], score: Score, style: Engraving) {
+  const key = (c: Clef) => 2 * c.line - (c.key === 'f' ? 4 : 1)
+  const suppressed = new Set<MusicSymbol>()
+  const noAutomaticAfter = new Set<MusicSymbol>()
+  let prior: MusicSymbol | undefined
+  let written = false
+  for (const group of score.groups) {
+    for (const symbol of group.symbols) {
+      if (symbol.kind === 'note') written = false
+      if (symbol.kind === 'custos') {
+        written = true
+        if (prior) noAutomaticAfter.add(prior)
+      }
+      if (symbol.kind !== 'space' && symbol.kind !== 'break') prior = symbol
+      if (written && (symbol.kind === 'clef' || symbol.kind === 'break')) suppressed.add(symbol)
+    }
+  }
+  let next: number | undefined
+  function anticipate(c: Clef) {
+    if (next === undefined) return
+    let pos = next + key(c)
+    while (pos < 0) pos += 7
+    while (pos > 2 * score.lines + 4) pos -= 7
+    return ((2 * score.lines + 1 - pos) * lineGap) / 2
+  }
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i]
+    const glyphs = row.columns.flatMap((c) => c.glyphs)
+    const last = glyphs.at(-1)?.symbol
+    if (
+      (row.forced?.custos ?? style.custos) &&
+      last?.kind !== 'custos' &&
+      (!last || !noAutomaticAfter.has(last)) &&
+      (!row.forced || !suppressed.has(row.forced))
+    )
+      row.custos = anticipate(row.endClef)
+    let clef = row.clef
+    const previous = new Map<Clef, Clef>()
+    for (const g of glyphs) {
+      if (g.symbol.kind !== 'clef') continue
+      previous.set(g.symbol, clef)
+      clef = g.symbol
+    }
+    for (let j = glyphs.length - 1; j >= 0; j--) {
+      const g = glyphs[j]
+      const s = g.symbol
+      if (s.kind === 'note') next = staffIndex(s.position) - key(clef)
+      if (s.kind === 'clef') {
+        clef = previous.get(s)!
+        if (style.custos && !suppressed.has(s)) g.custos = anticipate(clef)
+      }
+      if (s.kind === 'custos') g.custos = s.pitch ? noteY(s.pitch, score.lines) : anticipate(clef)
+    }
+  }
+}
+
+// Valores nominais em pixels da página exportada, antes da justificação.
+export function pixelBases(style: Engraving, lines: number) {
+  const gap = paperWidth / 74
+  const unit = (gap * style.scale) / 100
+  const text = (unit * 1.25 * style.textSize) / 100
+  return {
+    scale: gap,
+    nabcSize: unit,
+    margin: (paperWidth * 20) / 210,
+    staffWeight: unit / 13,
+    textSize: unit * 1.25,
+    initialSize: unit * (lines + 1) * Math.max(1, Number(style.initialLines)),
+    textGap: text * 1.5,
+    systemGap: unit * 0.75 + text / 4,
+    syllableGap: unit * 0.8,
+    wordGap: unit,
+    neumeGap: unit / 4,
+    barGap: (unit * 2) / 3,
+    hyphenThreshold: (textWidth('-', text, style.textFont) * 2) / 3,
+  }
+}

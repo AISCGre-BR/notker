@@ -1,0 +1,15 @@
+[package]
+name = "notker"
+version = "0.9.0"
+edition = "2024"
+rust-version = "1.91"
+
+[dependencies]
+
+[workspace]
+members = ["src-tauri"]
+default-members = ["src-tauri"]
+resolver = "3"
+
+[profile.dev]
+debug = 0

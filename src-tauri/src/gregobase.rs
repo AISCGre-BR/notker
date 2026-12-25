@@ -1,0 +1,447 @@
+//! Busca no GregoBase. A base do dia é baixada quando há conexão, e as três
+//! últimas cópias ficam no disco para quando não houver.
+
+use crate::editor::SharedEditor;
+use crate::files::Opened;
+use notker::document::{Format, Revision};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use tauri::{AppHandle, Manager, State};
+
+const URL: &str = "https://gregobase.net/downloads/";
+const DUMP: &str = "gregobase.json.gz";
+const KEEP: usize = 3;
+const LIMIT: u64 = 64 * 1024 * 1024;
+
+#[derive(Deserialize)]
+struct Index {
+    generated: String,
+    files: Vec<IndexFile>,
+}
+#[derive(Deserialize)]
+struct IndexFile {
+    path: String,
+    sha256: String,
+}
+
+#[derive(Deserialize)]
+struct Dump {
+    chants: Vec<Chant>,
+}
+#[derive(Deserialize)]
+struct Chant {
+    id: u64,
+    incipit: Option<String>,
+    usage_label: Option<String>,
+    mode: Option<String>,
+    version: Option<String>,
+    transcriber: Option<String>,
+    duplicate_of: Option<i64>,
+    #[serde(default)]
+    sources: Vec<Source>,
+    gabc: Option<Gabc>,
+}
+#[derive(Deserialize)]
+struct Source {
+    title: Option<String>,
+    year: Option<i64>,
+    page: Option<String>,
+}
+#[derive(Deserialize)]
+struct Gabc {
+    elements: Vec<Element>,
+}
+#[derive(Deserialize)]
+struct Element {
+    r#type: String,
+    content: Option<String>,
+}
+
+pub struct Base {
+    chants: Vec<Chant>,
+    /// Data de geração da cópia, AAAA-MM-DD.
+    date: String,
+    /// Preenchido quando não foi possível atualizar.
+    warning: Option<String>,
+    checked: u64,
+}
+
+#[derive(Default)]
+pub struct Cache(Mutex<Option<Arc<Base>>>);
+
+#[derive(Serialize)]
+pub struct Hit {
+    id: u64,
+    incipit: String,
+    usage: String,
+    mode: String,
+    version: String,
+    source: String,
+}
+
+#[derive(Serialize)]
+pub struct Found {
+    date: String,
+    warning: Option<String>,
+    total: usize,
+    hits: Vec<Hit>,
+}
+
+fn today() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() / 86_400)
+}
+
+fn get(url: &str) -> Result<Vec<u8>, String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_connect(Some(Duration::from_secs(8)))
+        .timeout_global(Some(Duration::from_secs(120)))
+        .user_agent("Notker")
+        .build()
+        .into();
+    agent
+        .get(url)
+        .call()
+        .and_then(|response| response.into_body().with_config().limit(LIMIT).read_to_vec())
+        .map_err(|e| e.to_string())
+}
+
+fn hash(data: &[u8]) -> String {
+    Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn parse(data: &[u8]) -> Result<Vec<Chant>, String> {
+    let mut json = Vec::new();
+    flate2::read::GzDecoder::new(data)
+        .take(4 * LIMIT)
+        .read_to_end(&mut json)
+        .map_err(|e| e.to_string())?;
+    let dump: Dump = serde_json::from_slice(&json).map_err(|e| e.to_string())?;
+    if dump.chants.is_empty() {
+        return Err("a base veio vazia".into());
+    }
+    Ok(dump.chants)
+}
+
+/// Cópias guardadas, da mais nova para a mais antiga.
+fn backups(dir: &Path) -> Vec<(String, PathBuf)> {
+    let mut found: Vec<_> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let date = name.strip_prefix("gregobase-")?.strip_suffix(".json.gz")?;
+            Some((date.to_string(), entry.path()))
+        })
+        .collect();
+    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found
+}
+
+/// Guarda a base do dia, se ainda não houver, e mantém só as três últimas.
+fn update(dir: &Path, fetch: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<(), String> {
+    let index: Index = serde_json::from_slice(&fetch(&format!("{URL}index.json"))?)
+        .map_err(|e| format!("índice inválido: {e}"))?;
+    let expected = index
+        .files
+        .iter()
+        .find(|f| f.path == DUMP)
+        .ok_or("o índice não lista a base")?;
+    let date = index
+        .generated
+        .get(..10)
+        .filter(|d| d.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
+        .ok_or("data inválida no índice")?;
+    let same = backups(dir)
+        .first()
+        .and_then(|(_, path)| fs::read(path).ok())
+        .is_some_and(|data| hash(&data) == expected.sha256);
+    if same {
+        return Ok(());
+    }
+    let data = fetch(&format!("{URL}{DUMP}"))?;
+    if hash(&data) != expected.sha256 {
+        return Err("o arquivo baixado não confere com o índice".into());
+    }
+    parse(&data)?;
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    // A troca por renomeação evita uma cópia pela metade.
+    let partial = dir.join("baixando.tmp");
+    fs::write(&partial, &data).map_err(|e| e.to_string())?;
+    fs::rename(&partial, dir.join(format!("gregobase-{date}.json.gz")))
+        .map_err(|e| e.to_string())?;
+    for (_, old) in backups(dir).into_iter().skip(KEEP) {
+        let _ = fs::remove_file(old);
+    }
+    Ok(())
+}
+
+fn load(dir: &Path, fetch: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<Base, String> {
+    let failure = update(dir, fetch).err();
+    // Se a cópia mais nova estiver estragada, tente a anterior.
+    for (date, path) in backups(dir) {
+        if let Ok(chants) = fs::read(&path).map_err(|e| e.to_string()).and_then(|d| parse(&d)) {
+            let warning = failure.map(|e| format!("Sem atualizar ({e}). Usando a cópia salva."));
+            return Ok(Base {
+                chants,
+                date,
+                warning,
+                checked: today(),
+            });
+        }
+    }
+    Err(format!(
+        "Não há cópia do GregoBase salva e não foi possível baixar{}",
+        failure.map_or(String::from("."), |e| format!(": {e}"))
+    ))
+}
+
+fn base(app: &AppHandle, refresh: bool) -> Result<Arc<Base>, String> {
+    let cache = app.state::<Cache>();
+    let mut current = cache.0.lock().unwrap();
+    if let Some(base) = current.as_ref()
+        && !refresh
+        && base.checked == today()
+    {
+        return Ok(base.clone());
+    }
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("gregobase");
+    let loaded = Arc::new(load(&dir, get)?);
+    *current = Some(loaded.clone());
+    Ok(loaded)
+}
+
+/// Minúsculas, sem acentos e sem ligaduras, para "caeli" achar "Cǽli".
+fn fold(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars().flat_map(char::to_lowercase) {
+        match c {
+            'á' | 'à' | 'â' | 'ä' | 'ã' | 'ā' | 'ă' => out.push('a'),
+            'é' | 'è' | 'ê' | 'ë' | 'ē' | 'ĕ' => out.push('e'),
+            'í' | 'ì' | 'î' | 'ï' | 'ī' | 'ĭ' => out.push('i'),
+            'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ō' | 'ŏ' => out.push('o'),
+            'ú' | 'ù' | 'û' | 'ü' | 'ū' | 'ŭ' => out.push('u'),
+            'ý' | 'ÿ' => out.push('y'),
+            'ç' => out.push('c'),
+            'æ' | 'ǽ' | 'ǣ' | 'œ' => out.push_str(if c == 'œ' { "oe" } else { "ae" }),
+            '\u{300}'..='\u{36f}' => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn music(chant: &Chant) -> Option<String> {
+    let parts: Vec<_> = chant
+        .gabc
+        .as_ref()?
+        .elements
+        .iter()
+        .filter(|e| e.r#type == "gabc")
+        .filter_map(|e| e.content.as_deref())
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("\n").replace("\r\n", "\n"))
+}
+
+fn source(chant: &Chant) -> String {
+    let Some(s) = chant.sources.first() else {
+        return String::new();
+    };
+    let mut text = s.title.clone().unwrap_or_default();
+    if let Some(year) = s.year {
+        text += &format!(" ({year})");
+    }
+    if let Some(page) = &s.page {
+        text += &format!(", p. {page}");
+    }
+    text
+}
+
+fn search(chants: &[Chant], query: &str) -> (usize, Vec<Hit>) {
+    let query = fold(query.trim());
+    let words: Vec<_> = query.split_whitespace().collect();
+    if words.is_empty() {
+        return (0, Vec::new());
+    }
+    let mut found: Vec<_> = chants
+        .iter()
+        .filter(|c| c.duplicate_of.is_none() && c.gabc.is_some())
+        .filter_map(|c| {
+            let title = fold(c.incipit.as_deref().unwrap_or_default());
+            let all = fold(&format!(
+                "{title} {} {} {}",
+                c.usage_label.as_deref().unwrap_or_default(),
+                c.version.as_deref().unwrap_or_default(),
+                c.id
+            ));
+            words
+                .iter()
+                .all(|w| all.contains(w))
+                .then(|| (!title.starts_with(&query), title, c))
+        })
+        .collect();
+    found.sort_by(|a, b| (a.0, &a.1, a.2.id).cmp(&(b.0, &b.1, b.2.id)));
+    let total = found.len();
+    let hits = found
+        .into_iter()
+        .take(100)
+        .map(|(_, _, c)| Hit {
+            id: c.id,
+            incipit: c.incipit.clone().unwrap_or_default(),
+            usage: c.usage_label.clone().unwrap_or_default(),
+            mode: c.mode.clone().unwrap_or_default(),
+            version: c.version.clone().unwrap_or_default(),
+            source: source(c),
+        })
+        .collect();
+    (total, hits)
+}
+
+/// A base traz só a música: monte o cabeçalho com os dados do registro.
+fn score(chant: &Chant) -> Result<String, String> {
+    let body = music(chant).ok_or("Este registro não tem GABC.")?;
+    let mut text = String::new();
+    for (name, value) in [
+        ("name", chant.incipit.clone()),
+        ("office-part", chant.usage_label.clone()),
+        ("mode", chant.mode.clone()),
+        ("book", Some(source(chant))),
+        ("transcriber", chant.transcriber.clone()),
+    ] {
+        if let Some(value) = value.filter(|v| !v.trim().is_empty()) {
+            let value = value.replace([';', '\r', '\n'], " ");
+            text += &format!("{name}: {value};\n");
+        }
+    }
+    Ok(format!("{text}%%\n{body}\n"))
+}
+
+#[tauri::command]
+pub async fn gregobase_search(
+    app: AppHandle,
+    query: String,
+    refresh: bool,
+) -> Result<Found, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = base(&app, refresh)?;
+        let (total, hits) = search(&base.chants, &query);
+        Ok(Found {
+            date: base.date.clone(),
+            warning: base.warning.clone(),
+            total,
+            hits,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn gregobase_open(
+    app: AppHandle,
+    editor: State<'_, SharedEditor>,
+    id: u64,
+) -> Result<Opened, String> {
+    let base = tauri::async_runtime::spawn_blocking(move || base(&app, false))
+        .await
+        .map_err(|e| e.to_string())??;
+    let chant = base
+        .chants
+        .iter()
+        .find(|c| c.id == id)
+        .ok_or("Canto não encontrado.")?;
+    let document = Revision::parse(Format::Gabc, &score(chant)?)
+        .map_err(|e| format!("O Notker ainda não lê este canto: {e}"))?;
+    let title: String = chant
+        .incipit
+        .as_deref()
+        .unwrap_or("GregoBase")
+        .chars()
+        .map(|c| if r#"/\:*?"<>|"#.contains(c) { '-' } else { c })
+        .collect();
+    let view = editor.lock().unwrap().load(document);
+    Ok(Opened::new(format!("{title}.gabc"), "gabc", view))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn dump(incipit: &str) -> Vec<u8> {
+        let json = format!(
+            r#"{{"chants":[{{"id":1,"incipit":"{incipit}","mode":"8","duplicate_of":null,
+            "gabc":{{"elements":[{{"type":"gabc","content":"(c4) A(g) (::)"}}]}}}}]}}"#
+        );
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), Default::default());
+        gz.write_all(json.as_bytes()).unwrap();
+        gz.finish().unwrap()
+    }
+
+    fn site(day: u32) -> impl Fn(&str) -> Result<Vec<u8>, String> {
+        move |url| {
+            let data = dump(&format!("Cǽli {day}"));
+            Ok(if url.ends_with("index.json") {
+                format!(
+                    r#"{{"generated":"2026-01-0{day}T00:00:00Z","files":[{{"path":"{DUMP}","sha256":"{}"}}]}}"#,
+                    hash(&data)
+                )
+                .into_bytes()
+            } else {
+                data
+            })
+        }
+    }
+
+    #[test]
+    fn keeps_three_copies_and_works_offline() {
+        let dir = std::env::temp_dir().join(format!("notker-gb-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let offline = |_: &str| Err("sem rede".to_string());
+        assert!(load(&dir, offline).is_err());
+        for day in 1..=5 {
+            assert!(load(&dir, site(day)).unwrap().warning.is_none());
+        }
+        let dates: Vec<_> = backups(&dir).into_iter().map(|b| b.0).collect();
+        assert_eq!(dates, ["2026-01-05", "2026-01-04", "2026-01-03"]);
+        fs::write(&backups(&dir)[0].1, "estragado").unwrap();
+        let base = load(&dir, offline).unwrap();
+        assert_eq!(base.date, "2026-01-04");
+        assert!(base.warning.is_some());
+        let (total, hits) = search(&base.chants, "caeli");
+        assert_eq!((total, hits[0].id), (1, 1));
+        assert!(Revision::parse(Format::Gabc, &score(&base.chants[0]).unwrap()).is_ok());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// `GREGOBASE=caminho cargo test -p notker-desktop -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn reads_the_real_dump() {
+        let chants = parse(&fs::read(std::env::var("GREGOBASE").unwrap()).unwrap()).unwrap();
+        let mut total = 0;
+        let mut failed = Vec::new();
+        for chant in chants.iter().filter(|c| c.gabc.is_some() && c.duplicate_of.is_none()) {
+            let Ok(text) = score(chant) else { continue };
+            total += 1;
+            if let Err(e) = Revision::parse(Format::Gabc, &text) {
+                failed.push((chant.id, e));
+            }
+        }
+        println!("{} de {total} não abriram: {:?}", failed.len(), &failed[..failed.len().min(8)]);
+        println!("Puer natus: {}", search(&chants, "puer natus").0);
+    }
+}

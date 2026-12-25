@@ -1,0 +1,25 @@
+export const musicFonts = [
+  'greciliae',
+  'gregorio',
+  'granapadano',
+  'greciliae-op',
+  'gregorio-op',
+  'granapadano-op',
+]
+export const textFiles: Record<string, string> = {
+  'Latin Modern Roman': 'lmroman10-regular',
+  'Latin Modern Sans': 'lmsans10-regular',
+  'Latin Modern Caps': 'lmromancaps10-regular',
+  'TeX Gyre Pagella': 'texgyrepagella-regular',
+  'TeX Gyre Termes': 'texgyretermes-regular',
+}
+export const textFonts = Object.keys(textFiles)
+export const fontRoles = [
+  ['textFont', 'Letra'],
+  ['titleFont', 'Título'],
+  ['initialFont', 'Capitular'],
+  ['modeFont', 'Modo'],
+] as const
+export function fontPath(name: string) {
+  return './fonts/' + (textFiles[name] ? textFiles[name] + '.otf' : name + '.ttf')
+}

@@ -1,0 +1,10 @@
+% Coleção de teste do editor GABC
+\score
+name: Primeiro canto
+\m c4 gh g h
+\l Ky -- ri -- e
+\markup Rubrica entre os cantos
+\score
+name: Segundo canto
+\m f3 h g
+\l A -- men sobra
