@@ -84,32 +84,15 @@ details {
   display: grid;
   gap: 6px;
 }
-summary {
-  cursor: pointer;
-  color: #a9c6e9;
-  font-weight: 600;
-  padding: 6px 0;
-}
-h4 {
-  margin: 6px 0 1px;
-  font-size: 12px;
-  color: #a9c6e9;
-}
 .line {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
 }
 input,
 select,
 button {
   margin: 2px 0;
-  padding: 6px;
-  background: #373d46;
-  color: #fff;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  min-width: 0;
 }
 input:not([type='checkbox']) {
   width: 100%;

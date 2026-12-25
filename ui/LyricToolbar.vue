@@ -42,7 +42,7 @@ async function insert(key: string) {
 <style scoped>
 div {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   flex-wrap: wrap;
   margin-bottom: 8px;
 }
@@ -50,15 +50,7 @@ button {
   min-width: 28px;
   height: 28px;
   padding: 2px 5px;
-  border-radius: 4px;
-  background: #373d46;
-  color: #eee;
-  font:
-    16px 'Latin Modern Roman',
-    serif;
-}
-button:hover {
-  background: #465876;
+  font: 400 16px/1 var(--font-serif);
 }
 .b {
   font-weight: bold;
@@ -67,7 +59,7 @@ button:hover {
   font-style: italic;
 }
 .c {
-  color: #ff8279;
+  color: var(--rubric);
 }
 .ul {
   text-decoration: underline;

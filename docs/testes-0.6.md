@@ -86,6 +86,6 @@ npm run test:visual -- --check-only
 ```
 
 O teste de impressão gera `target/print/nabc.pdf` e confere a incorporação
-das duas fontes. As métricas em `ui/nabc-metrics.json` foram extraídas dos
+das duas fontes. As métricas em `render/data/nabc-metrics.json` foram extraídas dos
 TTF distribuídos com o editor. Só ao atualizar essas fontes, regenere o
 mapa e os avisos de licença com `texlua tools/nabc-fonts.lua`.

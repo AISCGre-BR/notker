@@ -1,5 +1,5 @@
 import { readUnit, type NabcUnit } from './nabcEdit'
-import metrics from './nabc-metrics.json'
+import metrics from '../render/data/nabc-metrics.json'
 import type { Score } from './model'
 import type { Engraving } from './engraving'
 

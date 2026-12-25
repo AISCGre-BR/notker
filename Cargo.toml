@@ -1,15 +1,25 @@
 [package]
 name = "notker"
-version = "0.9.0"
+version = "0.2.0"
+license = "GPL-3.0-only"
 edition = "2024"
 rust-version = "1.91"
 
 [dependencies]
 
 [workspace]
-members = ["src-tauri"]
+members = ["render", "src-tauri", "wasm"]
 default-members = ["src-tauri"]
 resolver = "3"
 
 [profile.dev]
 debug = 0
+
+# O módulo da web é baixado pelo navegador, então priorize o tamanho.
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

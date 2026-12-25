@@ -86,6 +86,8 @@ export type Insertion = {
   shape: Tool
   line?: number
   edge?: boolean
+  /** Ordem da barra usada como referência no lugar de uma nota. */
+  bar?: number
 }
 export type Action =
   | Tool
@@ -146,7 +148,14 @@ export type Operation =
   | { type: 'overlay'; index: number; pitch: string | null }
   | { type: 'bracket'; index: number; kind: string; end?: number; mm?: number }
   | { type: 'nabc'; group: number; updates: NabcUpdate[] }
-  | { type: 'insertNabc'; group: number; segment: number; layer: number; code: string; split: number | null }
+  | {
+      type: 'insertNabc'
+      group: number
+      segment: number
+      layer: number
+      code: string
+      split: number | null
+    }
   | { type: 'splitNabc'; index: number }
   | { type: 'alignNabc'; group: number; left: number; count: number | null }
   | { type: 'sign'; group: number; anchor: number | null; after: boolean; sign: string }
@@ -170,3 +179,9 @@ export type ContextTarget = {
   ordinal?: number
   nabc?: { segment: number; layer: number; unit?: number }
 }
+
+/** Sinais do grupo na ordem usada pelo Rust para localizá-los. */
+export const groupControls = (group: Group) =>
+  group.symbols.filter((s) =>
+    ['clef', 'break', 'division', 'accidental', 'custos'].includes(s.kind),
+  )

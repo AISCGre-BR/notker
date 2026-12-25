@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
+import ChantPreview from './ChantPreview.vue'
+import { character } from './nabc'
 
 defineProps<{ busy: boolean; notice: string }>()
 const emit = defineEmits<{ open: [id: number]; close: [] }>()
@@ -12,9 +14,11 @@ type Hit = {
   mode: string
   version: string
   source: string
+  nabc: boolean
 }
 type Found = { date: string; warning: string | null; total: number; hits: Hit[] }
 
+const neume = character('gregall', 'to')
 const query = ref('')
 const found = ref<Found>()
 const loading = ref(false)
@@ -55,13 +59,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="gregobase-back" @pointerdown.self="emit('close')">
-    <section role="dialog" aria-modal="true" aria-label="Buscar no GregoBase">
-      <header>
-        <strong>Buscar no GregoBase</strong>
-        <button @click="emit('close')">Começar sem buscar</button>
-      </header>
-      <input ref="input" v-model="query" placeholder="Ex.: puer natus introit" />
+  <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
+    <section class="sc-dialog" role="dialog" aria-modal="true" aria-label="Buscar no GregoBase">
+      <h2 class="sc-dialog__title">Buscar no GregoBase</h2>
+      <input ref="input" class="sc-input" v-model="query" placeholder="Ex.: puer natus introit" />
       <p class="status" role="status">
         <span v-if="loading">Buscando… (o primeiro download do dia pode demorar)</span>
         <span v-else-if="found">
@@ -71,80 +72,82 @@ onBeforeUnmount(() => {
             · mostrando {{ found.hits.length }}, refine a busca
           </template>
         </span>
-        <button :disabled="loading" @click="search(true)">Atualizar base</button>
+        <button class="sc-btn" :disabled="loading" @click="search(true)">Atualizar base</button>
       </p>
-      <p v-if="error || notice" role="alert">{{ error || notice }}</p>
-      <p v-else-if="found?.warning" role="alert">{{ found.warning }}</p>
-      <ul>
+      <p v-if="error || notice" class="alert" role="alert">{{ error || notice }}</p>
+      <p v-else-if="found?.warning" class="sc-note" role="alert">{{ found.warning }}</p>
+      <ul class="sc-list">
         <li v-for="hit in found?.hits" :key="hit.id">
-          <button :disabled="busy" @click="emit('open', hit.id)">
-            <b>{{ hit.incipit }}</b>
-            <span>
+          <button class="sc-list__row" :disabled="busy" @click="emit('open', hit.id)">
+            <span class="heading">
+              <b class="sc-list__name">{{ hit.incipit }}</b>
+              <span v-if="hit.nabc" class="sc-badge sc-badge--rubric" title="Tem notação NABC">
+                <span class="neume" aria-hidden="true">{{ neume }}</span>NABC
+              </span>
+            </span>
+            <span class="sc-list__date">
               {{
                 [hit.usage, hit.mode && 'modo ' + hit.mode, hit.version, hit.source]
                   .filter(Boolean)
                   .join(' · ')
               }}
             </span>
+            <ChantPreview :id="hit.id" />
           </button>
         </li>
       </ul>
+      <div class="sc-dialog__actions">
+        <button class="sc-btn sc-btn--elevated" @click="emit('close')">Começar sem buscar</button>
+      </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.gregobase-back {
-  position: fixed;
-  inset: 0;
+.overlay {
   z-index: 9;
-  display: grid;
-  place-items: center;
-  background: #0007;
 }
-section {
-  width: min(720px, 92vw);
-  height: 80vh;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 20px;
-  background: #292c32;
-  color: #e3e6ee;
-  border-radius: 10px;
+.sc-dialog {
+  width: min(720px, 100%);
+  height: calc(100vh - 80px);
 }
-header,
 .status {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
   margin: 0;
+  color: var(--ink-muted);
+  font-size: 12px;
 }
-input {
-  padding: 8px 10px;
+.status > button {
+  margin-left: auto;
 }
-button {
-  padding: 4px 10px;
-  background: #ffffff14;
-}
-ul {
+.sc-list {
   flex: 1;
   overflow: auto;
-  margin: 0;
+  margin: 0 -10px;
   padding: 0;
-  list-style: none;
 }
-li button {
+.sc-list__row {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 0;
   width: 100%;
-  margin-bottom: 4px;
+  border: 0;
+  background: transparent;
   text-align: left;
 }
-li span {
-  font-size: 12px;
-  opacity: 0.7;
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sc-badge {
+  gap: 5px;
+}
+.neume {
+  font: 16px/1 gregall;
 }
 </style>

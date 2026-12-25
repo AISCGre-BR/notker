@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" />
+  <title>notker-render na web</title>
+  <style>
+    body { font: 16px system-ui; margin: 2rem auto; max-width: 60rem; padding: 0 1rem; }
+    textarea { width: 100%; height: 9rem; box-sizing: border-box; }
+    output { color: #b22222; }
+    svg { width: 100%; height: auto; }
+  </style>
+  <label for="gabc">GABC</label>
+  <textarea id="gabc" spellcheck="false">
+name: Kyrie;
+mode: 8;
+%%
+(c4) KY(gh)ri(g)e(f.) *() (,) e(fgf)lé(gh)i(g)son.(g.) (::)</textarea>
+  <output id="erro"></output>
+  <div id="pauta"></div>
+  <script type="module">
+    import { load } from './notker-render.js'
+    const [gabc, erro, pauta] = ['gabc', 'erro', 'pauta'].map((id) => document.getElementById(id))
+    // Sirva a raiz do projeto, por exemplo com `python3 -m http.server`.
+    const notker = await load(
+      '../target/wasm32-unknown-unknown/wasm/notker_wasm.wasm',
+      { fonts: '../ui/fonts/' },
+    )
+    async function draw() {
+      try {
+        pauta.innerHTML = await notker.render(gabc.value)
+        erro.value = ''
+      } catch (error) {
+        erro.value = error.message
+      }
+    }
+    gabc.addEventListener('input', draw)
+    draw()
+  </script>
+</html>

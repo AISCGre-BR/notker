@@ -1,18 +1,31 @@
 import { pitchedSigns } from './summary'
 import { lineGap, noteWidth } from './greciliae'
 import { noteY, type layout } from './layout'
-import { positions, type Insertion, simpleShapes, type Tool } from './model'
+import {
+  type Group,
+  groupControls,
+  positions,
+  type Insertion,
+  simpleShapes,
+  type Tool,
+} from './model'
 
 type System = ReturnType<typeof layout>['systems'][number]
-type Anchor = { x: number; group: number; anchor: number | null }
+type Anchor = { x: number; group: number; anchor: number | null; bar?: number }
 type Slot = Anchor & { after: boolean }
 
-export function slotsFor(row: System): Slot[] {
+/** Com `groups`, as barras dentro de uma sílaba também recebem notas dos dois lados. */
+export function slotsFor(row: System, groups?: Group[]): Slot[] {
   const anchors: Anchor[] = []
   for (const col of row.columns) {
     const start = anchors.length
+    const group = col.glyphs.some((g) => g.symbol.kind === 'note') && groups?.[col.index]
     for (const g of col.glyphs) {
-      if (g.symbol.kind === 'note') {
+      if (group && g.symbol.kind === 'division') {
+        const bar = groupControls(group).indexOf(g.symbol)
+        if (bar >= 0)
+          anchors.push({ x: col.x + g.x * row.stretch, group: col.index, anchor: null, bar })
+      } else if (g.symbol.kind === 'note') {
         anchors.push({ x: col.x + g.x * row.stretch, group: col.index, anchor: g.symbol.index })
       }
     }
@@ -28,7 +41,7 @@ export function slotsFor(row: System): Slot[] {
   }
   const slots: Slot[] = []
   for (const [i, current] of anchors.entries()) {
-    if (current.anchor === null) {
+    if (current.anchor === null && current.bar === undefined) {
       slots.push({ ...current, after: false })
       continue
     }
@@ -55,8 +68,9 @@ export function snap(row: System, slots: Slot[], lines: number, x: number, y: nu
   const choices = shape === 'break' ? slots.filter(edge) : slots
   if (!choices.length) return
   const nearest = choices.reduce((a, b) => (Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a))
-  const { group, anchor, after } = nearest
+  const { group, anchor, after, bar } = nearest
   const slot: Insertion = { group, anchor, after, position, shape }
+  if (bar !== undefined) slot.bar = bar
   let offset = noteY(position, lines)
   if (!(shape in simpleShapes) && !(shape in pitchedSigns)) {
     slot.edge = edge(nearest)

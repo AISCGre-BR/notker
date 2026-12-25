@@ -1,43 +1,85 @@
 <script setup lang="ts">
-// Uma sílaba "travada": cada clique na pauta acrescenta uma nota só nela.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+// Uma sílaba "travada": a pauta mostra só ela, com as ferramentas da janela principal.
+// O App move o painel, os botões e a faixa de contexto para os espaços marcados com id.
+import { computed, ref } from 'vue'
+import { Redo2, Undo2 } from '@lucide/vue'
 import Sheet from './Sheet.vue'
 import type { Engraving } from './engraving'
 import type { PreviewStep } from './useNoteDrag'
-import { plainText, simpleShapes, type Insertion, type Score, type Tool } from './model'
+import type { NabcTool } from './nabc'
+import type { NabcInsertion } from './nabcInsertion'
+import {
+  plainText,
+  type Action,
+  type ContextTarget,
+  type Insertion,
+  type MusicSymbol,
+  type Operation,
+  type Range,
+  type Score,
+  type Tool,
+} from './model'
 
+type Bar = { group: number; ordinal: number; symbol: MusicSymbol }
 const props = defineProps<{
   score: Score
   group: number
   engraving: Engraving
   selected: number
+  selectedBar?: MusicSymbol
+  range?: Range
+  anchor?: number
+  highlight?: Range
+  tool?: Tool
+  nabcTool?: NabcTool
+  erasing: boolean
+  paletteDrag?: Action
+  editingLyric: boolean
   busy: boolean
-  previewStep: PreviewStep
+  canUndo: boolean
+  canRedo: boolean
+  playing: boolean
+  hint: string
+  notice: string
+  previewStep?: PreviewStep
 }>()
+const zoom = defineModel<number>('zoom', { required: true })
 const emit = defineEmits<{
   insert: [slot: Insertion]
+  insertNabc: [op: NabcInsertion, index?: number]
+  nabc: [op: Operation]
+  bar: [bar: Bar]
+  context: [target: ContextTarget]
+  lyric: [group: number]
+  span: [first: number, last: number]
+  dropAction: [index: number, action: Action]
+  hover: [slot?: Insertion]
+  hint: [text: string]
+  error: [message: string]
+  cancel: []
   erase: [index: number]
   select: [index: number]
   shift: [index: number, delta: number]
-  undo: []
-  play: [first: number, last: number]
+  history: [redo: boolean]
+  play: []
   close: []
 }>()
-const shape = ref<keyof typeof simpleShapes>('punctum')
-const erasing = ref(false)
-const zoom = ref(300)
+const sheet = ref<InstanceType<typeof Sheet>>()
 const current = computed(() => props.score.groups[props.group])
-const notes = computed(() => current.value?.symbols.filter((s) => s.kind === 'note') ?? [])
-// A peça reduzida à sílaba, com a clave que vale nela.
+const notes = computed(() => current.value.symbols.filter((s) => s.kind === 'note'))
+// A clave anterior entra no recorte só para situar a leitura.
+const borrowed = computed(() =>
+  current.value.symbols[0]?.kind === 'clef'
+    ? undefined
+    : props.score.groups
+        .slice(0, props.group)
+        .flatMap((g) => g.symbols)
+        .filter((s) => s.kind === 'clef')
+        .at(-1),
+)
 const single = computed<Score>(() => {
   const group = current.value
-  const clef = props.score.groups
-    .slice(0, props.group)
-    .flatMap((g) => g.symbols)
-    .filter((s) => s.kind === 'clef')
-    .at(-1)
-  const symbols =
-    clef && group.symbols[0]?.kind !== 'clef' ? [clef, ...group.symbols] : group.symbols
+  const symbols = borrowed.value ? [borrowed.value, ...group.symbols] : group.symbols
   return { ...props.score, title: '', comments: [], groups: [{ ...group, symbols }] }
 })
 const look = computed<Engraving>(() => ({
@@ -47,104 +89,164 @@ const look = computed<Engraving>(() => ({
   margin: 50,
   title: false,
 }))
-// No recorte, a sílaba é o grupo 0; devolva o índice real.
+// No recorte, a sílaba é o grupo 0 e a clave emprestada ocupa o primeiro sinal.
+function ordinal(value: number) {
+  return borrowed.value ? value - 1 : value
+}
+function bar(target: Bar) {
+  const at = ordinal(target.ordinal)
+  if (at >= 0) emit('bar', { ...target, group: props.group, ordinal: at })
+}
+function context(target: ContextTarget) {
+  const at = target.ordinal === undefined ? undefined : ordinal(target.ordinal)
+  if (at === undefined || at >= 0) emit('context', { ...target, group: props.group, ordinal: at })
+}
 function insert(slot: Insertion) {
   if (!props.busy) emit('insert', { ...slot, group: props.group })
 }
-function preview(_group: number, index: number, delta: number) {
-  return props.previewStep(props.group, index, delta)
+function change(op: Operation) {
+  emit('nabc', 'group' in op ? { ...op, group: props.group } : op)
 }
-function key(event: KeyboardEvent) {
-  if (event.key === 'Escape') emit('close')
-  else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') emit('undo')
-  else return
-  event.preventDefault()
-}
-onMounted(() => window.addEventListener('keydown', key))
-onBeforeUnmount(() => window.removeEventListener('keydown', key))
+const preview = computed<PreviewStep | undefined>(() => {
+  const step = props.previewStep
+  return step && ((_group, index, delta) => step(props.group, index, delta))
+})
+defineExpose({ lyricPoint: () => sheet.value?.lyricPoint(0) })
 </script>
 
 <template>
-  <div class="syllable-back" @pointerdown.self="emit('close')">
-    <section role="dialog" aria-modal="true" aria-label="Sílaba">
-      <header>
-        <strong>Sílaba “{{ plainText(current.lyric) || '∅' }}”</strong>
-        <span>{{ notes.length }} nota(s)</span>
-        <select v-model="shape" aria-label="Forma da nota" @change="erasing = false">
-          <option v-for="(label, id) in simpleShapes" :key="id" :value="id">{{ label }}</option>
-        </select>
-        <button :aria-pressed="erasing" @click="erasing = !erasing">Borracha</button>
-        <button @click="emit('undo')">Desfazer</button>
+  <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
+    <section class="sc-dialog" role="dialog" aria-modal="true" aria-label="Sílaba">
+      <div class="tools">
+        <h2 class="sc-dialog__title">{{ plainText(current.lyric) || '∅' }}</h2>
+        <span class="sc-muted">{{ notes.length }} nota(s)</span>
         <button
-          :disabled="!notes.length"
-          @click="emit('play', notes[0].index, notes[notes.length - 1].index)"
+          class="sc-btn sc-btn--icon"
+          aria-label="Desfazer"
+          title="Desfazer (Ctrl+Z)"
+          :disabled="!canUndo"
+          @click="emit('history', false)"
         >
-          Ouvir
+          <Undo2 />
+        </button>
+        <button
+          class="sc-btn sc-btn--icon"
+          aria-label="Refazer"
+          title="Refazer (Ctrl+Shift+Z)"
+          :disabled="!canRedo"
+          @click="emit('history', true)"
+        >
+          <Redo2 />
+        </button>
+        <div id="syllable-actions" class="slot"></div>
+        <button
+          class="sc-btn"
+          title="Ouvir a sílaba (Espaço)"
+          :disabled="!notes.length"
+          @click="emit('play')"
+        >
+          {{ playing ? 'Pausar' : 'Ouvir' }}
         </button>
         <input v-model.number="zoom" type="range" min="100" max="500" aria-label="Zoom da sílaba" />
-        <button @click="emit('close')">Concluir</button>
-      </header>
-      <p>
-        {{
-          erasing
-            ? 'Clique em uma nota para apagar.'
-            : 'Clique na pauta para acrescentar notas. A posição horizontal define a ordem.'
-        }}
-      </p>
-      <div class="paper">
-        <Sheet
-          :score="single"
-          :inspect="false"
-          :engraving="look"
-          :selected="selected"
-          :zoom="zoom"
-          :tool="erasing ? undefined : (shape as Tool)"
-          :erasing="erasing"
-          :preview-step="preview"
-          @insert="insert"
-          @erase="emit('erase', $event)"
-          @select="emit('select', $event)"
-          @shift="(i, d) => emit('shift', i, d)"
-        />
+        <button class="sc-btn sc-btn--filled" @click="emit('close')">Concluir</button>
+      </div>
+      <div class="body">
+        <div id="syllable-panel" class="slot"></div>
+        <div class="stage">
+          <div id="syllable-strip"></div>
+          <div class="paper sc-workspace">
+            <Sheet
+              ref="sheet"
+              :score="single"
+              :inspect="false"
+              :engraving="look"
+              :selected="selectedBar ? -1 : selected"
+              :selected-bar="selectedBar"
+              :range="range"
+              :anchor="anchor"
+              :highlight="highlight"
+              :zoom="zoom"
+              :tool="tool"
+              :nabc-tool="nabcTool"
+              :erasing="erasing"
+              :palette-drag="paletteDrag"
+              :inline="editingLyric ? 0 : undefined"
+              :preview-step="preview"
+              @insert="insert"
+              @insert-nabc="(op, index) => emit('insertNabc', { ...op, group }, index)"
+              @nabc="change"
+              @bar="bar"
+              @context="context"
+              @lyric="emit('lyric', group)"
+              @span="(first, last) => emit('span', first, last)"
+              @drop-action="(index, action) => emit('dropAction', index, action)"
+              @hover="emit('hover', $event && { ...$event, group })"
+              @hint="emit('hint', $event)"
+              @error="emit('error', $event)"
+              @cancel="emit('cancel')"
+              @erase="emit('erase', $event)"
+              @select="emit('select', $event)"
+              @shift="(i, d) => emit('shift', i, d)"
+            />
+          </div>
+          <p class="status" role="status">{{ notice || hint }}</p>
+        </div>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.syllable-back {
-  position: fixed;
-  inset: 0;
+.overlay {
   z-index: 10;
-  display: grid;
-  place-items: center;
-  background: #0007;
 }
-section {
+.sc-dialog {
   width: 94vw;
-  height: 80vh;
-  display: flex;
-  flex-direction: column;
-  background: #292c32;
-  color: #e3e6ee;
-  border-radius: 10px;
-  padding: 14px 18px;
+  height: calc(100vh - 80px);
 }
-header {
+.tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
-button {
-  padding: 4px 10px;
-  background: #ffffff14;
+.tools h2 {
+  font-family: var(--font-serif);
 }
-button[aria-pressed='true'] {
-  background: #354965;
+.tools > input {
+  margin-left: auto;
+}
+.slot {
+  display: flex;
+  min-height: 0;
+}
+.body {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-height: 0;
+}
+.body :deep(aside) {
+  margin: 0;
+}
+.stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 .paper {
   flex: 1;
   overflow: auto;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+}
+.status {
+  min-height: 16px;
+  margin: 6px 0 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
 }
 </style>

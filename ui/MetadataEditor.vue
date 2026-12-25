@@ -57,46 +57,64 @@ function save() {
 }
 </script>
 <template>
-  <div class="advanced-back" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
+  <div class="overlay sc-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
     <form
       ref="dialog"
       tabindex="-1"
-      class="advanced-dialog"
+      class="sc-dialog wide-dialog"
       role="dialog"
       aria-modal="true"
       aria-label="Metadados GABC"
       @submit.prevent="save"
     >
-      <header>
-        <strong>Metadados da peça</strong
-        ><button type="button" @click="emit('close')" aria-label="Fechar">×</button>
-      </header>
-      <div class="advanced-body">
-        <label v-for="field in fields" :key="field.name">
+      <h2 class="sc-dialog__title">Metadados da peça</h2>
+      <div class="dialog-body">
+        <label v-for="field in fields" :key="field.name" class="sc-field">
           <span
             >{{ labels[field.name] ?? field.name }} <small>{{ field.name }}</small></span
           >
-          <textarea v-if="field.value.includes('\n')" v-model="field.value" readonly rows="2" />
-          <input v-else v-model="field.value" :readonly="structural(field.name)" :disabled="busy" />
+          <textarea class="sc-textarea" v-if="field.value.includes('\n')" v-model="field.value" readonly rows="2" />
+          <input v-else class="sc-input" v-model="field.value" :readonly="structural(field.name)" :disabled="busy" />
         </label>
-        <div class="advanced-row">
+        <div class="add">
           <input
             v-model="custom"
+            class="sc-input"
             placeholder="Nome de outro campo GABC"
             aria-label="Nome do campo"
             @keydown.enter.prevent="add"
-          /><button type="button" @click="add">Adicionar</button>
+          /><button class="sc-btn sc-btn--elevated" type="button" @click="add">Adicionar</button>
         </div>
         <small
           >Campos repetidos: altera-se apenas a última ocorrência. Edite campos estruturais e
           multilinha em Código.</small
         >
       </div>
-      <p v-if="error || notice" role="alert">{{ error || notice }}</p>
-      <footer>
-        <button type="button" @click="emit('close')">Cancelar</button
-        ><button :disabled="busy || !changes.length" type="submit">Aplicar</button>
-      </footer>
+      <p v-if="error || notice" class="alert" role="alert">{{ error || notice }}</p>
+      <div class="sc-dialog__actions">
+        <button
+          class="sc-btn sc-btn--elevated"
+          type="button"
+          @click="emit('close')"
+        >
+          Cancelar</button
+        ><button
+          class="sc-btn sc-btn--filled"
+          :disabled="busy || !changes.length"
+          type="submit"
+        >Aplicar</button>
+      </div>
     </form>
   </div>
 </template>
+
+<style scoped>
+.add {
+  display: flex;
+  gap: 8px;
+}
+.add .sc-input {
+  flex: 1;
+  height: 30px;
+}
+</style>

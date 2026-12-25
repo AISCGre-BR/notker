@@ -24,7 +24,7 @@ const {
   vectorPdf,
   run: capture,
 } = await prepare(dir, [example])
-const tables = JSON.parse(readFileSync('ui/nabc-metrics.json', 'utf8'))
+const tables = JSON.parse(readFileSync('render/data/nabc-metrics.json', 'utf8'))
 for (const [font, table] of Object.entries(tables)) {
   const { neumes, letters } = nabcCatalog(font)
   assert.equal(neumes.length, font === 'gregall' ? 490 : 495)

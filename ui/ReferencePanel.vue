@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Um PDF ou uma imagem ao lado da pauta, para copiar o canto.
+import { X } from '@lucide/vue'
 import { nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
@@ -66,19 +67,26 @@ onBeforeUnmount(close)
 </script>
 
 <template>
-  <div class="reference">
-    <header>
-      <label class="pick">
+  <div class="reference sc-panel">
+    <div class="sc-panel__head">
+      <label class="pick sc-btn sc-btn--elevated">
         Abrir PDF ou imagem
         <input type="file" accept=".pdf,image/*" @change="open" />
       </label>
-      <span :title="name">{{ name }}</span>
+      <span class="sc-serif" :title="name">{{ name }}</span>
       <input v-model.number="zoom" type="range" min="50" max="400" aria-label="Zoom da referência" />
-      <button title="Fechar referência" @click="emit('close')">✕</button>
-    </header>
+      <button
+        class="sc-btn sc-btn--icon"
+        aria-label="Fechar referência"
+        title="Fechar referência"
+        @click="emit('close')"
+      >
+        <X />
+      </button>
+    </div>
     <div class="content">
-      <p v-if="error" role="alert">{{ error }}</p>
-      <p v-else-if="!image && !pages">Escolha o arquivo que você quer copiar.</p>
+      <p v-if="error" class="alert" role="alert">{{ error }}</p>
+      <p class="sc-empty" v-else-if="!image && !pages">Escolha o arquivo que você quer copiar.</p>
       <img v-if="image" :src="image" :alt="name" :style="{ width: zoom + '%' }" />
       <canvas v-for="i in pages" :key="name + i" ref="canvases" :style="{ width: zoom + '%' }" />
     </div>
@@ -88,41 +96,34 @@ onBeforeUnmount(close)
 <style scoped>
 .reference {
   flex: 0 0 42%;
-  min-width: 0;
+  margin: 12px 12px 12px 0;
   display: flex;
   flex-direction: column;
-  background: #33363c;
-  color: #d8dce5;
-  border-left: 1px solid var(--line);
 }
-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  font-size: 12px;
+.sc-panel__head {
+  flex: none;
+  padding-left: 8px;
 }
-header span {
+.sc-panel__head > span {
   flex: 1;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.pick {
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 5px;
-  background: #354965;
 }
 .pick input {
   position: absolute;
   opacity: 0;
   width: 1px;
 }
+.pick:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 .content {
   flex: 1;
   overflow: auto;
   padding: 10px;
+  border-top: 1px solid var(--rule-soft);
 }
 img,
 canvas {

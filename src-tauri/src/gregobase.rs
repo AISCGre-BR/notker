@@ -4,6 +4,7 @@
 use crate::editor::SharedEditor;
 use crate::files::Opened;
 use notker::document::{Format, Revision};
+use notker_render::{Engraving, Page, render_first_line};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -84,6 +85,7 @@ pub struct Hit {
     mode: String,
     version: String,
     source: String,
+    nabc: bool,
 }
 
 #[derive(Serialize)]
@@ -256,6 +258,22 @@ fn music(chant: &Chant) -> Option<String> {
     (!parts.is_empty()).then(|| parts.join("\n").replace("\r\n", "\n"))
 }
 
+/// Procura um campo depois de `|` dentro dos parênteses da música.
+fn has_nabc(body: &str) -> bool {
+    let mut inside = false;
+    let mut chars = body.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '$' => drop(chars.next()),
+            '(' => inside = true,
+            ')' => inside = false,
+            '|' if inside => return true,
+            _ => (),
+        }
+    }
+    false
+}
+
 fn source(chant: &Chant) -> String {
     let Some(s) = chant.sources.first() else {
         return String::new();
@@ -305,6 +323,7 @@ fn search(chants: &[Chant], query: &str) -> (usize, Vec<Hit>) {
             mode: c.mode.clone().unwrap_or_default(),
             version: c.version.clone().unwrap_or_default(),
             source: source(c),
+            nabc: music(c).is_some_and(|m| has_nabc(&m)),
         })
         .collect();
     (total, hits)
@@ -326,6 +345,11 @@ fn score(chant: &Chant) -> Result<String, String> {
             text += &format!("{name}: {value};\n");
         }
     }
+    // A base omite este cabeçalho. Os cantos dela alternam música e uma linha
+    // NABC; sem a declaração, as notas seguintes seriam lidas como NABC.
+    if has_nabc(&body) {
+        text += "nabc-lines: 1;\n";
+    }
     Ok(format!("{text}%%\n{body}\n"))
 }
 
@@ -344,6 +368,27 @@ pub async fn gregobase_search(
             total,
             hits,
         })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn preview(chant: &Chant) -> Result<String, String> {
+    let document = Format::Gabc.parse(&score(chant)?).map_err(|e| e.to_string())?;
+    let pages = Page::for_document(&document);
+    pages
+        .first()
+        .and_then(|page| render_first_line(page, &Engraving::default()))
+        .ok_or_else(|| "Este registro não tem música.".into())
+}
+
+/// Primeira pauta do canto, em SVG.
+#[tauri::command]
+pub async fn gregobase_preview(app: AppHandle, id: u64) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = base(&app, false)?;
+        let chant = base.chants.iter().find(|c| c.id == id);
+        preview(chant.ok_or("Canto não encontrado.")?)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -427,21 +472,56 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    #[test]
+    fn declares_nabc_and_previews_it() {
+        let chant = |body: &str| Chant {
+            gabc: Some(Gabc {
+                elements: vec![Element {
+                    r#type: "gabc".into(),
+                    content: Some(body.into()),
+                }],
+            }),
+            incipit: Some("Teste".into()),
+            ..serde_json::from_str(r#"{"id":1}"#).unwrap()
+        };
+        let plain = chant("(c4) A<v>|</v>(g) (::)");
+        let marked = chant("(c4) A(g|vi|h|ta) (::)");
+        assert!(!search(std::slice::from_ref(&plain), "teste").1[0].nabc);
+        assert!(search(std::slice::from_ref(&marked), "teste").1[0].nabc);
+        assert!(!score(&plain).unwrap().contains("nabc-lines"));
+        let document = Format::Gabc.parse(&score(&marked).unwrap()).unwrap();
+        assert_eq!(document.scores().next().unwrap().notes().count(), 2);
+        assert!(preview(&marked).unwrap().contains("gregall"));
+    }
+
     /// `GREGOBASE=caminho cargo test -p notker-desktop -- --ignored --nocapture`
     #[test]
     #[ignore]
     fn reads_the_real_dump() {
         let chants = parse(&fs::read(std::env::var("GREGOBASE").unwrap()).unwrap()).unwrap();
-        let mut total = 0;
+        let (mut total, mut drawn, mut largest) = (0, 0, 0);
+        let mut slowest = Duration::ZERO;
         let mut failed = Vec::new();
         for chant in chants.iter().filter(|c| c.gabc.is_some() && c.duplicate_of.is_none()) {
             let Ok(text) = score(chant) else { continue };
             total += 1;
             if let Err(e) = Revision::parse(Format::Gabc, &text) {
                 failed.push((chant.id, e));
+                continue;
             }
+            let start = std::time::Instant::now();
+            match preview(chant) {
+                Ok(svg) => {
+                    assert!(!svg.contains("NaN") && !svg.contains("inf\""), "{}", chant.id);
+                    drawn += 1;
+                    largest = largest.max(svg.len());
+                }
+                Err(e) => println!("sem prévia: {} {e}", chant.id),
+            }
+            slowest = slowest.max(start.elapsed());
         }
         println!("{} de {total} não abriram: {:?}", failed.len(), &failed[..failed.len().min(8)]);
+        println!("{drawn} prévias; maior: {largest} bytes; mais lenta: {slowest:?}");
         println!("Puer natus: {}", search(&chants, "puer natus").0);
     }
 }

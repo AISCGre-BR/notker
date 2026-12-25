@@ -1,8 +1,8 @@
 //! O documento em memória é a fonte da partitura, do histórico e da gravação.
-use crate::score::Page;
 use crate::source::{SourceGroup, positions};
 use notker::document::{Format, Revision};
 use notker::music::Score;
+use notker_render::Page;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::VecDeque,
@@ -16,6 +16,12 @@ pub struct Editor {
     saved: Option<Arc<Revision>>,
     past: VecDeque<Arc<Revision>>,
     future: Vec<Arc<Revision>>,
+    /// Arquivo que "Salvar" substitui. Ausente em peças novas, recuperadas ou do GregoBase.
+    pub file: Option<crate::files::OnDisk>,
+    /// O original não estava em UTF-8 e será convertido na primeira gravação.
+    pub converted: bool,
+    /// Avisos que a pessoa já aceitou, para não repeti-los a cada gravação.
+    pub accepted: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -35,6 +41,9 @@ impl Default for Editor {
             current,
             past: VecDeque::new(),
             future: Vec::new(),
+            file: None,
+            converted: false,
+            accepted: Vec::new(),
         }
     }
 }
@@ -45,6 +54,9 @@ impl Editor {
         self.saved = Some(self.current.clone());
         self.past.clear();
         self.future.clear();
+        self.file = None;
+        self.converted = false;
+        self.accepted.clear();
         self.view()
     }
 

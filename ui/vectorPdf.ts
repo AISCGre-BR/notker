@@ -129,6 +129,8 @@ export function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, m
       Number(node.attrs.x ?? 0) -
       width * (style.anchor === 'middle' ? 0.5 : style.anchor === 'end' ? 1 : 0)
     const y = Number(node.attrs.y ?? 0)
+    // Uma nota vazada tem contorno na cor da música e interior branco.
+    const outline = node.attrs.stroke === 'currentColor' ? style.color : node.attrs.stroke
     return runs
       .map((run) => {
         const ink = color(run.fill)
@@ -136,7 +138,7 @@ export function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, m
         const rule = run.underline
           ? `${num(run.size * 0.05)} w ${num(x)} ${lineY} m ${num(x + run.width)} ${lineY} l S`
           : ''
-        const output = `q ${ink} rg ${ink} RG ${num(run.size * 0.032)} w BT ${run.bold ? 2 : 0} Tr /${run.font} ${num(run.size)} Tf 1 0 ${run.italic ? 0.22 : 0} -1 ${num(x)} ${num(y)} Tm <${run.hex}> Tj ET ${rule} Q`
+        const output = `q ${ink} rg ${outline ? color(outline) : ink} RG ${num(Number(node.attrs['stroke-width'] ?? run.size * 0.032))} w ${outline ? '1 j ' : ''}BT ${run.bold || outline ? 2 : 0} Tr /${run.font} ${num(run.size)} Tf 1 0 ${run.italic ? 0.22 : 0} -1 ${num(x)} ${num(y)} Tm <${run.hex}> Tj ET ${rule} Q`
         x += run.width
         return output
       })
@@ -155,7 +157,7 @@ export function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, m
       size: Number(a['font-size'] ?? parent.size),
       anchor: a['text-anchor'] ?? parent.anchor,
       color: ink,
-      fill: music ? ink : inherited(a.fill ?? parent.fill),
+      fill: music && !a.stroke ? ink : inherited(a.fill ?? parent.fill),
     }
     if (a.transform) commands.push('q', transform(a.transform))
     const coordinate = (key: string) => num(Number(a[key] ?? 0))

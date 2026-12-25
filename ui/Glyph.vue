@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { baseline, fontSize, repeatStep, singleSign } from './greciliae'
+import { baseline, fontSize, hollowInk, repeatStep, singleSign } from './greciliae'
 
 import type { Liquescence, Orientation } from './model'
 defineProps<{
@@ -8,6 +8,7 @@ defineProps<{
   position?: string
   orientation?: Orientation
   tail?: Liquescence | null
+  hollow?: boolean
 }>()
 </script>
 
@@ -17,6 +18,7 @@ defineProps<{
     :key="i"
     :transform="transform"
     class="greciliae"
+    v-bind="hollow ? hollowInk : {}"
     :font-size="fontSize"
     :x="(i - 1) * repeatStep"
     :y="baseline"

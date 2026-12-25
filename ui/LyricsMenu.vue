@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import LyricToolbar from './LyricToolbar.vue'
 import { computed, nextTick, onMounted, ref, shallowReactive } from 'vue'
-import { Check, ChevronLeft, ChevronRight, ClipboardPaste, Type, X } from '@lucide/vue'
+import { Check, ChevronLeft, ChevronRight, ClipboardPaste, X } from '@lucide/vue'
 import { distribute, type lyricFields, type LyricChange } from './lyrics'
 import { pitchNames } from './model'
 
@@ -135,16 +135,22 @@ function keydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="lyrics-heading" @cancel.prevent="cancel" @keydown="keydown">
+  <dialog
+    ref="dialog"
+    class="sc-dialog"
+    aria-labelledby="lyrics-heading" @cancel.prevent="cancel" @keydown="keydown">
     <div class="heading">
-      <Type />
-      <h2 id="lyrics-heading">Editar texto</h2>
-      <button title="Fechar (Esc)" aria-label="Fechar" @click="cancel" :disabled="busy">
+      <h2 id="lyrics-heading" class="sc-dialog__title">Editar texto</h2>
+      <button
+        class="sc-btn sc-btn--icon"
+        title="Fechar (Esc)"
+        aria-label="Fechar" @click="cancel" :disabled="busy">
         <X />
       </button>
     </div>
     <div class="controls">
       <button
+        class="sc-btn sc-btn--icon"
         title="Sílaba anterior (Ctrl + ←)"
         aria-label="Sílaba anterior"
         :disabled="!active || pasting || busy"
@@ -154,6 +160,7 @@ function keydown(event: KeyboardEvent) {
       </button>
       <span>Sílaba {{ active + 1 }} de {{ fields.length }}</span>
       <button
+        class="sc-btn sc-btn--icon"
         title="Próxima sílaba (Ctrl + →)"
         aria-label="Próxima sílaba"
         :disabled="active === fields.length - 1 || pasting || busy"
@@ -164,11 +171,11 @@ function keydown(event: KeyboardEvent) {
       <span class="pitches" :title="pitches">{{ pitches }}</span>
       <button
         v-if="!pasting"
-        class="paste"
+        class="sc-btn sc-btn--elevated"
         :disabled="busy || !fields[active].musical"
         @click="startPaste"
       >
-        <ClipboardPaste :size="16" />Colar trecho
+        <ClipboardPaste />Colar trecho
       </button>
     </div>
 
@@ -203,20 +210,21 @@ function keydown(event: KeyboardEvent) {
     <div class="passage" v-if="pasting">
       <label for="passage">Colar a partir da sílaba {{ active + 1 }}</label>
       <textarea
+        class="sc-textarea"
         ref="input"
         id="passage"
         v-model="pasted"
         rows="3"
         placeholder="A-ve ma-ris stel-la"
       />
-      <p v-if="passage.error" class="error" role="alert">{{ passage.error }}</p>
-      <p v-else>
+      <p v-if="passage.error" class="alert" role="alert">{{ passage.error }}</p>
+      <p v-else class="hint">
         Use hífen entre sílabas, espaço entre palavras e _ para deixar um grupo sem letra.
       </p>
-      <div class="actions">
-        <button @click="cancelPaste">Voltar</button>
+      <div class="sc-dialog__actions">
+        <button class="sc-btn sc-btn--elevated" @click="cancelPaste">Voltar</button>
         <button
-          class="primary"
+          class="sc-btn sc-btn--filled"
           @click="fill"
           :disabled="!!passage.error || !passage.changes.length"
         >
@@ -230,17 +238,17 @@ function keydown(event: KeyboardEvent) {
         <input type="checkbox" v-model="current.joined" :disabled="busy || active === 0" />
         Unir à sílaba anterior na mesma palavra
       </label>
-      <p v-if="error" role="alert" class="error">{{ error }}</p>
-      <div class="actions">
-        <p>Hífen une sílabas · Espaço inicia palavra · Ctrl + ←/→ navega</p>
-        <button @click="cancel" :disabled="busy">Cancelar</button>
+      <p v-if="error" role="alert" class="alert">{{ error }}</p>
+      <div class="sc-dialog__actions">
+        <p class="hint">Hífen une sílabas · Espaço inicia palavra · Ctrl + ←/→ navega</p>
+        <button class="sc-btn sc-btn--elevated" @click="cancel" :disabled="busy">Cancelar</button>
         <button
-          class="primary"
+          class="sc-btn sc-btn--filled"
           title="Aplicar alterações (Ctrl+Enter)"
           @click="apply"
           :disabled="busy"
         >
-          <Check :size="16" />Aplicar
+          <Check />Aplicar
         </button>
       </div>
     </template>
@@ -249,52 +257,38 @@ function keydown(event: KeyboardEvent) {
 
 <style scoped>
 dialog {
-  background: var(--panel);
   color: inherit;
-  border: 1px solid #50545e;
-  border-radius: 10px;
-  box-shadow: 0 16px 64px #0006;
+  border: 0;
   width: min(720px, 92vw);
   max-height: 92vh;
-  padding: 18px 22px;
+  margin-top: 40px;
+}
+dialog:not([open]) {
+  display: none;
 }
 dialog::backdrop {
-  background: #0006;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
 }
 .heading,
 .controls,
-.actions,
 .join {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.heading > svg {
-  color: var(--blue);
-}
-h2 {
-  font-size: 17px;
-  margin: 0 auto 0 0;
-}
-button {
-  min-width: 32px;
-  height: 32px;
+.heading h2 {
+  margin-right: auto;
 }
 .controls {
-  margin: 12px 0 8px;
-  color: #d4d8e1;
-  font-size: 12px;
+  color: var(--ink-soft);
+  font-size: 13px;
 }
 .pitches {
-  color: var(--blue);
+  color: var(--ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   flex: 1;
-}
-.paste {
-  border: 1px solid #52565f;
-  padding: 0 10px;
 }
 .fields {
   display: flex;
@@ -303,9 +297,9 @@ button {
   row-gap: 10px;
   max-height: min(38vh, 340px);
   overflow: auto;
-  border: 1px solid #43464d;
-  background: #202227;
-  border-radius: 6px;
+  background: var(--parchment-deep);
+  box-shadow: var(--inset);
+  border-radius: var(--radius-md);
   padding: 12px 14px 12px 4px;
 }
 .fields label {
@@ -314,9 +308,7 @@ button {
   margin-left: 16px;
   min-width: 35px;
   max-width: calc(100% - 16px);
-  font:
-    19px 'Latin Modern Roman',
-    serif;
+  font: 400 18px/24px var(--font-serif);
 }
 .fields label.joined {
   margin-left: 8px;
@@ -326,7 +318,7 @@ button {
   position: absolute;
   left: -7px;
   top: 5px;
-  color: #aab0bb;
+  color: var(--ink-muted);
 }
 .fields span,
 .fields input {
@@ -344,69 +336,41 @@ button {
   width: 100%;
   min-width: 0;
   text-align: center;
-  background: #2c2f35;
-  border-color: #40434b;
-  border-radius: 4px;
+  background: var(--surface);
+  border-color: var(--rule);
+  border-radius: var(--radius-sm);
   outline: none;
+  user-select: text;
 }
 .fields .active input {
-  background: #2c4567;
-  border-color: var(--blue);
+  color: var(--rubric);
+  border-color: var(--rubric);
+  font-style: italic;
+}
+.fields .active span {
+  font-style: italic;
 }
 .fields input:focus {
-  box-shadow: 0 0 0 1px var(--blue);
+  box-shadow: 0 0 0 3px var(--rubric-wash);
 }
 .join {
   width: fit-content;
-  margin: 14px 0;
-  color: #d4d8e1;
+  margin: 6px 0;
+  color: var(--ink-soft);
 }
 .join input {
   margin: 0;
-  accent-color: var(--blue);
 }
 .join:has(:disabled) {
   opacity: 0.55;
 }
-.actions {
-  justify-content: flex-end;
-  margin-top: 16px;
-}
-.actions button {
-  padding: 0 14px;
-}
-p {
-  margin: 0 auto 0 0;
-  font-size: 12px;
-  color: #bfc3cc;
-}
-.primary {
-  background: #79aaff;
-  color: #142034;
-  font-weight: 600;
-}
-.primary:hover:not(:disabled) {
-  background: #9fc2ff;
-}
-.passage {
-  margin-top: 14px;
-}
-textarea {
+.sc-textarea {
   display: block;
   width: 100%;
-  padding: 8px;
   margin: 8px 0;
-  background: #202227;
-  color: inherit;
-  font: inherit;
-  border: 1px solid #545967;
-  border-radius: 5px;
-  resize: vertical;
 }
-textarea:focus {
-  outline: 1px solid var(--blue);
-}
-.error {
-  color: #ffa997;
+.hint {
+  margin: 0 auto 0 0;
+  align-self: center;
 }
 </style>

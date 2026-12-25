@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { invoke } from '@tauri-apps/api/core'
+
+const props = defineProps<{ id: number }>()
+const box = ref<HTMLElement>()
+const svg = ref('')
+const failed = ref(false)
+let observer: IntersectionObserver | undefined
+
+async function load() {
+  try {
+    svg.value = await invoke<string>('gregobase_preview', { id: props.id })
+  } catch {
+    failed.value = true
+  }
+}
+// Uma busca traz até cem cantos. Desenhe só os que chegam perto da tela.
+onMounted(() => {
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return
+      observer?.disconnect()
+      void load()
+    },
+    { rootMargin: '200px' },
+  )
+  observer.observe(box.value!)
+})
+onBeforeUnmount(() => observer?.disconnect())
+</script>
+
+<template>
+  <span v-if="failed" class="sc-list__date">Prévia indisponível</span>
+  <!-- O SVG vem do renderizador do Notker, que escapa os textos do canto. -->
+  <span v-else ref="box" class="preview" aria-hidden="true" v-html="svg"></span>
+</template>
+
+<style scoped>
+/* A folha é branca nos dois temas, como na pauta do editor. */
+.preview {
+  display: block;
+  width: min(520px, 100%);
+  min-height: 64px;
+  margin: 6px 0 4px;
+  border-radius: var(--radius-sm);
+  background: white;
+  box-shadow: 0 0 0 1px var(--rule-soft);
+  pointer-events: none;
+}
+.preview :deep(svg) {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
+</style>

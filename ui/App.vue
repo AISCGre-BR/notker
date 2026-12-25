@@ -4,7 +4,6 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   ArrowDown,
   ArrowUp,
-  CircleAlert,
   ClipboardPaste,
   CodeXml,
   Columns2,
@@ -12,6 +11,7 @@ import {
   Maximize2,
   FileMusic,
   FolderOpen,
+  Keyboard,
   Minus,
   MousePointer2,
   Music2,
@@ -23,14 +23,13 @@ import {
   Save,
   Scan,
   ScanSearch,
-  SlidersHorizontal,
   SkipBack,
+  Tags,
   Trash2,
   Undo2,
   X,
   Type,
   SquarePlus,
-  Check,
   Search,
 } from '@lucide/vue'
 import GabcEditor from './GabcEditor.vue'
@@ -61,6 +60,7 @@ import {
   type Tool,
   tools,
   signs,
+  groupControls,
   type ContextTarget,
   type Operation,
   type Range,
@@ -77,9 +77,11 @@ import SyllableWindow from './SyllableWindow.vue'
 import ReferencePanel from './ReferencePanel.vue'
 import GregoBaseSearch from './GregoBaseSearch.vue'
 import HelpDialog from './HelpDialog.vue'
+import AboutDialog from './AboutDialog.vue'
 import MenuBar from './MenuBar.vue'
 import CommandPalette from './CommandPalette.vue'
 import type { Menu } from './actions'
+import { applyTheme, readTheme, themes, type Theme } from './theme'
 
 const view = ref(0)
 const codeVisible = computed(() => view.value === 1 || view.value === 2)
@@ -115,7 +117,12 @@ const {
   openGregobase,
   startBlank,
   startWithLyrics,
-  saveAs,
+  save: write,
+  recent,
+  openRecent,
+  incoming,
+  openIncoming,
+  opened,
   exportScore,
   exportLatex,
   previewStep,
@@ -139,6 +146,16 @@ const views = [
 ]
 const inspecting = computed(() => view.value === 3)
 const sidebar = ref(true)
+const theme = ref(readTheme())
+function chooseTheme(value: Theme) {
+  theme.value = value
+  applyTheme(value)
+  try {
+    localStorage.setItem('notker.theme', value)
+  } catch {
+    notify('O tema será mantido só nesta sessão.')
+  }
+}
 const engraving = ref(readEngraving())
 const panel = ref<'notes' | 'nabc' | 'style'>('notes')
 const nabcTool = ref<NabcTool>()
@@ -157,8 +174,14 @@ const tool = ref<Tool>()
 const erasing = ref(false)
 const reference = ref(false)
 const lockedGroup = ref<number>()
+const syllable = ref<InstanceType<typeof SyllableWindow>>()
+const syllableZoom = ref(300)
+// As ferramentas só mudam de lugar depois que a janela da sílaba existe.
+// O destino do Teleport muda junto, porque o Vue só o procura de novo nesse caso.
+const docked = computed(() => lockedGroup.value !== undefined && !!syllable.value)
 const gregobase = ref(false)
 const help = ref(false)
+const about = ref(false)
 const keyboardEntry = ref(false)
 const keyboardShape = ref<SimpleShape>('punctum')
 let keyQueue = Promise.resolve()
@@ -176,15 +199,19 @@ function keyboardNote(position: string) {
     if (generation !== keyGeneration || !keyboardEntry.value || !editable.value || !score.value)
       return
     const empty = score.value.groups.findIndex((g) => !g.symbols.length)
+    const bar = selectedBar.value
     const group =
-      currentGroup.value >= 0 ? currentGroup.value : empty >= 0 ? empty : score.value.groups.length
+      bar?.group ??
+      lockedGroup.value ??
+      (currentGroup.value >= 0 ? currentGroup.value : empty >= 0 ? empty : score.value.groups.length)
     stop()
     await audition(insert({
       group,
-      anchor: note.value ? selected.value : null,
+      anchor: activeNote.value && !bar ? selected.value : null,
       after: true,
       position,
       shape,
+      bar: bar?.ordinal,
     })).catch(() => notify('Não foi possível reproduzir a nota.'))
   })
 }
@@ -202,13 +229,14 @@ const destination = computed(() => {
     (slot.line ? 'Linha ' + slot.line + ' · ' : '') +
     (slot.edge === undefined ? '' : slot.edge ? 'Extremidade · ' : 'Interior · ')
   const target = detail + (lyric ? '“' + lyric + '”' : 'Grupo ' + (slot.group + 1))
+  if (slot.bar !== undefined) return target + (slot.after ? ' · depois' : ' · antes') + ' da barra'
   if (slot.anchor === null) return target
   return target + (slot.after ? ' · depois da nota ' : ' · antes da nota ') + (slot.anchor + 1)
 })
-// Salvar mantém o formato atual; o menu Arquivo permite escolher o outro.
-async function save(target = format.value) {
+// Salvar grava no arquivo aberto; "Salvar como" escolhe outro destino ou formato.
+async function save(target = format.value, choose = false) {
   if (pending.value) await code.apply()
-  await saveAs(target)
+  await write(target, choose)
 }
 function chooseNabc(chosen?: NabcTool) {
   chooseTool()
@@ -251,17 +279,18 @@ const metadata = ref(false)
 const annotationGroup = ref<number>()
 const shortcutDialog = ref(false)
 const shortcuts = ref(readShortcuts())
-const modal = computed(
+const dialog = computed(
   () =>
     metadata.value ||
-    lockedGroup.value !== undefined ||
     gregobase.value ||
     help.value ||
+    about.value ||
     annotationGroup.value !== undefined ||
     shortcutDialog.value ||
     searching.value ||
     !!recovery.value,
 )
+const modal = computed(() => dialog.value || lockedGroup.value !== undefined)
 function saveShortcuts(value: Shortcuts) {
   shortcuts.value = value
   try {
@@ -323,6 +352,18 @@ const currentGroup = computed(
       group.symbols.some((s) => s.kind === 'note' && s.index === selected.value),
     ) ?? -1,
 )
+
+// Com uma sílaba aberta, os comandos não alcançam as notas das outras.
+const activeNote = computed(() =>
+  lockedGroup.value === undefined || currentGroup.value === lockedGroup.value
+    ? note.value
+    : undefined,
+)
+const lockedRange = computed<Range | undefined>(() => {
+  const group = lockedGroup.value === undefined ? undefined : score.value?.groups[lockedGroup.value]
+  const inside = group?.symbols.filter((s) => s.kind === 'note') ?? []
+  return inside.length ? { first: inside[0].index, last: inside.at(-1)!.index } : undefined
+})
 
 const sheet = ref<InstanceType<typeof Sheet>>()
 const context = ref<ContextTarget>()
@@ -419,9 +460,9 @@ async function createSyllables() {
 const guidance = computed(() => {
   if (erasing.value) return 'Borracha: clique em uma nota ou barra para apagar · Esc sai'
   if (tool.value) return 'Clique na pauta para inserir ' + tools[tool.value] + ' · Esc termina'
-  if (selectedBar.value) return 'Barra selecionada · Delete apaga'
+  if (selectedBar.value) return 'Barra selecionada · Delete apaga · Insert põe uma nota depois · ← → continua'
   if (range.value) return 'Trecho selecionado · Ctrl+C copia · ↑ ↓ transpõe · Delete apaga'
-  if (!note.value) return 'Escolha uma forma na paleta e clique na pauta'
+  if (!activeNote.value) return 'Escolha uma forma na paleta e clique na pauta'
   return 'Arraste a nota ou use ↑ ↓ para mudar a altura · Delete apaga · clique na sílaba para escrever'
 })
 function toggleEraser() {
@@ -441,15 +482,28 @@ function lockSyllable() {
   chooseTool()
   closeMenu()
   lockedGroup.value = currentGroup.value
+  // A janela abre pronta para compor o melisma.
+  if (engraving.value.notes) chooseTool('punctum')
 }
-function playRange(first: number, last: number) {
-  toggle({ first, last }).catch(() => notify('Não foi possível iniciar a reprodução de áudio.'))
+function closeSyllable() {
+  chooseTool()
+  keyboardEntry.value = false
+  keyGeneration++
+  hover.value = undefined
+  lockedGroup.value = undefined
 }
 watch(score, () => {
   const group = lockedGroup.value
-  if (group !== undefined && !score.value?.groups[group]) lockedGroup.value = undefined
+  if (group === undefined) return
+  if (!score.value?.groups[group]) return closeSyllable()
+  // Desfazer ou colar pode levar a seleção para outra sílaba.
+  const inside = lockedRange.value
+  const { first, last } = range.value ?? { first: selected.value, last: selected.value }
+  if (inside && (first < inside.first || last > inside.last)) select(inside.last)
 })
-watch([piece, name], () => (lockedGroup.value = undefined))
+watch([piece, name], () => {
+  if (lockedGroup.value !== undefined) closeSyllable()
+})
 function onNote(index: number, action: Action) {
   closeMenu()
   move(index)
@@ -486,6 +540,7 @@ async function editInline(group: number) {
   chooseTool()
   const target = score.value.groups[group]
   if (!target) return
+  if (lockedGroup.value !== undefined) lockedGroup.value = group
   const ns = target.symbols.filter((s) => s.kind === 'note')
   if (ns.length) {
     select(ns[0].index)
@@ -494,7 +549,7 @@ async function editInline(group: number) {
   inlineTarget.value = group
   await nextTick()
   await nextTick()
-  const point = sheet.value?.lyricPoint(group)
+  const point = syllable.value ? syllable.value.lyricPoint() : sheet.value?.lyricPoint(group)
   if (!point) {
     closeInline()
     editLyric(group)
@@ -533,6 +588,7 @@ async function saveInline(text: string, joined?: boolean) {
 }
 function selectionAction(type: Passage, delta = 0) {
   stop()
+  if (lockedGroup.value !== undefined && !activeNote.value) return
   if (type === 'delete' || type === 'cut') {
     removing.value = type
     return
@@ -571,6 +627,12 @@ function editLyric(group: number) {
   )
 }
 
+// Na janela da sílaba, a letra é escrita ali mesmo.
+function openLyrics() {
+  if (lockedGroup.value === undefined) editLyric(currentGroup.value)
+  else void editInline(lockedGroup.value)
+}
+
 function closeLyrics(index?: number) {
   lyricStart.value = undefined
   if (index !== undefined) move(index)
@@ -584,6 +646,51 @@ function updateTempo(event: Event) {
 
 function magnify(value: number) {
   zoom.value = Math.max(30, Math.min(250, Math.round(value)))
+}
+function zoomBy(step: number) {
+  if (lockedGroup.value === undefined) magnify(zoom.value + step)
+  else syllableZoom.value = Math.max(100, Math.min(500, syllableZoom.value + 2 * step))
+}
+function resetZoom() {
+  if (lockedGroup.value === undefined) magnify(100)
+  else syllableZoom.value = 300
+}
+// As setas passam pelas barras na ordem em que aparecem na pauta.
+function stepOverBar(delta: number) {
+  const stops = score.value.groups.flatMap((group, index) =>
+    lockedGroup.value === undefined || lockedGroup.value === index
+      ? group.symbols
+          .filter((s) => s.kind === 'note' || s.kind === 'division')
+          .map((symbol) => ({ group: index, symbol }))
+      : [],
+  )
+  const bar = selectedBar.value
+  const at = stops.findIndex(({ symbol }) =>
+    bar ? symbol === bar.symbol : symbol.kind === 'note' && symbol.index === selected.value,
+  )
+  if (at < 0) return false
+  const next = stops[at + delta]
+  if (!next) return true
+  if (next.symbol.kind === 'note') move(next.symbol.index)
+  else {
+    const { group, symbol } = next
+    stop()
+    selectedBar.value = {
+      group,
+      symbol,
+      ordinal: groupControls(score.value.groups[group]).indexOf(symbol),
+    }
+  }
+  return true
+}
+// As setas param nas pontas da sílaba aberta.
+function step(delta: number, extend: boolean) {
+  if (!extend && !range.value && stepOverBar(delta)) return
+  const target = selected.value + delta
+  const inside = lockedRange.value
+  if (lockedGroup.value !== undefined && (!inside || target < inside.first || target > inside.last))
+    return
+  move(target, extend)
 }
 async function wheelZoom(event: WheelEvent) {
   const el = workspace.value
@@ -635,11 +742,31 @@ function apply(action: Action, value?: number) {
   stop()
   const bar = selectedBar.value
   selectedBar.value = undefined
+  if (bar && action === 'step') {
+    // Uma barra não tem altura, e a nota vizinha não está selecionada.
+    selectedBar.value = bar
+    return
+  }
+  if (bar && action === 'insert') {
+    if (editable.value)
+      hear(
+        insert({
+          group: bar.group,
+          anchor: null,
+          bar: bar.ordinal,
+          after: true,
+          position: note.value?.position ?? 'g',
+          shape: 'punctum',
+        }),
+      )
+    return
+  }
   if (bar && action === 'remove') {
     if (editable.value)
       void operate({ type: 'removeSign', group: bar.group, ordinal: bar.ordinal })
     return
   }
+  if (lockedGroup.value !== undefined && !activeNote.value) return
   if (range.value && action === 'step') return selectionAction('transpose', value)
   if (
     action === 'remove' &&
@@ -668,27 +795,50 @@ function hear(result: Promise<Note | undefined>) {
   audition(result).catch(() => notify('Não foi possível reproduzir a nota.'))
 }
 function togglePlayback() {
-  toggle(range.value).catch(() => notify('Não foi possível iniciar a reprodução de áudio.'))
+  if (lockedGroup.value !== undefined && !lockedRange.value) return
+  toggle(range.value ?? lockedRange.value).catch(() => notify('Não foi possível iniciar a reprodução de áudio.'))
 }
 
 watch([view, sidebar], async () => {
   await nextTick()
-  if (view.value === 1 || inspecting.value) fit()
-  if (view.value === 0) magnify(100)
+  if (view.value !== 2) fit()
+})
+watch(opened, async () => {
+  await nextTick()
+  if (view.value !== 2) fit()
+})
+// O arquivo recebido espera o fim da operação ou do diálogo em andamento.
+watch(
+  () =>
+    incoming.value &&
+    !busy.value &&
+    !printing.value &&
+    !modal.value &&
+    !removing.value &&
+    !inline.value &&
+    !context.value &&
+    lyricStart.value === undefined,
+  (ready) => ready && void openIncoming(),
+)
+watch(incoming, async (value) => {
+  if (!value) return
+  gregobase.value = false
+  await nextTick()
+  if (incoming.value) notify('Um arquivo espera para ser aberto. Conclua ou feche a janela atual.')
 })
 watch(piece, () => {
   move(0)
   workspace.value?.scrollTo(0, 0)
 })
-watch([selected, score, view], async () => {
+watch([selected, selectedBar, score, view], async () => {
   if (applying.value) return
   await nextTick()
   workspace.value
-    ?.querySelector('.selected')
+    ?.querySelector('.selected, .bar-selected')
     ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 })
 function keydown(event: KeyboardEvent) {
-  if (printing.value || modal.value) return
+  if (printing.value || dialog.value) return
   if (lyricStart.value !== undefined || inline.value || context.value) return
   if (removing.value) {
     if (event.key === 'Escape') removing.value = undefined
@@ -700,9 +850,10 @@ function keydown(event: KeyboardEvent) {
     (id) => shortcuts.value[id] === chord,
   )
   // Um atalho escolhido pelo usuário tem prioridade sobre a busca de ações.
+  const locked = lockedGroup.value !== undefined
   if (!command && chord === 'Ctrl+Shift+P') {
     event.preventDefault()
-    openSearch()
+    if (!locked) openSearch()
     return
   }
   const textInput =
@@ -714,7 +865,7 @@ function keydown(event: KeyboardEvent) {
     (!textInput ||
       (event.target instanceof HTMLTextAreaElement &&
         codeVisible.value &&
-        ['new', 'open', 'save', 'print', 'metadata'].includes(command)))
+        ['new', 'open', 'save', 'saveAs', 'print', 'metadata'].includes(command)))
   ) {
     const editing = !inspecting.value && view.value !== 2 && editable.value
     const commands: Record<ShortcutAction, () => void> = {
@@ -727,11 +878,14 @@ function keydown(event: KeyboardEvent) {
       save: () => {
         void save()
       },
+      saveAs: () => {
+        void save(format.value, true)
+      },
       print: () => {
         void openPrint()
       },
       lyrics: () => {
-        if (editing) editLyric(currentGroup.value)
+        if (editing) openLyrics()
       },
       keyboard: () => {
         if (editing) toggleKeyboard()
@@ -740,15 +894,18 @@ function keydown(event: KeyboardEvent) {
         if (editable.value && score.value) metadata.value = true
       },
       annotations: () => {
-        if (editing) editAnnotations(currentGroup.value)
+        if (editing) editAnnotations(lockedGroup.value ?? currentGroup.value)
       },
     }
     event.preventDefault()
-    commands[command]()
+    if (!locked || !['new', 'open', 'print'].includes(command)) commands[command]()
     return
   }
   if (event.key === 'Escape' && event.target instanceof HTMLElement) event.target.blur()
   if (event.key === 'Escape') {
+    const active =
+      tool.value || nabcTool.value || erasing.value || selectedBar.value || range.value
+    if (locked && !textInput && !active && !keyboardEntry.value) return closeSyllable()
     selectedBar.value = undefined
     keyboardEntry.value = false
     keyGeneration++
@@ -798,10 +955,11 @@ function keydown(event: KeyboardEvent) {
     (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
   ) {
     event.preventDefault()
-    const rect = workspace.value?.querySelector('.selected .hit')?.getBoundingClientRect()
+    const surface = locked ? document.querySelector('.stage') : workspace.value
+    const rect = surface?.querySelector('.selected .hit')?.getBoundingClientRect()
     openMenu({
-      group: currentGroup.value,
-      index: selected.value,
+      group: lockedGroup.value ?? currentGroup.value,
+      index: activeNote.value && selected.value,
       x: rect?.right ?? 100,
       y: rect?.top ?? 100,
     })
@@ -811,7 +969,8 @@ function keydown(event: KeyboardEvent) {
     ...(editing
       ? {
           a: () => {
-            if (notes.value.length) span(0, notes.value.length - 1)
+            const all = locked ? lockedRange.value : { first: 0, last: notes.value.length - 1 }
+            if (all && notes.value.length) span(all.first, all.last)
           },
           c: () => {
             if (note.value) selectionAction('copy')
@@ -828,18 +987,19 @@ function keydown(event: KeyboardEvent) {
 
     z: () => undo(event.shiftKey),
     y: () => undo(true),
-    '=': () => magnify(zoom.value + 10),
-    '+': () => magnify(zoom.value + 10),
-    '-': () => magnify(zoom.value - 10),
-    '0': () => magnify(100),
+    '=': () => zoomBy(10),
+    '+': () => zoomBy(10),
+    '-': () => zoomBy(-10),
+    '0': resetZoom,
   }
   const notation: Record<string, () => void> = {
     ArrowUp: () => apply('step', 1),
     ArrowDown: () => apply('step', -1),
-    ArrowLeft: () => move(selected.value - 1, event.shiftKey),
-    ArrowRight: () => move(selected.value + 1, event.shiftKey),
+    ArrowLeft: () => step(-1, event.shiftKey),
+    ArrowRight: () => step(1, event.shiftKey),
     F2: () => {
-      if (currentGroup.value >= 0) editInline(currentGroup.value)
+      const group = lockedGroup.value ?? currentGroup.value
+      if (group >= 0) editInline(group)
     },
     Delete: () => apply('remove'),
     Backspace: () => apply('remove'),
@@ -895,17 +1055,23 @@ const menus = computed<Menu[]>(() => {
           run: () => (gregobase.value = true),
         },
         {
-          label: pages.value.length > 1 ? 'Salvar como pasta de GABCs…' : 'Salvar como GABC…',
-          shortcut: format.value === 'gabc' ? keys.save : undefined,
-          disabled: !editable.value || !pages.value.length,
+          label: 'Salvar',
+          shortcut: keys.save,
+          disabled: busy.value || !pages.value.length,
           separator: true,
-          run: () => saveAs('gabc'),
+          run: () => save(),
+        },
+        {
+          label: pages.value.length > 1 ? 'Salvar como pasta de GABCs…' : 'Salvar como GABC…',
+          shortcut: format.value === 'gabc' ? keys.saveAs : undefined,
+          disabled: !editable.value || !pages.value.length,
+          run: () => save('gabc', true),
         },
         {
           label: 'Salvar como GLY…',
-          shortcut: format.value === 'gly' ? keys.save : undefined,
+          shortcut: format.value === 'gly' ? keys.saveAs : undefined,
           disabled: !editable.value,
-          run: () => saveAs('gly'),
+          run: () => save('gly', true),
         },
         {
           label: 'Imprimir ou PDF vetorial…',
@@ -941,6 +1107,12 @@ const menus = computed<Menu[]>(() => {
           separator: true,
           run: () => (metadata.value = true),
         },
+        ...recent.value.map((file, i) => ({
+          label: file.name + (file.folder ? ' — ' + file.folder : ''),
+          disabled: busy.value,
+          separator: !i,
+          run: () => openRecent(file.path),
+        })),
       ],
     },
     {
@@ -1102,6 +1274,12 @@ const menus = computed<Menu[]>(() => {
           run: () => magnify(100),
         },
         { label: 'Ajustar à largura', disabled: view.value === 2, run: fit },
+        ...(Object.keys(themes) as Theme[]).map((id, i) => ({
+          label: 'Tema ' + themes[id],
+          checked: theme.value === id,
+          separator: i === 0,
+          run: () => chooseTheme(id),
+        })),
       ],
     },
     {
@@ -1122,6 +1300,7 @@ const menus = computed<Menu[]>(() => {
         { label: 'Buscar ações…', shortcut: 'Ctrl+Shift+P', run: openSearch },
         { label: 'Como fazer', run: () => (help.value = true) },
         { label: 'Configurar atalhos…', run: () => (shortcutDialog.value = true) },
+        { label: 'Sobre o Notker', separator: true, run: () => (about.value = true) },
       ],
     },
   ]
@@ -1148,26 +1327,30 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="recovery" class="advanced-back">
+  <div v-if="recovery" class="overlay sc-backdrop">
     <section
-      class="advanced-dialog"
+      class="sc-dialog"
       role="dialog"
-      aria-label="Recuperar trabalho"
+      aria-labelledby="recovery-title"
       aria-modal="true"
     >
-      <header><strong>Recuperar trabalho não salvo?</strong></header>
-      <div class="advanced-body">
-        <p>{{ recovery.name }} · {{ new Date(recovery.time).toLocaleString('pt-BR') }}</p>
-        <small
-          >O arquivo original não foi alterado.
-          {{ recovery.draft !== null ? 'A cópia também contém um rascunho GABC.' : '' }}</small
-        >
-        <p v-if="notice" role="alert">{{ notice }}</p>
+      <h2 id="recovery-title" class="sc-dialog__title">Recuperar trabalho não salvo?</h2>
+      <p class="sc-dialog__body">
+        <span class="sc-serif">{{ recovery.name }}</span> ·
+        {{ new Date(recovery.time).toLocaleString('pt-BR') }}
+      </p>
+      <p class="sc-dialog__body">
+        O arquivo original não foi alterado.
+        {{ recovery.draft !== null ? 'A cópia também contém um rascunho GABC.' : '' }}
+      </p>
+      <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
+      <div class="sc-dialog__actions">
+        <button class="sc-btn sc-btn--danger" :disabled="busy" @click="discardRecovery">
+          Descartar cópia
+        </button>
+        <span class="sc-spacer" />
+        <button class="sc-btn sc-btn--filled" :disabled="busy" @click="recover">Recuperar</button>
       </div>
-      <footer>
-        <button :disabled="busy" @click="discardRecovery">Descartar cópia</button
-        ><button :disabled="busy" @click="recover">Recuperar</button>
-      </footer>
     </section>
   </div>
   <ShortcutEditor
@@ -1193,269 +1376,459 @@ onMounted(() => {
     @save="saveAnnotations"
   />
   <CommandPalette v-if="searching" :menus="menus" @close="searching = false" />
-  <header :inert="printing || modal">
-    <div class="tools files">
-      <div class="brand"><img src="./logo.svg" alt="" width="27" />Notker</div>
+  <header class="app-head" :inert="printing || modal">
+    <div class="sc-menubar">
+      <img class="sc-menubar__brand" src="./logo.svg" alt="Notker" />
       <MenuBar :menus="menus" />
-      <span class="divider" />
-      <button :title="'Abrir (' + shortcuts.open + ')'" @click="load()"><FolderOpen /></button>
-      <button :title="'Salvar (' + shortcuts.save + ')'" :disabled="busy" @click="save()">
+      <div class="sc-menubar__title" :title="name + ' · ' + format.toUpperCase()">
+        <span class="sc-serif">{{ name }}</span>
+        <span v-if="dirty" class="sc-menubar__state">— Editado</span>
+      </div>
+      <span
+        v-if="recording"
+        class="recording"
+        title="Cliques, teclas e partitura estão sendo registrados"
+        >● Gravando teste</span
+      >
+    </div>
+    <div class="sc-toolbar">
+      <div class="sc-seg views" role="tablist" aria-label="Vista">
+        <button
+          v-for="(item, i) in views"
+          :key="item.label"
+          role="tab"
+          :aria-selected="view === i"
+          :aria-label="item.label"
+          :disabled="(pending || applying) && i !== 1 && i !== 2"
+          @click="view = i"
+          :title="item.label"
+        >
+          <component :is="item.icon" /><span>{{ item.label }}</span>
+        </button>
+      </div>
+      <select
+        v-if="pages.length > 1"
+        v-model.number="piece"
+        class="sc-select piece"
+        :disabled="!editable"
+        aria-label="Peça"
+      >
+        <option v-for="(p, i) in pages" :key="i" :value="i">{{ i + 1 }} · {{ p.title }}</option>
+      </select>
+      <span class="sc-toolbar__sep" />
+      <button
+        class="sc-btn sc-btn--icon"
+        aria-label="Abrir"
+        :title="'Abrir (' + shortcuts.open + ')'"
+        @click="load()"
+      >
+        <FolderOpen />
+      </button>
+      <button
+        class="sc-btn sc-btn--icon"
+        aria-label="Salvar"
+        :title="'Salvar (' + shortcuts.save + ')'"
+        :disabled="busy"
+        @click="save()"
+      >
         <Save />
       </button>
-      <button title="Desfazer (Ctrl+Z)" :disabled="!canUndo || !editable" @click="undo()">
+      <button
+        class="sc-btn sc-btn--icon"
+        aria-label="Desfazer"
+        title="Desfazer (Ctrl+Z)"
+        :disabled="!canUndo || !editable"
+        @click="undo()"
+      >
         <Undo2 />
       </button>
-      <button title="Refazer (Ctrl+Shift+Z)" :disabled="!canRedo || !editable" @click="undo(true)">
+      <button
+        class="sc-btn sc-btn--icon"
+        aria-label="Refazer"
+        title="Refazer (Ctrl+Shift+Z)"
+        :disabled="!canRedo || !editable"
+        @click="undo(true)"
+      >
         <Redo2 />
       </button>
-      <button title="Buscar ações (Ctrl+Shift+P)" @click="openSearch"><Search /></button>
-    </div>
-    <nav>
       <button
-        v-for="(item, i) in views"
-        :key="item.label"
-        :class="{ active: view === i }"
-        :disabled="(pending || applying) && i !== 1 && i !== 2"
-        @click="view = i"
-        :title="item.label"
+        class="sc-btn sc-btn--icon"
+        aria-label="Buscar ações"
+        title="Buscar ações (Ctrl+Shift+P)"
+        @click="openSearch"
       >
-        <component :is="item.icon" :size="16" /><span>{{ item.label }}</span>
-      </button>
-    </nav>
-    <div class="tools transport">
-      <button title="Voltar ao início" @click="move(0)" :disabled="!notes.length">
-        <SkipBack fill="currentColor" :size="16" />
+        <Search />
       </button>
       <button
-        class="play"
-        :title="playing ? 'Pausar (Espaço)' : 'Reproduzir (Espaço)'"
-        @click="togglePlayback"
-        :disabled="!notes.length"
+        class="sc-btn sc-btn--icon"
+        aria-label="Metadados"
+        :title="'Metadados (' + shortcuts.metadata + ')'"
+        :disabled="!editable || !score"
+        @click="metadata = true"
       >
-        <component :is="playing ? Pause : Play" fill="currentColor" :size="17" />
+        <Tags />
       </button>
-      <span class="divider" />
-      <label class="tempo" title="Andamento em batidas por minuto"
-        ><Music2 :size="16" /><input
-          type="number"
-          min="30"
-          max="240"
-          :value="tempo"
-          @change="updateTempo"
-        />BPM</label
-      >
-    </div>
-  </header>
-
-  <main :inert="printing || modal">
-    <aside v-if="inspecting" id="inspector"></aside>
-    <aside v-else-if="sidebar && view !== 2">
-      <div class="bar">
-        <button :aria-pressed="panel === 'notes'" @click="panel='notes'">Paletas</button>
-        <button :aria-pressed="panel === 'nabc'" title="Inserir neumas NABC" @click="panel='nabc'"><span>NABC</span></button>
-        <button :aria-pressed="panel === 'style'" @click="panel='style'">
-          <SlidersHorizontal :size="14" />Aparência
-        </button>
-        <button title="Ocultar painel" @click="sidebar = false"><X :size="16" /></button>
-      </div>
-      <div class="scroll" v-show="panel==='notes'">
-        <Palette
-          :note="editable ? note : undefined"
-          :tool="tool"
-          :can-insert="editable && !!score && engraving.notes"
-          @drag="dragFromPalette"
-          @drop-end="finishDrop"
-          @tool="chooseTool"
-          @edit="apply"
-        />
-      </div>
-      <NabcTools v-if="panel==='nabc' && score" :score="score" :engraving="engraving" :tool="nabcTool"
-        :group="currentGroup" :selected="selected" :disabled="!editable" @choose="chooseNabc" @insert="insertNabc"/>
-      <div class="scroll" v-if="panel==='style'">
-        <EngravingPanel v-model="engraving" :score="score ?? undefined" />
-      </div>
-    </aside>
-    <div class="editor">
-      <div class="bar">
-        <button
-          v-if="!inspecting && !sidebar && view !== 2"
-          title="Mostrar painel"
-          @click="sidebar = true"
-        >
-          <PanelLeft />
-        </button>
-        <div class="tab">
-          <FileMusic :size="16" /><span>{{ name }}</span
-          ><i v-if="dirty" title="Alterações não salvas" />
-        </div>
-        <select
-          v-if="pages.length > 1"
-          v-model.number="piece"
-          :disabled="!editable"
-          aria-label="Peça"
-        >
-          <option v-for="(p, i) in pages" :key="i" :value="i">{{ i + 1 }} · {{ p.title }}</option>
-        </select>
-        <button
-          :title="'Editar cabeçalhos GABC (' + shortcuts.metadata + ')'"
-          :disabled="!editable || !score"
-          @click="metadata = true"
-        >
-          Metadados
-        </button>
-        <div v-if="view !== 2 && !inspecting" class="tools edit">
+      <template v-if="view !== 2 && !inspecting">
+        <span class="sc-toolbar__sep" />
+        <Teleport :to="docked ? '#syllable-actions' : 'body'" :disabled="!docked">
           <button
-            v-if="tool || nabcTool"
-            class="inserting"
-            title="Voltar à seleção (Esc)"
-            @click="chooseTool()"
-          >
-            <MousePointer2 /> <span>Inserindo {{ tool ? tools[tool] : 'NABC ' + nabcTool?.code }} · Esc</span>
-          </button>
-          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Borracha"
             :aria-pressed="erasing"
             :disabled="!editable"
             title="Borracha: clique em notas e barras para apagar (Esc sai)"
             @click="toggleEraser"
           >
-            <Eraser :size="16" /><span>Borracha</span>
+            <Eraser />
           </button>
           <button
-            :disabled="!editable || currentGroup < 0"
-            title="Abrir a sílaba selecionada em uma janela"
-            @click="lockSyllable"
-          >
-            <Maximize2 :size="16" /><span>Abrir sílaba</span>
-          </button>
-          <button
-            v-if="copied && !range && !tool && !nabcTool"
-            :disabled="!editable"
-            :title="pasteTitle"
-            @click="selectionAction('paste')"
-          >
-            <ClipboardPaste :size="16" /><span>Colar</span>
-          </button>
-          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Entrada por teclado"
             :aria-pressed="keyboardEntry"
             :disabled="!editable"
             :title="'Entrada sequencial por teclado (' + shortcuts.keyboard + ')'"
             @click="toggleKeyboard"
           >
-            {{ keyboardEntry ? 'Teclado ativo' : 'Teclado' }}
-          </button>
-          <select
-            v-if="keyboardEntry"
-            v-model="keyboardShape"
-            aria-label="Forma da entrada por teclado"
-            @change="($event.target as HTMLElement).blur()"
-          >
-            <option v-for="(label, id) in simpleShapes" :key="id" :value="id">{{ label }}</option>
-          </select>
-          <button
-            title="Adicionar nota (Insert)"
-            @click="apply('insert')"
-            :disabled="!editable || !note"
-          >
-            <SquarePlus /> <span>Nota</span>
+            <Keyboard />
           </button>
           <button
+            class="sc-btn sc-btn--icon"
+            v-if="!docked"
+            aria-label="Abrir sílaba"
+            :disabled="!editable || currentGroup < 0"
+            title="Abrir a sílaba selecionada em uma janela"
+            @click="lockSyllable"
+          >
+            <Maximize2 />
+          </button>
+          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Editar texto"
             :title="'Editar texto (' + shortcuts.lyrics + ')'"
             aria-haspopup="dialog"
-            @click="editLyric(currentGroup)"
+            @click="openLyrics"
             :disabled="!editable || !fields.length"
           >
-            <Type /> <span>Texto</span>
+            <Type />
           </button>
-          <span class="divider" />
-          <button title="Subir nota (↑)" @click="apply('step', 1)" :disabled="!editable || !note">
+          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Adicionar nota"
+            title="Adicionar nota (Insert)"
+            @click="apply('insert')"
+            :disabled="!editable || !activeNote"
+          >
+            <SquarePlus />
+          </button>
+          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Subir nota"
+            title="Subir nota (↑)"
+            @click="apply('step', 1)"
+            :disabled="!editable || !activeNote"
+          >
             <ArrowUp />
           </button>
-          <button title="Descer nota (↓)" @click="apply('step', -1)" :disabled="!editable || !note">
+          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Descer nota"
+            title="Descer nota (↓)"
+            @click="apply('step', -1)"
+            :disabled="!editable || !activeNote"
+          >
             <ArrowDown />
           </button>
           <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Excluir nota"
             title="Excluir nota (Delete)"
             @click="apply('remove')"
-            :disabled="!editable || !note"
+            :disabled="!editable || !activeNote"
           >
-            <Trash2 :size="16" />
+            <Trash2 />
+          </button>
+        </Teleport>
+      </template>
+      <span class="sc-toolbar__spacer" />
+      <label class="tempo" title="Andamento em batidas por minuto"
+        ><input
+          class="sc-input"
+          type="number"
+          min="30"
+          max="240"
+          aria-label="Andamento"
+          :value="tempo"
+          @change="updateTempo"
+        />BPM</label
+      >
+      <button
+        class="sc-btn sc-btn--icon"
+        aria-label="Voltar ao início"
+        title="Voltar ao início"
+        @click="move(0)"
+        :disabled="!notes.length"
+      >
+        <SkipBack />
+      </button>
+      <button
+        class="sc-btn sc-btn--filled"
+        :title="playing ? 'Pausar (Espaço)' : 'Reproduzir (Espaço)'"
+        @click="togglePlayback"
+        :disabled="!notes.length"
+      >
+        <component :is="playing ? Pause : Play" />{{ playing ? 'Pausar' : 'Reproduzir' }}
+      </button>
+    </div>
+  </header>
+
+  <main class="sc-workspace" :inert="printing || modal">
+    <aside v-if="inspecting" id="inspector" class="sc-panel"></aside>
+    <Teleport v-else-if="sidebar && view !== 2" :to="docked ? '#syllable-panel' : 'body'" :disabled="!docked">
+      <aside class="sc-panel">
+        <div class="sc-panel__head">
+          <div class="sc-seg">
+            <button :aria-pressed="panel === 'notes'" @click="panel = 'notes'">Paletas</button>
+            <button
+              :aria-pressed="panel === 'nabc'"
+              title="Inserir neumas NABC"
+              @click="panel = 'nabc'"
+            >
+              <span>NABC</span>
+            </button>
+            <button :aria-pressed="panel === 'style'" @click="panel = 'style'">Aparência</button>
+          </div>
+          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Ocultar painel"
+            title="Ocultar painel"
+            @click="sidebar = false"
+          >
+            <X />
           </button>
         </div>
-      </div>
-      <form v-if="blank && view !== 2 && !inspecting" class="starter" @submit.prevent="createSyllables">
-        <label for="starter">Comece pela letra:</label>
-        <input id="starter" v-model="starter" placeholder="Ky-ri-e e-le-i-son" autocomplete="off" />
-        <button :disabled="!editable || !starter.trim()">Criar sílabas</button>
-      </form>
-      <div v-if="view !== 2 && !inspecting && !keyboardEntry" class="guidance" aria-live="polite">
-        {{ guidance }}
-      </div>
-      <div v-if="keyboardEntry" class="selection-bar tools">
-        Digite posições GABC ({{ positions.slice(0, 2 * score.lines + 5) }}) para inserir depois da
-        nota selecionada · Esc para sair
-      </div>
-      <div class="selection-bar tools" v-if="range && !inspecting && view !== 2">
-        <strong>{{ range.first + 1 }}–{{ range.last + 1 }} · {{ count }} nota(s)</strong>
-        <button title="Copiar (Ctrl+C)" @click="selectionAction('copy')">Copiar</button>
-        <button title="Recortar (Ctrl+X)" @click="selectionAction('cut')">Recortar</button>
-        <button :title="pasteTitle" :disabled="!copied" @click="selectionAction('paste')">
-          Colar
-        </button>
-        <button title="Duplicar (Ctrl+D)" @click="selectionAction('duplicate')">Duplicar</button>
-        <button title="Transpor para cima (↑)" @click="selectionAction('transpose', 1)">↑</button>
-        <button title="Transpor para baixo (↓)" @click="selectionAction('transpose', -1)">↓</button>
-        <button title="Excluir seleção (Delete)" @click="selectionAction('delete')">
-          <Trash2 :size="14" />
-        </button>
-        <button title="Limpar seleção (Esc)" @click="move(selected)"><X :size="15" /></button>
-      </div>
-      <div class="panes">
-        <div
-          v-if="view !== 2"
-          class="workspace"
-          :inert="pending || applying"
-          ref="workspace"
-          @pointerdown.capture="leaveForSheet"
-          @wheel.ctrl.prevent="wheelZoom"
-          @pointerdown="pan"
-        >
-          <Sheet
-            v-if="score"
-            :score="score"
-            :engraving="engraving"
-            :inspect="inspecting"
-            :selected="selectedBar ? -1 : selected"
-            :selected-bar="selectedBar?.symbol"
-            @bar="selectBar"
-            :erasing="erasing"
-            @erase="erase"
+        <div class="scroll" v-show="panel==='notes'">
+          <Palette
+            :note="editable ? activeNote : undefined"
             :tool="tool"
-            :nabc-tool="nabcTool"
-            @insert-nabc="insertNabc"
-            :preview-step="
-              editable && !inline && !context && lyricStart === undefined ? previewStep : undefined
-            "
-            @shift="shiftNote"
-            @hint="noteHint = $event"
-            @error="notify"
-            @insert="place"
-            @hover="hover = $event"
-            @cancel="chooseTool()"
-            :zoom="zoom"
-            @select="move"
-            ref="sheet"
-            :palette-drag="paletteDrag"
-            :inline="inlineTarget"
-            :range="range"
-            :anchor="anchor"
-            :highlight="highlight"
-            @span="span"
-            @context="openMenu"
-            @nabc="operate"
-            @drop-action="onNote"
-            @lyric="editInline"
+            :can-insert="editable && !!score && engraving.notes"
+            @drag="dragFromPalette"
+            @drop-end="finishDrop"
+            @tool="chooseTool"
+            @edit="apply"
           />
-          <p v-else-if="editable" class="muted">Nenhuma peça para exibir. Abra uma partitura.</p>
+        </div>
+        <NabcTools v-if="panel==='nabc' && score" :score="score" :engraving="engraving" :tool="nabcTool"
+          :group="lockedGroup ?? currentGroup" :selected="selected" :disabled="!editable" @choose="chooseNabc" @insert="insertNabc"/>
+        <div class="scroll" v-if="panel==='style'">
+          <EngravingPanel v-model="engraving" :score="score ?? undefined" />
+        </div>
+      </aside>
+    </Teleport>
+    <div class="editor">
+      <Teleport v-if="view !== 2 && !inspecting" :to="docked ? '#syllable-strip' : 'body'" :disabled="!docked">
+        <div class="context-strip">
+          <button
+            v-if="!sidebar"
+            class="sc-btn sc-btn--icon"
+            aria-label="Mostrar painel"
+            title="Mostrar painel"
+            @click="sidebar = true"
+          >
+            <PanelLeft />
+          </button>
+          <template v-if="keyboardEntry">
+            <span class="guidance"
+              >Digite posições GABC ({{ positions.slice(0, 2 * score.lines + 5) }}) para inserir depois
+              da nota selecionada · Esc para sair</span
+            >
+            <select
+              v-model="keyboardShape"
+              class="sc-select"
+              aria-label="Forma da entrada por teclado"
+              @change="($event.target as HTMLElement).blur()"
+            >
+              <option v-for="(label, id) in simpleShapes" :key="id" :value="id">{{ label }}</option>
+            </select>
+          </template>
+          <template v-else-if="range">
+            <strong>{{ range.first + 1 }}–{{ range.last + 1 }} · {{ count }} nota(s)</strong>
+            <button class="sc-btn" title="Copiar (Ctrl+C)" @click="selectionAction('copy')">
+              Copiar
+            </button>
+            <button class="sc-btn" title="Recortar (Ctrl+X)" @click="selectionAction('cut')">
+              Recortar
+            </button>
+            <button
+              class="sc-btn"
+              :title="pasteTitle"
+              :disabled="!copied"
+              @click="selectionAction('paste')"
+            >
+              Colar
+            </button>
+            <button class="sc-btn" title="Duplicar (Ctrl+D)" @click="selectionAction('duplicate')">
+              Duplicar
+            </button>
+            <button
+              class="sc-btn sc-btn--icon"
+              aria-label="Transpor para cima"
+              title="Transpor para cima (↑)"
+              @click="selectionAction('transpose', 1)"
+            >
+              <ArrowUp />
+            </button>
+            <button
+              class="sc-btn sc-btn--icon"
+              aria-label="Transpor para baixo"
+              title="Transpor para baixo (↓)"
+              @click="selectionAction('transpose', -1)"
+            >
+              <ArrowDown />
+            </button>
+            <button
+              class="sc-btn sc-btn--icon sc-btn--danger"
+              aria-label="Excluir seleção"
+              title="Excluir seleção (Delete)"
+              @click="selectionAction('delete')"
+            >
+              <Trash2 />
+            </button>
+            <button
+              class="sc-btn sc-btn--icon"
+              aria-label="Limpar seleção"
+              title="Limpar seleção (Esc)"
+              @click="move(selected)"
+            >
+              <X />
+            </button>
+          </template>
+          <form v-else-if="blank && !docked && !tool && !nabcTool" class="starter" @submit.prevent="createSyllables">
+            <label for="starter">Comece pela letra</label>
+            <input
+              id="starter"
+              v-model="starter"
+              class="sc-input sc-serif"
+              placeholder="Ky-ri-e e-le-i-son"
+              autocomplete="off"
+            />
+            <button class="sc-btn sc-btn--elevated" :disabled="!editable || !starter.trim()">
+              Criar sílabas
+            </button>
+          </form>
+          <template v-else>
+            <span class="guidance" aria-live="polite">{{ guidance }}</span>
+            <button
+              v-if="copied && !tool && !nabcTool"
+              class="sc-btn"
+              :disabled="!editable"
+              :title="pasteTitle"
+              @click="selectionAction('paste')"
+            >
+              <ClipboardPaste />Colar
+            </button>
+            <button
+              v-if="tool || nabcTool"
+              class="sc-btn sc-btn--tonal"
+              title="Voltar à seleção (Esc)"
+              @click="chooseTool()"
+            >
+              <MousePointer2 />Inserindo {{ tool ? tools[tool] : 'NABC ' + nabcTool?.code }}
+            </button>
+          </template>
+        </div>
+      </Teleport>
+      <div class="panes">
+        <div v-if="view !== 2" class="canvas">
+          <div
+            class="workspace"
+            :inert="pending || applying"
+            ref="workspace"
+            @pointerdown.capture="leaveForSheet"
+            @wheel.ctrl.prevent="wheelZoom"
+            @pointerdown="pan"
+          >
+            <Sheet
+              v-if="score"
+              :score="score"
+              :engraving="engraving"
+              :inspect="inspecting"
+              :selected="selectedBar ? -1 : selected"
+              :selected-bar="selectedBar?.symbol"
+              @bar="selectBar"
+              :erasing="erasing"
+              @erase="erase"
+              :tool="tool"
+              :nabc-tool="nabcTool"
+              @insert-nabc="insertNabc"
+              :preview-step="
+                editable && !inline && !context && lyricStart === undefined ? previewStep : undefined
+              "
+              @shift="shiftNote"
+              @hint="noteHint = $event"
+              @error="notify"
+              @insert="place"
+              @hover="hover = $event"
+              @cancel="chooseTool()"
+              :zoom="zoom"
+              @select="move"
+              ref="sheet"
+              :palette-drag="paletteDrag"
+              :inline="inlineTarget"
+              :range="range"
+              :anchor="anchor"
+              :highlight="highlight"
+              @span="span"
+              @context="openMenu"
+              @nabc="operate"
+              @drop-action="onNote"
+              @lyric="editInline"
+            />
+            <p v-else-if="editable" class="muted">Nenhuma peça para exibir. Abra uma partitura.</p>
+          </div>
+          <div class="readout">
+            <button
+              v-if="issues.length"
+              class="nabc-issue"
+              :disabled="!editable"
+              :title="
+                'Revisar campo NABC sem desenho · ' + issues[issueIndex]?.codes.join(', ')
+              "
+              @click="reviewNabc"
+            >
+              {{ issues.length }}
+              {{ issues.length === 1 ? 'campo sem desenho' : 'campos sem desenho' }}
+            </button>
+            <span
+              v-if="(score?.nabcLines ?? 0) > 2"
+              title="Só as duas primeiras camadas são desenhadas. As demais são preservadas."
+              >NABC · 2 de {{ score.nabcLines }}</span
+            >
+            <span
+              v-else-if="score?.nabc && dirty"
+              title="Use a aba NABC para inserir ou clique no neuma para editar."
+              >Revisar NABC</span
+            >
+            <span v-if="tool && hover" class="position">{{ tools[tool] }} · {{ destination }}</span>
+            <span v-else-if="noteHint" class="position">{{ noteHint }}</span>
+            <span
+              v-else-if="note && !range"
+              class="position"
+              :title="'Nota ' + (selected + 1) + ' de ' + notes.length"
+              >{{ pitchNames[note.pitch ?? ''] || note.position }} · {{ note.shape }}</span
+            >
+          </div>
+          <div class="sc-zoom">
+            <button aria-label="Ajustar à largura" title="Ajustar à largura" @click="fit">
+              <Scan />
+            </button>
+            <button aria-label="Diminuir zoom" title="Diminuir zoom" @click="magnify(zoom - 10)">
+              <Minus />
+            </button>
+            <button aria-label="Aumentar zoom" title="Aumentar zoom" @click="magnify(zoom + 10)">
+              <Plus />
+            </button>
+            <button title="Restaurar zoom (Ctrl+0)" @click="magnify(100)">{{ zoom }}%</button>
+          </div>
         </div>
         <GabcEditor
           v-if="codeVisible && score"
@@ -1480,12 +1853,13 @@ onMounted(() => {
         <p v-else-if="view === 2" class="muted">Abra um arquivo com uma peça.</p>
         <ReferencePanel v-if="reference" @close="reference = false" />
       </div>
-      <div v-if="notice && !context" role="status" class="notice">{{ notice }}</div>
-      <div v-else-if="recoveryWarning" role="status" class="notice">{{ recoveryWarning }}</div>
+      <div v-if="notice && !context" role="status" class="notice sc-toast">{{ notice }}</div>
+      <div v-else-if="recoveryWarning" role="status" class="notice sc-toast">{{ recoveryWarning }}</div>
     </div>
   </main>
 
   <HelpDialog v-if="help" @close="help = false" />
+  <AboutDialog v-if="about" @close="about = false" />
 
   <GregoBaseSearch
     v-if="gregobase"
@@ -1497,19 +1871,47 @@ onMounted(() => {
 
   <SyllableWindow
     v-if="lockedGroup !== undefined && score?.groups[lockedGroup]"
+    ref="syllable"
+    v-model:zoom="syllableZoom"
+    :inert="dialog"
     :score="score"
     :group="lockedGroup"
     :engraving="engraving"
     :selected="selected"
+    :selected-bar="selectedBar?.symbol"
+    :range="range"
+    :anchor="anchor"
+    :highlight="highlight"
+    :tool="tool"
+    :nabc-tool="nabcTool"
+    :erasing="erasing"
+    :palette-drag="paletteDrag"
+    :editing-lyric="inlineTarget === lockedGroup"
     :busy="busy"
-    :preview-step="previewStep"
+    :can-undo="canUndo && editable"
+    :can-redo="canRedo && editable"
+    :playing="playing"
+    :hint="tool && hover ? tools[tool] + ' · ' + destination : noteHint"
+    :notice="notice"
+    :preview-step="editable && !inline && !context ? previewStep : undefined"
     @insert="place"
+    @insert-nabc="insertNabc"
+    @nabc="operate"
+    @bar="selectBar"
+    @context="openMenu"
+    @lyric="editInline"
+    @span="span"
+    @drop-action="onNote"
+    @hover="hover = $event"
+    @hint="noteHint = $event"
+    @error="notify"
+    @cancel="chooseTool()"
     @erase="erase"
     @select="move"
     @shift="shiftNote"
-    @undo="undo()"
-    @play="playRange"
-    @close="lockedGroup = undefined"
+    @history="undo"
+    @play="togglePlayback"
+    @close="closeSyllable"
   />
 
   <ScoreMenu
@@ -1539,25 +1941,39 @@ onMounted(() => {
       @save="saveInline"
     />
   </div>
-  <div v-if="removing" class="remove-back" @pointerdown.self="removing = undefined">
+  <div
+    v-if="removing"
+    class="overlay sc-backdrop"
+    @pointerdown.self="removing = undefined"
+  >
     <section
+      class="sc-dialog"
       role="alertdialog"
       aria-modal="true"
-      aria-label="Conferir seleção"
+      aria-labelledby="remove-title"
       @keydown.tab.prevent="cycleConfirm"
     >
-      <h3>{{ removing === 'cut' ? 'Recortar' : 'Excluir' }} {{ count }} nota(s)?</h3>
-      <p>{{ affected.map((g) => g.lyric || '∅').join(' · ') }}</p>
-      <p>
+      <h2 id="remove-title" class="sc-dialog__title">
+        {{ removing === 'cut' ? 'Recortar' : 'Excluir' }} {{ count }} nota(s)?
+      </h2>
+      <p class="sc-dialog__body sc-serif affected">
+        {{ affected.map((g) => g.lyric || '∅').join(' · ') }}
+      </p>
+      <p class="sc-dialog__body">
         A letra, os sinais de pauta e
         {{ affected.reduce((n, g) => n + g.comments.length, 0) }} comentário(s) ficam no lugar.
       </p>
-      <p v-if="affected.some((g) => g.nabc)">
+      <p v-if="affected.some((g) => g.nabc)" class="sc-note">
         Confira o alinhamento da transcrição NABC preservada.
       </p>
-      <div class="tools">
-        <button ref="cancelRemove" @click="removing = undefined">Cancelar</button
-        ><button ref="approveRemove" @click="confirmRemove">
+      <div class="sc-dialog__actions">
+        <button
+          ref="cancelRemove"
+          class="sc-btn sc-btn--elevated"
+          @click="removing = undefined"
+        >
+          Cancelar</button
+        ><button ref="approveRemove" class="sc-btn sc-btn--filled" @click="confirmRemove">
           {{ removing === 'cut' ? 'Recortar' : 'Excluir' }}
         </button>
       </div>
@@ -1573,58 +1989,6 @@ onMounted(() => {
     :notice="notice"
     @close="closeLyrics"
   />
-  <footer :inert="printing">
-    <span v-if="view !== 2" class="format">{{ format.toUpperCase() }}</span>
-    <span
-      v-if="score?.nabc"
-      :title="
-        (score.nabcLines ?? 0) > 2
-          ? 'Só as duas primeiras camadas são desenhadas. As demais são preservadas.'
-          : 'Use a aba NABC para inserir ou clique no neuma para editar.'
-      "
-      ><CircleAlert :size="14" />
-      {{
-        (score.nabcLines ?? 0) > 2
-          ? 'NABC · 2 de ' + score.nabcLines
-          : dirty
-            ? 'Revisar NABC'
-            : 'NABC'
-      }}</span
-    >
-    <button
-      v-if="issues.length"
-      class="nabc-issue"
-      :disabled="!editable"
-      :title="'Revisar campo NABC sem desenho · ' + issues[issueIndex]?.codes.join(', ')"
-      @click="reviewNabc"
-    >
-      {{ issues.length }} {{ issues.length === 1 ? 'campo sem desenho' : 'campos sem desenho' }} ›
-    </button>
-    <span v-if="dirty">Não salvo</span>
-    <span v-else><Check :size="14" /> Sem alterações</span>
-    <span v-if="range" class="position"
-      >Notas {{ range.first + 1 }}–{{ range.last + 1 }} · {{ count }} selecionada(s)</span
-    >
-    <span v-else-if="tool && hover" class="position">
-      <Music2 :size="14" />{{ tools[tool] }} · {{ destination }}
-    </span>
-    <span v-else-if="noteHint && view !== 2" class="position">
-      <Music2 :size="14" />{{ noteHint }}
-    </span>
-    <span v-else-if="note" class="position"
-      ><Music2 :size="14" />{{ pitchNames[note.pitch ?? ''] || note.position }} · {{ note.shape }}
-      <span class="divider" /> Nota {{ selected + 1 }} de {{ notes.length }}</span
-    >
-    <span v-if="recording" class="recording" title="Cliques, teclas e partitura estão sendo registrados">● Gravando teste</span>
-    <div class="tools zoom" v-if="view !== 2">
-      <button title="Ajustar à largura" @click="fit"><Scan :size="16" /></button>
-      <span class="divider" />
-      <button title="Diminuir zoom" @click="magnify(zoom - 10)"><Minus :size="16" /></button>
-      <input type="range" min="30" max="250" v-model.number="zoom" aria-label="Zoom" />
-      <button title="Aumentar zoom" @click="magnify(zoom + 10)"><Plus :size="16" /></button>
-      <button title="Restaurar zoom (Ctrl+0)" @click="magnify(100)">{{ zoom }}%</button>
-    </div>
-  </footer>
   <PrintPreview
     v-if="printing"
     :scores="pages"
@@ -1636,39 +2000,20 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.recording {
-  color: #b3261e;
-  font-weight: 600;
-}
-</style>
-
-<style scoped>
-.starter,
-.guidance {
+.starter {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 14px;
-  background: #24262b;
-  color: #c9ced8;
-  font-size: 12px;
+  flex: 1;
+  gap: 10px;
 }
-.starter {
-  padding-block: 9px;
-  font-size: 13px;
-  background: #2b3548;
-}
-.starter input {
+.starter .sc-input {
   flex: 1;
   max-width: 420px;
-  padding: 5px 9px;
+  height: 30px;
+  padding-block: 0;
 }
-.starter button {
-  padding: 5px 12px;
-  background: #4a6da8;
-  color: white;
-}
-.tools.edit {
-  overflow-x: auto;
+.affected {
+  max-height: 28vh;
+  overflow: auto;
 }
 </style>

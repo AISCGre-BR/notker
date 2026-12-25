@@ -11,6 +11,16 @@ export const repeatStep = (166 + 75) * scale
 export const clefWidth = (key: 'c' | 'f') => (key === 'c' ? 166 : 322) * scale
 export const noteWidth = 166 * scale
 export const baseline = 67 * scale
+// O contorno do próprio caractere serve a qualquer forma e fonte. O branco esconde
+// as linhas da pauta; o estilo vence a cor definida pela classe greciliae.
+export const hollowInk = {
+  class: 'hollow',
+  fill: '#ffffff',
+  style: 'fill:#ffffff',
+  stroke: 'currentColor',
+  'stroke-width': 18 * scale,
+  'stroke-linejoin': 'round',
+} as const
 export const clefs = { c: '\ue00a', f: '\ue039' }
 export const accidentals: Record<string, string> = { x: '\ue03b', y: '\ue041', '#': '\ue059' }
 

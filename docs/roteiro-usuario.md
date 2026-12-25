@@ -9,7 +9,7 @@ mkdir -p sessoes
 NOTKER_SESSAO="$PWD/sessoes/pessoa-1.jsonl" cargo run
 ```
 
-O rodapé mostra **● Gravando teste**. O arquivo recebe cliques, arrastos,
+A barra de menus mostra **● Gravando teste**. O arquivo recebe cliques, arrastos,
 teclas, avisos, erros e o GABC depois de cada mudança. Ele contém tudo o que
 for digitado no app: avise a pessoa antes. Não grava tela nem voz.
 

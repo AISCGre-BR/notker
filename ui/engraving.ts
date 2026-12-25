@@ -1,4 +1,4 @@
-import { musicFonts, textFonts } from './fonts'
+import { fontRoles, loadedFonts, musicFonts, textFonts } from './fonts'
 // As opções numéricas são percentuais. A escala altera o tamanho impresso,
 // enquanto o zoom pertence apenas à janela do editor.
 export const defaults = {
@@ -96,6 +96,8 @@ export function readEngraving(): Engraving {
     for (const [key] of colors) if (/^#[0-9a-f]{6}$/i.test(saved[key])) style[key] = saved[key]
     for (const key of Object.keys(choices) as (keyof typeof choices)[])
       if (choices[key].includes(saved[key])) style[key] = saved[key]
+    // Uma fonte desinstalada volta ao padrão.
+    for (const [key] of fontRoles) if (loadedFonts.has(saved[key])) style[key] = saved[key]
     // Conserve as escolhas de quem ocultou uma ou ambas as tradições na 0.6.
     if (!saved.nabcMode && (saved.gall === false || saved.laon === false)) {
       if (saved.gall === false && saved.laon === false) style.nabcMode = 'hidden'

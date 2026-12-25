@@ -38,6 +38,7 @@ export const noteY = (position: string, lines: number) =>
 type Glyph = Signs & {
   custos?: number
   join?: number
+  hollow?: boolean
   compound?: string
   stacked?: boolean
   orientation?: Orientation
@@ -221,6 +222,13 @@ function arrangeMusic(symbols: MusicSymbol[], lines: number, style: Engraving) {
     previous = symbol.kind === 'note' ? glyph : undefined
     if (symbol.kind === 'note' && symbol.overlay) previous = undefined
     else cursor += width
+  }
+  // Um cavum esvazia o glifo inteiro, como no Gregorio.
+  for (const [i, { symbol }] of glyphs.entries()) {
+    if (symbol.kind !== 'note' || !symbol.glyph) continue
+    const whole = glyphs.slice(i, i + symbol.glyph.count)
+    if (whole.some((g) => g.symbol.kind === 'note' && g.symbol.cavum))
+      for (const glyph of whole) glyph.hollow = true
   }
   // A primeira nota ancora o núcleo da sílaba. Pares usam o centro do glifo.
   const first = glyphs.findIndex((g) => g.symbol.kind === 'note')

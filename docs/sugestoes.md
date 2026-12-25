@@ -5,8 +5,9 @@
 - [x] Barras (divisões) coladas às notas dentro de uma sílaba.
 - [x] A área clicável da barra cobria as notas vizinhas.
 - [x] Não era possível selecionar uma barra e apagá-la (clique + Delete/Backspace).
-- [ ] Inserir notas junto a uma barra interna: o ponto de inserção ainda só considera notas.
-- [ ] Setas esquerda/direita ainda pulam as barras.
+- [x] Inserir notas junto a uma barra interna.
+- [x] As setas esquerda/direita pulavam as barras.
+- [x] `Ctrl+S` sempre perguntava onde salvar.
 
 ## Sugestões
 
@@ -22,4 +23,4 @@
 
 - [ ] Com uma nota selecionada, clicar numa forma da paleta insere; trocar a forma exige Shift.
 - [ ] Em janela estreita, os botões ficam só com ícones.
-- [ ] A pauta não se ajusta sozinha à largura ao abrir.
+- [x] A pauta não se ajustava sozinha à largura ao abrir.

@@ -1,8 +1,8 @@
 //! Operações musicais independentes da sintaxe de entrada e saída.
 use crate::editor::{SharedEditor, View};
-use crate::score::{Column, Page};
 use notker::document::Revision;
 use notker::music::*;
+use notker_render::{Column, Page};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -206,6 +206,9 @@ pub struct Insertion {
     position: char,
     #[serde(with = "SimpleShape")]
     shape: Shape,
+    /// Ordem da barra entre os sinais do grupo. Substitui a nota como referência.
+    #[serde(default)]
+    bar: Option<usize>,
 }
 
 fn insert(score: &mut Score, slot: Insertion) -> Result<usize, String> {
@@ -226,6 +229,9 @@ fn insert(score: &mut Score, slot: Insertion) -> Result<usize, String> {
             lyric: None,
             segments: vec![],
         });
+    }
+    if let Some(bar) = slot.bar {
+        return insert_beside(score, slot.group, bar, slot.after, event);
     }
     let mut index = 0;
     for (i, group) in score.groups.iter_mut().enumerate() {
@@ -270,6 +276,33 @@ fn insert(score: &mut Score, slot: Insertion) -> Result<usize, String> {
         }
     }
     Err("Posição de inserção inválida.".into())
+}
+
+fn insert_beside(
+    score: &mut Score,
+    group: usize,
+    mut bar: usize,
+    after: bool,
+    event: Event,
+) -> Result<usize, String> {
+    let mut index = 0;
+    for (i, g) in score.groups.iter_mut().enumerate() {
+        for segment in &mut g.segments {
+            for offset in 0..segment.events.len() {
+                let current = &segment.events[offset];
+                if current.note().is_some() {
+                    index += 1;
+                } else if i == group && crate::tools::control(current) {
+                    if bar == 0 {
+                        segment.events.insert(offset + usize::from(after), event);
+                        return Ok(index);
+                    }
+                    bar -= 1;
+                }
+            }
+        }
+    }
+    Err("A barra não está mais nesta posição.".into())
 }
 
 #[tauri::command]
@@ -332,6 +365,7 @@ mod tests {
             after,
             position: 'f',
             shape: Shape::Virga,
+            bar: None,
         };
         assert_eq!(insert(score, slot(0, true)).unwrap(), 1);
         assert_eq!(score.groups[1].notation(), "g_fvh|vi|i.|ta");
@@ -342,6 +376,24 @@ mod tests {
         let before = score.clone();
         assert!(insert(score, slot(5, true)).is_err());
         assert_eq!(*score, before);
+    }
+
+    #[test]
+    fn insert_on_either_side_of_an_internal_bar() {
+        let score = |bar, after| {
+            let mut doc = Format::Gabc.parse("%%\n(c4) A(g) Ky(g,h;i)").unwrap();
+            let score = doc.scores_mut().next().unwrap();
+            let slot: Insertion = serde_json::from_value(serde_json::json!({
+                "group": 2, "anchor": null, "after": after, "position": "f",
+                "shape": "punctum", "bar": bar
+            }))
+            .unwrap();
+            insert(score, slot).map(|index| (index, score.groups[2].notation()))
+        };
+        assert_eq!(score(0, false).unwrap(), (2, "gf,h;i".into()));
+        assert_eq!(score(0, true).unwrap(), (2, "g,fh;i".into()));
+        assert_eq!(score(1, true).unwrap(), (3, "g,h;fi".into()));
+        assert!(score(2, true).is_err());
     }
 
     #[test]
@@ -359,6 +411,7 @@ mod tests {
             after: false,
             position: 'm',
             shape: Shape::Oriscus,
+            bar: None,
         };
         assert_eq!(insert(&mut score, slot).unwrap(), 0);
         for (anchor, after, index) in [(0, false, 0), (1, true, 2)] {
@@ -368,6 +421,7 @@ mod tests {
                 after,
                 position: 'a',
                 shape: Shape::Punctum,
+                bar: None,
             };
             assert_eq!(insert(&mut score, slot).unwrap(), index);
         }

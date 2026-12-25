@@ -25,58 +25,37 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
 </script>
 
 <template>
-  <div class="help-back" @pointerdown.self="emit('close')">
-    <section role="dialog" aria-modal="true" aria-label="Como fazer">
-      <header>
-        <strong>Como fazer</strong>
-        <button @click="emit('close')">Fechar</button>
-      </header>
-      <dl>
+  <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
+    <section class="sc-dialog wide-dialog" role="dialog" aria-modal="true" aria-label="Como fazer">
+      <h2 class="sc-dialog__title">Como fazer</h2>
+      <dl class="dialog-body">
         <template v-for="[title, text] in tasks" :key="title">
           <dt>{{ title }}</dt>
           <dd>{{ text }}</dd>
         </template>
       </dl>
+      <div class="sc-dialog__actions">
+        <button class="sc-btn sc-btn--filled" @click="emit('close')">Fechar</button>
+      </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.help-back {
-  position: fixed;
-  inset: 0;
+.overlay {
   z-index: 9;
-  display: grid;
-  place-items: center;
-  background: #0007;
-}
-section {
-  width: min(680px, 92vw);
-  max-height: 86vh;
-  overflow: auto;
-  padding: 16px 22px;
-  background: #292c32;
-  color: #e3e6ee;
-  border-radius: 10px;
-}
-header {
-  display: flex;
-  justify-content: space-between;
-}
-button {
-  padding: 4px 10px;
-  background: #ffffff14;
 }
 dl {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 9px 18px;
-  font-size: 13px;
+  gap: 10px 20px;
+  margin: 0;
 }
 dt {
   font-weight: 600;
 }
 dd {
   margin: 0;
+  color: var(--ink-soft);
 }
 </style>

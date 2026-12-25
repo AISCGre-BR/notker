@@ -55,7 +55,7 @@ onBeforeUnmount(() => open.value !== undefined && listen(false))
   <div ref="root" class="menubar" role="menubar">
     <div v-for="(menu, i) in menus" :key="menu.label">
       <button
-        class="title"
+        class="sc-menubar__top"
         role="menuitem"
         aria-haspopup="menu"
         :aria-expanded="open === i"
@@ -64,18 +64,19 @@ onBeforeUnmount(() => open.value !== undefined && listen(false))
       >
         {{ menu.label }}
       </button>
-      <div v-if="open === i" class="drop" role="menu" :aria-label="menu.label">
+      <div v-if="open === i" class="drop sc-menu" role="menu" :aria-label="menu.label">
         <template v-for="action in menu.actions" :key="action.label">
-          <hr v-if="action.separator" />
+          <div v-if="action.separator" class="sc-menu__sep" role="separator" />
           <button
+            class="sc-menu__item"
             :role="action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'"
             :aria-checked="action.checked"
             :disabled="action.disabled"
             @click="run(action)"
           >
-            <span class="mark"><Check v-if="action.checked" :size="14" /></span>
+            <span class="sc-menu__check"><Check v-if="action.checked" /></span>
             <span>{{ action.label }}</span>
-            <kbd v-if="action.shortcut">{{ action.shortcut }}</kbd>
+            <kbd class="sc-menu__kbd" v-if="action.shortcut">{{ action.shortcut }}</kbd>
           </button>
         </template>
       </div>
@@ -86,58 +87,25 @@ onBeforeUnmount(() => open.value !== undefined && listen(false))
 <style scoped>
 .menubar {
   display: flex;
+  gap: 2px;
 }
 .menubar > div {
   position: relative;
 }
-.title {
-  height: 30px;
-  padding: 0 8px;
-}
-.title[aria-expanded='true'] {
-  background: #414650;
-}
 .drop {
   position: absolute;
   z-index: 8;
-  top: 34px;
+  top: 26px;
   left: 0;
-  display: flex;
-  flex-direction: column;
   width: 330px;
-  max-height: calc(100vh - 70px);
+  max-height: calc(100vh - 50px);
   overflow: auto;
-  padding: 5px;
-  background: #34373e;
-  border: 1px solid #51545c;
-  border-radius: 7px;
-  box-shadow: 0 6px 20px #0006;
 }
-.drop button {
-  flex: none;
+.sc-menu__item {
+  height: auto;
   min-height: 28px;
-  padding: 0 10px 0 4px;
-  gap: 7px;
-  justify-content: flex-start;
 }
-.drop button:focus-visible {
-  background: #ffffff18;
-}
-.mark {
-  width: 16px;
+.sc-menu__check {
   display: flex;
-}
-kbd {
-  margin-left: auto;
-  padding-left: 24px;
-  font: inherit;
-  font-size: 11px;
-  color: #9aa1ae;
-}
-hr {
-  width: calc(100% - 8px);
-  border: none;
-  border-top: 1px solid #51545c;
-  margin: 5px 4px;
 }
 </style>

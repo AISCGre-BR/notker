@@ -93,7 +93,7 @@ function pick(box: Box, fromSheet: boolean) {
 
 <template>
   <Teleport to="#inspector">
-    <div class="bar"><strong>Inspetor</strong><span>SVG</span></div>
+    <div class="sc-panel__head"><h2 class="sc-panel__title">Inspetor</h2></div>
     <div class="tree" ref="tree" @mouseleave="hovered = undefined">
       <button
         v-for="box in boxes"
@@ -164,15 +164,16 @@ section {
   justify-content: start;
   white-space: nowrap;
   height: 26px;
-  font: 12px monospace;
+  font: 12px var(--font-mono);
   border-radius: 0;
 }
 .tree button[aria-pressed='true'] {
-  background: #244e81;
+  color: var(--rubric-soft);
+  background: var(--rubric-wash);
 }
 .tree button.preview {
-  box-shadow: inset 3px 0 #ff9800;
-  background-color: #ffffff18;
+  box-shadow: inset 3px 0 var(--orpiment);
+  background-color: var(--ink-wash);
 }
 i {
   width: 8px;
@@ -180,7 +181,7 @@ i {
   flex: none;
 }
 section {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--rule-soft);
   padding: 12px;
   flex: 0 1 40%;
   user-select: text;
@@ -190,9 +191,9 @@ section {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  color: var(--blue);
+  color: var(--ink-soft);
   margin-top: 10px;
-  font: 12px monospace;
+  font: 12px var(--font-mono);
 }
 pre {
   white-space: pre-wrap;

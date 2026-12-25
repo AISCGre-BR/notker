@@ -13,6 +13,9 @@ const {
   paginate,
   vectorPdf,
   layout,
+  files,
+  fontPath,
+  loadedFonts,
   musicFonts,
   textFonts,
   shapeNabc,
@@ -223,6 +226,17 @@ for (const [i, musicFont] of musicFonts.entries()) {
     scores[0],
   ])
 }
+// Uma fonte do sistema usa os mesmos caminhos das embutidas depois de carregada.
+const system = 'Fonte do Sistema 3'
+assert.equal(preferences({ initialFont: system }).initialFont, defaults.initialFont)
+files[fontPath(system)] = files[fontPath('TeX Gyre Termes')]
+loadedFonts.add(system)
+assert.equal(preferences({ initialFont: system }).initialFont, system)
+const capital = { ...style, initialFont: system }
+await check('sistema', a4, capital, [scores[0]])
+assert.match(run('pdffonts', [dir + '/sistema.pdf']), /TeXGyreTermes/)
+const systemSvg = (await renderToString(printable(scores[0], capital))).replaceAll('&quot;', '"')
+assert(systemSvg.includes(`@font-face{font-family:"${system}";src:url(data:`))
 // O compilador Vue pode inserir espaços de formatação antes da letra.
 async function singleWord(word) {
   const root = {

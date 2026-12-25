@@ -4,7 +4,10 @@ O objetivo é editar canto gregoriano no modelo Rust, interpretar a notação
 quadrada de acordo com o Gregorio e desenhar a pauta com as fontes Gregorio.
 O Gregorio serve de referência nos testes. O editor funciona sem TeX ou Scribio.
 
-**Versão 0.9.0.** O [estudo de sinais](../examples/edicao-09-nabc.gabc) e
+**Versão 0.2.0**, a primeira para testes com usuários. As etapas de desenvolvimento
+anteriores foram numeradas de 0.2 a 0.9 e mantêm esses nomes nos roteiros.
+
+Na etapa 0.9, o [estudo de sinais](../examples/edicao-09-nabc.gabc) e
 o [roteiro da 0.9](testes-0.9.md) cobrem arrasto individual, edição de
 letras e pontos, alinhamento por tradição e comparação Triplex simultânea.
 
@@ -145,6 +148,7 @@ verificação e as regras de preservação da música.
 - [x] Sincronizar a seleção de notas, sílabas e passagens com o texto GABC.
 - [x] Apontar a linha e a coluna dos erros estruturais e permitir ir à origem.
 - [x] Localizar e substituir texto literal ou regex na peça atual.
+- [x] Salvar no arquivo aberto, avisar se ele mudou fora do Notker e listar os recentes.
 - [x] Sugerir sintaxe GABC no editor e recuperar documento/rascunho do armazenamento local após interrupção.
 - [ ] Mostrar quais informações não cabem em GABC ou GLY antes de gravar.
 - [x] Exportar SVG, PNG, PDF contínuo e LaTeX com GABC.
@@ -154,4 +158,4 @@ verificação e as regras de preservação da música.
 - [x] Exibir prévia com cabeçalho, rodapé e numeração opcionais.
 - [x] Imprimir e exportar PDF vetorial multipágina com fontes incorporadas.
 
-O [relatório sobre o formato .notker](../reference/relatorios/03-formato-notker-estado-da-discussao.md) documenta a discussão anterior à decisão da 0.3.
+Um relatório local, fora do repositório, documenta a discussão anterior à decisão da 0.3.

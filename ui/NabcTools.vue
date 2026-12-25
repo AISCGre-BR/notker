@@ -60,20 +60,20 @@ function insert(){
 <template>
   <div class="nabc-tools">
     <div class="options">
-      <div class="switch" role="group" aria-label="Tradição NABC">
+      <div class="sc-seg" role="group" aria-label="Tradição NABC">
         <button v-for="(label,key) in traditions" :key="key" :aria-pressed="key===font" @click="switchFont(key)">{{label}}</button>
       </div>
       <small v-if="show.hidden">Camada oculta em Aparência. Visível durante a inserção.</small>
       <small v-else>{{ engraving.firstNabc===font?'1º':'2º' }} campo · {{ show.placement.above===font?'acima da pauta':'abaixo da letra' }}</small>
-      <label class="search"><Search :size="15"/><input v-model="search" type="search" aria-label="Buscar neuma NABC" placeholder="Nome ou código NABC" spellcheck="false"/></label>
-      <div class="switch" v-if="!query">
+      <label class="search"><Search/><input class="sc-input" v-model="search" type="search" aria-label="Buscar neuma NABC" placeholder="Nome ou código NABC" spellcheck="false"/></label>
+      <div class="sc-seg" v-if="!query">
         <button :aria-pressed="!variants" @click="variants=false">Básicos</button>
         <button :aria-pressed="variants" @click="variants=true">Variantes</button>
       </div>
       <div v-if="variants||query" class="pages">
-        <button :disabled="!page" aria-label="Página anterior de neumas" @click="page--"><ChevronLeft :size="16"/></button>
+        <button class="sc-btn sc-btn--icon" :disabled="!page" aria-label="Página anterior de neumas" @click="page--"><ChevronLeft/></button>
         <small aria-live="polite">{{results.length ? (page*limit+1)+'–'+Math.min(results.length,(page+1)*limit)+' de '+results.length : 'Nenhum neuma'}}</small>
-        <button :disabled="(page+1)*limit>=results.length" aria-label="Próxima página de neumas" @click="page++"><ChevronRight :size="16"/></button>
+        <button class="sc-btn sc-btn--icon" :disabled="(page+1)*limit>=results.length" aria-label="Próxima página de neumas" @click="page++"><ChevronRight/></button>
       </div>
     </div>
     <div class="scroll">
@@ -86,35 +86,30 @@ function insert(){
       </div>
     </div>
     <div class="options bottom">
-      <label v-if="canSplit" title="Se necessário, divide o segmento antes da nota. Os sinais anteriores ficam no primeiro trecho."><input type="checkbox" v-model="split" /> Iniciar na nota clicada</label>
+      <label v-if="canSplit" class="check" title="Se necessário, divide o segmento antes da nota. Os sinais anteriores ficam no primeiro trecho."><input type="checkbox" v-model="split" /> Iniciar na nota clicada</label>
       <small v-if="!score.groups.some(g=>g.segments?.length && (g.lyric || g.nabc || g.symbols.some(s=>s.kind==='note')))">Insira uma nota ou sílaba para receber o neuma.</small>
       <small v-else-if="!tool">Escolha um neuma e clique na pauta para acrescentá-lo ao segmento.</small>
       <template v-else>
         <small aria-live="polite">{{tool.code}} · {{split?'Começa na nota escolhida.':'Acrescenta ao segmento.'}} Esc para sair.</small>
-        <button class="apply" :disabled="disabled||!selection" @click="insert">Inserir na seleção</button>
+        <button class="sc-btn sc-btn--elevated" :disabled="disabled||!selection" @click="insert">Inserir na seleção</button>
       </template>
     </div>
   </div>
 </template>
 <style scoped>
-.nabc-tools {min-height:0;display:flex;flex-direction:column;font-size:12px}
-.options {display:grid;gap:8px;padding:11px 12px}
-.switch,.pages,label {display:flex;align-items:center;gap:4px}
-.switch {background:#202227;padding:3px;border-radius:6px}
-.switch button {flex:1;height:26px;color:#c9ced6}
-.switch button[aria-pressed=true],.apply {background:#334f74;color:#fff}
-.search {background:#212328;padding:7px 8px;border:1px solid #494d57;border-radius:5px}
-.search:focus-within{border-color:var(--blue)}
-input[type=search]{background:transparent;border:0;outline:none;min-width:0;flex:1}
-input[type=checkbox]{accent-color:var(--blue);margin:0 3px 0 0}
-.pages{justify-content:space-between}
-.pages button{height:24px;width:28px}
-small{font-size:11.5px;color:#c4cbd6;line-height:1.35;overflow-wrap:anywhere}
-.tiles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:2px 10px 10px}
-.tiles button {flex-direction:column;min-width:0;gap:2px;min-height:65px;padding:4px 2px;background:#383c43;border:1px solid transparent;font-size:11px;overflow-wrap:anywhere}
-.tiles button span:first-child {font-size:21px;line-height:31px;color:#fff}
-.tiles button:hover:not(:disabled){background:#454951}
-.tiles button[aria-pressed=true]{background:#2c4567;border-color:var(--blue)}
-.bottom{border-top:1px solid var(--line);background:#282b31}
-.apply{height:30px}
+.nabc-tools {min-height:0;display:flex;flex-direction:column;font-size:13px}
+.options {display:grid;gap:8px;padding:4px 10px 10px}
+.sc-seg > button {flex:1;justify-content:center;padding:0 6px}
+.pages {display:flex;align-items:center;justify-content:space-between;gap:4px}
+.search {position:relative}
+.search svg {position:absolute;left:9px;top:7px;color:var(--ink-muted);pointer-events:none}
+.search .sc-input {width:100%;height:30px;padding:0 8px 0 32px;font-size:13px}
+.check {display:flex;align-items:center;gap:6px}
+small {font-size:12px;color:var(--ink-muted);line-height:16px;overflow-wrap:anywhere}
+.tiles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:2px 12px 12px}
+.tiles button {flex-direction:column;min-width:0;gap:2px;min-height:65px;padding:4px 2px;color:var(--ink-soft);background:var(--piece);box-shadow:var(--piece-shadow);font-size:11px;line-height:14px;overflow-wrap:anywhere}
+.tiles button span:first-child {font-size:21px;line-height:31px;color:var(--ink)}
+.tiles button[aria-pressed=true] {color:var(--rubric-soft);background:var(--rubric-wash);box-shadow:0 0 0 1.5px var(--rubric)}
+.tiles button[aria-pressed=true] span:first-child {color:inherit}
+.bottom {border-top:1px solid var(--rule-soft);padding-top:10px}
 </style>

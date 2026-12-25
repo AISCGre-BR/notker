@@ -111,6 +111,8 @@ onBeforeUnmount(() => close())
 
 <style scoped>
 .marker {
+  /* O WebKit desloca elementos posicionados dentro de foreignObject. */
+  position: static;
   width: 100%;
   height: 100%;
   outline-offset: -2px;
@@ -129,11 +131,11 @@ onBeforeUnmount(() => close())
   max-height: 40vh;
   overflow: auto;
   padding: 12px 15px;
-  border: 1px solid #d5ac53;
-  border-radius: 7px;
-  background: #fff8df;
-  box-shadow: 0 4px 14px #49320626;
-  color: #482e10;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface-high);
+  box-shadow: var(--highlight), var(--elev-3);
+  color: var(--ink);
   font-size: 14px;
   line-height: 1.45;
   user-select: text;
@@ -146,6 +148,6 @@ p {
 p + p {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid #e6d6a9;
+  border-top: 1px solid var(--rule-soft);
 }
 </style>

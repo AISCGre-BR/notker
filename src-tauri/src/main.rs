@@ -3,28 +3,54 @@
 mod edit;
 mod editor;
 mod files;
+mod fonts;
 mod gregobase;
 mod lyrics;
 mod passage;
-mod score;
+mod recent;
 mod session;
 mod source;
 mod tools;
 
+use tauri::{Emitter, Manager};
+
 fn main() {
-    tauri::Builder::default()
+    let folder = std::env::current_dir().unwrap_or_default();
+    let mut builder = tauri::Builder::default();
+    // Uma segunda abertura entrega o arquivo à janela existente. Duas cópias do app
+    // disputariam a mesma cópia de recuperação. Em desenvolvimento, `cargo run`
+    // precisa abrir mesmo com a versão instalada em uso.
+    if !cfg!(debug_assertions) {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, folder| {
+            let args = args.into_iter().map(Into::into);
+            app.state::<files::Incoming>()
+                .replace(files::Incoming::from_args(args, folder.as_ref()));
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+            let _ = app.emit("incoming-file", ());
+        }));
+    }
+    builder
         .plugin(tauri_plugin_dialog::init())
         .manage(editor::SharedEditor::default())
         .manage(passage::Clipboard::default())
         .manage(gregobase::Cache::default())
+        .manage(files::Incoming::from_args(std::env::args_os(), &folder))
         .invoke_handler(tauri::generate_handler![
             session::session_log,
             gregobase::gregobase_search,
+            gregobase::gregobase_preview,
             gregobase::gregobase_open,
-            files::startup_file,
+            fonts::system_fonts,
+            fonts::system_font,
+            files::incoming_file,
             files::open_file,
+            files::open_recent,
+            files::recent_files,
             files::print_files,
-            files::save_as,
+            files::save_score,
             files::export_score,
             files::export_latex,
             files::confirm_discard,

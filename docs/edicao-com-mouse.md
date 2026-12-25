@@ -22,7 +22,7 @@ Para validar o comportamento na janela nativa, use o [roteiro de 30 testes](test
 - [x] Ao soltar, aplicar uma única edição em Rust. Voltar à altura inicial ou cancelar deve deixar o documento e o histórico intactos.
 - [x] Manter a nota correta selecionada após reagrupamento, mudança de linha, desfazer e refazer.
 
-Durante o arrasto, o rodapé mostra a altura, o glifo e a sílaba. A prévia
+Durante o arrasto, o canto inferior da mesa mostra a altura, o glifo e a sílaba. A prévia
 verde muda só a música dessa sílaba. Soltar em uma altura válida confirma
 a mudança e toca a nota. Sair do limite de altura mostra um aviso em
 vermelho na nota e cancela a edição se o botão for solto ali.
@@ -43,7 +43,7 @@ em Desfazer recupera a sequência inicial.
 
 Em **Neumas simples**, clique na forma para começar. Na fronteira entre
 sílabas, vence a posição de inserção mais próxima. Veja a sílaba sublinhada
-e a indicação no rodapé antes de clicar. Pressione `Esc` para sair ou
+e a indicação no canto inferior antes de clicar. Pressione `Esc` para sair ou
 use `Shift` + clique na paleta para trocar a forma da nota selecionada.
 
 **Verificação.** Inserir uma nota entre duas notas de “Ky” deve manter “ri”
@@ -52,7 +52,7 @@ aos originais.
 
 ## 3. Editar figuras e sinais
 
-- [x] Aplicar formas, neumas simples e compostos, mora, episemas e divisões pelas paletas existentes.
+- [x] Aplicar formas, neumas simples, mora, episemas e divisões pelas paletas. Os neumas compostos se formam pela união das notas e podem ser trocados no menu **Neuma**.
 - [x] Dar acesso pelo menu de contexto à nota, ao glifo e à sílaba sob o ponteiro. Mostrar o alcance da ação na pauta antes de aplicá-la.
 - [x] Oferecer ações distintas para trocar uma forma, substituir uma figura e acrescentar notas. Mostrar quantas notas serão afetadas.
 - [x] Oferecer *initio debilis*, *deminutus* e as duas direções de *auctus*. Mostrar em qual extremidade a marca se aplica.

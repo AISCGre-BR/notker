@@ -11,7 +11,7 @@ projeto. A instalação está no [README](../README.md).
 
 A janela tem, de cima para baixo: os **menus** e botões principais; as vistas
 **Partitura**, **Dividido**, **Código** e **Inspecionar**; a **paleta** à
-esquerda; a **pauta** ao centro; e o **rodapé**, que diz o que está selecionado.
+esquerda; a **pauta** ao centro; e o **canto inferior**, que diz o que está selecionado.
 
 > Se você não lembrar onde fica um comando, pressione `Ctrl+Shift+P` e digite
 > o que quer fazer.
@@ -46,7 +46,7 @@ Há três maneiras de mudar a altura de uma nota:
 - clique nela e use `↑` ou `↓`;
 - use os botões de seta na barra acima da pauta.
 
-Ao passar o ponteiro, o rodapé mostra a altura e a sílaba. Errou? `Ctrl+Z`.
+Ao passar o ponteiro, o canto inferior mostra a altura e a sílaba. Errou? `Ctrl+Z`.
 
 ## 4. Acrescentar notas
 
@@ -54,11 +54,13 @@ Ao passar o ponteiro, o rodapé mostra a altura e a sílaba. Errou? `Ctrl+Z`.
 2. Aponte para a pauta. A prévia verde mostra onde a nota vai entrar.
 3. Clique. A ferramenta continua ativa; `Esc` termina.
 
-Para transformar uma nota em um neuma, selecione-a e clique em **Pes**,
-**Clivis**, **Torculus** ou outro item de **Neumas compostos**.
+Para formar um neuma, clique várias notas na mesma sílaba. Elas se juntam
+sozinhas em pes, clivis, torculus, porrectus ou scandicus, conforme as alturas.
+Para um climacus, insira uma **Virga** e depois notas **Inclinatum** descendentes.
 
 Para um melisma longo, selecione uma nota da sílaba, clique em **Abrir sílaba**
-e vá clicando na pauta ampliada. Clique em **Concluir** ao terminar.
+e vá clicando na pauta ampliada. As paletas e o botão direito funcionam como na
+janela principal. Clique em **Concluir** ao terminar.
 
 Quem prefere o teclado: selecione uma nota, pressione `Ctrl+K` e digite as
 posições GABC (`a` a `m` numa pauta de quatro linhas).
@@ -89,7 +91,8 @@ edição andam juntas: mude uma e a outra acompanha.
 
 ## 9. Salvar
 
-Pressione `Ctrl+S` e escolha o nome. Para outro formato, use
+Pressione `Ctrl+S`. Na primeira vez, escolha o nome; depois, o mesmo atalho
+grava direto no arquivo. Para outro nome ou formato, use
 **Arquivo → Salvar como GABC…** ou **Salvar como GLY…**.
 
 ![Menu Arquivo](tutorial/menu-arquivo.png)

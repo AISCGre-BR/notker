@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check, X } from '@lucide/vue'
 import LyricToolbar from './LyricToolbar.vue'
 import { ref, onMounted } from 'vue'
 const props = defineProps<{ lyric: string; x: number; y: number; busy: boolean }>()
@@ -29,7 +30,7 @@ function key(e: KeyboardEvent) {
 </script>
 <template>
   <form
-    class="inline-lyric"
+    class="inline-lyric sc-menu"
     :style="{
       left: Math.max(6, Math.min(x - 85, windowWidth() - 236)) + 'px',
       top: Math.max(6, Math.min(y - 18, windowHeight() - 112)) + 'px',
@@ -41,13 +42,29 @@ function key(e: KeyboardEvent) {
     <LyricToolbar v-model="text" :field="field" :disabled="busy" />
     <input
       ref="input"
+      class="sc-input"
       aria-label="Sílaba na pauta"
       v-model="text"
       :disabled="busy"
       autocomplete="off"
     />
-    <button title="Aplicar (Enter)" :disabled="busy">✓</button>
-    <button type="button" title="Cancelar (Esc)" @click="emit('close')">×</button>
+    <button
+      class="sc-btn sc-btn--icon sc-btn--tonal"
+      aria-label="Aplicar"
+      title="Aplicar (Enter)"
+      :disabled="busy"
+    >
+      <Check />
+    </button>
+    <button
+      type="button"
+      class="sc-btn sc-btn--icon"
+      aria-label="Cancelar"
+      title="Cancelar (Esc)"
+      @click="emit('close')"
+    >
+      <X />
+    </button>
   </form>
 </template>
 <style scoped>
@@ -55,28 +72,19 @@ function key(e: KeyboardEvent) {
   position: fixed;
   display: flex;
   flex-wrap: wrap;
-  width: 222px;
+  width: 236px;
   justify-content: center;
+  align-items: center;
   z-index: 12;
-  padding: 3px;
+  min-width: 0;
+  padding: 5px;
   gap: 2px;
-  background: #24364e;
-  border-radius: 6px;
-  box-shadow: 0 3px 12px #0005;
 }
-input {
-  width: 145px;
-  font-size: 16px;
+.sc-input {
+  width: 160px;
+  height: 30px;
+  padding: 0 6px;
+  font: 400 16px/24px var(--font-serif);
   text-align: center;
-  border: 0;
-  padding: 4px;
-  color: #15191d;
-  background: white;
-  border-radius: 3px;
-}
-button {
-  width: 27px;
-  font-size: 17px;
-  color: white;
 }
 </style>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-gabc">
+    <comment>Partitura GABC</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.gabc"/>
+    <glob pattern="*.nabc"/>
+  </mime-type>
+  <mime-type type="application/x-gly">
+    <comment>Partitura GLY</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.gly"/>
+  </mime-type>
+</mime-info>

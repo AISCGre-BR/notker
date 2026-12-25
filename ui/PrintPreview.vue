@@ -141,30 +141,41 @@ onMounted(() => panel.value?.focus())
     <component :is="'style'" v-if="total">{{
       '@page {size: ' + paper.width + 'mm ' + paper.height + 'mm; margin:0}'
     }}</component>
-    <div class="print-toolbar">
-      <button title="Voltar ao editor (Esc)" :disabled="busy" @click="emit('close')">
+    <div class="print-toolbar sc-toolbar">
+      <button class="sc-btn" title="Voltar ao editor (Esc)" :disabled="busy" @click="emit('close')">
         <X />Voltar
       </button>
       <strong>Impressão</strong>
       <div class="pager">
-        <button title="Página anterior" :disabled="page <= 1" @click="page--">
+        <button
+          class="sc-btn sc-btn--icon"
+          aria-label="Página anterior"
+          title="Página anterior" :disabled="page <= 1" @click="page--">
           <ChevronLeft />
         </button>
         <span aria-live="polite">{{
           total ? 'Página ' + page + ' de ' + total : 'Sem páginas'
         }}</span>
-        <button title="Próxima página" :disabled="page >= total" @click="page++">
+        <button
+          class="sc-btn sc-btn--icon"
+          aria-label="Próxima página"
+          title="Próxima página" :disabled="page >= total" @click="page++">
           <ChevronRight />
         </button>
       </div>
-      <button :disabled="busy || !total" @click="perform('print')"><Printer />Imprimir…</button>
-      <button class="primary" :disabled="busy || !total" @click="perform('pdf')">
+      <button
+        class="sc-btn sc-btn--elevated"
+        :disabled="busy || !total"
+        @click="perform('print')"
+      >
+        <Printer />Imprimir…</button>
+      <button class="sc-btn sc-btn--filled" :disabled="busy || !total" @click="perform('pdf')">
         <Download />PDF vetorial…
       </button>
     </div>
-    <fieldset :disabled="busy" class="print-options">
-      <div role="status" v-if="status" class="message">{{ status }}</div>
-      <div role="alert" class="message" v-if="nabcWarning">{{ nabcWarning }}</div>
+    <fieldset :disabled="busy" class="print-options dense">
+      <div role="status" v-if="status" class="message sc-note">{{ status }}</div>
+      <div role="alert" class="message sc-note" v-if="nabcWarning">{{ nabcWarning }}</div>
       <h3>Papel</h3>
       <div class="pair">
         <label
@@ -195,11 +206,17 @@ onMounted(() => panel.value?.focus())
       <p>A ordem e os anexos valem só para esta impressão.</p>
       <div class="entry" v-for="(item, i) in items" :key="i">
         <span :title="item.title">{{ i + 1 }}. {{ item.title || 'Sem título' }}</span>
-        <button title="Mover para cima" :disabled="!i" @click="move(i, -1)"><ArrowUp /></button>
-        <button title="Mover para baixo" :disabled="i === items.length - 1" @click="move(i, 1)">
+        <button class="sc-btn sc-btn--icon" aria-label="Mover para cima" title="Mover para cima" :disabled="!i" @click="move(i, -1)"><ArrowUp /></button>
+        <button
+          class="sc-btn sc-btn--icon"
+          aria-label="Mover para baixo"
+          title="Mover para baixo" :disabled="i === items.length - 1" @click="move(i, 1)">
           <ArrowDown />
         </button>
-        <button title="Remover da impressão" @click="move(i, 0)"><X /></button>
+        <button
+          class="sc-btn sc-btn--icon"
+          aria-label="Remover da impressão"
+          title="Remover da impressão" @click="move(i, 0)"><X /></button>
       </div>
       <button class="wide" @click="perform('append')"><Plus />Adicionar GABC ou GLY…</button>
       <button v-if="scores.length > 1" class="wide" @click="items = [...scores]">
@@ -239,10 +256,10 @@ onMounted(() => panel.value?.focus())
     </fieldset>
     <div
       ref="stack"
-      class="paper-stack"
+      class="paper-stack sc-workspace"
       :style="{ '--paper-width': paper.width + 'mm', '--paper-height': paper.height + 'mm' }"
     >
-      <p v-if="result.error" role="alert">{{ result.error }}</p>
+      <p v-if="result.error" class="alert" role="alert">{{ result.error }}</p>
       <PrintPage
         v-for="(p, i) in result.pages"
         :key="i"
@@ -258,89 +275,69 @@ onMounted(() => panel.value?.focus())
   position: fixed;
   inset: 0;
   z-index: 200;
-  background: var(--panel);
+  background: var(--parchment);
   display: grid;
   grid-template-columns: 295px 1fr;
-  grid-template-rows: 56px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   outline: none;
-}
-.print-toolbar,
-.pager,
-.entry,
-.check {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 .print-toolbar {
   grid-column: 1/-1;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--line);
 }
 .print-toolbar strong {
-  margin-left: 12px;
-  font-size: 15px;
-}
-.pager {
-  margin: auto;
-  font-variant-numeric: tabular-nums;
-}
-button {
-  padding: 7px 10px;
-}
-.primary,
-.primary:hover:not(:disabled) {
-  background: var(--blue);
-  color: #142034;
   font-weight: 600;
 }
-.primary:hover {
-  filter: brightness(1.1);
+.pager,
+.entry {
+  display: flex;
+  align-items: center;
+}
+.pager {
+  gap: 6px;
+  margin: auto;
+  font-variant-numeric: tabular-nums;
 }
 .print-options {
   overflow: auto;
   min-width: 0;
-  padding: 12px 17px 28px;
+  padding: 12px 16px 28px;
   margin: 0;
   border: none;
+  background: var(--surface);
+  border-right: 1px solid var(--rule);
 }
 h3 {
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
   margin: 7px 0 11px;
 }
 h3:not(:first-child) {
-  border-top: 1px solid #ffffff1f;
+  border-top: 1px solid var(--rule-soft);
   padding-top: 15px;
   margin-top: 18px;
 }
 label {
   display: block;
-  color: #dde0e6;
+  color: var(--ink-soft);
   margin-bottom: 10px;
 }
 label.check {
   display: flex;
+  align-items: center;
+  gap: 6px;
   margin: 11px 0;
 }
 input:not([type='checkbox']),
-select,
-.wide {
+select {
   display: block;
   width: 100%;
-  border: 1px solid #ffffff24;
-  background: #222429;
-  border-radius: 5px;
-  padding: 7px 8px;
+  height: 30px;
   margin-top: 5px;
-  color: #fff;
 }
 .wide {
-  display: flex;
-  background: #ffffff09;
-  color: var(--blue);
-}
-input[type='checkbox'] {
-  accent-color: var(--blue);
+  width: 100%;
+  margin-top: 6px;
 }
 .pair {
   display: grid;
@@ -351,34 +348,24 @@ input[type='checkbox'] {
   min-width: 0;
 }
 p {
-  line-height: 1.45;
-  color: #b7becb;
+  color: var(--ink-muted);
 }
 .message {
   position: sticky;
   top: 0;
-  background: #1a2431;
-  padding: 10px;
-  color: var(--blue);
+  margin-bottom: 8px;
   overflow-wrap: anywhere;
   z-index: 1;
-}
-.entry {
-  gap: 1px;
-  padding: 1px 0;
 }
 .entry span {
   flex: 1;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.entry button {
-  padding: 5px;
+  font-family: var(--font-serif);
 }
 .paper-stack {
   overflow: auto;
-  background: #191b1f;
   padding: 24px;
   text-align: center;
 }
@@ -388,7 +375,7 @@ p {
   height: auto;
   display: block;
   margin: auto;
-  box-shadow: 0 4px 17px #0006;
+  box-shadow: var(--elev-3);
 }
 .inactive {
   display: none;

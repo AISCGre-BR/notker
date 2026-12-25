@@ -1,5 +1,3 @@
-#[path = "../src/score.rs"]
-mod score;
 #[path = "../src/source.rs"]
 mod source;
 
@@ -9,7 +7,7 @@ fn main() {
     for path in paths {
         let source = std::fs::read_to_string(path).unwrap();
         let doc = notker::document::Format::Gabc.parse(&source).unwrap();
-        let page = &score::Page::for_document(&doc)[0];
+        let page = &notker_render::Page::for_document(&doc)[0];
         let json = if with_positions {
             serde_json::to_string(&(page, source::positions(&source).unwrap()))
         } else {

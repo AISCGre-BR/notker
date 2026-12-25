@@ -29,39 +29,43 @@ function capture(action: ShortcutAction, event: KeyboardEvent) {
 }
 </script>
 <template>
-  <div class="advanced-back" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
+  <div class="overlay sc-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
     <form
       ref="dialog"
       tabindex="-1"
-      class="advanced-dialog"
+      class="sc-dialog wide-dialog"
       role="dialog"
       aria-modal="true"
       aria-label="Atalhos"
       @submit.prevent="emit('save', draft)"
     >
-      <header>
-        <strong>Atalhos de teclado</strong
-        ><button type="button" aria-label="Fechar" @click="emit('close')">×</button>
-      </header>
-      <div class="advanced-body">
+      <h2 class="sc-dialog__title">Atalhos de teclado</h2>
+      <div class="dialog-body">
         <small
           >Selecione um campo e pressione a nova combinação. Atalhos de seleção, edição de código e
           histórico permanecem reservados.</small
         >
-        <label v-for="(label, id) in shortcutLabels" :key="id"
-          >{{ label }}<input :value="draft[id]" readonly @keydown="capture(id, $event)"
+        <label v-for="(label, id) in shortcutLabels" :key="id" class="sc-field"
+          ><span>{{ label }}</span
+          ><input class="sc-input" :value="draft[id]" readonly @keydown="capture(id, $event)"
         /></label>
       </div>
-      <p v-if="error" role="alert">{{ error }}</p>
-      <footer>
+      <p v-if="error" class="alert" role="alert">{{ error }}</p>
+      <div class="sc-dialog__actions">
         <button
+          class="sc-btn"
           type="button"
           @click="resetShortcuts"
         >
           Restaurar padrões</button
-        ><button type="button" @click="emit('close')">Cancelar</button
-        ><button type="submit">Aplicar</button>
-      </footer>
+        ><span class="sc-spacer" /><button
+          class="sc-btn sc-btn--elevated"
+          type="button"
+          @click="emit('close')"
+        >
+          Cancelar</button
+        ><button class="sc-btn sc-btn--filled" type="submit">Aplicar</button>
+      </div>
     </form>
   </div>
 </template>

@@ -23,11 +23,14 @@ const files = ['h', 'i', 'f', 'l'].map((letter) => {
 const labPath = 'examples/edicao-02.gabc'
 const insertedPath = dir + '/virga.gabc'
 writeFileSync(insertedPath, readFileSync(labPath, 'utf8').replace('Ky(gh)', 'Ky(ggvh)'))
+const barredPath = dir + '/barras.gabc'
+writeFileSync(barredPath, '%%\n(c4) A(g,h) (::)')
 const sources = [
   ...files,
   'examples/glifos.gabc',
   labPath,
   insertedPath,
+  barredPath,
   'examples/edicao-07-nabc.gabc',
   'examples/edicao-02-nabc.gabc',
 ]
@@ -40,7 +43,7 @@ const pages = execFileSync(
   .split('\n')
   .map((line) => JSON.parse(line))
 
-const [original, up, down, ledger, study, lab, inserted, aligned, nabc] = pages.map(
+const [original, up, down, ledger, study, lab, inserted, barred, aligned, nabc] = pages.map(
   ([page]) => page,
 )
 const positions = new Map(sources.map((path, i) => [readFileSync(path, 'utf8'), pages[i][1]]))
@@ -62,6 +65,7 @@ globalThis.requestAnimationFrame = () => 1
 globalThis.cancelAnimationFrame = () => {}
 globalThis.HTMLElement = class {}
 globalThis.window = Object.assign(new EventTarget(), { innerWidth: 1400, innerHeight: 900 })
+window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} }
 window.__TAURI_INTERNALS__ = {
   metadata: { currentWindow: { label: 'main' } },
   transformCallback: () => 1,
@@ -112,6 +116,9 @@ window.__TAURI_INTERNALS__ = {
         return view(study)
       case 'open_file':
         return { name: opened.title + '.gabc', format: 'gabc', view: view(opened) }
+      case 'save_score':
+        commands.push(args)
+        return { name: 'salvo.gabc', count: 1 }
       case 'confirm_discard':
         return true
     }
@@ -696,9 +703,7 @@ const choose = async (label, value) => {
   await tick()
 }
 const layerY = () => Number(byClass('nabc').attrs.transform.split(' ')[1].slice(0, -1))
-find(
-  (a, n) => n.type === 'button' && n.children.some((c) => c.type.trim() === 'Aparência'),
-).attrs.onClick()
+byText('Aparência').attrs.onClick()
 await tick()
 assert(layerY() < 0)
 await choose('Exibição de NABC', 'below')
@@ -919,7 +924,7 @@ await tick()
 assert.equal(commands.at(-1).slot.shape, 'punctum')
 assert.equal(commands.at(-1).slot.position, 'h')
 await key('Escape')
-action('Editar cabeçalhos GABC')
+action('Metadados')
 await tick()
 assert(find((a) => a['aria-label'] === 'Metadados GABC'))
 byText('Cancelar').attrs.onClick()
@@ -942,6 +947,64 @@ regexSearch.attrs.onInput({ target: { value: 'g|h' } })
 await tick()
 assert(/^[gh]$/.test(selection()))
 await key('Escape')
+// As setas passam pela barra interna, e a nota nova pode entrar dos dois lados dela.
+opened = barred
+source = readFileSync(barredPath, 'utf8')
+action('Abrir (Ctrl+O)')
+await tick()
+action('Partitura')
+await tick()
+assert.equal(byClass('selected').attrs['data-note'], 0)
+await key('ArrowRight')
+await tick()
+assert(byClass('bar-selected') && !byClass('selected'))
+const before = edits.length
+await key('ArrowUp')
+await tick()
+assert(byClass('bar-selected'))
+assert.equal(edits.length, before)
+await key('Insert')
+await tick()
+assert.deepEqual(
+  { ...commands.at(-1).slot, position: undefined },
+  { group: 1, anchor: null, bar: 0, after: true, position: undefined, shape: 'punctum' },
+)
+opened = barred
+action('Abrir (Ctrl+O)')
+await tick()
+await key('ArrowRight')
+await key('ArrowRight')
+await tick()
+assert.equal(byClass('selected').attrs['data-note'], 1)
+await key('ArrowLeft')
+await tick()
+assert(byClass('bar-selected'))
+// Com o mouse, o espaço entre a barra e a nota seguinte insere depois da barra.
+find((a) => a.title?.startsWith('Inserir Virga')).attrs.onClick({ shiftKey: false })
+await tick()
+for (const [index, side, expected] of [
+  [0, 1, { anchor: 0, after: true, bar: undefined }],
+  [1, -1, { anchor: null, after: true, bar: 0 }],
+]) {
+  const near = point(index)
+  near.clientX += side * 25 * scale
+  fire('Pointermove', near)
+  fire('ClickCapture', near, 0, { stopPropagation() {} })
+  await tick()
+  const { anchor, after, bar } = commands.at(-1).slot
+  assert.deepEqual({ anchor, after, bar }, expected)
+  opened = barred
+  action('Abrir (Ctrl+O)')
+  await tick()
+}
+await key('Escape')
+// Salvar usa o arquivo aberto. Só "Salvar como" pede sempre um destino.
+await key('s', { ctrlKey: true })
+await tick()
+assert.deepEqual(commands.at(-1), { format: 'gabc', name: barred.title + '.gabc', choose: false })
+await key('S', { ctrlKey: true, shiftKey: true })
+await tick()
+assert.deepEqual(commands.at(-1), { format: 'gabc', name: 'salvo.gabc', choose: true })
 app.unmount()
 console.log('Também verificados: teclado sequencial, metadados, anotações e busca regex.')
 console.log(

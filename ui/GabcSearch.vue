@@ -77,7 +77,7 @@ defineExpose({ visible, open, close, next })
 </script>
 
 <template>
-  <div v-if="visible" class="search" role="search" aria-label="Busca no GABC">
+  <div v-if="visible" class="search dense" role="search" aria-label="Busca no GABC">
     <div>
       <input
         ref="input"
@@ -103,19 +103,19 @@ defineExpose({ visible, open, close, next })
       </button>
       <span role="status">{{ hits.length ? index + 1 + '/' + hits.length : '0' }}</span>
       <button title="Anterior (Shift+F3)" :disabled="!hits.length" @click="next(true)">
-        <ArrowUp :size="14" />
+        <ArrowUp />
       </button>
       <button title="Próximo (F3)" :disabled="!hits.length" @click="next()">
-        <ArrowDown :size="14" />
+        <ArrowDown />
       </button>
       <button
         title="Substituir (Ctrl+H)"
         :aria-expanded="replacing"
         @click="replacing = !replacing"
       >
-        <Replace :size="14" />
+        <Replace />
       </button>
-      <button title="Fechar busca (Esc)" @click="close"><X :size="14" /></button>
+      <button title="Fechar busca (Esc)" @click="close"><X /></button>
     </div>
     <p v-if="result.error" role="alert">{{ result.error }}</p>
     <div v-if="replacing">
@@ -145,43 +145,30 @@ defineExpose({ visible, open, close, next })
 </template>
 <style scoped>
 .search {
-  padding: 6px 8px;
-  background: #272c35;
-  font-size: 12px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--rule-soft);
 }
 .search > div {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: 4px;
 }
 .search > div + div {
-  margin-top: 5px;
+  margin-top: 6px;
 }
 input {
   flex: 1;
   min-width: 60px;
   width: 0;
-  border: 1px solid #424a56;
-  padding: 5px;
-  border-radius: 4px;
-  background: #1b1e24;
-  user-select: text;
-}
-button {
-  padding: 5px;
-  font-size: 12px;
-}
-button[aria-pressed='true'] {
-  background: #345480;
-  color: white;
 }
 p {
-  color: #ffb3a5;
+  color: var(--danger);
   margin: 4px;
 }
 span {
-  color: #b7c4d5;
+  color: var(--ink-muted);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 </style>

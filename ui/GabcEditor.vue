@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, CodeXml, Undo2, Search } from '@lucide/vue'
+import { Check, Undo2, Search } from '@lucide/vue'
 import { notesAt, errorSpan, sourceSelection, type SourceGroup, type Span } from './gabcPositions'
 import type { Range } from './model'
 import GabcSearch from './GabcSearch.vue'
@@ -273,28 +273,36 @@ watch(
 </script>
 
 <template>
-  <section class="code" aria-label="Editor GABC">
-    <div class="code-bar">
-      <CodeXml :size="16" /><strong>GABC</strong>
-      <span v-if="converted" title="A formatação é gerada a partir do GLY">Peça do GLY</span>
+  <section class="code sc-panel" aria-label="Editor GABC">
+    <div class="sc-panel__head">
+      <h2 class="sc-panel__title">GABC</h2>
+      <span v-if="converted" class="sc-badge" title="A formatação é gerada a partir do GLY">Peça do GLY</span>
       <div class="actions">
         <button
+          class="sc-btn sc-btn--icon"
           title="Localizar no GABC (Ctrl+F)"
           aria-label="Localizar no GABC"
           @click="openSearch()"
         >
-          <Search :size="15" />
+          <Search />
         </button>
         <button
           v-if="pending"
+          class="sc-btn"
           title="Restaurar a última versão válida"
           :disabled="busy"
           @click="emit('reset')"
         >
-          <Undo2 :size="14" />Reverter
+          <Undo2 />Reverter
         </button>
-        <button v-if="pending" title="Aplicar (Ctrl+Enter)" :disabled="busy" @click="emit('apply')">
-          <Check :size="14" />Aplicar
+        <button
+          v-if="pending"
+          class="sc-btn sc-btn--filled"
+          title="Aplicar (Ctrl+Enter)"
+          :disabled="busy"
+          @click="emit('apply')"
+        >
+          <Check />Aplicar
         </button>
       </div>
     </div>
@@ -351,72 +359,63 @@ watch(
 </template>
 
 <style scoped>
+.code {
+  flex: 1;
+  margin: 12px;
+}
+.code.split {
+  flex: 0 0 35%;
+  margin-left: 0;
+}
 .completion {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
   max-height: 200px;
   overflow: auto;
-  background: #252d38;
-  padding: 6px 12px;
-  gap: 2px;
+  border-top: 1px solid var(--rule-soft);
+  padding: 6px;
+  gap: 1px;
 }
 .completion button {
   justify-content: flex-start;
-  font-family: monospace;
-  padding: 5px;
+  font: 13px/18px var(--font-mono);
+  padding: 5px 8px;
 }
 .completion button[aria-selected='true'] {
-  background: #345480;
+  background: var(--rubric);
+  color: var(--on-rubric);
 }
 .completion small {
-  color: #b7c4d5;
+  padding: 2px 8px;
+  color: var(--ink-muted);
 }
-.code-bar,
-.actions,
-.state,
-button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+.sc-panel__head {
+  flex: none;
 }
-.code-bar,
-.state {
-  padding: 7px 12px;
-  color: #b7c4d5;
-  background: #262a32;
-  font-size: 12px;
-}
-.code-bar {
-  min-height: 39px;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-}
-.code-bar strong,
-.code-bar svg {
-  color: #9bc4ff;
+.sc-panel__head > span {
+  margin-right: auto;
 }
 .actions {
-  margin-left: auto;
-  flex-wrap: wrap;
-}
-button {
-  color: #dfeaff;
-  padding: 4px 6px;
-  font-size: 12px;
-}
-.actions button:last-child:not(:only-child) {
-  background: #345480;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .state {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   flex-shrink: 0;
+  gap: 8px;
+  padding: 7px 14px;
+  border-top: 1px solid var(--rule-soft);
+  color: var(--ink-muted);
+  font-size: 12px;
 }
-.error,
-.error button {
-  color: #ffbab4;
-  background: #422c32;
+.error {
+  color: var(--rubric-soft);
+  background: var(--rubric-wash);
 }
 .error button {
   text-align: left;
@@ -430,7 +429,7 @@ button {
   min-height: 0;
   position: relative;
   overflow: hidden;
-  background: #1b1e24;
+  border-top: 1px solid var(--rule-soft);
 }
 textarea,
 pre {
@@ -440,10 +439,7 @@ pre {
   padding: 14px 13px 36px 52px;
   margin: 0;
   border: 0;
-  font:
-    14px/23px 'JetBrains Mono',
-    'DejaVu Sans Mono',
-    monospace;
+  font: 14px/23px var(--font-mono);
   font-variant-ligatures: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -454,23 +450,24 @@ pre {
 pre {
   height: max-content;
   pointer-events: none;
-  color: #f2ece2;
+  color: var(--ink);
 }
 textarea {
   height: 100%;
   resize: none;
   background: transparent;
   color: transparent;
-  caret-color: #fff;
+  caret-color: var(--ink);
   overflow: auto;
   user-select: text;
 }
 textarea:focus-visible {
-  outline: 1px solid #6699d8;
-  outline-offset: -1px;
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 textarea::selection {
-  background: #538de566;
+  background: color-mix(in srgb, var(--lapis) 30%, transparent);
+  color: transparent;
 }
 .row {
   display: block;
@@ -481,42 +478,44 @@ textarea::selection {
   content: attr(data-line);
   position: absolute;
   right: calc(100% + 14px);
-  color: #8996aa;
+  color: var(--ink-muted);
   font-size: 12px;
   line-height: 23px;
 }
 .linked {
-  background: #2d5182;
+  background: var(--rubric-wash);
+  box-shadow: 0 0 0 1px var(--rubric);
   border-radius: 2px;
 }
 .row .match {
-  background: #ffd16c;
-  color: #16181b;
+  background: var(--orpiment-wash);
+  box-shadow: 0 0 0 1px var(--orpiment);
+  color: var(--ink);
 }
 .problem {
-  text-decoration: underline wavy #ff9086;
-  background: #a54242;
+  text-decoration: underline wavy var(--danger);
+  background: var(--rubric-wash);
 }
 .invalid {
-  background: #ac494336;
+  background: var(--rubric-wash);
 }
 .invalid::before {
-  color: #ffb0a9;
+  color: var(--danger);
 }
 .key,
 .delimiter {
-  color: #e4a7ff;
+  color: var(--murex);
 }
 .value {
-  color: #f6cf91;
+  color: var(--warning);
 }
 .music {
-  color: #8ad6f7;
+  color: var(--lapis);
 }
 .comment {
-  color: #93b99b;
+  color: var(--ink-muted);
 }
 .tag {
-  color: #debc89;
+  color: var(--minium);
 }
 </style>

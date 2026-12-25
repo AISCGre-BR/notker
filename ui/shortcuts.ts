@@ -2,6 +2,7 @@ export const shortcutDefaults = {
   new: 'Ctrl+N',
   open: 'Ctrl+O',
   save: 'Ctrl+S',
+  saveAs: 'Ctrl+Shift+S',
   print: 'Ctrl+P',
   lyrics: 'Ctrl+L',
   keyboard: 'Ctrl+K',
@@ -13,7 +14,8 @@ export type Shortcuts = Record<ShortcutAction, string>
 export const shortcutLabels: Record<ShortcutAction, string> = {
   new: 'Nova partitura',
   open: 'Abrir',
-  save: 'Salvar como',
+  save: 'Salvar',
+  saveAs: 'Salvar como',
   print: 'Impressão',
   lyrics: 'Editar letra',
   keyboard: 'Entrada por teclado',

@@ -1,77 +1,81 @@
 //! Projeção da partitura para desenho. Os detalhes de sintaxe ficam no Rust.
 use notker::music::*;
+#[cfg(feature = "serde")]
 use serde::Serialize;
 
-#[derive(Serialize)]
+#[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct Page {
-    comments: Vec<String>,
-    title: String,
-    headers: Vec<(String, String)>,
-    office: String,
-    mode: String,
-    lines: u8,
-    pub(crate) groups: Vec<Column>,
-    nabc: bool,
-    #[serde(rename = "nabcLines")]
-    nabc_lines: usize,
+    pub comments: Vec<String>,
+    pub title: String,
+    pub headers: Vec<(String, String)>,
+    pub office: String,
+    pub mode: String,
+    pub lines: u8,
+    pub groups: Vec<Column>,
+    pub nabc: bool,
+    #[cfg_attr(feature = "serde", serde(rename = "nabcLines"))]
+    pub nabc_lines: usize,
 }
 
-#[derive(Serialize)]
-pub(crate) struct Column {
-    nabc: bool,
-    segments: Vec<SegmentView>,
-    comments: Vec<String>,
-    lyric: String,
-    joined: bool,
-    symbols: Vec<Symbol>,
-    #[serde(rename = "layoutControls")]
-    layout_controls: Vec<String>,
+#[cfg_attr(feature = "serde", derive(Serialize))]
+pub struct Column {
+    pub nabc: bool,
+    pub segments: Vec<SegmentView>,
+    pub comments: Vec<String>,
+    pub lyric: String,
+    pub joined: bool,
+    pub symbols: Vec<Symbol>,
+    #[cfg_attr(feature = "serde", serde(rename = "layoutControls"))]
+    pub layout_controls: Vec<String>,
 }
 
-#[derive(Serialize)]
-struct SegmentView {
-    first: usize,
-    count: usize,
-    fields: Vec<String>,
+#[cfg_attr(feature = "serde", derive(Serialize))]
+pub struct SegmentView {
+    pub first: usize,
+    pub count: usize,
+    pub fields: Vec<String>,
 }
 
 /// Só a primeira nota leva os dados do glifo. Todas conservam o índice de edição.
-#[derive(Serialize)]
-struct GlyphStart {
-    kind: String,
-    count: usize,
-    onset: String,
-    orientation: Option<String>,
-    #[serde(rename = "newElement")]
-    new_element: bool,
+#[cfg_attr(feature = "serde", derive(Serialize))]
+pub struct GlyphStart {
+    pub kind: String,
+    pub count: usize,
+    pub onset: String,
+    pub orientation: Option<String>,
+    #[cfg_attr(feature = "serde", serde(rename = "newElement"))]
+    pub new_element: bool,
 }
 
-#[derive(Serialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-enum Symbol {
-    Note {
-        index: usize,
-        glyph: Option<Box<GlyphStart>>,
-        position: char,
-        shape: String,
-        orientation: Option<&'static str>,
-        onset: &'static str,
-        pitch: Option<&'static str>,
-        semitones: i16,
-        cavum: bool,
-        linea: bool,
-        special: Option<u8>,
-        overlay: bool,
-        bracket: Option<String>,
-        extras: Vec<String>,
-        mora: usize,
-        dots: Vec<i8>,
-        episemas: Vec<String>,
-        ictus: i8,
-        horizontal: bool,
-        vertical: bool,
-        liquescence: Option<&'static str>,
-    },
+#[cfg_attr(feature = "serde", derive(Serialize))]
+pub struct NoteView {
+    pub index: usize,
+    pub glyph: Option<Box<GlyphStart>>,
+    pub position: char,
+    pub shape: String,
+    pub orientation: Option<&'static str>,
+    pub onset: &'static str,
+    pub pitch: Option<&'static str>,
+    pub semitones: i16,
+    pub cavum: bool,
+    pub linea: bool,
+    pub special: Option<u8>,
+    pub overlay: bool,
+    pub bracket: Option<String>,
+    pub extras: Vec<String>,
+    pub mora: usize,
+    pub dots: Vec<i8>,
+    pub episemas: Vec<String>,
+    pub ictus: i8,
+    pub horizontal: bool,
+    pub vertical: bool,
+    pub liquescence: Option<&'static str>,
+}
+
+#[cfg_attr(feature = "serde", derive(Serialize))]
+#[cfg_attr(feature = "serde", serde(tag = "kind", rename_all = "lowercase"))]
+pub enum Symbol {
+    Note(NoteView),
     Clef {
         key: char,
         line: u8,
@@ -138,15 +142,15 @@ fn project_group(
     for element in elements {
         match element {
             Element::Event(Event::Opaque(t)) if t == "}" => {
-                if let Some(Symbol::Note { overlay, .. }) = symbols.last_mut() {
-                    *overlay = true;
+                if let Some(Symbol::Note(note)) = symbols.last_mut() {
+                    note.overlay = true;
                 }
             }
             Element::Event(Event::Directive(t))
                 if t.starts_with("[ob:") || t.starts_with("[ocb:") || t.starts_with("[ocba:") =>
             {
-                if let Some(Symbol::Note { bracket, .. }) = symbols.last_mut() {
-                    *bracket = Some(t.clone());
+                if let Some(Symbol::Note(note)) = symbols.last_mut() {
+                    note.bracket = Some(t.clone());
                 }
             }
             Element::Event(event) => symbols.extend(project(event, None)),
@@ -186,7 +190,7 @@ impl From<&Score> for Page {
                     note_index += 1;
                     let pitch = active_clef.map(|c| c.pitch(note.position));
                     let marks = &note.marks;
-                    Symbol::Note {
+                    Symbol::Note(NoteView {
                         index,
                         glyph: glyph.map(Box::new),
                         position: note.position.letter(),
@@ -258,7 +262,7 @@ impl From<&Score> for Page {
                             Liquescence::AuctusAscending => "AuctusAscending",
                             Liquescence::AuctusDescending => "AuctusDescending",
                         }),
-                    }
+                    })
                 }
                 Event::Clef(clef) if !clef.secondary => {
                     active_clef = Some(*clef);
@@ -317,9 +321,7 @@ impl From<&Score> for Page {
                 joined: group.before == Boundary::Continue,
                 symbols: {
                     let mut symbols = project_group(elements, &mut symbol);
-                    let mut projected = symbols
-                        .iter_mut()
-                        .filter(|s| matches!(s, Symbol::Note { .. }));
+                    let mut projected = symbols.iter_mut().filter(|s| matches!(s, Symbol::Note(_)));
                     for segment in &group.segments {
                         let mut pending = None;
                         for event in &segment.events {
@@ -331,17 +333,13 @@ impl From<&Score> for Page {
                                         || t.starts_with("[oll:")
                                         || t.starts_with("[ull:") =>
                                 {
-                                    if let Some(Symbol::Note { extras, .. }) =
-                                        pending.as_deref_mut()
-                                    {
-                                        extras.push(t.clone());
+                                    if let Some(Symbol::Note(note)) = pending.as_deref_mut() {
+                                        note.extras.push(t.clone());
                                     }
                                 }
                                 Event::Space(t) => {
-                                    if let Some(Symbol::Note { extras, .. }) =
-                                        pending.as_deref_mut()
-                                    {
-                                        extras.push(t.clone());
+                                    if let Some(Symbol::Note(note)) = pending.as_deref_mut() {
+                                        note.extras.push(t.clone());
                                     }
                                 }
                                 Event::Directive(t)
@@ -403,11 +401,11 @@ impl From<&Score> for Page {
                             _ => 0,
                         });
                     }
-                    Symbol::Note {
+                    Symbol::Note(NoteView {
                         position,
                         semitones: height,
                         ..
-                    } => {
+                    }) => {
                         let pos = StaffPosition::from_letter(*position).unwrap();
                         if let Some(delta) = alterations[pos.index() as usize] {
                             *height = semitones(
@@ -455,7 +453,7 @@ mod tests {
             .iter()
             .flat_map(|col| &col.symbols)
             .filter_map(|s| match s {
-                Symbol::Note { index, glyph, .. } => Some((
+                Symbol::Note(NoteView { index, glyph, .. }) => Some((
                     *index,
                     glyph
                         .as_ref()
@@ -486,13 +484,13 @@ mod tests {
         let page = Page::from(doc.scores().next().unwrap());
         let [
             _,
-            Symbol::Note {
+            Symbol::Note(NoteView {
                 glyph: Some(flexa), ..
-            },
-            Symbol::Note {
+            }),
+            Symbol::Note(NoteView {
                 liquescence: Some(tail),
                 ..
-            },
+            }),
         ] = page.groups[1].symbols.as_slice()
         else {
             panic!("esperada flexa fundida")
@@ -500,9 +498,9 @@ mod tests {
         assert_eq!(flexa.onset, "Fused");
         assert!(!flexa.new_element);
         assert_eq!(*tail, "Deminutus");
-        let Symbol::Note {
+        let Symbol::Note(NoteView {
             glyph: Some(pes), ..
-        } = &page.groups[2].symbols[0]
+        }) = &page.groups[2].symbols[0]
         else {
             panic!("esperado pes")
         };
@@ -544,11 +542,17 @@ mod tests {
             }
         )));
         assert!(
-            symbols().any(|s| matches!(s, Symbol::Note { episemas, .. } if episemas.len() == 3))
+            symbols().any(
+                |s| matches!(s, Symbol::Note(NoteView { episemas, .. }) if episemas.len() == 3)
+            )
         );
-        assert!(symbols().any(|s| matches!(s, Symbol::Note { dots, .. } if dots == &[0, 0])));
-        assert!(symbols().any(|s| matches!(s, Symbol::Note { dots, .. } if dots == &[1])));
-        assert!(symbols().any(|s| matches!(s, Symbol::Note { ictus: -1, .. })));
+        assert!(
+            symbols().any(|s| matches!(s, Symbol::Note(NoteView { dots, .. }) if dots == &[0, 0]))
+        );
+        assert!(
+            symbols().any(|s| matches!(s, Symbol::Note(NoteView { dots, .. }) if dots == &[1]))
+        );
+        assert!(symbols().any(|s| matches!(s, Symbol::Note(NoteView { ictus: -1, .. }))));
     }
 
     #[test]
@@ -560,11 +564,11 @@ mod tests {
         assert!(page.nabc);
         for (index, group) in [1, 3].into_iter().enumerate() {
             let [
-                Symbol::Note {
+                Symbol::Note(NoteView {
                     index: id,
                     semitones: 12,
                     ..
-                },
+                }),
             ] = page.groups[group].symbols.as_slice()
             else {
                 panic!("esperado um dó por sílaba");

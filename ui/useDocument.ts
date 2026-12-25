@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef, watch, onBeforeUnmount, type Ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { LyricChange } from './lyrics'
 import type { Engraving } from './engraving'
@@ -27,6 +28,7 @@ type View = {
 }
 
 type Opened = { name: string; format: Format; view: View }
+export type Recent = { path: string; name: string; folder: string }
 type Saved = { name: string; count: number }
 
 export function useDocument(codeVisible: Ref<boolean>) {
@@ -150,6 +152,8 @@ export function useDocument(codeVisible: Ref<boolean>) {
     clearTimeout(timer)
     clearTimeout(recoveryTimer)
     recoveryGeneration++
+    unmounted = true
+    stopListening?.()
   })
 
   function notify(message: string) {
@@ -292,6 +296,59 @@ export function useDocument(codeVisible: Ref<boolean>) {
   const confirmDiscard = async (draft = false) =>
     (!dirty.value && !draft) || (await invoke<boolean>('confirm_discard'))
 
+  const recent = ref<Recent[]>([])
+  async function refreshRecent() {
+    try {
+      recent.value = (await invoke<Recent[]>('recent_files')) ?? []
+    } catch {
+      recent.value = []
+    }
+  }
+  // Muda a cada documento aberto, mesmo que o nome se repita.
+  const opened = ref(0)
+  function adopt(file: Opened) {
+    code.reset()
+    recoveredDirty.value = false
+    recoveredDraft.value = null
+    name.value = file.name
+    format.value = file.format
+    selected.value = piece.value = 0
+    notice.value = ''
+    show(file.view)
+    opened.value++
+    void refreshRecent()
+  }
+
+  function openRecent(path: string) {
+    return run(async () => {
+      if (!(await confirmDiscard())) return
+      try {
+        adopt(await invoke<Opened>('open_recent', { path }))
+      } finally {
+        void refreshRecent()
+      }
+    }, true)
+  }
+
+  // Um arquivo aberto pelo sistema enquanto o app já está em uso.
+  const incoming = ref(false)
+  let stopListening: (() => void) | undefined
+  let unmounted = false
+  listen('incoming-file', () => (incoming.value = true))
+    .then((stop) => {
+      if (unmounted) stop?.()
+      else stopListening = stop
+    })
+    .catch(() => {})
+  function openIncoming() {
+    return run(async () => {
+      incoming.value = false
+      if (!(await confirmDiscard())) return
+      const file = await invoke<Opened | null>('incoming_file')
+      if (file) adopt(file)
+    }, true)
+  }
+
   function load(create = false) {
     return run(async () => {
       if (!(await confirmDiscard())) return
@@ -302,30 +359,14 @@ export function useDocument(codeVisible: Ref<boolean>) {
             view: await invoke<View>('start_document', { example: false }),
           }
         : await invoke<Opened | null>('open_file')
-      if (!file) return
-      code.reset()
-      recoveredDirty.value = false
-      recoveredDraft.value = null
-      name.value = file.name
-      format.value = file.format
-      selected.value = piece.value = 0
-      notice.value = ''
-      show(file.view)
+      if (file) adopt(file)
     }, true)
   }
 
   function openGregobase(id: number) {
     return run(async () => {
       if (!(await confirmDiscard())) return
-      const file = await invoke<Opened>('gregobase_open', { id })
-      code.reset()
-      recoveredDirty.value = false
-      recoveredDraft.value = null
-      name.value = file.name
-      format.value = file.format
-      selected.value = piece.value = 0
-      notice.value = ''
-      show(file.view)
+      adopt(await invoke<Opened>('gregobase_open', { id }))
       return true
     }, true)
   }
@@ -373,16 +414,22 @@ export function useDocument(codeVisible: Ref<boolean>) {
     })
   }
 
-  function saveAs(target: Format) {
+  // Sem `choose`, o Rust grava no arquivo aberto e só pergunta o destino se não houver um.
+  function save(target: Format, choose: boolean) {
     if (!editable.value) return
     return run(async () => {
-      const result = await invoke<Saved | null>('save_as', { format: target, name: name.value })
+      const result = await invoke<Saved | null>('save_score', {
+        format: target,
+        name: name.value,
+        choose,
+      })
       if (!result) return
       changed.value = false
       recoveredDirty.value = false
       recoveredDraft.value = null
       name.value = result.name
       format.value = target
+      void refreshRecent()
       notify(
         result.count === 1
           ? 'Salvo em ' + result.name
@@ -398,7 +445,7 @@ export function useDocument(codeVisible: Ref<boolean>) {
   void run(async () => {
     let file: Opened | null | undefined
     try {
-      file = await invoke<Opened | null>('startup_file')
+      file = await invoke<Opened | null>('incoming_file')
     } catch (error) {
       notify(String(error))
     }
@@ -406,6 +453,8 @@ export function useDocument(codeVisible: Ref<boolean>) {
     name.value = file?.name ?? 'Sem título.gabc'
     show(file?.view ?? (await invoke<View>('start_document', { example: false })))
     startBlank.value = file === null && !recovery.value
+    opened.value++
+    void refreshRecent()
   })
 
   return {
@@ -440,7 +489,12 @@ export function useDocument(codeVisible: Ref<boolean>) {
     openGregobase,
     startWithLyrics,
     startBlank,
-    saveAs,
+    save,
+    recent,
+    openRecent,
+    incoming,
+    openIncoming,
+    opened,
     exportScore,
     exportLatex,
     previewStep,

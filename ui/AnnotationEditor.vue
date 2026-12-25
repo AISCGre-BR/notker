@@ -36,43 +36,43 @@ function save() {
 }
 </script>
 <template>
-  <div class="advanced-back" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
+  <div class="overlay sc-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
     <form
       ref="dialog"
       tabindex="-1"
-      class="advanced-dialog"
+      class="sc-dialog wide-dialog"
       role="dialog"
       aria-modal="true"
       aria-label="Anotações GABC"
       @submit.prevent="save"
     >
-      <header>
-        <strong>Anotações da sílaba</strong
-        ><button type="button" aria-label="Fechar" @click="emit('close')">×</button>
-      </header>
-      <div class="advanced-body" v-if="complex">
+      <h2 class="sc-dialog__title">Anotações da sílaba</h2>
+      <div class="dialog-body" v-if="complex">
         <p>
           Esta sílaba contém anotações compostas. Edite-as diretamente em Código para preservar a
           ordem e a formatação.
         </p>
-        <textarea :value="lyric" readonly rows="3" />
+        <textarea class="sc-textarea" :value="lyric" readonly rows="3" />
       </div>
-      <div class="advanced-body" v-else>
-        <label>Letra GABC <input v-model="raw" /></label>
-        <label
-          >Tradução abaixo da letra <input v-model="translation" placeholder="Ex.: Senhor"
+      <div class="dialog-body" v-else>
+        <label class="sc-field"><span>Letra GABC</span><input v-model="raw" class="sc-input sc-serif" /></label>
+        <label class="sc-field"
+          ><span>Tradução abaixo da letra</span
+          ><input v-model="translation" class="sc-input sc-serif" placeholder="Ex.: Senhor"
         /></label>
-        <label>Texto acima da pauta <input v-model="above" placeholder="Ex.: Solo" /></label>
-        <label class="advanced-row"
-          ><input v-model="end" type="checkbox" style="width: auto" /> Centralizar a tradução
+        <label class="sc-field"
+          ><span>Texto acima da pauta</span
+          ><input v-model="above" class="sc-input sc-serif" placeholder="Ex.: Solo" /></label>
+        <label class="check"
+          ><input v-model="end" type="checkbox" /> Centralizar a tradução
           anterior até esta sílaba ([/])</label
         >
-        <label class="advanced-row"
-          ><input v-model="noBreakStart" type="checkbox" style="width: auto" /> Iniciar área sem
+        <label class="check"
+          ><input v-model="noBreakStart" type="checkbox" /> Iniciar área sem
           quebra de pauta</label
         >
-        <label class="advanced-row"
-          ><input v-model="noBreakEnd" type="checkbox" style="width: auto" /> Encerrar área sem
+        <label class="check"
+          ><input v-model="noBreakEnd" type="checkbox" /> Encerrar área sem
           quebra de pauta</label
         >
         <small
@@ -80,11 +80,20 @@ function save() {
           sílabas diferentes.</small
         >
       </div>
-      <p v-if="error || notice" role="alert">{{ error || notice }}</p>
-      <footer>
-        <button type="button" @click="emit('close')">Cancelar</button
-        ><button type="submit" :disabled="busy || complex">Aplicar</button>
-      </footer>
+      <p v-if="error || notice" class="alert" role="alert">{{ error || notice }}</p>
+      <div class="sc-dialog__actions">
+        <button
+          class="sc-btn sc-btn--elevated"
+          type="button"
+          @click="emit('close')"
+        >
+          Cancelar</button
+        ><button
+          class="sc-btn sc-btn--filled"
+          type="submit"
+          :disabled="busy || complex"
+        >Aplicar</button>
+      </div>
     </form>
   </div>
 </template>

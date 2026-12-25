@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { X } from '@lucide/vue'
 import NabcEditor from './NabcEditor.vue'
 import AdvancedNote from './AdvancedNote.vue'
 import type { Engraving } from './engraving'
@@ -167,7 +168,7 @@ onMounted(() => {
   <div class="back" @pointerdown.self="emit('close')" @contextmenu.prevent.self="emit('close')">
     <section
       ref="box"
-      class="popup"
+      class="popup sc-menu dense"
       role="dialog"
       aria-label="Editar na pauta"
       tabindex="-1"
@@ -176,11 +177,18 @@ onMounted(() => {
       @keydown.esc.prevent="emit('close')"
       :style="{ left: pos.left + 'px', top: pos.top + 'px' }"
     >
-      <div class="line">
+      <div class="line title">
         <strong
           >{{ group.lyric || 'Grupo ' + (target.group + 1)
           }}{{ note ? ' · ' + (pitchNames[note.pitch ?? ''] || note.position) : '' }}</strong
-        ><button title="Fechar" @click="emit('close')">×</button>
+        ><button
+          class="sc-btn sc-btn--icon"
+          aria-label="Fechar"
+          title="Fechar"
+          @click="emit('close')"
+        >
+          <X />
+        </button>
       </div>
       <fieldset :disabled="busy">
         <template v-if="target.ordinal !== undefined">
@@ -193,7 +201,7 @@ onMounted(() => {
           </button>
         </template>
         <template v-else>
-          <div class="line">
+          <div class="sc-seg">
             <button
               v-for="(label, id) in labels"
               :key="id"
@@ -551,7 +559,7 @@ onMounted(() => {
           </template>
         </template>
       </fieldset>
-      <p v-if="notice" role="alert">{{ notice }}</p>
+      <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
     </section>
   </div>
 </template>
@@ -559,12 +567,6 @@ onMounted(() => {
 details {
   display: grid;
   gap: 6px;
-}
-summary {
-  cursor: pointer;
-  color: #a9c6e9;
-  font-weight: 600;
-  padding: 6px 0;
 }
 details select,
 details label {
@@ -574,7 +576,6 @@ details input[type='number'] {
   width: 56px;
 }
 .grid button {
-  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .back {
@@ -584,30 +585,25 @@ details input[type='number'] {
 }
 .popup {
   position: fixed;
-  box-sizing: border-box;
   width: 314px;
   max-height: min(490px, 96vh);
   overflow: auto;
-  padding: 12px;
-  background: #26292f;
-  border: 1px solid #515863;
-  border-radius: 10px;
-  box-shadow: 0 9px 28px #0006;
+  padding: 10px 14px 0;
   outline: none;
-  font-size: 13px;
 }
 fieldset {
   margin: 0;
-  padding: 0;
+  padding: 0 0 14px;
   min-width: 0;
   border: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .line,
 .grid {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
 }
 .line strong {
@@ -615,48 +611,23 @@ fieldset {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font: 500 15px/20px var(--font-serif);
 }
-.line button {
+.line button:not(.sc-btn) {
   flex: auto;
 }
-strong + button {
-  max-width: 28px;
-  font-size: 20px;
+.title {
+  margin: 0 -6px 6px 0;
+}
+.sc-seg > button {
+  padding: 0 6px;
+  justify-content: center;
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .pair {
-  grid-template-columns: 1fr 1fr;
-}
-h4 {
-  margin: 6px 0 1px;
-  font-size: 12px;
-  color: #a9c6e9;
-}
-button,
-input,
-select,
-textarea {
-  padding: 7px 6px;
-  background: #373d46;
-  color: #fff;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  font: inherit;
-  min-width: 0;
-}
-button[aria-pressed='true'] {
-  background: #264c76;
-  border-color: #89baff;
-}
-small {
-  font-size: 12px;
-  color: #bfcde0;
-  line-height: 1.4;
-}
-p {
-  color: #ffd0b4;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 </style>

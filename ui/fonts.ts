@@ -14,6 +14,8 @@ export const textFiles: Record<string, string> = {
   'TeX Gyre Termes': 'texgyretermes-regular',
 }
 export const textFonts = Object.keys(textFiles)
+/** Fontes do sistema já carregadas nesta sessão. */
+export const loadedFonts = new Set<string>()
 export const fontRoles = [
   ['textFont', 'Letra'],
   ['titleFont', 'Título'],

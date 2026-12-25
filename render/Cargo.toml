@@ -1,0 +1,15 @@
+[package]
+name = "notker-render"
+version = "0.2.0"
+license = "GPL-3.0-only"
+edition = "2024"
+rust-version = "1.91"
+description = "Desenha partituras gregorianas em SVG, sem dependências externas"
+
+[dependencies]
+notker = { path = ".." }
+serde = { version = "1", features = ["derive"], optional = true }
+
+[features]
+# Só o editor precisa da projeção em JSON.
+serde = ["dep:serde"]

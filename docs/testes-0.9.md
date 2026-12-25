@@ -72,8 +72,8 @@ como aviso. A instalação, as fontes e o módulo de NABC permanecem intactos.
 
 | Entrada | Tradição | Campos | Glifos do Notker | Glifos do GregorioTeX 6.2 |
 | --- | --- | ---: | ---: | ---: |
-| [Veni Sancte Spiritus](../reference/gregorio/gregorio-6.2.0/doc/veni.gabc) | São Galo | 59 | 74 | 74 |
-| [Omnes qui](../reference/gregorio/gregorio-6.2.0/doc/omnes.gabc) | Laon | 22 | 34 | 34 |
+| Veni Sancte Spiritus | São Galo | 59 | 74 | 74 |
+| Omnes qui | Laon | 22 | 34 | 34 |
 | Estudo da 0.9 | São Galo | 10 | 14 | 14 |
 | Estudo da 0.9 | Laon | 10 | 13 | 14 |
 

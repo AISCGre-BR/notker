@@ -1,6 +1,6 @@
 -- Regenera as métricas com texlua tools/nabc-fonts.lua na raiz do projeto.
 -- O editor em si só precisa dos TTF e do JSON distribuídos.
-local out = assert(io.open("ui/nabc-metrics.json", "w"))
+local out = assert(io.open("render/data/nabc-metrics.json", "w"))
 out:write("{\n")
 for i, family in ipairs({"gregall", "grelaon"}) do
   local font = assert(fontloader.open("ui/fonts/" .. family .. ".ttf"))

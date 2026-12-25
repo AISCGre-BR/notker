@@ -9,7 +9,7 @@ import Inspector from './Inspector.vue'
 import CommentMarker from './CommentMarker.vue'
 import Clef from './Clef.vue'
 import Glyph from './Glyph.vue'
-import { accidentals, baseline, clefWidth, custos, fontSize, noteWidth } from './greciliae'
+import { accidentals, baseline, clefWidth, custos, fontSize, hollowInk, noteWidth } from './greciliae'
 import {
   type SheetLayout,
   type Transcription,
@@ -36,6 +36,7 @@ import {
   type Action,
   type Operation,
   type MusicSymbol,
+  groupControls,
 } from './model'
 import { slotsFor, snap } from './insertion'
 
@@ -166,18 +167,14 @@ function context(
 function controlMenu(event: MouseEvent, symbol: MusicSymbol) {
   const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
   if (group < 0) return
-  const ordinal = props.score.groups[group].symbols
-    .filter((s) => ['clef', 'break', 'division', 'accidental', 'custos'].includes(s.kind))
-    .indexOf(symbol)
+  const ordinal = groupControls(props.score.groups[group]).indexOf(symbol)
   if (ordinal >= 0) context(event, group, undefined, ordinal)
 }
 function pickBar(event: PointerEvent, symbol: MusicSymbol) {
   if (event.button !== 0 || tool.value || insertingNabc.value || props.inspect) return
   const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
   if (group < 0) return
-  const ordinal = props.score.groups[group].symbols
-    .filter((s) => ['clef', 'break', 'division', 'accidental', 'custos'].includes(s.kind))
-    .indexOf(symbol)
+  const ordinal = groupControls(props.score.groups[group]).indexOf(symbol)
   // Sem isso, o arrasto de seleção captura o ponteiro e escolhe uma nota.
   event.stopPropagation()
   emit('bar', { group, ordinal, symbol })
@@ -239,7 +236,10 @@ const projectedGlyphs = computed(() => {
       )
   }
 })
-const targets = computed(() => sheet.value.systems.map((row) => ({ row, slots: slotsFor(row) })))
+const targets = computed(() => {
+  const groups = tool.value && tool.value in simpleShapes ? props.score.groups : undefined
+  return sheet.value.systems.map((row) => ({ row, slots: slotsFor(row, groups) }))
+})
 const preview = shallowRef<ReturnType<typeof snap>>()
 
 function locate(event: MouseEvent) {
@@ -758,27 +758,17 @@ function ledger(y: number) {
               :orientation="g.symbol.orientation ?? g.orientation"
               :tail="g.symbol.liquescence"
               :transform="g.symbol.glyph?.onset === 'InitioDebilis' ? 'scale(.7)' : undefined"
+              :hollow="g.hollow"
             />
             <text
               v-else-if="g.compound"
               class="greciliae compound"
+              v-bind="g.hollow ? hollowInk : {}"
               :font-size="fontSize"
               :x="-(g.inkOffset ?? 0)"
               :y="baseline"
             >
               {{ g.compound }}
-            </text>
-            <text
-              v-if="g.symbol.cavum"
-              class="greciliae"
-              color="#ffffff"
-              fill="#ffffff"
-              :font-size="fontSize"
-              text-anchor="middle"
-              :y="baseline"
-              transform="scale(.74 .67)"
-            >
-              {{ '\ue046' }}
             </text>
             <text
               v-if="g.symbol.special"
@@ -1018,8 +1008,8 @@ function ledger(y: number) {
   cursor: crosshair !important;
 }
 .bar-selected {
-  fill: #2f6fed33;
-  stroke: #2f6fed;
+  fill: color-mix(in srgb, var(--sheet-select) 20%, transparent);
+  stroke: var(--sheet-select);
   stroke-width: 8;
 }
 .inspecting {
@@ -1028,7 +1018,7 @@ function ledger(y: number) {
 .sheet {
   display: block;
   background: white;
-  box-shadow: 0 3px 14px #0005;
+  box-shadow: var(--elev-2);
   margin: auto;
   user-select: none;
 }
@@ -1045,16 +1035,16 @@ function ledger(y: number) {
 }
 .nabc text.moving {
   cursor: grabbing;
-  fill: #007c72;
+  fill: var(--sheet-insert);
 }
 .nabc text.moving.invalid {
-  fill: #b1221a;
+  fill: var(--sheet-invalid);
 }
 .nabc text:hover {
-  fill: #1764d7;
+  fill: var(--sheet-hover);
 }
 .syllable:hover {
-  fill: #1764d7;
+  fill: var(--sheet-hover);
   text-decoration: underline;
 }
 .hit {
@@ -1071,16 +1061,16 @@ function ledger(y: number) {
   pointer-events: none;
 }
 .preview {
-  color: #007c72;
+  color: var(--sheet-insert);
   opacity: 0.85;
 }
-.preview :deep(.greciliae) {
+.preview :deep(.greciliae:not(.hollow)) {
   stroke: white;
   stroke-width: 0.04em;
   paint-order: stroke;
 }
 .syllable.target {
-  fill: #007c72;
+  fill: var(--sheet-insert);
   text-decoration: underline;
 }
 .pointing,
@@ -1095,28 +1085,30 @@ function ledger(y: number) {
 }
 .pointed .hit,
 .selected .hit {
-  fill: #367bff55;
-  stroke: #1764d7;
+  fill: color-mix(in srgb, var(--sheet-select) 25%, transparent);
+  stroke: var(--sheet-select);
   vector-effect: non-scaling-stroke;
 }
 .pointed .hit {
+  fill: color-mix(in srgb, var(--sheet-hover) 25%, transparent);
+  stroke: var(--sheet-hover);
   stroke-width: 2px;
 }
 .projected .note {
-  color: #007c72;
+  color: var(--sheet-insert);
 }
 .note.nabc-target .hit,
 .dragging .pointed .hit {
-  fill: #007c7233;
-  stroke: #007c72;
+  fill: color-mix(in srgb, var(--sheet-insert) 20%, transparent);
+  stroke: var(--sheet-insert);
 }
 .invalid .pointed .hit {
-  fill: #b6202033;
-  stroke: #b62020;
+  fill: color-mix(in srgb, var(--sheet-invalid) 20%, transparent);
+  stroke: var(--sheet-invalid);
 }
 .ranged .hit {
-  fill: #3277df42;
-  stroke: #1259ba;
+  fill: color-mix(in srgb, var(--sheet-select) 20%, transparent);
+  stroke: var(--sheet-select);
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }

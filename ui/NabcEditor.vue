@@ -132,7 +132,7 @@ function label(i: number) {
       {{ aligning ? 'Voltar à transcrição' : 'Ajustar alinhamento' }}
     </button>
     <template v-if="!aligning">
-      <div class="layers">
+      <div class="sc-seg">
         <button v-for="i in [0, 1]" :key="i" :aria-pressed="layer === i" @click="layer = i">
           {{ traditions[tradition(engraving, i)] }}
         </button>
@@ -197,7 +197,7 @@ function label(i: number) {
       </div>
       <NabcPalette :font="font" :unit="unit" :valid="!!valid" @edit="edit" @place="place" />
       <button
-        class="apply"
+        class="apply sc-btn sc-btn--filled"
         :disabled="!changes.length"
         @click="emit('change', { type: 'nabc', group: target.group, updates: changes })"
       >
@@ -258,72 +258,57 @@ function label(i: number) {
 <style scoped>
 .ancient {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
-.layers,
 .field {
   display: flex;
-  gap: 5px;
+  gap: 6px;
 }
 .sample text {
   cursor: pointer;
 }
 .sample text:hover,
 .sample .chosen {
-  fill: #1764d7;
+  fill: var(--sheet-hover);
 }
-.field select {
+.field select,
+.field input {
   flex: 1;
 }
-.layers button,
-input {
+.sc-seg > button {
   flex: 1;
-}
-button,
-input,
-select {
-  padding: 6px;
-  background: #373d46;
-  color: white;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  min-width: 0;
-}
-button[aria-pressed='true'],
-.apply {
-  background: #264c76;
-  border-color: #89baff;
+  justify-content: center;
 }
 .apply {
   position: sticky;
   bottom: 0;
-  opacity: 1;
 }
+/* Sobre a transcrição, o botão inativo precisa continuar opaco. */
 .apply:disabled {
-  color: #9cabbc;
-  background: #343b45;
-  border-color: #515863;
+  opacity: 1;
+  color: var(--ink-muted);
+  background: var(--parchment-deep);
+  box-shadow: none;
 }
 .sample {
   height: 54px;
   width: 100%;
   background: white;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 1px var(--rule-soft);
 }
 strong {
   overflow-wrap: anywhere;
-  color: #a9c6e9;
+  color: var(--ink-soft);
   font-size: 12px;
 }
 small {
   display: block;
-  color: #c8d0dd;
   overflow-wrap: anywhere;
-  line-height: 1.35;
 }
 small[role='alert'] {
-  color: #ffc996;
+  color: var(--warning);
 }
 </style>

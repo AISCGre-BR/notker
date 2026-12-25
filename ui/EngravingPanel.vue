@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { RotateCcw } from '@lucide/vue'
 import { defaults, colors, sliders, type Engraving } from './engraving'
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { fontRoles, musicFonts, textFonts } from './fonts'
 import { pixelBases } from './layout'
 import type { Score } from './model'
+import { loadSystemFont, systemFonts } from './systemFonts'
 import { nabcFonts, nabcPlacement, otherTradition, traditions } from './nabc'
 
 const props = defineProps<{ score?: Score }>()
@@ -18,6 +19,38 @@ const bottom = computed({
     style.value.nabcTop = otherTradition(font)
   },
 })
+const installed = ref<string[]>([])
+const loading = ref(false)
+const fontError = ref('')
+// A fonte em uso aparece mesmo antes de a lista do sistema chegar.
+const others = computed(() =>
+  [...new Set([...installed.value, ...fontRoles.map(([key]) => style.value[key])])]
+    .filter((name) => !textFonts.includes(name))
+    .sort((a, b) => a.localeCompare(b)),
+)
+onMounted(async () => {
+  try {
+    installed.value = await systemFonts()
+  } catch {
+    fontError.value = 'Não foi possível listar as fontes do sistema.'
+  }
+})
+async function pickFont(event: Event, key: (typeof fontRoles)[number][0]) {
+  const field = event.target as HTMLSelectElement
+  const name = field.value
+  fontError.value = ''
+  loading.value = true
+  try {
+    if (!textFonts.includes(name)) await loadSystemFont(name)
+    style.value[key] = name
+  } catch (error) {
+    field.value = style.value[key]
+    fontError.value =
+      typeof error === 'string' ? error : `Não foi possível usar a fonte ${name}.`
+  } finally {
+    loading.value = false
+  }
+}
 type Dimension = keyof ReturnType<typeof pixelBases>
 function pixels(key: Dimension) {
   return Number(((style.value[key] * bases.value[key]) / 100).toFixed(2))
@@ -35,10 +68,10 @@ function update(event: Event, key: Dimension, min: number, max: number) {
 </script>
 
 <template>
-  <div class="engraving">
+  <div class="engraving dense">
     <p>Os ajustes valem para todas as peças e para a exportação.</p>
-    <button class="reset" @click="style = { ...defaults }">
-      <RotateCcw :size="14" />Restaurar padrão
+    <button class="sc-btn sc-btn--elevated" @click="style = { ...defaults }">
+      <RotateCcw />Restaurar padrão
     </button>
     <details open>
       <summary>Fontes</summary>
@@ -52,10 +85,16 @@ function update(event: Event, key: Dimension, min: number, max: number) {
       </label>
       <label v-for="[key, label] in fontRoles" :key="key"
         >{{ label }}
-        <select v-model="style[key]">
-          <option v-for="name in textFonts" :key="name">{{ name }}</option>
+        <select :value="style[key]" :disabled="loading" @change="pickFont($event, key)">
+          <optgroup label="Do Notker">
+            <option v-for="name in textFonts" :key="name">{{ name }}</option>
+          </optgroup>
+          <optgroup v-if="others.length" label="Do sistema">
+            <option v-for="name in others" :key="name">{{ name }}</option>
+          </optgroup>
         </select>
       </label>
+      <p v-if="fontError" class="alert" role="alert">{{ fontError }}</p>
     </details>
     <details open>
       <summary>Notações antigas · NABC</summary>
@@ -194,7 +233,7 @@ function update(event: Event, key: Dimension, min: number, max: number) {
     <details open>
       <summary>Cores</summary>
       <button
-        class="reset"
+        class="sc-btn sc-btn--elevated"
         @click="style.staffColor = style.initialColor = style.rubricColor = '#e5352c'"
       >
         Aplicar vermelho do Gregorio
@@ -209,59 +248,54 @@ function update(event: Event, key: Dimension, min: number, max: number) {
 <style scoped>
 .engraving {
   padding: 0 14px 18px;
-  font-size: 12px;
-  accent-color: var(--blue);
 }
 p {
-  line-height: 1.5;
-  color: #b8bdc7;
+  margin: 8px 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
 }
 .nabc-preview {
   display: grid;
   gap: 3px;
   margin: 6px 0;
-  padding: 7px 9px;
-  border-left: 2px solid var(--blue);
-  background: #202227;
-  line-height: 1.45;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--lapis-wash);
+  font-size: 12px;
+  line-height: 16px;
 }
-.reset {
-  color: var(--blue);
-  padding: 6px 0;
+.sc-btn {
+  margin: 6px 0;
 }
 details {
   margin-top: 10px;
-  border-top: 1px solid #43464d;
+  border-top: 1px solid var(--rule-soft);
 }
 summary {
+  margin: 0;
   font-size: 13px;
-  font-weight: 600;
   padding: 12px 0 6px;
-  cursor: pointer;
 }
 label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 32px;
+  min-height: 34px;
 }
-select,
 input[type='color'] {
-  background: #202227;
-  border: 1px solid #43464d;
-  border-radius: 4px;
-  padding: 3px;
+  width: 44px;
+  height: 24px;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
 }
 select {
-  width: 65%;
+  width: 60%;
 }
 .slider input[type='number'] {
   width: 62px;
-  color: inherit;
-  background: #202227;
-  border: 1px solid #43464d;
-  padding: 3px;
-  border-radius: 4px;
   margin: 0 4px 0 auto;
 }
 .slider label {
@@ -276,7 +310,7 @@ select {
 }
 .slider span {
   font-variant-numeric: tabular-nums;
-  color: var(--blue);
+  color: var(--ink-muted);
 }
 input[type='range'] {
   width: 100%;

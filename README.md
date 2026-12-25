@@ -36,30 +36,40 @@ Para desenvolver com recarga automática, use `npm ci` e `npm run tauri dev`.
 Esse modo inicia o Vite e a janela nativa. A página do Vite sozinha não tem
 acesso aos comandos Rust.
 
-### Instalar no Linux
+### Gerar instaladores
+
+`npx tauri build` gera os pacotes do sistema em uso, em `target/release/bundle`:
+`.deb`, `.rpm` e AppImage no Linux ou o instalador NSIS no Windows. Em parte das
+distribuições, o AppImage exige `NO_STRIP=true`. No GitHub, o fluxo
+[instaladores](.github/workflows/instaladores.yml) faz o mesmo ao receber uma tag `v*`
+ou quando iniciado manualmente. O [fluxo de testes](.github/workflows/testes.yml) roda a cada envio.
+macOS ainda não é gerado nem testado.
+
+### Instalar no Linux a partir do código
 
 `./tools/instalar-linux.sh` instala o app para o usuário atual e associa os
 arquivos `.gabc`, `.nabc` e `.gly`.
 
 ### GregoBase
 
-Ao abrir sem arquivo, o app oferece a busca no GregoBase (também no botão da
-barra superior). Ele baixa a base do dia de
+Ao abrir sem arquivo, o app oferece a busca no GregoBase (também em
+**Arquivo → Buscar no GregoBase**). Ele baixa a base do dia de
 [gregobase.net/downloads](https://gregobase.net/downloads/) e guarda as três
-últimas cópias, usadas quando não há conexão ou o site está fora do ar.
+últimas cópias, usadas quando não há conexão ou o site está fora do ar. Cada
+resultado mostra a primeira pauta, e um selo com um neuma indica os cantos com NABC.
 
 ### Menus e busca de ações
 
 Os menus **Arquivo**, **Editar**, **Inserir**, **Exibir**, **Ouvir** e **Ajuda**
 reúnem os comandos do editor. `Ctrl+Shift+P` abre a busca de ações: digite parte
-do nome, escolha com ↑ ↓ e confirme com `Enter`. `Ctrl+S` salva no formato atual;
-para trocar de formato, use o menu **Arquivo**.
+do nome, escolha com ↑ ↓ e confirme com `Enter`. `Ctrl+S` grava no
+arquivo aberto; `Ctrl+Shift+S` e o menu **Arquivo** permitem outro nome ou formato.
 
 ### Primeiros passos
 
 O editor abre com uma partitura nova, ou com o arquivo recebido na linha de
 comando. Passe o ponteiro sobre uma nota para ver a altura, o neuma
-e a sílaba no rodapé. Arraste para cima ou para baixo, um grau por linha
+e a sílaba no canto inferior da mesa. Arraste para cima ou para baixo, um grau por linha
 ou espaço. A prévia verde recompõe o neuma sem mover a pauta. Solte para
 ouvir a nova altura e confirmar a edição. Use `Ctrl+Z` para desfazê-la.
 Um clique simples seleciona a nota para edição com ↑ ou ↓.
@@ -112,6 +122,20 @@ inspeção visual. Requer Gregorio, LuaLaTeX com GregorioTeX, Pillow, Ghostscrip
 Poppler. A justificação, os contornos dos arcos e a tipografia podem variar
 entre as duas saídas.
 
+### Aparência da interface
+
+A interface usa o [Parchment Design](https://github.com/AISCGre-BR/parchment-design),
+linguagem visual compartilhada com o Mocquereau. As ferramentas são ícones: passe
+o ponteiro para ver o nome e o atalho. Em **Exibir**, escolha o tema **Pergaminho**
+(claro), **Vigília** (escuro) ou **Automático**, que segue o sistema. A folha
+continua branca nos dois, porque suas cores são as da gravura exportada.
+
+Cores, medidas e componentes `sc-` vêm do pacote; [ui/style.css](ui/style.css)
+acrescenta só o que é próprio do editor. Use os tokens (`var(--ink)`,
+`var(--surface)`…) em vez de cores fixas. As fontes Source Sans 3 e Source Serif 4
+vão embutidas, sob licença SIL OFL 1.1
+([Sans](public/fonts/SourceSans3-OFL.txt), [Serif](public/fonts/SourceSerif4-OFL.txt)).
+
 ### GABC avançado (0.8)
 
 O botão **Metadados** edita o cabeçalho da peça. No menu de contexto da
@@ -123,7 +147,7 @@ renderizador próprio.
 
 Use **Teclado** (Ctrl+K) para inserir sucessivamente as posições GABC
 após a nota selecionada. **Ajuda → Configurar atalhos** configura as
-oito ações principais. **Ctrl+Espaço** abre sugestões no editor de código;
+nove ações principais. **Ctrl+Espaço** abre sugestões no editor de código;
 **Ctrl+F/H** oferece regex e busca sem distinção de caixa. Há uma cópia
 de recuperação local para alterações não salvas e rascunhos inválidos,
 sem modificar o arquivo original.
@@ -170,7 +194,7 @@ Código. O formato `.notker` só será reconsiderado se surgir uma necessidade c
 | Ocorrência seguinte ou anterior | `F3` ou `Shift+F3` |
 | Fechar a busca | `Esc` |
 | Aplicar o GABC sem aguardar a pausa | `Ctrl+Enter` |
-| Salvar no formato atual              | `Ctrl+S` |
+| Salvar no arquivo aberto ou com outro nome | `Ctrl+S` ou `Ctrl+Shift+S` |
 | Desfazer ou refazer | `Ctrl+Z` ou `Ctrl+Shift+Z` |
 | Selecionar a nota anterior ou seguinte | ← ou → |
 | Subir ou descer a nota | ↑ ou ↓ |
@@ -189,7 +213,7 @@ Código. O formato `.notker` só será reconsiderado se surgir uma necessidade c
 Para inserir notas com o mouse, escolha uma forma em **Neumas simples**.
 A prévia verde acompanha a linha ou o espaço mais próximo. Mova o ponteiro
 na horizontal para escolher a posição na sequência. A sílaba fica sublinhada
-e o rodapé indica antes ou depois de qual nota a nova entrará. No *pes*
+e o canto inferior da mesa indica antes ou depois de qual nota a nova entrará. No *pes*
 vertical, aponte para o centro da coluna para inserir entre as duas notas.
 
 Clique para inserir e ouvir a nota. A ferramenta continua ativa para os
@@ -197,12 +221,12 @@ próximos cliques. Use `Esc`, o botão direito na pauta ou clique novamente
 na forma para voltar à seleção. Para mudar a forma da nota selecionada,
 use `Shift` + clique na paleta.
 
-Os neumas compostos usam a nota selecionada como início e acrescentam as
-demais alturas. Os sinais rítmicos são alternados com um clique. Também é
+Várias notas inseridas na mesma sílaba se juntam em pes, clivis, torculus e
+outros neumas. Para um climacus, use virga e depois inclinatum. Os sinais rítmicos são alternados com um clique. Também é
 possível arrastar um item da paleta até a pauta. Soltar fora dela cancela.
 
 **Divisões, claves e quebras.** Escolha uma ferramenta e confira a prévia
-antes de clicar. O rodapé distingue o interior da sílaba das extremidades.
+antes de clicar. A indicação no canto inferior distingue o interior da sílaba das extremidades.
 Para a clave, mova o ponteiro verticalmente para escolher a linha. A posição
 escrita das notas é preservada e o som segue a nova clave até a próxima
 mudança. Insira quebras entre sílabas. A seta de quebra na margem aparece
@@ -234,7 +258,7 @@ Recortar ou excluir remove as notas selecionadas e conserva no original a
 letra, os comentários, os sinais de pauta e os campos NABC. Confira o resumo
 antes de confirmar. Cada operação pode ser desfeita de uma vez.
 
-O disquete salva no formato atual. No menu **Arquivo**, escolha GABC ou GLY,
+O disquete salva no arquivo aberto. No menu **Arquivo**, escolha GABC ou GLY,
 independentemente do formato que abriu. Uma peça gera um arquivo. Uma coleção gera um único
 GLY ou uma nova pasta com `01.gabc`, `02.gabc` e assim por diante, na ordem
 das peças. Para não misturar coleções, escolha um nome de pasta que ainda
@@ -260,7 +284,7 @@ o escritor tenta manter a disposição original e relê o resultado para conferi
 se ele corresponde ao modelo editado. Se for necessário reformatar, o Notker
 emite um aviso. Ao salvar em outro formato, o escritor recebe o mesmo modelo.
 
-A [prévia](src-tauri/src/score.rs) envia ao Vue os símbolos necessários para
+A [projeção](render/src/projection.rs) envia ao Vue os símbolos necessários para
 [distribuir as sílabas](ui/layout.ts) e [desenhar a pauta em SVG](ui/Sheet.vue).
 O editor usa a [Greciliae 6.1.0](ui/fonts/greciliae.ttf), distribuída com a
 [licença SIL OFL 1.1](public/fonts/Greciliae-OFL.txt). As métricas e os códigos
@@ -298,7 +322,7 @@ e siga o [roteiro de edição e comparação Triplex](docs/testes-0.9.md).
 A aba **Catálogo** reúne 490 desenhos de São Galo e 495
 de Laon. Filtre por família ou código. Em **Letras**, escolha o sinal e
 sua posição em torno do neuma selecionado. Se algum campo ficar sem desenho,
-clique no aviso do rodapé para revisá-lo, inclusive em uma camada oculta.
+clique no aviso do canto inferior para revisá-lo, inclusive em uma camada oculta.
 
 Use **Ajustar alinhamento** para separar um segmento, mover a divisão
 entre dois segmentos ou uni-los sem dividir a sílaba. A união intercala
@@ -357,6 +381,42 @@ Erros de leitura, estrutura ou escrita encerram o programa com código diferente
 
 Para gerar o executável otimizado, use `cargo build -p notker --release`. Para consultar as
 opções, execute `target/release/notker --help`.
+
+## Renderizador separado
+
+O [notker-render](render/src/lib.rs) desenha uma peça como um único elemento
+`<svg>`, sem interface gráfica nem dependências externas. Ele funciona como
+biblioteca Rust, programa de terminal e módulo WebAssembly.
+
+```sh
+cargo run -p notker-render -- canto.gabc -o canto.svg
+cargo run -p notker-render -- canto.gabc -o canto.svg --set scale=120 --set title=true
+cargo run -p notker-render -- canto.gabc -o canto.svg --embed-fonts ui/fonts --background
+```
+
+As opções de `--set` têm os nomes e os limites de [ui/engraving.ts](ui/engraving.ts).
+Use `--help` para ver as demais opções.
+
+As notas são caracteres das fontes musicais. Por padrão, o SVG só cita as fontes
+e quem o exibe precisa tê-las. `--list-fonts` mostra quais são. `--embed-fonts`
+produz um arquivo independente, com mais de 1 MB.
+
+Em Rust, use `notker_render::render(score, &Options::default())`. Para a web, compile
+com o alvo `wasm32-unknown-unknown` do `rustup`:
+
+```sh
+cargo build -p notker-wasm --profile wasm --target wasm32-unknown-unknown
+```
+
+O módulo fica em `target/wasm32-unknown-unknown/wasm/notker_wasm.wasm`.
+[notker-render.js](wasm/notker-render.js) o carrega e busca as fontes de cada peça.
+Insira o resultado diretamente no HTML, pois um SVG dentro de `<img>` não enxerga
+as fontes da página. Veja o [exemplo](wasm/exemplo.html), que precisa de um
+servidor local, como `python3 -m http.server` na raiz do projeto.
+
+O editor ainda usa o próprio layout em TypeScript. Enquanto os dois existirem,
+`npm run test:render` confere se produzem o mesmo desenho. Ao mudar as fontes de
+texto, execute `python3 tools/text-metrics.py` para atualizar as larguras.
 
 ## Modelo musical em Rust
 
@@ -519,7 +579,7 @@ Ao salvar em GLY, os comentários do cabeçalho ficam no início da peça.
 Os comentários dos grupos encerram a linha de música correspondente.
 A letra pode continuar na mesma linha para preservar a união entre sílabas.
 
-O escritor em [src/conversion/to_gly.rs](src/conversion/to_gly.rs) segue o [leitor GLY local](reference/gregorio/gly-master/lib/gly/parser.rb)
+O escritor em [src/conversion/to_gly.rs](src/conversion/to_gly.rs) segue o leitor GLY local
 na versão 0.1.0.dev. A conversão continua com aviso nos seguintes casos.
 
 - **NABC** — mantém `nabc-lines`, os segmentos e os campos vazios. O conversor
@@ -599,7 +659,7 @@ ao preto sobre branco, com o modo sobre a inicial e sem cabeçalho.
 
 | Controle | Efeito na partitura |
 | --- | --- |
-| Tamanho da partitura e margens | Recompõem as pautas na largura A4. O zoom do rodapé só muda a visualização. |
+| Tamanho da partitura e margens | Recompõem as pautas na largura A4. O zoom só muda a visualização. |
 | Inicial, modo e título | Mantêm a inicial no texto ou reservam uma ou duas pautas. O título inclui a parte litúrgica quando disponível. |
 | Alinhamento | Usa a vogal, a sílaba inteira ou a primeira letra. No modo vogal, chaves como `{ia}` indicam o trecho a centralizar. |
 | Última pauta | Mantém as linhas até a margem, encurta a pauta após a música ou justifica as sílabas. |
@@ -612,6 +672,11 @@ variantes OP. A letra, o título, a capitular e o modo têm seletores independen
 Em **Dimensões e espaços**, digite os pixels ou use o controle percentual.
 Os valores indicam medidas nominais antes da justificação, na página de
 920 px a 100% de zoom. A escala geral mostra a distância entre linhas da pauta.
+
+A letra, o título, a capitular e o modo também aceitam as fontes instaladas no
+computador, no grupo **Do sistema** de cada seletor. O Notker usa a versão regular
+da família e a incorpora no SVG e no PDF. Se a fonte for desinstalada, volta a
+padrão. O programa `notker-render` só aceita as fontes distribuídas.
 
 Uma entrelinha da pauta equivale a 100 unidades no SVG. As dimensões da
 música seguem as métricas da Greciliae e a letra usa por padrão a
@@ -736,3 +801,16 @@ python3 tools/gregobase.py --download
 python3 tools/gregobase.py "Dominus dixit" --nabc --check
 python3 tools/gregobase.py --file reference/scribio-main/test/gregobase-test/grego.json --check
 ```
+
+## Materiais de referência
+
+Alguns testes opcionais comparam o Notker com outros projetos. Eles procuram cópias
+locais em `reference/`, que não faz parte do repositório: `gregorio/gregorio-6.2.0`
+([Gregorio](https://github.com/gregorio-project/gregorio)), `gregorio/gly-master` (GLY) e
+`scribio-main` (Scribio). Sem elas, não funcionam `npm run test:triplex`,
+`tests/reference.rb` nem os testes ignorados de `tests/engraving.rs`.
+
+## Licença
+
+O Notker é distribuído sob a [GNU GPL, versão 3](LICENSE). As fontes incluídas
+conservam as próprias licenças, em [public/fonts](public/fonts).

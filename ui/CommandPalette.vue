@@ -39,10 +39,11 @@ function key(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="palette-back" @pointerdown.self="emit('close')">
-    <section role="dialog" aria-modal="true" aria-label="Buscar ações" @keydown="key">
+  <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
+    <section class="palette sc-menu" role="dialog" aria-modal="true" aria-label="Buscar ações" @keydown="key">
       <input
         ref="input"
+        class="sc-input"
         v-model="query"
         role="combobox"
         aria-expanded="true"
@@ -54,6 +55,7 @@ function key(event: KeyboardEvent) {
       <div id="actions-found" ref="list" role="listbox">
         <button
           v-for="(item, i) in found"
+          class="sc-menu__item"
           :key="item.menu + item.action.label"
           role="option"
           tabindex="-1"
@@ -63,69 +65,57 @@ function key(event: KeyboardEvent) {
         >
           <small>{{ item.menu }}</small>
           <span>{{ item.action.label }}</span>
-          <kbd v-if="item.action.shortcut">{{ item.action.shortcut }}</kbd>
+          <kbd class="sc-menu__kbd" v-if="item.action.shortcut">{{ item.action.shortcut }}</kbd>
         </button>
-        <p v-if="!found.length">Nenhuma ação disponível com esse nome.</p>
+        <p v-if="!found.length" class="sc-empty">Nenhuma ação disponível com esse nome.</p>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.palette-back {
-  position: fixed;
-  inset: 0;
+.overlay {
   z-index: 10;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
   padding-top: 12vh;
-  background: #0006;
 }
-section {
+.palette {
   width: min(560px, 92vw);
-  background: #292c32;
-  border: 1px solid #51545c;
-  border-radius: 10px;
-  box-shadow: 0 12px 40px #0008;
+  padding: 0;
   overflow: hidden;
 }
-input {
-  width: 100%;
-  padding: 12px 16px;
+.palette > input {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 10px 10px 5px;
   font-size: 15px;
-  border: none;
-  outline: none;
-  background: #202227;
 }
 #actions-found {
   max-height: 52vh;
   overflow: auto;
-  padding: 5px;
+  padding: 5px 10px 10px;
 }
-button {
-  width: 100%;
-  min-height: 32px;
-  padding: 0 10px;
-  gap: 10px;
-  justify-content: flex-start;
+.sc-menu__item {
+  grid-template-columns: 62px 1fr auto;
+  height: auto;
+  min-height: 30px;
+  padding-left: 10px;
 }
-button[aria-selected='true'] {
-  background: #354965;
+/* A seleção é uma só: a do teclado, que o ponteiro também move. */
+.sc-menu__item:hover {
+  background: transparent;
+  color: var(--ink);
+}
+.sc-menu__item:hover .sc-menu__kbd {
+  color: var(--ink-muted);
+}
+.sc-menu__item[aria-selected='true'] {
+  background: var(--rubric);
+  color: var(--on-rubric);
+}
+.sc-menu__item[aria-selected='true'] :is(small, .sc-menu__kbd) {
+  color: inherit;
 }
 small {
-  width: 62px;
-  text-align: left;
-  color: #9aa1ae;
-}
-kbd {
-  margin-left: auto;
-  font: inherit;
-  font-size: 11px;
-  color: #9aa1ae;
-}
-p {
-  margin: 10px;
-  color: #bfc3cc;
+  color: var(--ink-muted);
 }
 </style>

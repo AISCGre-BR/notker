@@ -41,17 +41,6 @@ const sections: { name: string; tools: Tool[] }[] = [
     ]),
   },
   {
-    name: 'Neumas compostos',
-    tools: [
-      ['pes', 'Pes', 'M-10 2H0V11H-10Z M0 6V-9H10V0H0'],
-      ['clivis', 'Clivis', 'M-10 6V-10H0V0H-10 M0-6V10H10V1H0'],
-      ['torculus', 'Torculus', 'M-15 2H-5V11H-15Z M-5 7V-9H5V0H-5 M5-6V10H15V1H5'],
-      ['porrectus', 'Porrectus', 'M-14 8V-10Q-4-8 5 4V-9H15V0H5V11Q-3 2-14 0Z'],
-      ['scandicus', 'Scandicus', 'M-15 4H-6V12H-15Z M-5-3H4V5H-5Z M5-10H14V8V-2H5Z'],
-      ['climacus', 'Climacus', 'M-14-10H-5V9V-2H-14Z M-3 1 2-4 7 1 2 6Z M6 8 11 3 16 8 11 13Z'],
-    ],
-  },
-  {
     name: 'Sinais rítmicos',
     tools: [
       ['mora', 'Mora', 'M-10-4H0V5H-10Z M5 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
@@ -110,6 +99,16 @@ const filtered = computed(() => {
     }))
     .filter((section) => section.tools.length)
 })
+// Quem procura um neuma pelo nome encontra a dica de como formá-lo.
+const joined = ['pes', 'clivis', 'torculus', 'porrectus', 'scandicus', 'climacus', 'neumas compostos']
+const joinHint =
+  'Clique várias notas na mesma sílaba para formar pes, clivis, torculus… Para o climacus, use virga e depois inclinatum.'
+const hint = computed(() => {
+  const text = query.value.toLowerCase().trim()
+  return text
+    ? joined.some((name) => name.includes(text))
+    : !collapsed.value.has('Neumas simples')
+})
 function toggle(name: string) {
   if (collapsed.value.has(name)) collapsed.value.delete(name)
   else collapsed.value.add(name)
@@ -118,11 +117,20 @@ function toggle(name: string) {
 
 <template>
   <div class="search">
-    <Search :size="16" /><input
+    <Search /><input
+      class="sc-input"
       v-model="query"
       placeholder="Buscar nas paletas"
       aria-label="Buscar nas paletas"
-    /><button v-if="query" @click="query = ''" title="Limpar busca"><X :size="14" /></button>
+    /><button
+      v-if="query"
+      class="sc-btn sc-btn--icon"
+      aria-label="Limpar busca"
+      title="Limpar busca"
+      @click="query = ''"
+    >
+      <X />
+    </button>
   </div>
   <section v-for="section in filtered" :key="section.name">
     <button
@@ -130,7 +138,7 @@ function toggle(name: string) {
       @click="toggle(section.name)"
       :aria-expanded="!!query || !collapsed.has(section.name)"
     >
-      <ChevronRight :size="15" :class="{ expanded: query || !collapsed.has(section.name) }" />{{
+      <ChevronRight :class="{ expanded: query || !collapsed.has(section.name) }" />{{
         section.name
       }}
     </button>
@@ -216,53 +224,50 @@ function toggle(name: string) {
         {{ label }}
       </button>
     </div>
+    <p v-if="hint && section.name === 'Neumas simples'" class="hint">{{ joinHint }}</p>
   </section>
-  <p v-if="!filtered.length" class="muted">Nenhum símbolo encontrado.</p>
+  <p v-if="hint && !filtered.some((s) => s.name === 'Neumas simples')" class="hint">
+    {{ joinHint }}
+  </p>
+  <p v-else-if="!filtered.length" class="sc-empty">Nenhum símbolo encontrado.</p>
 </template>
 
 <style scoped>
 .search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 14px;
-  padding: 0 9px;
-  height: 32px;
-  border: 1px solid #43464d;
-  border-radius: 5px;
-  background: #212328;
-  color: #a6abb5;
+  position: relative;
+  margin: 4px 10px 8px;
 }
-.search input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: inherit;
-  font-size: 12px;
+.search > svg {
+  position: absolute;
+  left: 9px;
+  top: 7px;
+  color: var(--ink-muted);
+  pointer-events: none;
 }
-.search input::placeholder {
-  color: #9ba0ab;
+.search .sc-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 32px;
+  font-size: 13px;
 }
-.search:focus-within {
-  border-color: var(--blue);
-}
-section {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 5px;
+.search button {
+  position: absolute;
+  right: 0;
+  top: 0;
 }
 .heading {
   width: 100%;
-  height: 37px;
-  gap: 7px;
-  padding: 0 14px;
+  height: 32px;
+  padding: 0 12px;
+  color: var(--ink-soft);
   font-size: 13px;
   font-weight: 600;
   justify-content: flex-start;
+  border-radius: 0;
 }
 .heading svg {
-  color: #aab0bb;
+  color: var(--ink-muted);
+  transition: transform var(--dur) var(--ease);
 }
 .expanded {
   transform: rotate(90deg);
@@ -270,8 +275,14 @@ section {
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-  margin: 2px 13px 10px;
+  gap: 6px;
+  margin: 2px 12px 12px;
+}
+.hint {
+  margin: 0 12px 12px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  line-height: 16px;
 }
 .bars {
   grid-template-columns: repeat(4, 1fr);
@@ -279,23 +290,24 @@ section {
 .grid button {
   flex-direction: column;
   font-size: 11px;
-  color: #d4d6de;
-  background: #363940;
+  line-height: 14px;
+  color: var(--ink-soft);
+  background: var(--piece);
+  box-shadow: var(--piece-shadow);
   min-width: 0;
   padding: 0 1px;
   height: 57px;
-  gap: 3px;
-  border: 1px solid #ffffff06;
-}
-.grid button:hover:not(:disabled) {
-  background: #454951;
+  gap: 2px;
 }
 .grid button.active {
-  background: #2c4567;
-  border-color: #649cf1;
-  color: #cddfff;
+  color: var(--rubric-soft);
+  background: var(--rubric-wash);
+  box-shadow: 0 0 0 1.5px var(--rubric);
 }
 .grid svg {
-  color: #f2f3f6;
+  color: var(--ink);
+}
+.grid .active svg {
+  color: inherit;
 }
 </style>

@@ -3,6 +3,10 @@ import App from './App.vue'
 import './style.css'
 
 import { fontPath, musicFonts, textFonts } from './fonts'
+import { restoreSystemFonts } from './systemFonts'
+import { applyTheme, readTheme } from './theme'
+
+applyTheme(readTheme())
 
 const files = import.meta.glob<string>('./fonts/*.{otf,ttf}', {
   eager: true,
@@ -14,6 +18,9 @@ async function register(name: string) {
   document.fonts.add(face)
   if (textFonts.includes(name)) await face.load()
 }
-Promise.allSettled([...textFonts, ...musicFonts, 'gregall', 'grelaon'].map(register)).then(() =>
+Promise.allSettled([
+  ...[...textFonts, ...musicFonts, 'gregall', 'grelaon'].map(register),
+  restoreSystemFonts(),
+]).then(() =>
   createApp(App).mount('#app'),
 )

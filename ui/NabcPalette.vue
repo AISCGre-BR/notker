@@ -77,7 +77,7 @@ watch(
 </script>
 
 <template>
-  <div class="tabs">
+  <div class="sc-seg">
     <button v-for="(label, i) in tabs" :key="label" :aria-pressed="tab === i" @click="tab = i">
       {{ label }}
     </button>
@@ -131,7 +131,7 @@ watch(
     <button v-if="editing >= 0" @click="emit('edit', candidate(''))">Remover sinal</button>
   </div>
   <template v-if="tab === 3">
-    <div class="tabs">
+    <div class="sc-seg">
       <button :aria-pressed="kind === 'pp'" @click="kind = 'pp'">Antes · pp</button>
       <button :aria-pressed="kind === 'su'" @click="kind = 'su'">Depois · su</button>
     </div>
@@ -191,77 +191,56 @@ watch(
 <style scoped>
 .marks {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   flex-wrap: wrap;
-}
-.marks button,
-.tabs button {
-  padding: 5px 4px;
-  font-size: 12px;
 }
 .points {
   max-height: 160px;
   overflow-y: auto;
 }
-.tabs,
 .row {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
   justify-content: space-between;
 }
-button,
-input,
-select {
-  padding: 5px 8px;
-  min-width: 0;
-  background: #373d46;
-  color: white;
-  border: 1px solid transparent;
-  border-radius: 4px;
+.sc-seg > button {
+  flex: 1;
+  padding: 0 4px;
+  justify-content: center;
 }
-.tabs button,
 input {
   flex: 1;
-}
-button[aria-pressed='true'] {
-  background: #264c76;
-  border-color: #89baff;
-}
-small {
-  color: #c8d0dd;
-  line-height: 1.35;
 }
 .positions,
 .nabc-palette {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
+  gap: 4px;
+  /* As sombras das peças não podem ser cortadas pela rolagem. */
+  padding: 1px;
 }
 .positions,
 .variants {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.nabc-palette button,
-.letter {
+.nabc-palette button {
   flex-direction: column;
   font-size: 10px;
+  line-height: 12px;
   gap: 1px;
   padding: 3px 0;
-  background: #f6f4ee;
-  color: #35373e;
+  color: var(--ink-soft);
   overflow-wrap: anywhere;
-}
-.nabc-palette button:hover {
-  background: #b9d6fc;
 }
 .nabc-palette span {
   font-size: 16px;
   line-height: 22px;
+  color: var(--ink);
 }
 .letter {
   font-size: 28px;
+  line-height: 1;
   padding: 8px;
-  border-radius: 4px;
 }
 </style>

@@ -30,11 +30,11 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 | Código | Só o GABC. |
 | Inspecionar | Mostra as caixas e medidas de cada elemento do desenho. |
 | Painel lateral | **Paletas**, **NABC** e **Aparência**. |
-| Rodapé | Formato, estado de gravação, nota sob o ponteiro e zoom. |
+| Canto inferior da mesa | Avisos de NABC, nota sob o ponteiro e zoom. O estado de gravação fica ao lado do título. |
 
 ![Busca de ações](tutorial/busca-acoes.png)
 
-**Zoom:** `Ctrl++`, `Ctrl+-`, `Ctrl+0`, `Ctrl` + roda, ou o controle do rodapé.
+**Zoom:** `Ctrl++`, `Ctrl+-`, `Ctrl+0`, `Ctrl` + roda, ou o controle no canto inferior direito.
 Arraste com o botão central para mover a página.
 
 **Referência:** **Exibir → Referência** abre um PDF ou uma imagem ao lado da
@@ -47,13 +47,17 @@ pauta, para copiar de um livro.
 | Nova partitura | **Arquivo → Nova partitura** |
 | Abrir `.gabc`, `.nabc` ou `.gly` | **Arquivo → Abrir…** |
 | Buscar um canto no GregoBase | **Arquivo → Buscar no GregoBase…** |
-| Salvar no formato atual | `Ctrl+S` |
-| Converter entre GABC e GLY | **Arquivo → Salvar como…** |
+| Salvar no arquivo aberto | `Ctrl+S` |
+| Salvar com outro nome | `Ctrl+Shift+S` |
+| Converter entre GABC e GLY | **Arquivo → Salvar como GABC…** ou **GLY…** |
+| Reabrir um arquivo recente | Fim do menu **Arquivo** |
 | Título, modo, autor e outros cabeçalhos | **Arquivo → Metadados da peça…** |
 
 **GregoBase.** O Notker baixa a base de
 [gregobase.net/downloads](https://gregobase.net/downloads/) e guarda as três
 últimas cópias, usadas quando não há conexão. A primeira busca precisa de rede.
+Cada resultado mostra a primeira pauta do canto. O selo vermelho com um neuma
+indica que ele tem notação NABC.
 
 **Coleções GLY.** Um arquivo GLY pode conter várias peças; escolha a peça no
 seletor ao lado do nome do arquivo. Salvar em GLY mantém a coleção. Salvar em
@@ -63,7 +67,16 @@ do documento e rubricas `\markup` ficam só no GLY; o Notker avisa antes.
 **Preservação.** Sem edições, a regravação mantém o arquivo como estava. Se uma
 edição exigir reformatar, aparece um aviso antes de gravar.
 
-**Linux.** `./tools/instalar-linux.sh` instala o app e associa os três tipos de
+**Gravação.** Peças novas, recuperadas ou do GregoBase pedem um nome na primeira
+vez. Se o arquivo mudou fora do Notker depois de aberto, o app pergunta antes de
+substituí-lo. Arquivos antigos em Windows-1252 são abertos e gravados em UTF-8,
+também com aviso.
+
+**Uma janela.** Abrir outro arquivo com o Notker em uso troca a peça na janela
+existente, depois de confirmar o descarte de alterações não salvas.
+
+**Instalação.** Use o pacote `.deb`, `.rpm` ou AppImage no Linux e o instalador
+`.exe` no Windows. A partir do código, `./tools/instalar-linux.sh` instala o app e associa os três tipos de
 arquivo.
 
 ## Notas e neumas
@@ -75,13 +88,15 @@ arquivo.
 | Clicar numa forma da paleta e depois na pauta | Insere onde a prévia indicar. `Esc` termina. |
 | Arrastar um item da paleta até a pauta | Aplica no ponto em que soltar. |
 | **Nota** ou `Insert` | Acrescenta uma nota após a selecionada. |
-| **Abrir sílaba** | Janela ampliada para compor um melisma, com borracha, desfazer e ouvir. |
+| **Abrir sílaba** | Janela ampliada para compor um melisma, com as mesmas ferramentas da janela principal: paletas, NABC, aparência, borracha, teclado, atalhos e botão direito. Os comandos valem só para a sílaba aberta. |
 | **Teclado** (`Ctrl+K`) | Digitar posições GABC em sequência. |
 
 Formas simples: Punctum, Virga, Inclinatum, Quilisma, Oriscus, Stropha,
 Virga invertida, Scapus, Quadratum, Quilisma quadratum e Linea.
 
-Neumas compostos: Pes, Clivis, Torculus, Porrectus, Scandicus e Climacus.
+Os neumas maiores se formam ao inserir várias notas na mesma sílaba. O climacus
+usa uma Virga seguida de Inclinata descendentes. Para trocar um neuma pronto por
+outro, use o botão direito → **Neuma**.
 
 ### Alterar
 
@@ -167,7 +182,7 @@ São Galo e Laon, em até duas camadas editáveis na interface.
 
 Pelo botão direito (aba **NABC**) há o catálogo completo, letras significativas,
 pontos e o ajuste de alinhamento entre segmentos. Na pauta, arraste um neuma
-antigo para ajustar altura e espaço. O rodapé avisa quando um código não tem
+antigo para ajustar altura e espaço. O canto inferior avisa quando um código não tem
 desenho.
 
 Exemplos: [duas camadas](../examples/edicao-06-nabc.gabc),
@@ -183,7 +198,7 @@ salva neste computador e não altera o GABC ou GLY.
 
 | Seção | Ajustes |
 | --- | --- |
-| Fontes | Greciliae, Gregorio ou Granapadano (e variantes OP); fontes da letra, título, inicial e modo. |
+| Fontes | Greciliae, Gregorio ou Granapadano (e variantes OP); fontes da letra, título, capitular e modo, inclusive as instaladas no sistema. |
 | Notações antigas | Automática, uma linha acima ou abaixo, Triplex ou oculta; alinhamento de cada tradição. |
 | Composição | Inicial, alinhamento da letra, última pauta, modo, título e o que mostrar. |
 | Dimensões e espaços | Escala, margens, espessuras e espaçamentos. |
@@ -232,6 +247,7 @@ interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
 | --- | --- |
 | Buscar ações | `Ctrl+Shift+P` |
 | Nova, abrir, salvar, imprimir | `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+P` |
+| Salvar como | `Ctrl+Shift+S` |
 | Editar letra / entrada por teclado | `Ctrl+L` / `Ctrl+K` |
 | Metadados / anotações | `Ctrl+Shift+M` / `Ctrl+Shift+T` |
 | Desfazer / refazer | `Ctrl+Z` / `Ctrl+Shift+Z` ou `Ctrl+Y` |
@@ -245,7 +261,7 @@ interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
 | Ouvir ou pausar | `Espaço` |
 | Sair da ferramenta ou seleção | `Esc` |
 
-Os oito atalhos das três primeiras linhas depois da busca podem ser trocados em
+Os nove atalhos das quatro primeiras linhas depois da busca podem ser trocados em
 **Ajuda → Configurar atalhos…**.
 
 ## Terminal e biblioteca
@@ -263,7 +279,7 @@ etc. sem substituir arquivos. A biblioteca Rust é descrita no
 [README](../README.md#modelo-musical-em-rust).
 
 Para testes com usuários, defina `NOTKER_SESSAO` com um caminho de arquivo: o
-app registra cliques, teclas e a partitura, e avisa no rodapé.
+app registra cliques, teclas e a partitura, e avisa na barra de menus.
 
 ## Limites
 

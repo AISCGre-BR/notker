@@ -1,0 +1,14 @@
+[package]
+name = "notker-wasm"
+version = "0.2.0"
+license = "GPL-3.0-only"
+edition = "2024"
+rust-version = "1.91"
+description = "Interface WebAssembly do notker-render"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+notker = { path = ".." }
+notker-render = { path = "../render" }

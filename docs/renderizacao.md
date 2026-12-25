@@ -31,11 +31,11 @@ As capturas mostram as duas primeiras pautas de [Ave maris stella](../ui/ave-mar
 
 ![Primeiras pautas desenhadas pelo Scribio](scribio.png)
 
-O Scribio já resolve boa parte da composição do canto e tem [suporte para NABC](../reference/scribio-main/src/lib/gregorio-chant/ChantContext.ts#L10). Nesta amostra, as sílabas de *atque* e *semper* ficaram separadas por espaços. O desenho da pauta na [versão examinada](../reference/scribio-main/src/lib/gregorio-chant-svg-renderer/containers/ChantLine.ts#L205) usa quatro linhas fixas. O Notker aceita de duas a cinco.
+O Scribio já resolve boa parte da composição do canto e tem suporte para NABC. Nesta amostra, as sílabas de *atque* e *semper* ficaram separadas por espaços. O desenho da pauta na versão examinada usa quatro linhas fixas. O Notker aceita de duas a cinco.
 
 No Augustinus, `packages/frontend/src/render.ts` aguarda as fontes, corrige diferenças de linha de base, ajusta a largura do papel e cria o SVG. Em seguida, divide o SVG por pautas para evitar cortes na impressão. A integração mais curta no Notker seria repetir esse caminho com um GABC gerado em memória a partir da peça ativa. Isso vale igualmente para uma peça aberta de um GLY.
 
-O [interpretador do Scribio](../reference/scribio-main/src/lib/gregorio-chant/structures/GregorioScore.ts#L106) produz suas próprias sílabas e segmentos. O [código de interação](../reference/scribio-main/src/lib/svg-utils/set_syllable_event.ts) trata a sílaba como alvo. Na peça inteira, contei 123 retângulos interativos para 187 notas. Para editar a nota central de *stel*, seria necessário acrescentar uma camada de seleção. Alimentar as estruturas internas da biblioteca diretamente evitaria uma leitura adicional de GABC, ao custo de depender dos detalhes dessas estruturas.
+O interpretador do Scribio produz suas próprias sílabas e segmentos. O código de interação trata a sílaba como alvo. Na peça inteira, contei 123 retângulos interativos para 187 notas. Para editar a nota central de *stel*, seria necessário acrescentar uma camada de seleção. Alimentar as estruturas internas da biblioteca diretamente evitaria uma leitura adicional de GABC, ao custo de depender dos detalhes dessas estruturas.
 
 ### 2. Gregorio + LuaLaTeX
 
@@ -43,7 +43,7 @@ O [interpretador do Scribio](../reference/scribio-main/src/lib/gregorio-chant/st
 
 Observe como a composição aproxima as sílabas de *atque*, *semper* e *alma* e reserva espaço antes da barra final. Esta é a referência mais útil para avaliar o acabamento da letra e da música.
 
-O [modo de navegação do PDF](../reference/gregorio/gregorio-6.2.0/doc/Command_Index_User.tex#L211) permite voltar a posições do GABC. Se o arquivo for temporário, o Notker precisará relacionar cada posição à revisão que a gerou. Isso pode ajudar na conferência da impressão. A recompilação completa é lenta para acompanhar cada tecla.
+O modo de navegação do PDF permite voltar a posições do GABC. Se o arquivo for temporário, o Notker precisará relacionar cada posição à revisão que a gerou. Isso pode ajudar na conferência da impressão. A recompilação completa é lenta para acompanhar cada tecla.
 
 Para uma futura exportação, faria sentido compilar sob demanda, em segundo plano, e mostrar ao usuário o próprio PDF que será salvo. A prévia precisaria indicar quando ficou desatualizada. Seria necessário desativar vínculos com caminhos locais no PDF distribuído e isolar a compilação de conteúdo externo. O ensaio usou o Gregorio separadamente e o LuaLaTeX com `-no-shell-escape`. Essa opção, sozinha, não isola o compilador.
 
@@ -51,7 +51,7 @@ Para uma futura exportação, faria sentido compilar sob demanda, em segundo pla
 
 ![Primeiras pautas do protótipo com glifos reais da Greciliae](greciliae.png)
 
-O [editor atual](../ui/Sheet.vue) desenha símbolos simplificados. Neste ensaio independente, o Rust leu a peça e forneceu as notas, os intervalos, as sílabas e a [classificação dos neumas](../src/music/neume.rs). Um protótipo no WebKit escolheu os glifos da [Greciliae](../reference/gregorio/gregorio-6.2.0/fonts/fonts_README.md), posicionou os símbolos e criou uma área de seleção para cada nota. O espaçamento ainda é simples. Em *atque* e *semper*, por exemplo, aparecem hífens onde o Gregorio aproximou as sílabas.
+O [editor atual](../ui/Sheet.vue) desenha símbolos simplificados. Neste ensaio independente, o Rust leu a peça e forneceu as notas, os intervalos, as sílabas e a [classificação dos neumas](../src/music/neume.rs). Um protótipo no WebKit escolheu os glifos da Greciliae, posicionou os símbolos e criou uma área de seleção para cada nota. O espaçamento ainda é simples. Em *atque* e *semper*, por exemplo, aparecem hífens onde o Gregorio aproximou as sílabas.
 
 **Teste da nota central de “stel”**
 
@@ -61,7 +61,7 @@ O torculus original usa `TorculusOneOneNothing`. Ao subir a nota central de *h* 
 
 O WebKit identificou o alvo esperado no centro de cada uma das 187 regiões, antes e depois da alteração. Um segundo trecho com punctum, pes, clivis, torculus e porrectus passou nas 11 posições. O teste verifica as regiões calculadas. Ainda falta verificar se elas acompanham todo o contorno visual, especialmente nas diagonais e nas notas sobrepostas.
 
-O protótipo cobre a amostra, com quatro linhas, clave de dó, quebras explícitas e regras simplificadas para sinais. A sequência `ed_d.` exigiu tratar uma clivis seguida de punctum. Esse caso ilustra o custo da solução própria. A fonte contém os desenhos, mas o programa precisa decidir como agrupar as notas. Também faltam quebras automáticas, variantes menos comuns, NABC e paginação. As [condições de distribuição das fontes](../reference/gregorio/gregorio-6.2.0/COPYING.md) variam entre famílias.
+O protótipo cobre a amostra, com quatro linhas, clave de dó, quebras explícitas e regras simplificadas para sinais. A sequência `ed_d.` exigiu tratar uma clivis seguida de punctum. Esse caso ilustra o custo da solução própria. A fonte contém os desenhos, mas o programa precisa decidir como agrupar as notas. Também faltam quebras automáticas, variantes menos comuns, NABC e paginação. As condições de distribuição das fontes variam entre famílias.
 
 ## Medições locais
 

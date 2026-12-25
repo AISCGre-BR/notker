@@ -298,7 +298,7 @@ fn locate(score: &Score, mut index: usize) -> Result<(usize, usize, usize), Stri
     Err("Nota inexistente.".into())
 }
 
-fn control(event: &Event) -> bool {
+pub fn control(event: &Event) -> bool {
     matches!(
         event,
         Event::Division(_)
@@ -1315,7 +1315,7 @@ mod tests {
             })
             .unwrap();
         let current = editor.revision();
-        let page = serde_json::to_value(crate::score::Page::from(
+        let page = serde_json::to_value(notker_render::Page::from(
             current.document.scores().next().unwrap(),
         ))
         .unwrap();
@@ -1556,7 +1556,7 @@ mod tests {
         // A projeção inclui glifos, alturas e letra. A grafia inclui os campos NABC.
         fn snapshot(revision: &Revision) -> (Value, Vec<String>) {
             let score = revision.document.scores().next().unwrap();
-            let page = serde_json::to_value(crate::score::Page::from(score)).unwrap();
+            let page = serde_json::to_value(notker_render::Page::from(score)).unwrap();
             (page, score.groups.iter().map(Group::notation).collect())
         }
 
