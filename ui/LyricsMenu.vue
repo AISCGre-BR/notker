@@ -215,7 +215,7 @@ function keydown(event: KeyboardEvent) {
         id="passage"
         v-model="pasted"
         rows="3"
-        placeholder="A-ve ma-ris stel-la"
+        placeholder="Om-nes qui in Chri-sto"
       />
       <p v-if="passage.error" class="alert" role="alert">{{ passage.error }}</p>
       <p v-else class="hint">

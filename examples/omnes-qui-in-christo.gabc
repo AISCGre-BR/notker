@@ -1,14 +1,15 @@
-% Da documentação do Gregorio 6.2.0 (doc/omnes.gabc), GPL-3.0. Neumas de Laon.
+% Adaptada da documentação do Gregorio 6.2.0 (doc/omnes.gabc), GPL-3.0, para seguir o Graduale Novum.
+% São Galo no primeiro campo e Laon no segundo.
 name: Omnes qui in Christo;
 office-part: Communio;
 mode: 2;
-book: Graduale Romanum, 1961, p. 261; Graduale Triplex, 1976, p. 61;
+book: Graduale Novum;
 transcriber: Andrew Hinkley, Jakub Jelínek;
-nabc-lines: 1;
+nabc-lines: 2;
 %%
 (f3)
-OM(f_c/ef~|clGhhta>)nes(f.|un1hg) *(,)
-qui(e|puhd) in(f|pu) Chris(f/ghf|un1helst8`tohi)to(f_ef.|clGhglsa5vi) (,)
-bap(f|puhd)ti(hh|bvlsa2)zá(h|un)ti(fe|unhd) es(e!gwh!ivHG'/hwihi|un1hbppn1ppq1sun2ql!po)tis,(ie..|clGhg) (;)
-Chris(f_e/f!gwhh|clGhdlsa5vihbqlheunhh)tum(hiH'F|un1heppn1sun2) in(hhf~|unlsa2`vi>)du(hh|bvlsa2)í(fgF'E|tosu1)stis,(e.|unhd) (;)
-al(hhf~|unlsa2`vi>)le(hh|bvlsa2)lú(hih|to>ltsr6)ia.(f.|unhd) (::)
+O(fc/ef~|cl-lss1ta>lsim8|clG1hgta>hf)MNES(f|vi|unhd)
+qui(e|talsi9|puhc) in(f|vilsl2|puhe) Chri(f/ghf|vi-lse4lsam2tolss7|un1hdlst8`tohh)sto(fef|poGlst2|clGhhlsa5vihe) (,)
+bap(f|vilse4|puhd)ti(hh|bv-|bvhglsa2)zá(h|vi|unhh)ti(fe|cllsi3|unhe) e(f!gwh!ivHG/hwihi|qlppt1lss4lse8visut2lst2ql!po|un1hbppn1ppq1sun2qlhg!pohg)stis,(he|cl-lsp1lsi9|clG1hh) (;)
+Chri(fe/f!gwh/h|cl-lss1qlppt1vihhlse2|clGhglsa5vihdqlhg`unhj)stum(hiHF|pe-1su2lsm2|un1hfppn1sun2) in(h/hf~|vi-vi>lsl2lsi9|un`vi>lsa2)du(hh|bv|bvlsa2)í(fgFE|pesu2lsc3lsi7|tosu1)stis,(e|ta|unhd) (,)
+al(h/hf~|vivi>lsl2lsi9|un`vi>lsa2)le(hh|bv|bvlsa2)lú(hih|to>lsc2|to>ltsr6)ia.(f|ta|unhb) (::)

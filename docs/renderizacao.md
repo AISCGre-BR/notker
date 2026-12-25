@@ -2,8 +2,8 @@
 
 **Decisão para o editor** — O Notker usa renderização própria com Greciliae.
 O Rust interpreta os glifos e elementos e o Vue desenha a pauta em SVG.
-A [pauta atual](pauta-greciliae.png) e o [checklist](checklist.md) registram o andamento.
-A [aparência](../README.md#aparência-da-partitura) usa a entrelinha como unidade de medida. O editor exporta SVG vetorial, PNG e PDF rasterizado. O estudo abaixo descreve os protótipos anteriores à decisão.
+A [pauta atual](tutorial/tela.png) e o [checklist](checklist.md) registram o andamento.
+A [aparência](referencia-do-editor.md#aparência-da-partitura) usa a entrelinha como unidade de medida. O editor exporta SVG vetorial, PNG e PDF rasterizado. O estudo abaixo descreve os protótipos anteriores à decisão.
 
 **Recomendação do estudo original** — usar um motor próprio com Greciliae para editar a pauta e Gregorio + LuaLaTeX para a prévia de impressão e o PDF. O Scribio é a melhor alternativa se a prioridade imediata for visualizar repertório variado, sobretudo com NABC.
 
@@ -11,7 +11,7 @@ A [aparência](../README.md#aparência-da-partitura) usa a entrelinha como unida
 
 ## O que muda para quem edita
 
-Considere a sílaba *stel* em *Ave maris stella*. Ela tem três notas em um torculus. O usuário precisa clicar na nota central, subi-la um grau e desfazer a edição. O comentário da sílaba precisa continuar no lugar certo. Na impressão, a seleção e os balões devem desaparecer.
+Considere uma sílaba com três notas em um torculus. O usuário precisa clicar na nota central, subi-la um grau e desfazer a edição. O comentário da sílaba precisa continuar no lugar certo. Na impressão, a seleção e os balões devem desaparecer.
 
 | Critério | 1. Scribio | 2. Gregorio + LuaLaTeX | 3. Motor próprio com Greciliae |
 | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ Considere a sílaba *stel* em *Ave maris stella*. Ela tem três notas em um torc
 
 ## O mesmo trecho nas três opções
 
-As capturas mostram as duas primeiras pautas de [Ave maris stella](../ui/ave-maris-stella.gabc), com as quebras explícitas do exemplo. Foi usada a mesma versão da música nos três ensaios, anterior ao acréscimo do comentário de respiração. As larguras são próximas. A tipografia e as dimensões físicas não foram igualadas.
+As capturas mostram as duas primeiras pautas de uma peça que não faz mais parte do projeto, com quebras explícitas. Foi usada a mesma versão da música nos três ensaios, anterior ao acréscimo do comentário de respiração. As larguras são próximas. A tipografia e as dimensões físicas não foram igualadas.
 
 ### 1. Scribio com a rotina do Augustinus
 

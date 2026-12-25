@@ -33,7 +33,7 @@ export type Recent = { path: string; name: string; folder: string }
 type Saved = { name: string; count: number }
 
 export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
-  const name = ref('Ave maris stella.gabc')
+  const name = ref('Sem título.gabc')
   const format = ref<Format>('gabc')
   const changed = ref(false)
   const canUndo = ref(false)

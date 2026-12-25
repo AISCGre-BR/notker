@@ -71,8 +71,8 @@ glifos de um único elemento.
 A [comparação](../tests/engraving.rs) com o Gregorio 6.2.0 passou em **2.624
 trechos e sete partituras**. São 363 sequências de uma a cinco notas nas
 alturas `f`, `g` e `h`, cada uma na forma simples e em seis variantes, mais
-83 casos específicos. Em *Ave maris stella*, os dois programas reconheceram
-99 elementos musicais, 107 glifos e 187 notas.
+83 casos específicos. Em *Ego sum pastor*, os dois programas reconheceram
+27 elementos musicais, 35 glifos e 58 notas.
 
 O teste compara a estrutura por sílaba. A clave inicial fica fora da
 comparação porque o Gregorio a registra na voz. A comparação não avalia
@@ -85,18 +85,18 @@ GREGORIO=/caminho/para/gregorio cargo test -p notker --test engraving -- --inclu
 
 - [x] Comparar automaticamente limites de elementos, glifos e alturas por sílaba.
 - [x] Comparar ataques, terminações, orientação do *oriscus* e formas como *quilisma* e *linea*.
-- [x] Conferir [Ave maris stella](../ui/ave-maris-stella.gabc), o [Estudo de glifos](../examples/glifos.gabc) e cinco peças da distribuição do Gregorio.
+- [x] Conferir [Ego sum pastor](../tests/visual/scores/556.gabc), o [Estudo de glifos](../examples/glifos.gabc) e cinco peças da distribuição do Gregorio.
 - [x] Salvar o estudo em GABC e GLY, reabrir e comparar os eventos e agrupamentos.
 - [ ] Comparar episemas, moras, orientações das notas inclinadas e vínculos NABC.
 - [ ] Executar os testes com uma versão fixa do Gregorio na integração contínua.
 
 ## 4. Renderizador próprio
 
-A [pauta de exemplo](pauta-greciliae.png) usa a [Greciliae 6.1.0](../ui/fonts/greciliae.ttf).
+A [pauta de exemplo](tutorial/tela.png) usa a [Greciliae 6.1.0](../ui/fonts/greciliae.ttf).
 O [mapeamento da fonte](../ui/greciliae.ts) cobre figuras simples e compostas.
 Quando falta uma variante, o editor compõe a figura nota por nota. A
 [prévia do estudo](estudo-glifos.png) mostra as liquescências e, na última
-pauta, as fusões. A seleção das 187 notas do hino e das 72 do estudo foi
+pauta, as fusões. A seleção das 72 notas do estudo foi
 verificada no WebKit em 75%, 100% e 125% de zoom.
 
 - [x] Incluir Greciliae com seus créditos e sua licença para uso local.

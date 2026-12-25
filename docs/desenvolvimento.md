@@ -1,0 +1,509 @@
+# Desenvolvimento do Notker
+
+Compilação, arquitetura, biblioteca, terminal e testes. A apresentação do projeto está no [README](../README.md).
+
+## Compilar e executar
+
+Para desenvolver, use Rust 1.91 ou superior, Node.js 22.12 ou superior e os
+[pré-requisitos do Tauri 2](https://v2.tauri.app/start/prerequisites/) para
+seu sistema. No Linux, a compilação requer os pacotes de desenvolvimento do
+GTK 3, WebKitGTK 4.1 e D-Bus. No Fedora, instale-os com
+
+```sh
+sudo dnf install gtk3-devel webkit2gtk4.1-devel dbus-devel
+```
+
+Na raiz do projeto, execute `cargo run` para abrir o editor. O Cargo instala
+as dependências da interface com `npm ci` se o Vite estiver ausente, compila
+o Vue e incorpora a interface ao executável. Depois de alterar as dependências
+do frontend, execute `npm ci` para sincronizá-las.
+
+Para apenas compilar, use `cargo build` ou `cargo build --release`. No Linux,
+os executáveis ficam em `target/debug/notker-desktop` e
+`target/release/notker-desktop`, respectivamente.
+
+Para desenvolver com recarga automática, use `npm ci` e `npm run tauri dev`.
+Esse modo inicia o Vite e a janela nativa. A página do Vite sozinha não tem
+acesso aos comandos Rust.
+
+## Gerar instaladores
+
+`npx tauri build` gera os pacotes do sistema em uso, em `target/release/bundle`:
+`.deb`, `.rpm` e AppImage no Linux ou o instalador NSIS no Windows. Em parte das
+distribuições, o AppImage exige `NO_STRIP=true`. No GitHub, o fluxo
+[instaladores](../.github/workflows/instaladores.yml) faz o mesmo ao receber uma tag `v*`
+ou quando iniciado manualmente. O [fluxo de testes](../.github/workflows/testes.yml) roda a cada envio.
+macOS ainda não é gerado nem testado.
+
+## Manter a documentação em dia
+
+O [tutorial](tutorial.md) e o [manual](manual.md) também aparecem no app, em
+**Ajuda**, ao lado da pauta. Os textos são incorporados na compilação.
+
+`npm run test:docs` falha se eles citarem um menu, controle, atalho, arquivo ou seção que
+não existe, com a linha e uma sugestão. Neles, **negrito** é sempre um nome da interface;
+para ênfase, use *itálico*. O que só interessa a quem lê no repositório fica entre
+`<!-- só no repositório -->` e `<!-- fim -->`. O teste não confere explicações nem imagens.
+
+Depois de mudar a aparência, execute `cargo build --release` e `npm run docs:imagens` para
+refazer as capturas do README e do tutorial (Linux). O comando para se um botão usado nelas tiver sumido.
+
+## Instalar no Linux a partir do código
+
+`./tools/instalar-linux.sh` instala o app para o usuário atual e associa os
+arquivos `.gabc` e `.nabc`.
+
+## Como a interface funciona
+
+O [aplicativo Tauri](../src-tauri/src/main.rs) é um pacote Cargo separado.
+O [editor em Rust](../src-tauri/src/editor.rs) mantém um `music::Document` e o
+histórico das últimas 100 alterações. Cada [operação musical](../src-tauri/src/edit.rs)
+modifica os eventos de uma peça. Desfazer e refazer recuperam versões do modelo.
+Na vista **Partitura**, essas operações não geram GABC nem passam
+pelos parsers.
+
+O editor e o terminal usam a [mesma leitura e gravação](../src/document.rs).
+Uma `Revision` reúne o documento musical e a grafia da entrada. As versões
+do histórico compartilham essa grafia. Ao salvar no formato de origem,
+o escritor tenta manter a disposição original e relê o resultado para conferir
+se ele corresponde ao modelo editado. Se for necessário reformatar, o Notker
+emite um aviso. Ao salvar em outro formato, o escritor recebe o mesmo modelo.
+
+A [projeção](../render/src/projection.rs) envia ao Vue os símbolos necessários para
+[distribuir as sílabas](../ui/layout.ts) e [desenhar a pauta em SVG](../ui/Sheet.vue).
+O editor usa a [Greciliae 6.1.0](../ui/fonts/greciliae.ttf), distribuída com a
+[licença SIL OFL 1.1](../public/fonts/Greciliae-OFL.txt). As métricas e os códigos
+dos caracteres ficam em [ui/greciliae.ts](../ui/greciliae.ts). Cada nota conserva
+seu índice de edição, inclusive quando a fonte desenha um neuma com um único
+caractere. O editor não precisa instalar o Gregorio ou o TeX.
+
+Veja também a [comparação dos três caminhos de renderização](renderizacao.md),
+com medições locais e uma [comparação visual das três saídas](comparar.html).
+
+A prévia é uma representação de trabalho. Neumas complexos e sinais especiais
+podem aparecer simplificados. A reprodução sintetizada serve para conferir a sequência melódica.
+Usa andamento regular e prolonga notas com mora, sem interpretar todos os
+acidentes ou as nuances rítmicas do canto.
+
+## Uso no terminal
+
+Na raiz do projeto, com Rust 1.91 ou superior e Cargo, escolha a operação
+pelas extensões de entrada e saída.
+
+| Operação | Comando |
+| --- | --- |
+| Regravar GLY | `cargo run -p notker -- canto.gly copia.gly` |
+| Salvar GLY como GABC | `cargo run -p notker -- canto.gly canto.gabc` |
+| Regravar GABC | `cargo run -p notker -- canto.gabc copia.gabc` |
+| Salvar GABC como GLY | `cargo run -p notker -- canto.gabc canto.gly` |
+
+Também é possível usar `-o` ou `--output` antes do destino. Sem destino, o
+Notker salva no outro formato na mesma pasta e mantém o nome base.
+O destino deve ser diferente da entrada.
+
+**Um destino individual existente é substituído** após a escrita
+do arquivo temporário. O original é preservado. Avisos saem em stderr.
+Erros de leitura, estrutura ou escrita encerram o programa com código diferente de zero.
+
+Para gerar o executável otimizado, use `cargo build -p notker --release`. Para consultar as
+opções, execute `target/release/notker --help`.
+
+## Renderizador separado
+
+O [notker-render](../render/src/lib.rs) desenha uma peça como um único elemento
+`<svg>`, sem interface gráfica nem dependências externas. Ele funciona como
+biblioteca Rust, programa de terminal e módulo WebAssembly.
+
+```sh
+cargo run -p notker-render -- canto.gabc -o canto.svg
+cargo run -p notker-render -- canto.gabc -o canto.svg --set scale=120 --set title=true
+cargo run -p notker-render -- canto.gabc -o canto.svg --embed-fonts ui/fonts --background
+```
+
+As opções de `--set` têm os nomes e os limites de [ui/engraving.ts](../ui/engraving.ts).
+Use `--help` para ver as demais opções.
+
+As notas são caracteres das fontes musicais. Por padrão, o SVG só cita as fontes
+e quem o exibe precisa tê-las. `--list-fonts` mostra quais são. `--embed-fonts`
+produz um arquivo independente, com mais de 1 MB.
+
+Em Rust, use `notker_render::render(score, &Options::default())`. Para a web, compile
+com o alvo `wasm32-unknown-unknown` do `rustup`:
+
+```sh
+cargo build -p notker-wasm --profile wasm --target wasm32-unknown-unknown
+```
+
+O módulo fica em `target/wasm32-unknown-unknown/wasm/notker_wasm.wasm`.
+[notker-render.js](../wasm/notker-render.js) o carrega e busca as fontes de cada peça.
+Insira o resultado diretamente no HTML, pois um SVG dentro de `<img>` não enxerga
+as fontes da página. Veja o [exemplo](../wasm/exemplo.html), que precisa de um
+servidor local, como `python3 -m http.server` na raiz do projeto.
+
+O editor ainda usa o próprio layout em TypeScript. Enquanto os dois existirem,
+`npm run test:render` confere se produzem o mesmo desenho. Ao mudar as fontes de
+texto, execute `python3 tools/text-metrics.py` para atualizar as larguras.
+
+## Modelo musical em Rust
+
+O [documento musical](../src/music.rs) contém os dados da partitura e pode ser
+editado mesmo depois de liberar o texto original. O leitor depende apenas
+do formato de entrada. O escritor depende apenas do formato escolhido ao salvar.
+
+| Operação na biblioteca | Função |
+| --- | --- |
+| Abrir com a grafia da entrada | `Revision::parse(format, text)?` |
+| Salvar a versão atual | `revision.write(format)?` |
+| Ler apenas o modelo musical | `Format::Gabc.parse(text)?` ou `Format::Gly.parse(text)?` |
+| Percorrer e editar peças | `document.scores_mut()` |
+| Gravar diretamente do modelo | `Format::Gabc.write(&document)?` ou `Format::Gly.write(&document)?` |
+
+Os tipos `Revision` e `Format` ficam em `notker::document`. O resultado da
+gravação reúne os textos em `files` e os avisos em `warnings`. Ao salvar
+uma coleção em GABC, cada peça ocupa uma posição de `files`.
+
+### Como editar uma nota
+
+O [exemplo executável](../examples/edit.rs) altera a segunda nota de `Ky(gh)`
+para `f` e imprime a partitura nos dois formatos. Execute com
+`cargo run -p notker --example edit`.
+
+```rust
+use notker::document::{Format, Revision};
+use notker::music::StaffPosition;
+
+let mut revision = Revision::parse(Format::Gabc, "%%\n(c4) Ky(gh)ri(g)e(f.) (::)").unwrap();
+let score = revision.document.scores_mut().next().unwrap();
+let note = score.notes_mut().nth(1).unwrap();
+note.position = StaffPosition::from_letter('f').unwrap();
+
+let saved = revision.write(Format::Gabc).unwrap();
+assert!(saved.files[0].contains("Ky(gf)"));
+```
+
+### Organização da partitura
+
+- Cada `Comment` armazena o texto e a linha de origem. Ele pertence ao
+  documento, à peça ou ao grupo musical. Essa associação acompanha as
+  edições e as mudanças de posição na pauta.
+- Um `Document` mantém cabeçalhos de documento, rubricas e peças em ordem.
+- Um `Score` contém cabeçalhos repetíveis, grupos e eventuais sílabas sem música.
+- Um `Group` associa texto opcional a segmentos. Uma clave isolada, uma barra
+  e um grupo vazio têm lugar próprio, mesmo sem notas. A fronteira anterior
+  indica se a palavra continua, se muda ou se há uma nova linha de letra.
+- Um `Segment` reúne eventos ordenados e os campos NABC correspondentes.
+  O cabeçalho `nabc-lines` define quando recomeça a notação quadrada.
+- Um [`Event`](../src/music/event.rs) representa uma nota, clave, alteração,
+  divisão, espaço, quebra, custos, diretiva ou trecho ainda sem interpretação.
+  Uma nota tem posição, forma, ataque e sinais ordenados.
+
+O [parser musical](../src/music/parser.rs) é compartilhado pelos dois formatos.
+`score.notes()` percorre as notas escritas. Abreviações como `gvv` são uma
+única forma escrita, a bivirga. `score.notes_with_pitch()` calcula a classe
+diatônica a partir da clave primária explícita. Antes da primeira clave,
+a altura fica indeterminada. O cálculo não aplica alterações nem atribui oitava.
+
+A [classificação de neumas](../src/music/neume.rs) é calculada por
+`segment.neumes()` sobre sequências contíguas de notas. Assim a alteração
+de `gh` para `gf` muda o resultado de `Pes` para `Clivis` sem manter uma
+segunda cópia das notas. A classificação cobre padrões simples. Sequências
+mais complexas podem resultar em `Other`.
+
+Para desenhar a peça, `score.engraving()` agrupa os eventos em
+[glifos](../src/music/glyph.rs) e [elementos](../src/music/element.rs) por grupo
+musical. Assim, a próxima altura diferente pode determinar a orientação de
+um *oriscus* mesmo em outra sílaba. Para um trecho isolado, use
+`segment.elements()`. As duas operações referenciam os eventos originais
+e recalculam as figuras após uma edição.
+
+Em `ghgf`, há um *torculus* e um *punctum* em dois elementos. Com a
+terminação diminuta, `ghgf~` forma um único *torculus liquescens*.
+Em `hvGF`, a *virga* e as duas notas inclinadas ficam no mesmo elemento.
+A [fusão automática](../src/music/fusion.rs) em `@[ghg]` produz o mesmo
+agrupamento que `g@hg`. O editor preserva a escrita escolhida pelo músico.
+Abra o [Estudo de glifos](../examples/glifos.gabc) para explorar as variantes
+ou consulte a [prévia da pauta](estudo-glifos.png).
+
+## Leitura e gravação de GLY (experimental)
+
+O [parser GLY](../src/gly/parser.rs) reconhece cabeçalhos, música, letra,
+comentários, rubricas e várias peças no mesmo documento. O
+[escritor](../src/gly/writer.rs) recompõe as linhas a partir do modelo. Sem
+edições, preserva a formatação, os comentários e os finais de linha.
+
+### Alinhamento da letra e gravação em GABC
+
+O [leitor de música](../src/conversion/from_gly.rs) alinha as sílabas e os grupos musicais na
+ordem em que aparecem dentro de cada peça. Música e letra podem vir em blocos
+ou intercaladas. Para evitar ambiguidades, use `\m` e `\l` em linhas individuais,
+ou `\music` e `\lyrics` para iniciar blocos. Escreva `A -- men` com espaços em
+torno de `--`. Uma quebra de linha na letra termina a palavra.
+
+Para uma coleção, `cargo run -p notker -- livro.gly canto.gabc` gera `canto_1.gabc`,
+`canto_2.gabc` e assim por diante. A numeração segue a ordem das peças
+não vazias, inclusive aquelas que contêm só cabeçalhos. Se algum desses
+nomes já existir, o Notker interrompe a operação antes de iniciar a gravação.
+
+O Notker emite avisos nas seguintes situações.
+
+- Cabeçalhos de documento (`\header`) e rubricas (`\markup`) ficam no GLY.
+- Campos de peça desconhecidos e sílabas excedentes ficam em comentários GABC.
+- Os campos NABC seguem com a música, sem validação dos neumas adiastemáticos.
+
+Um comentário no fim de uma linha de música ou letra acompanha o último
+grupo daquela linha, após o alinhamento. Ao salvar uma coleção em GABC, os
+comentários gerais vão para o primeiro arquivo. Os demais seguem com cada peça.
+
+## Leitura e gravação de GABC
+
+O [parser](../src/gabc/parser.rs) separa cabeçalhos, sílabas, limites de palavra e
+campos musicais, incluindo os campos vazios de NABC. O [escritor](../src/gabc/writer.rs)
+reconstrói o arquivo a partir desses dados. A formatação original fica associada
+aos elementos da partitura, incluindo comentários, espaços e finais de linha.
+Sem edições, a regravação preserva os bytes originais.
+
+Exemplo de edição pela biblioteca Rust
+
+```rust
+use notker::gabc;
+
+let mut score = gabc::parse("%%\n(c4) Ky(gh)% guardar\nri(g)e(h)").unwrap();
+score.groups[1].fields[0] = "gf";
+assert_eq!(gabc::write(&score), "%%\n(c4) Ky(gf)% guardar\nri(g)e(h)");
+```
+
+Esse exemplo altera o campo de texto diretamente. Para editar posições,
+formas e sinais individuais, use o modelo musical descrito acima.
+
+## Exportação para GLY (experimental)
+
+Entrada GABC
+
+```text
+name: Amen;
+%%
+(c4) A(ghg)men.(f.g.) (::)
+```
+
+Saída GLY
+
+```text
+\score
+name: Amen
+\m c4 ghg f.g. ::
+\l A -- men. !
+```
+
+A linha `\m` contém os grupos musicais e `\l` contém a letra. O separador
+`--` une sílabas da mesma palavra. A clave isolada `c4` não consome sílaba.
+O `!` reserva uma posição sem texto para a barra final. Como prefixo, ele
+permite, por exemplo, associar `!V.` a uma divisão.
+
+### Compatibilidade
+
+Ao salvar em GLY, os comentários do cabeçalho ficam no início da peça.
+Os comentários dos grupos encerram a linha de música correspondente.
+A letra pode continuar na mesma linha para preservar a união entre sílabas.
+
+O escritor em [src/conversion/to_gly.rs](../src/conversion/to_gly.rs) segue o leitor GLY local
+na versão 0.1.0.dev. A conversão continua com aviso nos seguintes casos.
+
+- **NABC** — mantém `nabc-lines`, os segmentos e os campos vazios. O conversor
+  preserva também as grafias que a interface ainda não desenha.
+- **Cabeçalhos** — mantém campos repetidos e desconhecidos. O conversor Ruby
+  padrão pode transformar campos desconhecidos em comentários ao voltar para
+  GABC. Para mantê-los ativos, use `comment_headers: false` nesse conversor.
+- **Conteúdo multilinha** — reúne as linhas de um mesmo campo ou grupo com espaços.
+- **Literais reservados** — usa as formas de largura cheia `％` e `＿` para
+  porcentagem literal e sublinhado na letra. Também troca `%` por `％` em
+  cabeçalhos e música, e `)` por `）` dentro de grupos que precisam de parênteses
+  no GLY. Essas substituições alteram os caracteres originais e podem afetar
+  comandos TeX.
+- **Texto em clave isolada** — guarda o texto em um comentário GLY quando o
+  leitor ignoraria a sílaba. Isso evita deslocar a letra seguinte.
+
+## Verificação
+
+```sh
+cargo test -p notker
+cargo clippy -p notker --all-targets -- -D warnings
+```
+
+Para verificar também a interface, com as dependências do editor instaladas,
+execute
+
+```sh
+npm run build
+npm run test:drag
+npm run test:print
+cargo test -p notker-desktop
+cargo clippy -p notker-desktop --all-targets -- -D warnings
+```
+
+O [teste de interação](../tests/drag.mjs) monta o editor Vue sem janela com
+partituras projetadas pelo Rust. Simula o ponteiro, a ponte Tauri e o áudio
+para verificar arrasto, inserção, menus, passagens, edição de sílabas e
+sincronização da seleção. O teste usa as posições calculadas pelo leitor Rust
+e confere também a busca e o tratamento de erros no painel GABC.
+Os testes Rust também editam os dois exemplos do [roteiro manual](testes-0.2.md),
+desfazem e refazem a mudança de altura e conferem a reabertura em GABC e GLY.
+Para incluir a comparação visual com o Gregorio e a compilação da exportação
+personalizada em LaTeX, execute [`npm run test:visual`](#exportação-e-comparação-visual).
+
+Para comparar as decisões de agrupamento com o Gregorio 6.2.0, execute o
+[teste de gravura](../tests/engraving.rs). Ele confronta a saída `dump` com os
+elementos, tipos de glifo, alturas, ataques, terminações e algumas formas
+especiais por sílaba. O teste de repertório usa também as cinco partituras
+em `reference/gregorio/gregorio-6.2.0/`. O comando `cargo test -p notker` já verifica
+exemplos locais sem o Gregorio.
+
+```sh
+GREGORIO=/caminho/para/gregorio cargo test -p notker --test engraving -- --include-ignored
+```
+
+O teste opcional [tests/reference.rb](../tests/reference.rb) requer Ruby, as cópias
+locais de GLY e dos exemplos em `reference/gregorio/`, e o Gregorio 6.2.0. Compara cada
+GABC e GLY regravado com a entrada byte a byte. Confere as saídas GLY → GABC
+com as referências locais, incluindo uma coleção de quatro peças. Nessa
+comparação, desconta os comentários que o leitor Ruby descarta e aceita espaço
+ou quebra de linha entre palavras. Os [testes de comentários](../tests/comments.rs)
+verificam a preservação e a posição das anotações. O teste Ruby também compara os
+tokens dos exemplos GLY e as saídas `dump` e `gtex` das peças do Gregorio antes
+e depois da conversão GABC → GLY → GABC. Ignora o hash dos arquivos no GTeX.
+
+```sh
+cargo build -p notker
+GREGORIO=/caminho/para/gregorio ruby tests/reference.rb
+```
+
+### Exportação e comparação visual
+
+No editor, abra o menu **Arquivo** e escolha **Exportar em SVG**, **PNG** ou
+**PDF contínuo (imagem)**. A exportação usa a peça ativa com as edições atuais, independentemente
+do zoom. Não marca o documento como salvo. O SVG incorpora as fontes escolhidas. O PNG
+tem 1840 pixels de largura e o PDF usa a mesma resolução em uma página contínua
+com largura de A4. Para preservar os vetores, escolha SVG ou o PDF vetorial da prévia.
+
+Para comparar a peça ativa com o Gregorio, escolha **Arquivo → Exportar em
+LaTeX + GABC** e indique uma pasta nova. O editor grava a peça atual em
+`partitura.gabc` e as configurações de **Aparência** em comandos editáveis
+no `main.tex`. As fontes escolhidas precisam estar disponíveis no LuaLaTeX.
+Na pasta exportada, execute os três comandos abaixo.
+
+```sh
+gregorio -o partitura.gtex partitura.gabc
+lualatex main.tex
+lualatex main.tex
+```
+
+Compare `main.pdf` com o PDF do Notker. Repita os três comandos após alterar
+o GABC. Se editar apenas o `main.tex`, repita as duas chamadas do LuaLaTeX.
+
+O modelo aplica as margens em A4, as fontes, as cores, o título, a capitular,
+o modo, a visibilidade dos elementos, o alinhamento das sílabas e a última
+pauta. A escala e a espessura usam os valores inteiros do GregorioTeX. Os
+espaçamentos e o limiar do hífen são aproximações e as quebras podem mudar.
+Desativar o custos suprime os automáticos e mantém os explícitos do GABC.
+O recorte da última pauta e a reserva de espaço para notas ocultas usam
+recursos da versão 6.2. Na 6.1, a última pauta curta fica inteira e sem
+justificação, e ocultar as notas pode redistribuir a letra.
+
+Os sete exemplos CC0 em `tests/visual/scores` vieram da tabela
+`gregobase_chants` da cópia de [GregoBase](https://gregobase.net/downloads/)
+em `reference/scribio-main/test/gregobase-test/grego.json`. Os arquivos usam o
+ID original, o incipit e o modo, com a melodia do campo GABC. O teste funciona
+sem a cópia completa.
+
+Requer as dependências do editor, Python 3 com Pillow, PyGObject, Pycairo e
+librsvg 2.52+ e Fontconfig. Para gerar as referências do
+Gregorio, instale também Gregorio, LuaLaTeX com gregoriotex e pdftoppm (Poppler).
+
+```sh
+npm run test:visual
+xdg-open target/visual/index.html
+```
+
+O relatório mostra os dois resultados lado a lado e permite abrir os PDFs do
+Gregorio e os SVGs do Notker. O teste usa a projeção Rust do editor e o
+componente Vue de exportação. No ambiente sem janela, as medidas de texto
+vêm do FreeType via Pillow e o SVG é rasterizado pelo librsvg. Pode haver
+diferenças em relação ao WebKit e entre versões das bibliotecas de fontes.
+
+A comparação automática verifica os pixels do Notker contra
+`tests/visual/expected`. Se as dimensões coincidirem, uma divergência produz
+`target/visual/<id>-diff.png`. Para os exemplos de uma página, o teste também
+compara o número de linhas da pauta e sua posição vertical com o Gregorio.
+O limite de desvio é meia entrelinha. Para o espaçamento horizontal, o teste
+compara a distribuição da tinta da notação ao longo de cada pauta, excluindo
+as linhas. A distância média entre as distribuições deve ficar em até uma
+entrelinha e meia. A posição de cada sinal e a hifenização ainda exigem
+revisão visual. O teste verifica ainda os
+limites dos controles, a preservação dos índices das notas e as opções de
+exportação em SVG. Para testar só o Notker, rode
+`npm run test:visual -- --check-only`. Após revisar uma mudança intencional,
+rode `npm run test:visual -- --update` para renovar as imagens esperadas.
+
+### Dominus dixit e busca local no GregoBase
+
+O teste usa o [Aleluia Triplex](https://gregobase.net/chant/16312), com uma
+linha de São Galo, e o [introito de Solesmes](https://gregobase.net/chant/1175),
+sem NABC. Os GABC estão em `tests/dominus-dixit` e dispensam acesso à rede.
+O teste requer as dependências de impressão, Gregorio, LuaLaTeX com
+GregorioTeX, Poppler (pdftoppm e pdftohtml), Ghostscript e Pillow.
+
+```sh
+npm run test:dominus
+```
+
+Em `target/dominus-dixit`, cada peça recebe os PDFs, PNGs e dados de
+diagramação. O arquivo `medidas.json` registra a altura da área impressa e o
+topo das pautas em milímetros. O teste verifica os índices das notas, os campos
+NABC e a sequência de glifos gregall enviada pelo LuaLaTeX para a página
+contra a extraída do PDF do Notker. A posição de cada sinal exige revisão visual.
+
+Para procurar outras peças, o primeiro comando baixa o [JSON do GregoBase](https://gregobase.net/downloads/),
+confere o SHA-256 do índice e grava `target/gregobase.json.gz`. Os demais
+consultam arquivos locais. A opção `--check` confere a música das duas peças
+acima, desconsiderando diferenças de espaços e quebras de linha.
+
+```sh
+python3 tools/gregobase.py --download
+python3 tools/gregobase.py "Dominus dixit" --nabc --check
+python3 tools/gregobase.py --file reference/scribio-main/test/gregobase-test/grego.json --check
+```
+
+### Comparação de glifos com o Gregorio
+
+Os testes que comparam o editor com o renderizador em Rust não percebem um neuma
+que falta nos dois. Este comando extrai do GregoBase os grupos musicais distintos, cerca
+de 36 mil, e confere se o Notker escolhe os mesmos glifos que o Gregorio instalado:
+
+```sh
+python3 tools/gregobase.py --download
+npm run test:gregorio
+```
+
+As divergências saem agrupadas por tipo, das mais usadas às mais raras, com exemplos.
+A lista completa fica em `target/comparar-gregorio.json`. O comando termina com erro
+se menos de 99,93% dos usos forem iguais. O que resta são sobretudo ligações com `@`
+e hastes de virga. Ele não roda no GitHub, porque depende da base baixada, e não compara
+posições, pontos, episemas, claves, barras, alterações nem NABC. Requer Gregorio e texlua.
+
+## Materiais de referência
+
+Alguns testes opcionais comparam o Notker com outros projetos. Eles procuram cópias
+locais em `reference/`, que não faz parte do repositório: `gregorio/gregorio-6.2.0`
+([Gregorio](https://github.com/gregorio-project/gregorio)), `gregorio/gly-master` (GLY) e
+`scribio-main` (Scribio). Sem elas, não funcionam `npm run test:triplex`,
+`tests/reference.rb` nem os testes ignorados de `tests/engraving.rs`.
+
+## GLY no aplicativo
+
+O aplicativo não oferece GLY na versão inicial. A leitura, a gravação e a conversão continuam
+na biblioteca e no terminal como recurso experimental, sem compromisso de suporte. Para
+reativá-las no app, veja `GLY_SUPPORT` em [files.rs](../src-tauri/src/files.rs). Os roteiros
+antigos em `docs/testes-*.md` ainda citam GLY.
+
+## Outras notas
+
+[Sugestões](sugestoes.md) · [Edição com o mouse](edicao-com-mouse.md)

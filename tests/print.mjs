@@ -23,7 +23,7 @@ const {
   printable,
   imagePdf,
 } = await prepare(dir, [
-  'ui/ave-maris-stella.gabc',
+  'tests/visual/scores/132.gabc',
   'tests/visual/scores/9492.gabc',
   'examples/edicao-06-nabc.gabc',
 ])

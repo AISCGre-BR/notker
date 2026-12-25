@@ -91,7 +91,7 @@ fn a_shape_after_a_capital_wins_and_keeps_the_spelling() {
 #[test]
 fn locations_agree_with_the_music_model_across_scores() {
     for source in [
-        include_str!("../ui/ave-maris-stella.gabc"),
+        include_str!("visual/scores/132.gabc"),
         include_str!("../examples/glifos.gabc"),
         include_str!("../examples/edicao-02-nabc.gabc"),
         include_str!("../examples/edicao-03.gabc"),

@@ -1,9 +1,9 @@
-// Refaz as imagens de docs/tutorial com o app de verdade. Só no Linux, em uma sessão
-// gráfica: uma janela do Notker aparece por alguns segundos. Requer WebKitWebDriver
+// Refaz as imagens de docs/tutorial, uma delas usada no README, com o app de verdade e a
+// partitura de exemplo. Só no Linux, em uma sessão gráfica: uma janela do Notker aparece por alguns segundos. Requer WebKitWebDriver
 // (no Fedora, pacote webkitgtk6.0; no Ubuntu, webkit2gtk-driver) e `cargo build --release`.
 // Os dados e as preferências de quem executa não são usados nem alterados.
 import { spawn } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -11,10 +11,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 const output = resolve(process.argv[2] ?? 'docs/tutorial')
 const binary = resolve('target/release/notker-desktop')
 const home = mkdtempSync(join(tmpdir(), 'notker-capturas-'))
-const chant = join(home, 'Cantos', 'Ave maris stella.gabc')
-mkdirSync(join(home, 'Cantos'))
 mkdirSync(output, { recursive: true })
-copyFileSync('ui/ave-maris-stella.gabc', chant)
 
 const port = 4490
 // A sessão D-Bus própria evita entregar o arquivo a um Notker já aberto.
@@ -73,7 +70,7 @@ try {
     try {
       const value = await call('POST', '', {
         capabilities: {
-          alwaysMatch: { 'webkitgtk:browserOptions': { binary, args: [chant] } },
+          alwaysMatch: { 'webkitgtk:browserOptions': { binary, args: [] } },
         },
       })
       session = '/' + value.sessionId
@@ -83,6 +80,7 @@ try {
       await wait(200)
     }
   }
+  await click('Partitura de exemplo')
   await until(`return !!document.querySelector('.sheet')`)
   await click('Editar')
   await click('Configurações…')

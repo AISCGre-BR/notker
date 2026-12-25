@@ -47,7 +47,7 @@ pauta, para copiar de um livro.
 
 Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
 **Buscar no GregoBase**, **Partitura de exemplo** e os arquivos recentes. O exemplo
-é a comunhão *Omnes qui in Christo*, com os neumas de Laon.
+é a comunhão *Omnes qui in Christo*, conforme o Graduale Novum, com os neumas de Laon e de São Galo.
 
 | Tarefa | Onde |
 | --- | --- |
@@ -144,7 +144,7 @@ use o botão direito sobre ele ou a Borracha.
 | Criar as sílabas de uma peça nova | Campo **Comece pela letra**. |
 | Editar uma sílaba na pauta | Clique nela ou `F2`. |
 | Editar várias | **Editar texto** (`Ctrl+L`). `Ctrl+←/→` navega entre os campos. |
-| Colar um trecho | Em **Editar texto**, **Colar trecho**: `A-ve ma-ris stel-la`. `_` deixa um grupo sem letra. |
+| Colar um trecho | Em **Editar texto**, **Colar trecho**: `Om-nes qui in Chri-sto`. `_` deixa um grupo sem letra. |
 | Formatar | Negrito, itálico, elisão, cor, sublinhado e versalete. |
 | Símbolos | ℣, ℟, Ⱥ, œ́, ǽ, † e ∗. |
 | Tradução, texto acima da pauta, área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
@@ -298,7 +298,7 @@ cargo run -p notker -- --help
 
 Ele também converte GABC e GLY, um recurso experimental sem suporte nesta
 versão. A biblioteca Rust é descrita no
-[README](../README.md#modelo-musical-em-rust).
+[guia de desenvolvimento](desenvolvimento.md#modelo-musical-em-rust).
 
 Para testes com usuários, defina `NOTKER_SESSAO` com um caminho de arquivo: o
 app registra cliques, teclas e a partitura, e avisa na barra de menus.

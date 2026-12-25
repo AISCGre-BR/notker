@@ -8,7 +8,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 const STUDY: &str = include_str!("../examples/glifos.gabc");
-const HYMN: &str = include_str!("../ui/ave-maris-stella.gabc");
+const CHANT: &str = include_str!("visual/scores/556.gabc");
 
 fn groups(notes: &str) -> Vec<Vec<GlyphKind>> {
     let segment = &parse_segments(notes, 0)[0];
@@ -146,8 +146,8 @@ fn events_remain_in_order_even_with_uninterpreted_input() {
 }
 
 #[test]
-fn hymn_counts_match_gregorio_6_2() {
-    let doc = Format::Gabc.parse(HYMN).unwrap();
+fn chant_counts_match_gregorio_6_2() {
+    let doc = Format::Gabc.parse(CHANT).unwrap();
     let score = doc.scores().next().unwrap();
     let mut elements = 0;
     let mut glyphs = 0;
@@ -155,11 +155,12 @@ fn hymn_counts_match_gregorio_6_2() {
         for element in segment.elements() {
             if let Element::Musical(music) = element {
                 elements += 1;
-                glyphs += music.len();
+                // O Gregorio não conta como glifo a separação interna (g!h).
+                glyphs += music.iter().filter(|g| g.kind != GlyphKind::Space).count();
             }
         }
     }
-    assert_eq!((elements, glyphs, score.notes().count()), (99, 107, 187));
+    assert_eq!((elements, glyphs, score.notes().count()), (27, 35, 58));
 }
 
 // O dump expande abreviações e usa o número de notas no nome dos inclinata.
@@ -369,7 +370,7 @@ fn compare_summary() {
 #[test]
 #[ignore = "requer o executável gregorio"]
 fn compare_gregorio() {
-    compare(HYMN);
+    compare(CHANT);
     compare(STUDY);
     let mut source = String::from("name: Agrupamentos;\n%%\n(c4)");
     for notes in contours() {
