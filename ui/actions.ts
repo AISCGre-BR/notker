@@ -7,6 +7,8 @@ export type MenuAction = {
   checked?: boolean
   /** Inicia um bloco separado dentro do menu. */
   separator?: boolean
+  /** Aparece só na busca de ações, para não alongar os menus. */
+  searchOnly?: boolean
 }
 export type Menu = { label: string; actions: MenuAction[] }
 

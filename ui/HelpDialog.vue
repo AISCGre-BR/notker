@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
 
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; tutorial: [] }>()
 const tasks = [
   ['Achar uma ação', 'Use os menus no topo ou Ctrl+Shift+P e digite o que quer fazer.'],
   ['Começar uma peça', 'Nova partitura, escreva a letra com hífens (Ky-ri-e e-le-i-son) e clique em “Criar sílabas”.'],
@@ -35,6 +35,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
         </template>
       </dl>
       <div class="sc-dialog__actions">
+        <button class="sc-btn" @click="emit('tutorial')">Abrir o tutorial</button>
+        <span class="sc-spacer" />
         <button class="sc-btn sc-btn--filled" @click="emit('close')">Fechar</button>
       </div>
     </section>

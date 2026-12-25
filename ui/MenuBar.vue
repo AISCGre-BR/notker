@@ -65,7 +65,7 @@ onBeforeUnmount(() => open.value !== undefined && listen(false))
         {{ menu.label }}
       </button>
       <div v-if="open === i" class="drop sc-menu" role="menu" :aria-label="menu.label">
-        <template v-for="action in menu.actions" :key="action.label">
+        <template v-for="action in menu.actions.filter((a) => !a.searchOnly)" :key="action.label">
           <div v-if="action.separator" class="sc-menu__sep" role="separator" />
           <button
             class="sc-menu__item"

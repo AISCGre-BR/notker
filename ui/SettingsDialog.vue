@@ -1,0 +1,156 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import ShortcutEditor from './ShortcutEditor.vue'
+import { clampTempo, startScreens, startViews, type Preferences } from './preferences'
+import type { Shortcuts } from './shortcuts'
+import { themes, type Theme } from './theme'
+
+export type SettingsSection = 'general' | 'shortcuts'
+const props = defineProps<{ section: SettingsSection; theme: Theme }>()
+const emit = defineEmits<{ close: []; theme: [value: Theme]; appearance: [] }>()
+const preferences = defineModel<Preferences>('preferences', { required: true })
+const shortcuts = defineModel<Shortcuts>('shortcuts', { required: true })
+const sections = { general: 'Geral', shortcuts: 'Atalhos' } as const
+const section = ref(props.section)
+const dialog = ref<HTMLElement>()
+onMounted(() => dialog.value?.focus())
+
+function set(change: Partial<Preferences>) {
+  preferences.value = { ...preferences.value, ...change }
+}
+function setTempo(event: Event) {
+  const input = event.target as HTMLInputElement
+  const tempo = clampTempo(Number(input.value))
+  input.value = String(tempo)
+  set({ tempo })
+}
+</script>
+
+<template>
+  <div class="overlay sc-backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
+    <section
+      ref="dialog"
+      tabindex="-1"
+      class="sc-dialog wide-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-title"
+    >
+      <h2 id="settings-title" class="sc-dialog__title">Configurações</h2>
+      <div class="sc-seg tabs">
+        <button
+          v-for="(label, id) in sections"
+          :key="id"
+          :aria-pressed="section === id"
+          @click="section = id"
+        >
+          {{ label }}
+        </button>
+      </div>
+      <div v-if="section === 'general'" class="dialog-body">
+        <h3>Interface</h3>
+        <div class="row">
+          <span>Tema</span>
+          <div class="sc-seg" role="group" aria-label="Tema">
+            <button
+              v-for="(label, id) in themes"
+              :key="id"
+              :aria-pressed="theme === id"
+              @click="emit('theme', id)"
+            >
+              {{ label }}
+            </button>
+          </div>
+        </div>
+        <div class="row">
+          <span>Aparência da partitura<small>Fontes, cores, espaços e NABC, ao lado da pauta.</small></span>
+          <button class="sc-btn sc-btn--elevated" @click="emit('appearance')">Abrir painel</button>
+        </div>
+        <h3>Ao abrir o Notker</h3>
+        <label class="row">
+          <span>Vista inicial</span>
+          <select
+            class="sc-select"
+            :value="preferences.view"
+            @change="set({ view: ($event.target as HTMLSelectElement).value as Preferences['view'] })"
+          >
+            <option v-for="(label, id) in startViews" :key="id" :value="id">{{ label }}</option>
+          </select>
+        </label>
+        <label class="row">
+          <span>Começar com<small>Quando nenhum arquivo é aberto.</small></span>
+          <select
+            class="sc-select"
+            :value="preferences.start"
+            @change="set({ start: ($event.target as HTMLSelectElement).value as Preferences['start'] })"
+          >
+            <option v-for="(label, id) in startScreens" :key="id" :value="id">{{ label }}</option>
+          </select>
+        </label>
+        <h3>Som</h3>
+        <label class="row">
+          <span>Ouvir a nota ao editar<small>Ao inserir uma nota ou mudar a altura.</small></span>
+          <input
+            type="checkbox"
+            :checked="preferences.audition"
+            @change="set({ audition: ($event.target as HTMLInputElement).checked })"
+          />
+        </label>
+        <label class="row">
+          <span>Andamento padrão, em BPM</span>
+          <input
+            class="sc-input tempo-input"
+            type="number"
+            min="30"
+            max="240"
+            :value="preferences.tempo"
+            @change="setTempo"
+          />
+        </label>
+      </div>
+      <div v-else class="dialog-body">
+        <ShortcutEditor v-model="shortcuts" />
+      </div>
+      <div class="sc-dialog__actions">
+        <small class="hint saved">As mudanças valem na hora e ficam neste computador.</small>
+        <button class="sc-btn sc-btn--filled" @click="emit('close')">Fechar</button>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.sc-dialog {
+  outline: none;
+}
+.tabs {
+  align-self: start;
+}
+h3 {
+  margin: 8px 0 -4px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 32px;
+}
+.row small {
+  display: block;
+}
+.row .sc-select {
+  width: 210px;
+}
+.tempo-input {
+  width: 80px;
+}
+.saved {
+  margin-right: auto;
+  align-self: center;
+}
+</style>

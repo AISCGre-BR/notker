@@ -1,8 +1,15 @@
 # Notker
 
-O Notker abre e salva partituras GABC e GLY em UTF-8.
+![Notker](ui/logo-completo.svg)
+
+O Notker abre e salva partituras GABC em UTF-8.
 A interface gráfica usa Tauri 2 e Vue. A biblioteca e o programa de terminal
 continuam usando apenas a biblioteca padrão do Rust.
+
+> **GLY.** O aplicativo não oferece GLY na versão inicial. A leitura, a gravação e a
+> conversão continuam na biblioteca e no terminal como recurso experimental, sem
+> compromisso de suporte. Para reativá-las no app, veja `GLY_SUPPORT` em
+> [files.rs](src-tauri/src/files.rs). Os roteiros antigos em `docs/testes-*.md` ainda citam GLY.
 
 **[Tutorial](docs/tutorial.md)** · **[Manual](docs/manual.md)**
 
@@ -45,10 +52,23 @@ distribuições, o AppImage exige `NO_STRIP=true`. No GitHub, o fluxo
 ou quando iniciado manualmente. O [fluxo de testes](.github/workflows/testes.yml) roda a cada envio.
 macOS ainda não é gerado nem testado.
 
+### Manter a documentação em dia
+
+O [tutorial](docs/tutorial.md) e o [manual](docs/manual.md) também aparecem no app, em
+**Ajuda**, ao lado da pauta. Os textos são incorporados na compilação.
+
+`npm run test:docs` falha se eles citarem um menu, controle, atalho, arquivo ou seção que
+não existe, com a linha e uma sugestão. Neles, **negrito** é sempre um nome da interface;
+para ênfase, use *itálico*. O que só interessa a quem lê no repositório fica entre
+`<!-- só no repositório -->` e `<!-- fim -->`. O teste não confere explicações nem imagens.
+
+Depois de mudar a aparência, execute `cargo build --release` e `npm run docs:imagens` para
+refazer as capturas (Linux). O comando para se um botão usado nelas tiver sumido.
+
 ### Instalar no Linux a partir do código
 
 `./tools/instalar-linux.sh` instala o app para o usuário atual e associa os
-arquivos `.gabc`, `.nabc` e `.gly`.
+arquivos `.gabc` e `.nabc`.
 
 ### GregoBase
 
@@ -63,7 +83,7 @@ resultado mostra a primeira pauta, e um selo com um neuma indica os cantos com N
 Os menus **Arquivo**, **Editar**, **Inserir**, **Exibir**, **Ouvir** e **Ajuda**
 reúnem os comandos do editor. `Ctrl+Shift+P` abre a busca de ações: digite parte
 do nome, escolha com ↑ ↓ e confirme com `Enter`. `Ctrl+S` grava no
-arquivo aberto; `Ctrl+Shift+S` e o menu **Arquivo** permitem outro nome ou formato.
+arquivo aberto; `Ctrl+Shift+S` e o menu **Arquivo** permitem outro nome.
 
 ### Primeiros passos
 
@@ -110,7 +130,7 @@ Use o modo **Dividido** para acompanhar as alterações no código GABC.
 | Onde editar | Como usar |
 | --- | --- |
 | Paleta | Escolha uma forma, clave, divisão, acidente ou custos. Aponte para a posição desejada na pauta e clique. As divisões complementares incluem a vírgula e as barras dominicanas 1, 2, 3 e 6. |
-| Botão direito → Nota | Alterne mora simples ou dupla, episemas, *cavum*, *linea cava* e sinais de `r1` a `r5`. Para escrever `gr0r2`, use **Linea cava** e **Acento inv.** em um punctum na posição `g`. |
+| Botão direito → Nota | Alterne mora e episemas. Em **Marcas da nota**, alterne mora dupla, *cavum*, *linea cava* e sinais de `r1` a `r5`. Para escrever `gr0r2`, use **Linea cava** e **Acento inv.** em um punctum na posição `g`. |
 | Nota → Polifonia e arcos | Para obter `{fr}hr`, selecione um punctum em `h` e escolha `f` para a segunda voz. Para um arco ou uma chave, informe o comprimento em mm ou desmarque **Comprimento fixo** e escolha a nota final. Remova o arco pela nota inicial. |
 | Botão direito → Neuma | Mude a terminação ou aplique um dos 19 modelos. O modelo substitui a nota clicada e transpõe os intervalos a partir dela. As demais notas e os campos NABC continuam no segmento. |
 | Letra na pauta (`F2`) ou **Texto** | Selecione um trecho para alternar negrito, itálico, cor, sublinhado ou versalete. Sem seleção, a formatação vale para toda a sílaba. Insira ℣, ℟, Ⱥ, œ́, ǽ, † e ∗ com os botões da mesma barra. |
@@ -126,7 +146,7 @@ entre as duas saídas.
 
 A interface usa o [Parchment Design](https://github.com/AISCGre-BR/parchment-design),
 linguagem visual compartilhada com o Mocquereau. As ferramentas são ícones: passe
-o ponteiro para ver o nome e o atalho. Em **Exibir**, escolha o tema **Pergaminho**
+o ponteiro para ver o nome e o atalho. Em **Editar → Configurações** (`Ctrl+,`), escolha o tema **Pergaminho**
 (claro), **Vigília** (escuro) ou **Automático**, que segue o sistema. A folha
 continua branca nos dois, porque suas cores são as da gravura exportada.
 
@@ -142,11 +162,11 @@ O botão **Metadados** edita o cabeçalho da peça. No menu de contexto da
 sílaba, **Tradução e texto auxiliar** insere traduções, textos acima da
 pauta e áreas sem quebra; na nota, **Gravura avançada** dá acesso a
 sinais corais, linhas suplementares fixas e espaços personalizados.
-As anotações são gravadas em GABC/GLY e entram nas exportações do
+As anotações são gravadas em GABC e entram nas exportações do
 renderizador próprio.
 
 Use **Teclado** (Ctrl+K) para inserir sucessivamente as posições GABC
-após a nota selecionada. **Ajuda → Configurar atalhos** configura as
+após a nota selecionada. **Editar → Configurações → Atalhos** configura as
 nove ações principais. **Ctrl+Espaço** abre sugestões no editor de código;
 **Ctrl+F/H** oferece regex e busca sem distinção de caixa. Há uma cópia
 de recuperação local para alterações não salvas e rascunhos inválidos,
@@ -176,11 +196,6 @@ Se houver erro de leitura, a última pauta válida fica visível. Clique na
 mensagem para ir à linha e à coluna indicadas. Corrija o texto ou use **Reverter**
 para descartar apenas o rascunho. Enquanto ele estiver pendente, a pauta fica
 bloqueada para edição e o editor impede gravar por engano a versão anterior.
-
-Em arquivos GLY, o painel mostra uma conversão da peça selecionada. O editor
-mantém as demais peças e as letras pendentes no documento GLY. A formatação
-do GABC gerado pode mudar ao trocar de peça ou editar a pauta. Para preservar
-a coleção, salve em GLY.
 
 A [decisão de projeto](docs/checklist.md) é continuar usando o GABC na aba
 Código. O formato `.notker` só será reconsiderado se surgir uma necessidade concreta.
@@ -258,15 +273,7 @@ Recortar ou excluir remove as notas selecionadas e conserva no original a
 letra, os comentários, os sinais de pauta e os campos NABC. Confira o resumo
 antes de confirmar. Cada operação pode ser desfeita de uma vez.
 
-O disquete salva no arquivo aberto. No menu **Arquivo**, escolha GABC ou GLY,
-independentemente do formato que abriu. Uma peça gera um arquivo. Uma coleção gera um único
-GLY ou uma nova pasta com `01.gabc`, `02.gabc` e assim por diante, na ordem
-das peças. Para não misturar coleções, escolha um nome de pasta que ainda
-não exista. O seletor de peças muda apenas a visualização e a edição.
-
-Os avisos aparecem antes da gravação. Ao salvar uma coleção como GABC,
-os metadados globais e as rubricas de documento ficam no modelo do editor,
-mas não nos arquivos individuais. Escolha GLY para guardar a coleção completa.
+O disquete salva no arquivo aberto. Os avisos aparecem antes da gravação.
 
 ### Como a interface funciona
 
@@ -274,7 +281,7 @@ O [aplicativo Tauri](src-tauri/src/main.rs) é um pacote Cargo separado.
 O [editor em Rust](src-tauri/src/editor.rs) mantém um `music::Document` e o
 histórico das últimas 100 alterações. Cada [operação musical](src-tauri/src/edit.rs)
 modifica os eventos de uma peça. Desfazer e refazer recuperam versões do modelo.
-Na vista **Partitura**, essas operações não geram GABC ou GLY nem passam
+Na vista **Partitura**, essas operações não geram GABC nem passam
 pelos parsers.
 
 O editor e o terminal usam a [mesma leitura e gravação](src/document.rs).
@@ -498,7 +505,7 @@ agrupamento que `g@hg`. O editor preserva a escrita escolhida pelo músico.
 Abra o [Estudo de glifos](examples/glifos.gabc) para explorar as variantes
 ou consulte a [prévia da pauta](docs/estudo-glifos.png).
 
-## Leitura e gravação de GLY
+## Leitura e gravação de GLY (experimental)
 
 O [parser GLY](src/gly/parser.rs) reconhece cabeçalhos, música, letra,
 comentários, rubricas e várias peças no mesmo documento. O
@@ -549,7 +556,7 @@ assert_eq!(gabc::write(&score), "%%\n(c4) Ky(gf)% guardar\nri(g)e(h)");
 Esse exemplo altera o campo de texto diretamente. Para editar posições,
 formas e sinais individuais, use o modelo musical descrito acima.
 
-## Exportação para GLY
+## Exportação para GLY (experimental)
 
 Entrada GABC
 
@@ -654,7 +661,7 @@ GREGORIO=/caminho/para/gregorio ruby tests/reference.rb
 
 Abra **Aparência** ao lado de **Paletas**. As mudanças aparecem na hora e
 valem também para SVG, PNG e PDF. O editor guarda as preferências localmente
-para todas as peças, sem gravá-las no GABC ou GLY. **Restaurar padrão** volta
+para todas as peças, sem gravá-las no GABC. **Restaurar padrão** volta
 ao preto sobre branco, com o modo sobre a inicial e sem cabeçalho.
 
 | Controle | Efeito na partitura |
@@ -695,7 +702,7 @@ papel redistribui a música mantendo a escala definida em **Aparência**.
 As quebras automáticas respeitam as pautas e a capitular. Para iniciar uma
 folha em uma pauta específica, use **Quebras de página**.
 
-É possível reunir a coleção GLY aberta e outros arquivos GABC ou GLY,
+É possível reunir a peça aberta e outros arquivos GABC,
 mudar a ordem e iniciar cada peça em nova página. A lista e a paginação
 valem só enquanto a prévia estiver aberta. Mudar a largura, as margens ou
 a lista limpa as quebras manuais. O documento e seu histórico ficam intactos.

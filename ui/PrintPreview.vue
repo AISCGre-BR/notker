@@ -13,7 +13,7 @@ import {
 } from '@lucide/vue'
 import PrintPage from './PrintPage.vue'
 import { paginate, printDefaults } from './pagination'
-import type { Score } from './model'
+import { glySupport, type Score } from './model'
 import type { Engraving } from './engraving'
 
 const props = defineProps<{ scores: Score[]; piece: number; name: string; engraving: Engraving }>()
@@ -218,7 +218,7 @@ onMounted(() => panel.value?.focus())
           aria-label="Remover da impressão"
           title="Remover da impressão" @click="move(i, 0)"><X /></button>
       </div>
-      <button class="wide" @click="perform('append')"><Plus />Adicionar GABC ou GLY…</button>
+      <button class="wide" @click="perform('append')"><Plus />{{ glySupport ? 'Adicionar GABC ou GLY…' : 'Adicionar GABC…' }}</button>
       <button v-if="scores.length > 1" class="wide" @click="items = [...scores]">
         Usar só a coleção aberta ({{ scores.length }})
       </button>

@@ -2,8 +2,8 @@
 import { ref } from 'vue'
 import type { Note, Operation } from './model'
 import { choralSign } from './noteExtras'
-const props = defineProps<{ note: Note }>()
-const emit = defineEmits<{ change: [op: Operation] }>()
+const props = defineProps<{ note: Note; open: boolean }>()
+const emit = defineEmits<{ change: [op: Operation]; toggle: [] }>()
 const choral = ref(choralSign(props.note))
 const nabc = ref(props.note.extras?.find((t) => t.startsWith('[cn:'))?.slice(4, -1) ?? '')
 const currentLedger = props.note.extras?.find((t) => /^\[(oll|ull):[^{}]+\]$/.test(t)) ?? ''
@@ -27,8 +27,10 @@ function applySpace() {
 }
 </script>
 <template>
-  <details>
-    <summary>Gravura avançada</summary>
+  <details :open="open">
+    <summary @click.prevent="emit('toggle')">
+      Gravura avançada<small v-if="note.extras?.length">em uso</small>
+    </summary>
     <h4>Sinal coral</h4>
     <div class="line">
       <input v-model="choral" aria-label="Sinal coral" placeholder="Texto junto à nota" /><button
@@ -83,6 +85,13 @@ function applySpace() {
 details {
   display: grid;
   gap: 6px;
+}
+summary {
+  margin: 0;
+}
+summary small {
+  margin-left: 8px;
+  font-weight: 400;
 }
 .line {
   display: flex;

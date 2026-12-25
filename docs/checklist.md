@@ -6,6 +6,8 @@ O Gregorio serve de referência nos testes. O editor funciona sem TeX ou Scribio
 
 **Versão 0.2.0**, a primeira para testes com usuários. As etapas de desenvolvimento
 anteriores foram numeradas de 0.2 a 0.9 e mantêm esses nomes nos roteiros.
+Nesta versão o aplicativo trabalha só com GABC. O GLY continua na biblioteca, sem
+compromisso de suporte, e os itens abaixo que o citam se referem a ela.
 
 Na etapa 0.9, o [estudo de sinais](../examples/edicao-09-nabc.gabc) e
 o [roteiro da 0.9](testes-0.9.md) cobrem arrasto individual, edição de

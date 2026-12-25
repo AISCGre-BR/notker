@@ -1,6 +1,8 @@
 import { annotationText, lyricAnnotations } from './annotations'
 import { barLabels, extraBars, pitchedLabels } from './summary'
 export type Format = 'gabc' | 'gly'
+/** O GLY fica fora da versão inicial. Veja GLY_SUPPORT em src-tauri/src/files.rs. */
+export const glySupport: boolean = false
 export type Liquescence = 'Deminutus' | 'AuctusAscending' | 'AuctusDescending'
 export type Orientation = 'Ascending' | 'Descending' | 'Upright'
 export type Note = {

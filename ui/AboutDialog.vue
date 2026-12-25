@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
+import logo from './logo-completo.svg'
 
 const emit = defineEmits<{ close: [] }>()
 const version = ref('')
@@ -27,8 +28,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
     <section class="sc-dialog" role="dialog" aria-modal="true" aria-label="Sobre o Notker">
+      <img class="logo" :src="logo" alt="" />
       <h2 class="sc-dialog__title">Notker {{ version }}</h2>
-      <p class="sc-dialog__body">Editor de canto gregoriano em GABC e GLY.</p>
+      <p class="sc-dialog__body">Editor de canto gregoriano em GABC.</p>
       <p class="sc-dialog__body">
         Software livre sob a licença GPL-3.0, sem garantia. As fontes incluídas seguem as próprias
         licenças (SIL OFL 1.1 e GUST).
@@ -51,6 +53,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
 <style scoped>
 .overlay {
   z-index: 9;
+}
+.logo {
+  display: block;
+  width: 220px;
+  height: auto;
+  margin: 0 auto 14px;
 }
 .details {
   white-space: pre-wrap;

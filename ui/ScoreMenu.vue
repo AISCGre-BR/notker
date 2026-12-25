@@ -1,3 +1,7 @@
+<script lang="ts">
+// A última seção aberta em cada aba volta aberta no próximo clique.
+const lastOpen: Record<string, string> = {}
+</script>
 <script setup lang="ts">
 import { X } from '@lucide/vue'
 import NabcEditor from './NabcEditor.vue'
@@ -13,7 +17,7 @@ import {
   extraBars,
 } from './summary'
 import { positions, staffIndex } from './model'
-import { computed, ref, watchEffect, onMounted } from 'vue'
+import { computed, nextTick, ref, watchEffect, onMounted } from 'vue'
 import {
   simpleShapes,
   pitchNames,
@@ -58,10 +62,17 @@ const segment = ref(
       group.segments?.findIndex((s) => s.first <= index && index < s.first + s.count) ?? 0,
     ),
 )
+const open = ref(lastOpen[scope.value] ?? '')
+async function toggle(id: string) {
+  open.value = lastOpen[scope.value] = open.value === id ? '' : id
+  await nextTick()
+  box.value?.querySelector('details[open]')?.scrollIntoView({ block: 'nearest' })
+}
 const visitedNabc = ref(scope.value === 'nabc')
 function setScope(id: keyof typeof labels) {
   if (id === 'nabc') visitedNabc.value = true
   scope.value = id
+  open.value = lastOpen[id] ?? ''
   section.value = 'main'
 }
 function trap(event: KeyboardEvent) {
@@ -103,6 +114,10 @@ function pressed(sign: string) {
   if (sign === 'r0') return note?.linea
   return note?.special === Number(sign.slice(1))
 }
+const marks = attachments
+  .filter(([sign]) => pressed(sign))
+  .map(([, label]) => label)
+  .join(', ')
 function insertControl() {
   emit('change', {
     type: 'sign',
@@ -154,12 +169,20 @@ const canJoin =
   !group.nabc &&
   !next.nabc &&
   ![group, next].some((g) => g.symbols.some((s) => ['division', 'clef', 'break'].includes(s.kind)))
+const blocked = group.nabc
+  ? 'Sílabas com NABC não podem ser divididas nem unidas.'
+  : [
+      notes.length < 2 && 'Dividir exige duas notas.',
+      !canJoin && 'Unir exige sílabas vizinhas com letra, sem NABC nem sinais de pauta.',
+    ]
+      .filter(Boolean)
+      .join(' ')
 onMounted(() => {
   const el = box.value!
   const left = props.target.x + 324 < window.innerWidth ? props.target.x + 9 : props.target.x - 325
   pos.value = {
     left: Math.max(5, left),
-    top: Math.max(5, Math.min(props.target.y - 18, window.innerHeight - 495)),
+    top: Math.max(5, Math.min(props.target.y - 18, window.innerHeight - 575)),
   }
   el.focus()
 })
@@ -247,21 +270,110 @@ onMounted(() => {
                 Episema V
               </button>
             </div>
-            <h4>Marcas da nota</h4>
-            <div class="grid">
-              <button
-                v-for="[sign, label] in attachments"
-                :key="sign"
-                :aria-pressed="pressed(sign)"
-                :title="label + ' · ' + sign"
-                @click="mark(index, sign)"
-              >
-                {{ label }}
-              </button>
+            <template v-if="['Oriscus', 'OriscusScapus', 'Inclinatum'].includes(note.shape)">
+              <h4>Orientação</h4>
+              <div class="line">
+                <button :aria-pressed="!note.orientation" @click="mark(index, 'auto')">
+                  Automática
+                </button>
+                <button :aria-pressed="note.orientation === 'Ascending'" @click="mark(index, '1')">
+                  Asc.
+                </button>
+                <button :aria-pressed="note.orientation === 'Descending'" @click="mark(index, '0')">
+                  Desc.
+                </button>
+                <button
+                  v-if="note.shape === 'Inclinatum'"
+                  :aria-pressed="note.orientation === 'Upright'"
+                  @click="mark(index, '2')"
+                >
+                  Reta
+                </button>
+              </div>
+            </template>
+            <div class="line">
+              <button @click="emit('edit', index, 'insert')">Acrescentar uma nota</button
+              ><button @click="emit('edit', index, 'remove')">Excluir</button>
             </div>
-            <AdvancedNote :note="note" @change="emit('change', $event)" />
-            <details>
-              <summary>Polifonia e arcos</summary>
+            <details :open="open === 'marks'">
+              <summary @click.prevent="toggle('marks')">
+                Marcas da nota<small v-if="marks">{{ marks }}</small>
+              </summary>
+              <div class="grid">
+                <button
+                  v-for="[sign, label] in attachments"
+                  :key="sign"
+                  :aria-pressed="pressed(sign)"
+                  :title="label + ' · ' + sign"
+                  @click="mark(index, sign)"
+                >
+                  {{ label }}
+                </button>
+              </div>
+            </details>
+            <details v-if="note !== notes.at(-1)" :open="open === 'boundary'">
+              <summary @click.prevent="toggle('boundary')">União com a próxima nota</summary>
+              <div class="grid pair">
+                <button
+                  v-for="(label, sign) in {
+                    '@': '@ Fundir',
+                    '!': '! Sem espaço',
+                    '/': '/ Separar',
+                    '//': '// Espaço duplo',
+                    '': 'Automático',
+                  }"
+                  :key="sign"
+                  @click="emit('change', { type: 'boundary', index, sign })"
+                >
+                  {{ label }}
+                </button>
+              </div>
+            </details>
+            <details :open="open === 'sign'">
+              <summary @click.prevent="toggle('sign')">Inserir sinal de pauta</summary>
+              <div class="line">
+                <select v-model="after" aria-label="Posição do sinal">
+                  <option :value="false">Antes</option>
+                  <option :value="true">Depois</option>
+                </select>
+                <select v-model="control" aria-label="Sinal de pauta">
+                  <option value=",">Mínima</option>
+                  <option value=";">Menor</option>
+                  <option value=":">Maior</option>
+                  <option value="::">Final</option>
+                  <option v-for="(sign, key) in extraBars" :key="sign" :value="sign">
+                    {{ barLabels[key] }} · {{ sign }}
+                  </option>
+                  <option
+                    v-for="(sign, key) in pitchedSigns"
+                    :key="sign"
+                    :value="note.position + sign"
+                  >
+                    {{ pitchedLabels[key] }} · {{ note.position + sign }}
+                  </option>
+                  <option value="z">Quebra justificada</option>
+                  <option value="z+">Justificada com custos</option>
+                  <option value="z-">Justificada sem custos</option>
+                  <option value="Z">Quebra irregular à direita</option>
+                  <option value="Z+">Irregular com custos</option>
+                  <option value="Z-">Irregular sem custos</option>
+                  <template v-for="line in score.lines" :key="line"
+                    ><option :value="'c' + line">Dó · {{ line }}</option>
+                    <option :value="'f' + line">Fá · {{ line }}</option>
+                    <option :value="'cb' + line">Dó com bemol · {{ line }}</option></template
+                  >
+                </select>
+                <button @click="insertControl">Inserir</button>
+              </div>
+              <small v-if="control === 'z'">A quebra só pode ficar entre sílabas.</small>
+              <small v-if="control.startsWith('c') || control.startsWith('f')"
+                >As notas mantêm a posição na pauta e passam a soar na nova clave.</small
+              >
+            </details>
+            <details :open="open === 'poly'">
+              <summary @click.prevent="toggle('poly')">
+                Polifonia e arcos<small v-if="stacked || note.bracket">em uso</small>
+              </summary>
               <h4>Polifonia</h4>
               <button
                 v-if="stacked"
@@ -339,89 +451,12 @@ onMounted(() => {
                 </div>
               </template>
             </details>
-            <template v-if="['Oriscus', 'OriscusScapus', 'Inclinatum'].includes(note.shape)">
-              <h4>Orientação</h4>
-              <div class="line">
-                <button :aria-pressed="!note.orientation" @click="mark(index, 'auto')">
-                  Automática
-                </button>
-                <button :aria-pressed="note.orientation === 'Ascending'" @click="mark(index, '1')">
-                  Asc.
-                </button>
-                <button :aria-pressed="note.orientation === 'Descending'" @click="mark(index, '0')">
-                  Desc.
-                </button>
-                <button
-                  v-if="note.shape === 'Inclinatum'"
-                  :aria-pressed="note.orientation === 'Upright'"
-                  @click="mark(index, '2')"
-                >
-                  Reta
-                </button>
-              </div>
-            </template>
-            <h4>Após a nota {{ index + 1 }}</h4>
-            <div v-if="note !== notes.at(-1)" class="grid pair">
-              <button
-                v-for="(label, sign) in {
-                  '@': '@ Fundir',
-                  '!': '! Sem espaço',
-                  '/': '/ Separar',
-                  '//': '// Espaço duplo',
-                  '': 'Automático',
-                }"
-                :key="sign"
-                @click="emit('change', { type: 'boundary', index, sign })"
-              >
-                {{ label }}
-              </button>
-            </div>
-            <small v-else
-              >Para editar a união, escolha a primeira de duas notas da mesma sílaba.</small
-            >
-            <div class="line">
-              <button @click="emit('edit', index, 'insert')">Acrescentar uma nota</button
-              ><button @click="emit('edit', index, 'remove')">Excluir</button>
-            </div>
-            <h4>Sinal de pauta</h4>
-            <div class="line">
-              <select v-model="after" aria-label="Posição do sinal">
-                <option :value="false">Antes</option>
-                <option :value="true">Depois</option>
-              </select>
-              <select v-model="control" aria-label="Sinal de pauta">
-                <option value=",">Mínima</option>
-                <option value=";">Menor</option>
-                <option value=":">Maior</option>
-                <option value="::">Final</option>
-                <option v-for="(sign, key) in extraBars" :key="sign" :value="sign">
-                  {{ barLabels[key] }} · {{ sign }}
-                </option>
-                <option
-                  v-for="(sign, key) in pitchedSigns"
-                  :key="sign"
-                  :value="note.position + sign"
-                >
-                  {{ pitchedLabels[key] }} · {{ note.position + sign }}
-                </option>
-                <option value="z">Quebra justificada</option>
-                <option value="z+">Justificada com custos</option>
-                <option value="z-">Justificada sem custos</option>
-                <option value="Z">Quebra irregular à direita</option>
-                <option value="Z+">Irregular com custos</option>
-                <option value="Z-">Irregular sem custos</option>
-                <template v-for="line in score.lines" :key="line"
-                  ><option :value="'c' + line">Dó · {{ line }}</option>
-                  <option :value="'f' + line">Fá · {{ line }}</option>
-                  <option :value="'cb' + line">Dó com bemol · {{ line }}</option></template
-                >
-              </select>
-              <button @click="insertControl">Inserir</button>
-            </div>
-            <small v-if="control === 'z'">A quebra só pode ficar entre sílabas.</small>
-            <small v-if="control.startsWith('c') || control.startsWith('f')"
-              >As notas mantêm a posição na pauta e passam a soar na nova clave.</small
-            >
+            <AdvancedNote
+              :note="note"
+              :open="open === 'advanced'"
+              @toggle="toggle('advanced')"
+              @change="emit('change', $event)"
+            />
           </template>
           <template v-else-if="scope === 'figure' && first && last">
             <h4>{{ first.glyph?.kind }} · {{ count }} nota(s)</h4>
@@ -468,31 +503,35 @@ onMounted(() => {
             <small v-if="last.shape.startsWith('Oriscus')"
               >Terminações incompatíveis com este oriscus estão desativadas.</small
             >
-            <h4>Modelos do resumo GABC</h4>
-            <select v-model="pattern" aria-label="Modelo de neuma">
-              <option v-for="[code, name] in patterns" :key="code" :value="code">
-                {{ code }} · {{ name }}
-              </option>
-            </select>
-            <small
-              >Substitui a nota {{ index + 1 }} pelo modelo transposto à sua altura. As demais notas
-              permanecem.</small
-            >
-            <button @click="emit('change', { type: 'pattern', index, template: pattern })">
-              Aplicar modelo
-            </button>
-            <h4>Figura</h4>
-            <select aria-label="Figura" v-model="choice">
-              <option v-for="(label, id) in figures" :value="id" :key="id">{{ label }}</option>
-            </select>
-            <small v-if="size < count"
-              >Marcas das notas excedentes serão removidas. A terminação passa para a última
-              nota.</small
-            >
-            <button @click="insert(true)">Substituir {{ count }} por {{ size }} notas</button>
-            <button @click="insert(false)">
-              Acrescentar {{ size - 1 }} a partir da nota {{ index + 1 }}
-            </button>
+            <details :open="open === 'patterns'">
+              <summary @click.prevent="toggle('patterns')">Modelos do resumo GABC</summary>
+              <select v-model="pattern" aria-label="Modelo de neuma">
+                <option v-for="[code, name] in patterns" :key="code" :value="code">
+                  {{ code }} · {{ name }}
+                </option>
+              </select>
+              <small
+                >Substitui a nota {{ index + 1 }} pelo modelo transposto à sua altura. As demais notas
+                permanecem.</small
+              >
+              <button @click="emit('change', { type: 'pattern', index, template: pattern })">
+                Aplicar modelo
+              </button>
+            </details>
+            <details :open="open === 'figure'">
+              <summary @click.prevent="toggle('figure')">Trocar ou acrescentar figura</summary>
+              <select aria-label="Figura" v-model="choice">
+                <option v-for="(label, id) in figures" :value="id" :key="id">{{ label }}</option>
+              </select>
+              <small v-if="size < count"
+                >Marcas das notas excedentes serão removidas. A terminação passa para a última
+                nota.</small
+              >
+              <button @click="insert(true)">Substituir {{ count }} por {{ size }} notas</button>
+              <button @click="insert(false)">
+                Acrescentar {{ size - 1 }} a partir da nota {{ index + 1 }}
+              </button>
+            </details>
           </template>
           <template v-else-if="section === 'comments'">
             <h4>Comentários desta sílaba</h4>
@@ -552,10 +591,7 @@ onMounted(() => {
             >
               Unir à próxima {{ canJoin ? ' · ' + group.lyric + next.lyric : '' }}
             </button>
-            <small
-              >Dividir exige duas notas. Unir exige sílabas vizinhas sem sinais de pauta. Sílabas
-              com NABC não podem ser divididas nem unidas.</small
-            >
+            <small v-if="blocked">{{ blocked }}</small>
           </template>
         </template>
       </fieldset>
@@ -567,6 +603,14 @@ onMounted(() => {
 details {
   display: grid;
   gap: 6px;
+  border-top: 1px solid var(--rule-soft);
+}
+summary {
+  margin: 0;
+}
+summary small {
+  margin-left: 8px;
+  font-weight: 400;
 }
 details select,
 details label {
@@ -586,7 +630,7 @@ details input[type='number'] {
 .popup {
   position: fixed;
   width: 314px;
-  max-height: min(490px, 96vh);
+  max-height: min(570px, 96vh);
   overflow: auto;
   padding: 10px 14px 0;
   outline: none;

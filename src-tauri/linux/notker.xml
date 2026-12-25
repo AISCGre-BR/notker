@@ -6,9 +6,11 @@
     <glob pattern="*.gabc"/>
     <glob pattern="*.nabc"/>
   </mime-type>
+  <!-- GLY fora da versão inicial:
   <mime-type type="application/x-gly">
     <comment>Partitura GLY</comment>
     <sub-class-of type="text/plain"/>
     <glob pattern="*.gly"/>
   </mime-type>
+  -->
 </mime-info>

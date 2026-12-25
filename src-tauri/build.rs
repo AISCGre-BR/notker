@@ -16,6 +16,10 @@ fn main() {
         for input in [
             "ui",
             "public",
+            // O painel de ajuda incorpora estes textos e imagens.
+            "docs/tutorial.md",
+            "docs/manual.md",
+            "docs/tutorial",
             "index.html",
             "vite.config.ts",
             "tsconfig.json",

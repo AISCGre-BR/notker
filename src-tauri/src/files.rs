@@ -35,6 +35,23 @@ fn filename(path: &Path) -> String {
         .into_owned()
 }
 
+/// O GLY fica fora da versão inicial. A biblioteca ainda o lê e grava, com testes.
+/// Para reativá-lo no app, mude também `glySupport` em `ui/model.ts` e devolva a
+/// associação de arquivos em `tauri.conf.json`, `linux/notker.xml` e `instalar-linux.sh`.
+const GLY_SUPPORT: bool = false;
+const EXTENSIONS: &[&str] = if GLY_SUPPORT {
+    &["gabc", "nabc", "gly"]
+} else {
+    &["gabc", "nabc"]
+};
+
+fn supported(format: Format) -> Result<Format, String> {
+    if format == Format::Gly && !GLY_SUPPORT {
+        return Err("Esta versão do Notker trabalha só com arquivos GABC.".into());
+    }
+    Ok(format)
+}
+
 /// O arquivo aberto e o estado em que o deixamos, para notar mudanças externas.
 #[derive(Clone)]
 pub struct OnDisk {
@@ -101,7 +118,7 @@ pub async fn open_file(
     let Some(file) = app
         .dialog()
         .file()
-        .add_filter("Partituras", &["gabc", "nabc", "gly"])
+        .add_filter("Partituras", EXTENSIONS)
         .blocking_pick_file()
     else {
         return Ok(None);
@@ -182,7 +199,7 @@ fn decode(bytes: Vec<u8>) -> Result<(String, bool), String> {
 }
 
 fn read_score(path: &Path) -> Result<(Format, Revision, bool), String> {
-    let format = Format::from_path(path).ok_or("Escolha um arquivo .gabc, .nabc ou .gly.")?;
+    let format = supported(Format::from_path(path).ok_or("Escolha um arquivo .gabc ou .nabc.")?)?;
     let bytes = fs::read(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => "O arquivo não foi encontrado.".to_owned(),
         std::io::ErrorKind::PermissionDenied => "Sem permissão para ler o arquivo.".to_owned(),
@@ -199,7 +216,7 @@ pub async fn print_files(app: AppHandle) -> Result<Vec<Page>, String> {
     let Some(files) = app
         .dialog()
         .file()
-        .add_filter("Partituras", &["gabc", "nabc", "gly"])
+        .add_filter("Partituras", EXTENSIONS)
         .blocking_pick_files()
     else {
         return Ok(Vec::new());
@@ -393,7 +410,7 @@ pub async fn save_score(
     format: String,
     choose: bool,
 ) -> Result<Option<Saved>, String> {
-    let format = Format::from_extension(&format).ok_or("Formato de saída inválido.")?;
+    let format = supported(Format::from_extension(&format).ok_or("Formato de saída inválido.")?)?;
     let (document, file, converted, accepted) = {
         let editor = editor.lock().unwrap();
         (
@@ -478,6 +495,13 @@ mod tests {
         let (text, converted) = decode(b"c\x9cli Gl\xf3ria".to_vec()).unwrap();
         assert_eq!((text.as_str(), converted), ("cœli Glória", true));
         assert!(decode(vec![0xff, 0xfe, b'K', 0]).is_err());
+    }
+
+    #[test]
+    fn gly_is_refused_while_unsupported() {
+        assert!(supported(Format::Gabc).is_ok());
+        assert_eq!(supported(Format::Gly).is_ok(), GLY_SUPPORT);
+        assert_eq!(EXTENSIONS.contains(&"gly"), GLY_SUPPORT);
     }
 
     #[test]

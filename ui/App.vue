@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   ArrowDown,
@@ -35,7 +35,8 @@ import {
 import GabcEditor from './GabcEditor.vue'
 import MetadataEditor from './MetadataEditor.vue'
 import AnnotationEditor from './AnnotationEditor.vue'
-import ShortcutEditor from './ShortcutEditor.vue'
+import SettingsDialog, { type SettingsSection } from './SettingsDialog.vue'
+import { clampTempo, readPreferences, startViews } from './preferences'
 import { readShortcuts, shortcutChord, type ShortcutAction, type Shortcuts } from './shortcuts'
 import InlineLyric from './InlineLyric.vue'
 import ScoreMenu from './ScoreMenu.vue'
@@ -61,6 +62,7 @@ import {
   tools,
   signs,
   groupControls,
+  glySupport,
   type ContextTarget,
   type Operation,
   type Range,
@@ -78,12 +80,14 @@ import ReferencePanel from './ReferencePanel.vue'
 import GregoBaseSearch from './GregoBaseSearch.vue'
 import HelpDialog from './HelpDialog.vue'
 import AboutDialog from './AboutDialog.vue'
+import type { Guide } from './GuidePanel.vue'
 import MenuBar from './MenuBar.vue'
 import CommandPalette from './CommandPalette.vue'
 import type { Menu } from './actions'
 import { applyTheme, readTheme, themes, type Theme } from './theme'
 
-const view = ref(0)
+const preferences = ref(readPreferences())
+const view = ref(Object.keys(startViews).indexOf(preferences.value.view))
 const codeVisible = computed(() => view.value === 1 || view.value === 2)
 const {
   code,
@@ -136,7 +140,11 @@ const {
 } = useDocument(codeVisible)
 const { pending, applying } = code
 const sourceEditor = ref<InstanceType<typeof GabcEditor>>()
-const { playing, tempo, toggle, stop, audition } = usePlayback(notes, selected)
+const { playing, tempo, toggle, stop, audition } = usePlayback(
+  notes,
+  selected,
+  preferences.value.tempo,
+)
 const recording = useSession(score, notice)
 const views = [
   { label: 'Partitura', icon: FileMusic },
@@ -156,6 +164,14 @@ function chooseTheme(value: Theme) {
     notify('O tema será mantido só nesta sessão.')
   }
 }
+watch(preferences, (value, old) => {
+  if (value.tempo !== old.tempo) tempo.value = value.tempo
+  try {
+    localStorage.setItem('notker.preferences', JSON.stringify(value))
+  } catch {
+    notify('As configurações serão mantidas só nesta sessão.')
+  }
+})
 const engraving = ref(readEngraving())
 const panel = ref<'notes' | 'nabc' | 'style'>('notes')
 const nabcTool = ref<NabcTool>()
@@ -182,6 +198,13 @@ const docked = computed(() => lockedGroup.value !== undefined && !!syllable.valu
 const gregobase = ref(false)
 const help = ref(false)
 const about = ref(false)
+// O tutorial fica ao lado da pauta para ser seguido com o app em uso.
+const GuidePanel = defineAsyncComponent(() => import('./GuidePanel.vue'))
+const guide = ref<Guide>()
+function openTutorial() {
+  help.value = false
+  guide.value = 'tutorial'
+}
 const keyboardEntry = ref(false)
 const keyboardShape = ref<SimpleShape>('punctum')
 let keyQueue = Promise.resolve()
@@ -205,7 +228,7 @@ function keyboardNote(position: string) {
       lockedGroup.value ??
       (currentGroup.value >= 0 ? currentGroup.value : empty >= 0 ? empty : score.value.groups.length)
     stop()
-    await audition(insert({
+    await listen(insert({
       group,
       anchor: activeNote.value && !bar ? selected.value : null,
       after: true,
@@ -277,7 +300,7 @@ const searching = ref(false)
 const printing = ref(false)
 const metadata = ref(false)
 const annotationGroup = ref<number>()
-const shortcutDialog = ref(false)
+const settings = ref<SettingsSection>()
 const shortcuts = ref(readShortcuts())
 const dialog = computed(
   () =>
@@ -286,7 +309,7 @@ const dialog = computed(
     help.value ||
     about.value ||
     annotationGroup.value !== undefined ||
-    shortcutDialog.value ||
+    !!settings.value ||
     searching.value ||
     !!recovery.value,
 )
@@ -298,7 +321,11 @@ function saveShortcuts(value: Shortcuts) {
   } catch {
     notify('Os atalhos serão mantidos só nesta sessão.')
   }
-  shortcutDialog.value = false
+}
+function openSettings(section: SettingsSection = 'general') {
+  closeMenu()
+  closeInline()
+  settings.value = section
 }
 async function recover() {
   const copy = await restoreRecovery()
@@ -439,7 +466,9 @@ function selectBar(bar: NonNullable<typeof selectedBar.value>) {
   selectedBar.value = bar
   if (erasing.value) apply('remove')
 }
-watch(startBlank, (value) => value && (gregobase.value = true))
+watch(startBlank, (value) => {
+  if (value && preferences.value.start === 'search') gregobase.value = true
+})
 async function chooseChant(id: number) {
   stop()
   if (await openGregobase(id)) gregobase.value = false
@@ -640,7 +669,7 @@ function closeLyrics(index?: number) {
 
 function updateTempo(event: Event) {
   const input = event.target as HTMLInputElement
-  tempo.value = Math.max(30, Math.min(240, Number(input.value) || 90))
+  tempo.value = clampTempo(Number(input.value))
   input.value = String(tempo.value)
 }
 
@@ -791,15 +820,21 @@ function place(slot: Insertion) {
     void operate({ type: 'sign', group, anchor, after, sign })
   }
 }
+function listen(result: Promise<Note | undefined>) {
+  return preferences.value.audition ? audition(result) : result
+}
 function hear(result: Promise<Note | undefined>) {
-  audition(result).catch(() => notify('Não foi possível reproduzir a nota.'))
+  listen(result).catch(() => notify('Não foi possível reproduzir a nota.'))
 }
 function togglePlayback() {
   if (lockedGroup.value !== undefined && !lockedRange.value) return
   toggle(range.value ?? lockedRange.value).catch(() => notify('Não foi possível iniciar a reprodução de áudio.'))
 }
 
-watch([view, sidebar], async () => {
+watch([view, sidebar, () => !!guide.value], async () => {
+  // O painel de ajuda é carregado na primeira abertura; espere a pauta encolher.
+  if (guide.value) await import('./GuidePanel.vue')
+  await nextTick()
   await nextTick()
   if (view.value !== 2) fit()
 })
@@ -854,6 +889,11 @@ function keydown(event: KeyboardEvent) {
   if (!command && chord === 'Ctrl+Shift+P') {
     event.preventDefault()
     if (!locked) openSearch()
+    return
+  }
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key === ',') {
+    event.preventDefault()
+    openSettings()
     return
   }
   const textInput =
@@ -1028,6 +1068,10 @@ function showPanel(value: typeof panel.value) {
   panel.value = value
   sidebar.value = true
 }
+function openAppearance() {
+  settings.value = undefined
+  showPanel('style')
+}
 // Opções que antes só apareciam com o botão direito sobre a pauta.
 function openOptions(index?: number) {
   const group = currentGroup.value
@@ -1067,12 +1111,16 @@ const menus = computed<Menu[]>(() => {
           disabled: !editable.value || !pages.value.length,
           run: () => save('gabc', true),
         },
-        {
-          label: 'Salvar como GLY…',
-          shortcut: format.value === 'gly' ? keys.saveAs : undefined,
-          disabled: !editable.value,
-          run: () => save('gly', true),
-        },
+        ...(glySupport
+          ? [
+              {
+                label: 'Salvar como GLY…',
+                shortcut: format.value === 'gly' ? keys.saveAs : undefined,
+                disabled: !editable.value,
+                run: () => save('gly', true),
+              },
+            ]
+          : []),
         {
           label: 'Imprimir ou PDF vetorial…',
           shortcut: keys.print,
@@ -1199,6 +1247,12 @@ const menus = computed<Menu[]>(() => {
           disabled: noGroup,
           run: () => openOptions(),
         },
+        {
+          label: 'Configurações…',
+          shortcut: 'Ctrl+,',
+          separator: true,
+          run: () => openSettings(),
+        },
       ],
     },
     {
@@ -1222,11 +1276,11 @@ const menus = computed<Menu[]>(() => {
           disabled: !ready || inspecting.value,
           run: () => showPanel('nabc'),
         },
-        ...(Object.keys(tools) as Tool[]).map((id, i) => ({
+        ...(Object.keys(tools) as Tool[]).map((id) => ({
           label: { ...tools, ...shapeLabels }[id],
           disabled: !editing || !engraving.value.notes,
           checked: tool.value === id,
-          separator: i === 0,
+          searchOnly: true,
           run: () => chooseTool(id),
         })),
       ],
@@ -1274,10 +1328,10 @@ const menus = computed<Menu[]>(() => {
           run: () => magnify(100),
         },
         { label: 'Ajustar à largura', disabled: view.value === 2, run: fit },
-        ...(Object.keys(themes) as Theme[]).map((id, i) => ({
+        ...(Object.keys(themes) as Theme[]).map((id) => ({
           label: 'Tema ' + themes[id],
           checked: theme.value === id,
-          separator: i === 0,
+          searchOnly: true,
           run: () => chooseTheme(id),
         })),
       ],
@@ -1298,8 +1352,10 @@ const menus = computed<Menu[]>(() => {
       label: 'Ajuda',
       actions: [
         { label: 'Buscar ações…', shortcut: 'Ctrl+Shift+P', run: openSearch },
+        { label: 'Tutorial', separator: true, run: () => (guide.value = 'tutorial') },
+        { label: 'Manual', run: () => (guide.value = 'manual') },
         { label: 'Como fazer', run: () => (help.value = true) },
-        { label: 'Configurar atalhos…', run: () => (shortcutDialog.value = true) },
+        { label: 'Configurar atalhos…', searchOnly: true, run: () => openSettings('shortcuts') },
         { label: 'Sobre o Notker', separator: true, run: () => (about.value = true) },
       ],
     },
@@ -1353,11 +1409,16 @@ onMounted(() => {
       </div>
     </section>
   </div>
-  <ShortcutEditor
-    v-if="shortcutDialog"
+  <SettingsDialog
+    v-if="settings"
+    v-model:preferences="preferences"
+    :section="settings"
+    :theme="theme"
     :shortcuts="shortcuts"
-    @close="shortcutDialog = false"
-    @save="saveShortcuts"
+    @update:shortcuts="saveShortcuts"
+    @theme="chooseTheme"
+    @appearance="openAppearance"
+    @close="settings = undefined"
   />
   <MetadataEditor
     v-if="metadata && score"
@@ -1852,13 +1913,14 @@ onMounted(() => {
         />
         <p v-else-if="view === 2" class="muted">Abra um arquivo com uma peça.</p>
         <ReferencePanel v-if="reference" @close="reference = false" />
+        <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
       </div>
       <div v-if="notice && !context" role="status" class="notice sc-toast">{{ notice }}</div>
       <div v-else-if="recoveryWarning" role="status" class="notice sc-toast">{{ recoveryWarning }}</div>
     </div>
   </main>
 
-  <HelpDialog v-if="help" @close="help = false" />
+  <HelpDialog v-if="help" @close="help = false" @tutorial="openTutorial" />
   <AboutDialog v-if="about" @close="about = false" />
 
   <GregoBaseSearch

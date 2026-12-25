@@ -5,6 +5,8 @@
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
+    "docs:imagens": "node tools/capturas.mjs",
+    "test:docs": "node tests/docs.mjs",
     "test:render": "node tests/render.mjs",
     "test:advanced": "node tests/advanced.mjs",
     "test:triplex": "node tests/triplex.mjs",
@@ -23,6 +25,7 @@
     "@fontsource-variable/source-serif-4": "^5.3.2",
     "@lucide/vue": "^1.94.0",
     "@tauri-apps/api": "2.12.5",
+    "marked": "^18.4.4",
     "parchment-design": "github:AISCGre-BR/parchment-design#v1.0.2",
     "pdfjs-dist": "^6.5.438",
     "vue": "^3.5.0"

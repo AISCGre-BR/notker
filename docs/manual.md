@@ -1,7 +1,7 @@
-# Manual do Notker 0.9
+# Manual do Notker
 
 O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
-[tutorial](tutorial.md).
+[tutorial](tutorial.md). No app, os dois estão no menu **Ajuda**.
 
 - [Visão geral](#visão-geral)
 - [Arquivos](#arquivos)
@@ -15,8 +15,11 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 - [Impressão e exportação](#impressão-e-exportação)
 - [Ouvir](#ouvir)
 - [Proteção do trabalho](#proteção-do-trabalho)
+- [Configurações](#configurações)
 - [Atalhos](#atalhos)
+<!-- só no repositório -->
 - [Terminal e biblioteca](#terminal-e-biblioteca)
+<!-- fim -->
 - [Limites](#limites)
 
 ## Visão geral
@@ -37,7 +40,7 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 **Zoom:** `Ctrl++`, `Ctrl+-`, `Ctrl+0`, `Ctrl` + roda, ou o controle no canto inferior direito.
 Arraste com o botão central para mover a página.
 
-**Referência:** **Exibir → Referência** abre um PDF ou uma imagem ao lado da
+**Referência:** **Exibir → Referência (PDF ou imagem)** abre um PDF ou uma imagem ao lado da
 pauta, para copiar de um livro.
 
 ## Arquivos
@@ -45,11 +48,10 @@ pauta, para copiar de um livro.
 | Tarefa | Onde |
 | --- | --- |
 | Nova partitura | **Arquivo → Nova partitura** |
-| Abrir `.gabc`, `.nabc` ou `.gly` | **Arquivo → Abrir…** |
+| Abrir `.gabc` ou `.nabc` | **Arquivo → Abrir…** |
 | Buscar um canto no GregoBase | **Arquivo → Buscar no GregoBase…** |
-| Salvar no arquivo aberto | `Ctrl+S` |
-| Salvar com outro nome | `Ctrl+Shift+S` |
-| Converter entre GABC e GLY | **Arquivo → Salvar como GABC…** ou **GLY…** |
+| Salvar no arquivo aberto | **Arquivo → Salvar** (`Ctrl+S`) |
+| Salvar com outro nome | **Arquivo → Salvar como GABC…** (`Ctrl+Shift+S`) |
 | Reabrir um arquivo recente | Fim do menu **Arquivo** |
 | Título, modo, autor e outros cabeçalhos | **Arquivo → Metadados da peça…** |
 
@@ -58,11 +60,6 @@ pauta, para copiar de um livro.
 últimas cópias, usadas quando não há conexão. A primeira busca precisa de rede.
 Cada resultado mostra a primeira pauta do canto. O selo vermelho com um neuma
 indica que ele tem notação NABC.
-
-**Coleções GLY.** Um arquivo GLY pode conter várias peças; escolha a peça no
-seletor ao lado do nome do arquivo. Salvar em GLY mantém a coleção. Salvar em
-GABC cria uma pasta nova com `01.gabc`, `02.gabc` e assim por diante. Cabeçalhos
-do documento e rubricas `\markup` ficam só no GLY; o Notker avisa antes.
 
 **Preservação.** Sem edições, a regravação mantém o arquivo como estava. Se uma
 edição exigir reformatar, aparece um aviso antes de gravar.
@@ -75,9 +72,11 @@ também com aviso.
 **Uma janela.** Abrir outro arquivo com o Notker em uso troca a peça na janela
 existente, depois de confirmar o descarte de alterações não salvas.
 
+<!-- só no repositório -->
 **Instalação.** Use o pacote `.deb`, `.rpm` ou AppImage no Linux e o instalador
-`.exe` no Windows. A partir do código, `./tools/instalar-linux.sh` instala o app e associa os três tipos de
-arquivo.
+`.exe` no Windows. A partir do código, `./tools/instalar-linux.sh` instala o app
+e associa os arquivos `.gabc` e `.nabc`.
+<!-- fim -->
 
 ## Notas e neumas
 
@@ -87,9 +86,9 @@ arquivo.
 | --- | --- |
 | Clicar numa forma da paleta e depois na pauta | Insere onde a prévia indicar. `Esc` termina. |
 | Arrastar um item da paleta até a pauta | Aplica no ponto em que soltar. |
-| **Nota** ou `Insert` | Acrescenta uma nota após a selecionada. |
+| **Adicionar nota** ou `Insert` | Acrescenta uma nota após a selecionada. |
 | **Abrir sílaba** | Janela ampliada para compor um melisma, com as mesmas ferramentas da janela principal: paletas, NABC, aparência, borracha, teclado, atalhos e botão direito. Os comandos valem só para a sílaba aberta. |
-| **Teclado** (`Ctrl+K`) | Digitar posições GABC em sequência. |
+| **Entrada por teclado** (`Ctrl+K`) | Digitar posições GABC em sequência. |
 
 Formas simples: Punctum, Virga, Inclinatum, Quilisma, Oriscus, Stropha,
 Virga invertida, Scapus, Quadratum, Quilisma quadratum e Linea.
@@ -107,11 +106,15 @@ outro, use o botão direito → **Neuma**.
 ### Opções da nota e do neuma
 
 Clique com o botão direito na nota, pressione `Shift+F10`, ou use
-**Editar → Opções da nota e do neuma…**.
+**Editar → Opções da nota e do neuma…**. As opções menos usadas ficam em seções
+recolhidas. Cada aba reabre a última seção usada.
 
 | Aba | Opções |
 | --- | --- |
-| Nota | Forma; mora, episemas; mora dupla, cavum, linea cava, acentos e semicírculos (`r1`–`r5`); orientação do oriscus e do inclinatum; fusão e espaço até a nota seguinte; inserir sinal de pauta antes ou depois. |
+| Nota | Forma; mora e episemas; orientação do oriscus e do inclinatum; acrescentar ou excluir nota. |
+| Nota → Marcas da nota | Mora dupla, cavum, linea cava, acentos e semicírculos (`r1`–`r5`). |
+| Nota → União com a próxima nota | Fusão e espaço até a nota seguinte da mesma sílaba. |
+| Nota → Inserir sinal de pauta | Barra, acidente, quebra ou clave, antes ou depois da nota. |
 | Nota → Gravura avançada | Sinal coral (comum e NABC), linha suplementar fixa, espaço personalizado. |
 | Nota → Polifonia e arcos | Segunda voz com puncta cava; arco, chave ou chave com acento, de comprimento fixo ou até outra nota. |
 | Neuma | Initio debilis; deminutus e auctus; 19 modelos de neuma; substituir a figura ou acrescentar notas. |
@@ -120,12 +123,12 @@ Clique com o botão direito na nota, pressione `Shift+F10`, ou use
 
 ## Sinais de pauta
 
-Escolha na paleta (ou no menu **Inserir**) e clique na posição desejada:
+Escolha na paleta (ou pela busca de ações, `Ctrl+Shift+P`) e clique na posição desejada:
 
 - **Divisões:** mínima, menor, maior, final, vírgula e dominicanas 1, 2, 3 e 6;
 - **Claves:** dó, fá e dó com bemol, na linha apontada;
 - **Acidentes:** bemol, bequadro e sustenido;
-- **Custos** manual e **quebra** de linha (entre sílabas).
+- **Custos** manual e **Quebra** de linha (entre sílabas).
 
 `Shift` + clique numa divisão a insere após a nota atual. Para remover um sinal,
 use o botão direito sobre ele ou a Borracha.
@@ -136,13 +139,13 @@ use o botão direito sobre ele ou a Borracha.
 | --- | --- |
 | Criar as sílabas de uma peça nova | Campo **Comece pela letra**. |
 | Editar uma sílaba na pauta | Clique nela ou `F2`. |
-| Editar várias | **Texto** (`Ctrl+L`). `Ctrl+←/→` navega entre os campos. |
-| Colar um trecho | Em **Texto**, **Colar trecho**: `A-ve ma-ris stel-la`. `_` deixa um grupo sem letra. |
+| Editar várias | **Editar texto** (`Ctrl+L`). `Ctrl+←/→` navega entre os campos. |
+| Colar um trecho | Em **Editar texto**, **Colar trecho**: `A-ve ma-ris stel-la`. `_` deixa um grupo sem letra. |
 | Formatar | Negrito, itálico, elisão, cor, sublinhado e versalete. |
 | Símbolos | ℣, ℟, Ⱥ, œ́, ǽ, † e ∗. |
 | Tradução, texto acima da pauta, área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
-| Dividir ou unir sílabas | **Editar → Opções da sílaba** ou **Unir com a próxima sílaba**. |
-| Comentários | **Opções da sílaba → Comentários**. Aparecem como balões amarelos. |
+| Dividir ou unir sílabas | **Editar → Opções da sílaba (dividir, comentar)…** ou **Editar → Unir com a próxima sílaba**. |
+| Comentários | Na mesma janela, em **Comentários**. Aparecem como balões amarelos. |
 
 Dividir exige duas notas. Sílabas com NABC não podem ser divididas nem unidas.
 
@@ -185,14 +188,16 @@ pontos e o ajuste de alinhamento entre segmentos. Na pauta, arraste um neuma
 antigo para ajustar altura e espaço. O canto inferior avisa quando um código não tem
 desenho.
 
+<!-- só no repositório -->
 Exemplos: [duas camadas](../examples/edicao-06-nabc.gabc),
 [alinhamento](../examples/edicao-07-nabc.gabc) e
 [sinais](../examples/edicao-09-nabc.gabc).
+<!-- fim -->
 
 ## Aparência
 
 **Exibir → Aparência…**. Vale para todas as peças e para a exportação, fica
-salva neste computador e não altera o GABC ou GLY.
+salva neste computador e não altera o GABC.
 
 ![Painel de aparência](tutorial/aparencia.png)
 
@@ -241,11 +246,25 @@ interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
   inesperada, ele oferece recuperá-la. O arquivo original não é alterado.
 - A recuperação não guarda o histórico de desfazer.
 
+## Configurações
+
+**Editar → Configurações…** (`Ctrl+,`). As mudanças valem na hora e ficam neste computador.
+
+| Opção | Efeito |
+| --- | --- |
+| **Tema** | **Automático** segue o sistema; **Pergaminho** é claro e **Vigília** é escuro. A folha continua branca. |
+| **Vista inicial** | Partitura, Dividido ou Código ao abrir o app. |
+| **Começar com** | Busca no GregoBase ou partitura em branco, quando nenhum arquivo é aberto. |
+| **Ouvir a nota ao editar** | Toca a nota inserida ou movida. |
+| **Andamento padrão, em BPM** | Andamento ao abrir o app. O campo ao lado do botão de tocar vale só para a sessão. |
+| **Atalhos** | Troca as combinações das nove ações principais. |
+
 ## Atalhos
 
 | Ação | Atalho |
 | --- | --- |
 | Buscar ações | `Ctrl+Shift+P` |
+| Configurações | `Ctrl+,` |
 | Nova, abrir, salvar, imprimir | `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+P` |
 | Salvar como | `Ctrl+Shift+S` |
 | Editar letra / entrada por teclado | `Ctrl+L` / `Ctrl+K` |
@@ -261,25 +280,25 @@ interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
 | Ouvir ou pausar | `Espaço` |
 | Sair da ferramenta ou seleção | `Esc` |
 
-Os nove atalhos das quatro primeiras linhas depois da busca podem ser trocados em
-**Ajuda → Configurar atalhos…**.
+Os nove atalhos das quatro primeiras linhas depois das configurações podem ser trocados em
+**Editar → Configurações…**, aba **Atalhos**.
 
+<!-- só no repositório -->
 ## Terminal e biblioteca
 
 O conversor de linha de comando não precisa da interface:
 
 ```sh
-cargo run -p notker -- canto.gly canto.gabc   # converte
-cargo run -p notker -- canto.gabc             # salva no outro formato
 cargo run -p notker -- --help
 ```
 
-Um destino individual que já exista é substituído. Coleções geram `_1`, `_2`
-etc. sem substituir arquivos. A biblioteca Rust é descrita no
+Ele também converte GABC e GLY, um recurso experimental sem suporte nesta
+versão. A biblioteca Rust é descrita no
 [README](../README.md#modelo-musical-em-rust).
 
 Para testes com usuários, defina `NOTKER_SESSAO` com um caminho de arquivo: o
 app registra cliques, teclas e a partitura, e avisa na barra de menus.
+<!-- fim -->
 
 ## Limites
 
@@ -287,5 +306,3 @@ app registra cliques, teclas e a partitura, e avisa na barra de menus.
   sair simplificados em relação ao GregorioTeX.
 - Só as duas primeiras camadas NABC são desenhadas; as demais são preservadas.
 - Diretivas TeX arbitrárias são mantidas no código, sem desenho.
-- Ao converter para GLY, `%` e `_` literais podem ser trocados por `％` e `＿`.
-  Leia os avisos antes de salvar.

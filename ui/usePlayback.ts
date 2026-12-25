@@ -1,9 +1,9 @@
 import { ref, watch, type Ref } from 'vue'
 import type { Note, Range } from './model'
 
-export function usePlayback(notes: Ref<Note[]>, selected: Ref<number>) {
+export function usePlayback(notes: Ref<Note[]>, selected: Ref<number>, initialTempo = 90) {
   const playing = ref(false)
-  const tempo = ref(90)
+  const tempo = ref(initialTempo)
   let audio: AudioContext | undefined
   let timer: ReturnType<typeof setTimeout>
   const tones = new Set<OscillatorNode>()

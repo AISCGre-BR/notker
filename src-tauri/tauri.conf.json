@@ -52,14 +52,6 @@
         "name": "Partitura GABC",
         "mimeType": "application/x-gabc",
         "role": "Editor"
-      },
-      {
-        "ext": [
-          "gly"
-        ],
-        "name": "Partitura GLY",
-        "mimeType": "application/x-gly",
-        "role": "Editor"
       }
     ],
     "linux": {

@@ -9,6 +9,7 @@ import type { SourceGroup } from './gabcPositions'
 import { latexSource } from './latex'
 import { readRecovery, writeRecovery, clearRecovery, type Recovery } from './recovery'
 import {
+  glySupport,
   simpleShapes,
   type Action,
   type Format,
@@ -91,7 +92,7 @@ export function useDocument(codeVisible: Ref<boolean>) {
       const view = await invoke<View>('restore_recovery', { format: copy.format, text: copy.text })
       code.reset()
       name.value = copy.name
-      format.value = copy.format
+      format.value = glySupport ? copy.format : 'gabc'
       show(view)
       piece.value = Math.min(copy.piece, pages.value.length - 1)
       recoveredDirty.value = true

@@ -4,14 +4,18 @@ Neste tutorial você vai escrever um *Kyrie* curto, ouvir, salvar e imprimir.
 Leva poucos minutos e não exige conhecer GABC. Para consultar uma função
 específica, veja o [manual](manual.md).
 
+<!-- só no repositório -->
 Para abrir o editor a partir do código-fonte, execute `cargo run` na raiz do
 projeto. A instalação está no [README](../README.md).
 
+No app, este texto está em **Ajuda → Tutorial**, ao lado da pauta.
+<!-- fim -->
+
 ![Janela do Notker](tutorial/tela.png)
 
-A janela tem, de cima para baixo: os **menus** e botões principais; as vistas
-**Partitura**, **Dividido**, **Código** e **Inspecionar**; a **paleta** à
-esquerda; a **pauta** ao centro; e o **canto inferior**, que diz o que está selecionado.
+A janela tem, de cima para baixo: os menus e botões principais; as vistas
+**Partitura**, **Dividido**, **Código** e **Inspecionar**; a paleta à
+esquerda; a pauta ao centro; e o canto inferior, que diz o que está selecionado.
 
 > Se você não lembrar onde fica um comando, pressione `Ctrl+Shift+P` e digite
 > o que quer fazer.
@@ -42,7 +46,7 @@ Para que o título apareça na pauta, abra **Exibir → Aparência…**, seção
 
 Há três maneiras de mudar a altura de uma nota:
 
-- **arraste** a nota para cima ou para baixo;
+- arraste a nota para cima ou para baixo;
 - clique nela e use `↑` ou `↓`;
 - use os botões de seta na barra acima da pauta.
 
@@ -76,7 +80,7 @@ posições GABC (`a` a `m` numa pauta de quatro linhas).
 Clique em uma sílaba (ou pressione `F2`) e escreva na própria pauta. `Enter`
 confirma, hífen passa à próxima sílaba da mesma palavra e espaço começa outra.
 
-Para revisar a letra inteira de uma vez, use o botão **Texto** (`Ctrl+L`).
+Para revisar a letra inteira de uma vez, use o botão **Editar texto** (`Ctrl+L`).
 
 ## 7. Ouvir
 
@@ -92,8 +96,8 @@ edição andam juntas: mude uma e a outra acompanha.
 ## 9. Salvar
 
 Pressione `Ctrl+S`. Na primeira vez, escolha o nome; depois, o mesmo atalho
-grava direto no arquivo. Para outro nome ou formato, use
-**Arquivo → Salvar como GABC…** ou **Salvar como GLY…**.
+grava direto no arquivo. Para guardar com outro nome, use
+**Arquivo → Salvar como GABC…** (`Ctrl+Shift+S`).
 
 ![Menu Arquivo](tutorial/menu-arquivo.png)
 
