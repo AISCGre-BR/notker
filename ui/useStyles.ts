@@ -92,15 +92,20 @@ export function useStyles(
   watch(editable, (ready) => ready && waiting.value && void flush())
   onBeforeUnmount(() => clearTimeout(timer))
 
+  // Uma gravação por vez. Uma segunda ocuparia o documento e o salvar seria ignorado.
+  let writing: Promise<void> | undefined
   /** Grava o ajuste pendente no cabeçalho. Chame antes de salvar ou desfazer. */
-  async function flush() {
+  function flush() {
     clearTimeout(timer)
-    if (!waiting.value || !editable.value) return
-    const text = styleText(engraving.value)
-    if (await setMetadata([{ name: styleHeader, value: text }])) {
-      if (styleText(engraving.value) === text) waiting.value = false
-      else timer = setTimeout(flush, 400)
-    } else waiting.value = false
+    writing ??= writePending().finally(() => (writing = undefined))
+    return writing
+  }
+  async function writePending() {
+    while (waiting.value && editable.value) {
+      const text = styleText(engraving.value)
+      const done = await setMetadata([{ name: styleHeader, value: text }])
+      if (!done || styleText(engraving.value) === text) waiting.value = false
+    }
   }
   function forget() {
     clearTimeout(timer)
