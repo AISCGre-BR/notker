@@ -23,7 +23,7 @@ export const tourSteps: TourStep[] = [
   {
     target: '[data-tour="eraser"]',
     title: 'A borracha',
-    text: 'Com ela ligada, clique em notas, barras e quebras de linha para apagar. Ctrl+Z desfaz.',
+    text: 'Com ela ligada, clique em qualquer elemento da folha: nota, episema, letra, barra ou título. Ctrl+Z desfaz.',
   },
   {
     target: '[data-tour="title"]',

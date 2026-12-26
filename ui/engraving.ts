@@ -5,6 +5,9 @@ export const defaults = {
   musicFont: musicFonts[0],
   textFont: textFonts[0],
   titleFont: textFonts[0],
+  subtitleFont: textFonts[0],
+  commentaryFont: textFonts[0],
+  aboveFont: textFonts[0],
   initialFont: textFonts[0],
   modeFont: textFonts[0],
   firstNabc: 'auto',
@@ -21,6 +24,9 @@ export const defaults = {
   staffWeight: 100,
   textSize: 100,
   titleSize: 100,
+  subtitleSize: 100,
+  commentarySize: 100,
+  aboveSize: 100,
   modeSize: 100,
   initialSize: 100,
   textGap: 100,
@@ -34,10 +40,13 @@ export const defaults = {
   musicColor: '#000000',
   textColor: '#000000',
   titleColor: '#000000',
+  subtitleColor: '#000000',
+  commentaryColor: '#000000',
   initialColor: '#000000',
   modeColor: '#000000',
   rubricColor: '#000000',
   symbolColor: '#b22222',
+  aboveColor: '#b22222',
   initialLines: '1',
   centering: 'vowel',
   lastLine: 'full',
@@ -56,6 +65,9 @@ export const sliders = [
   ['staffWeight', 'Espessura das linhas', 50, 200],
   ['textSize', 'Tamanho da letra', 70, 150],
   ['titleSize', 'Tamanho do título', 50, 200],
+  ['subtitleSize', 'Tamanho do subtítulo', 50, 200],
+  ['commentarySize', 'Tamanho da referência', 50, 200],
+  ['aboveSize', 'Tamanho do texto acima da pauta', 60, 200],
   ['initialSize', 'Tamanho da capitular', 60, 140],
   ['modeSize', 'Tamanho do modo', 60, 200],
   ['textGap', 'Pauta e letra', 60, 180],
@@ -73,10 +85,13 @@ export const colors = [
   ['musicColor', 'Notas e claves'],
   ['textColor', 'Letra'],
   ['titleColor', 'Título'],
+  ['subtitleColor', 'Subtítulo'],
+  ['commentaryColor', 'Referência'],
   ['initialColor', 'Capitular'],
   ['modeColor', 'Modo'],
   ['rubricColor', 'Rubricas'],
   ['symbolColor', '℣ ℟ Ⱥ'],
+  ['aboveColor', 'Texto acima da pauta'],
 ] as const
 export const choices = {
   firstNabc: ['auto', 'gregall', 'grelaon'],
@@ -88,6 +103,9 @@ export const choices = {
   musicFont: musicFonts,
   textFont: textFonts,
   titleFont: textFonts,
+  subtitleFont: textFonts,
+  commentaryFont: textFonts,
+  aboveFont: textFonts,
   initialFont: textFonts,
   modeFont: textFonts,
   initialLines: ['0', '1', '2'],
@@ -99,11 +117,31 @@ export const choices = {
 const version = 3
 export const engravingText = (style: Engraving) => JSON.stringify({ ...style, version })
 
+// Até a 0.2.1, o subtítulo e a referência seguiam o título, e o texto acima da pauta seguia a
+// fonte da letra e a cor das rubricas. Um estilo que não diz nada sobre eles continua assim.
+// `said` traz só o que o estilo diz: a referência segue o subtítulo, dito ou herdado.
+const inherited = (style: Engraving, said: Partial<Engraving> = style) => ({
+  subtitleFont: style.titleFont,
+  subtitleSize: style.titleSize,
+  subtitleColor: style.titleColor,
+  commentaryFont: said.subtitleFont ?? style.titleFont,
+  commentarySize: said.subtitleSize ?? style.titleSize,
+  commentaryColor: said.subtitleColor ?? style.titleColor,
+  aboveFont: style.textFont,
+  aboveColor: style.rubricColor === defaults.rubricColor ? defaults.aboveColor : style.rubricColor,
+})
+/** Completa um estilo que guarda só as diferenças. */
+export function completeEngraving(partial: Partial<Engraving>): Engraving {
+  const style = { ...defaults, ...partial }
+  return { ...style, ...inherited(style, partial), ...partial }
+}
+
 /** Só o que difere do padrão, para presets e para o cabeçalho da partitura. */
 export function engravingDiff(style: Engraving): Partial<Engraving> {
   const keys = Object.keys(defaults) as (keyof Engraving)[]
+  const base = { ...defaults, ...inherited(style) }
   return Object.fromEntries(
-    keys.filter((key) => style[key] !== defaults[key]).map((key) => [key, style[key]]),
+    keys.filter((key) => style[key] !== base[key]).map((key) => [key, style[key]]),
   )
 }
 
@@ -122,6 +160,15 @@ export function parseEngraving(source: unknown): Engraving {
   for (const [key] of fontRoles) if (loadedFonts.has(saved[key])) style[key] = saved[key]
   for (const key of ['title', 'staff', 'notes', 'clef', 'custos'] as const)
     if (typeof saved[key] === 'boolean') style[key] = saved[key]
+  // Um valor recusado acima já voltou ao padrão e conta como dito.
+  const said = Object.fromEntries(
+    Object.keys(saved)
+      .filter((key) => key in style)
+      .map((key) => [key, style[key as keyof Engraving]]),
+  )
+  const base = inherited(style, said)
+  for (const key of Object.keys(base) as (keyof typeof base)[])
+    if (saved[key] === undefined) Object.assign(style, { [key]: base[key] })
   return style
 }
 
@@ -137,6 +184,7 @@ export function readEngraving(): Engraving {
       style.modeColor = style.rubricColor
       style.modeSize = style.textSize
       if (style.rubricColor !== defaults.rubricColor) style.symbolColor = style.rubricColor
+      Object.assign(style, inherited(style, {}))
     }
     // Conserve as escolhas de quem ocultou uma ou ambas as tradições na 0.6.
     if (!saved.nabcMode && (saved.gall === false || saved.laon === false)) {

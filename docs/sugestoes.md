@@ -28,6 +28,14 @@
 - [x] Painel lateral com ícones, recolhido por padrão e sempre visível.
 - [x] Fontes com busca, junto do tamanho e da cor.
 - [x] ℣ e ℟ com ponto opcional e cor própria.
+- [x] Aparência não abre mais com todas as seções expandidas.
+- [x] Borracha para qualquer elemento da folha.
+- [x] Título e subtítulo no painel lateral, com fonte, tamanho e cor de cada um.
+- [x] Texto acima da pauta separado da letra, com cor própria.
+- [x] Tradução da peça inteira de uma vez.
+- [x] Quebra de linha nas barras duplas ao abrir do GregoBase e em Retirar sinais.
+- [x] Fonte, tamanho e cor do título, do subtítulo, da referência e do modo também na janela do título.
+- [x] Fonte do texto acima da pauta.
 
 ## Ainda pouco intuitivo (ver nos próximos testes)
 

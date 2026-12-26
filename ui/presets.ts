@@ -1,5 +1,5 @@
 // Estilos com nome. Um preset guarda só o que difere do padrão do Notker.
-import { defaults, engravingDiff, parseEngraving, type Engraving } from './engraving'
+import { completeEngraving, engravingDiff, parseEngraving, type Engraving } from './engraving'
 
 export type Preset = { name: string; style: Partial<Engraving> }
 /** Cabeçalho GABC com o estilo próprio da partitura. */
@@ -15,7 +15,7 @@ export const builtins: Preset[] = [
 ]
 export const styleText = (style: Engraving) => JSON.stringify(engravingDiff(style))
 export const sameStyle = (style: Engraving, preset: Preset) =>
-  styleText(style) === styleText({ ...defaults, ...preset.style })
+  styleText(style) === styleText(completeEngraving(preset.style))
 
 export function readPresets(): Preset[] {
   try {

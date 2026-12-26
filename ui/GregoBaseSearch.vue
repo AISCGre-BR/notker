@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import ChantPreview from './ChantPreview.vue'
 import CleanOptions from './CleanOptions.vue'
-import { cleanKeys, readClean, writeClean, type Clean } from './clean'
+import { cleans, readClean, writeClean, type Clean } from './clean'
 import { character } from './nabc'
 
 defineProps<{ busy: boolean; notice: string }>()
@@ -23,7 +23,7 @@ type Found = { date: string; warning: string | null; total: number; hits: Hit[] 
 const neume = character('gregall', 'to')
 const clean = ref(readClean())
 watch(clean, writeClean)
-const chosen = computed(() => cleanKeys.filter((key) => clean.value[key]).length)
+const chosen = computed(() => cleans(clean.value))
 const query = ref('')
 const found = ref<Found>()
 const loading = ref(false)

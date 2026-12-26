@@ -967,7 +967,7 @@ context(0)
 await tick()
 byText('Sílaba').attrs.onClick()
 await tick()
-byText('Tradução e texto acima').attrs.onClick()
+byText('Tradução e área sem quebra').attrs.onClick()
 await tick()
 assert(find((a) => a['aria-label'] === 'Anotações GABC'))
 byText('Cancelar').attrs.onClick()
@@ -1075,6 +1075,23 @@ await tick()
 assert.deepEqual(commands.at(-1).operation, undone)
 assert.deepEqual([commands.length - 1, edits.length], beforeErase)
 await key('Escape')
+// A borracha apaga só o elemento clicado: a letra, o título ou a nota.
+await openLines()
+action('Borracha')
+await tick()
+for (const [key, check] of [
+  ['lyric:1', () => assert.equal(commands.at(-1).operation.type, 'eraseText')],
+  ['mora:0', () => assert.deepEqual(commands.at(-1).operation, { type: 'eraseMark', index: 0, kind: 'mora' })],
+  ['mode', () => assert.deepEqual(commands.at(-1).changes, [{ name: 'mode', value: null }])],
+]) {
+  const target = { closest: () => ({ getAttribute: () => key }) }
+  fire('ClickCapture', point(1), 0, { target, stopPropagation() {} })
+  await tick()
+  check()
+}
+assert(find((a) => a['data-erase'] === 'lyric:1'))
+await key('Escape')
+assert(!find((a) => a['data-erase']))
 // O título novo é gravado e passa a aparecer. O estilo pode ficar na partitura.
 await openLines()
 byClass('title-hint').attrs.onClick()

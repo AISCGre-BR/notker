@@ -4,6 +4,7 @@
 import { computed, ref } from 'vue'
 import { Redo2, Undo2 } from '@lucide/vue'
 import Sheet from './Sheet.vue'
+import type { EraseTarget } from './eraser'
 import type { Engraving } from './engraving'
 import type { PreviewStep } from './useNoteDrag'
 import type { NabcTool } from './nabc'
@@ -53,7 +54,8 @@ const emit = defineEmits<{
   context: [target: ContextTarget]
   lyric: [group: number]
   comment: [group: number]
-  annotations: [group: number]
+  above: [group: number, note?: number]
+  translation: []
   span: [first: number, last: number]
   dropAction: [index: number, action: Action]
   hover: [slot?: Insertion]
@@ -61,7 +63,7 @@ const emit = defineEmits<{
   error: [message: string]
   cancel: []
   dismiss: []
-  erase: [index: number]
+  erase: [target: EraseTarget]
   select: [index: number]
   shift: [index: number, delta: number]
   history: [redo: boolean]
@@ -104,6 +106,12 @@ function bar(target: Bar) {
 function context(target: ContextTarget) {
   const at = target.ordinal === undefined ? undefined : ordinal(target.ordinal)
   if (at === undefined || at >= 0) emit('context', { ...target, group: props.group, ordinal: at })
+}
+function erase(target: EraseTarget) {
+  if (!('group' in target)) return emit('erase', target)
+  if (target.kind !== 'control') return emit('erase', { ...target, group: props.group })
+  const at = ordinal(target.ordinal)
+  if (at >= 0) emit('erase', { ...target, group: props.group, ordinal: at })
 }
 function insert(slot: Insertion) {
   if (!props.busy) emit('insert', { ...slot, group: props.group })
@@ -183,14 +191,15 @@ defineExpose({ lyricPoint: () => sheet.value?.lyricPoint(0) })
               @context="context"
               @lyric="emit('lyric', group)"
               @comment="emit('comment', group)"
-              @annotations="emit('annotations', group)"
+              @above="(_group, note) => emit('above', group, note)"
+              @translation="emit('translation')"
               @span="(first, last) => emit('span', first, last)"
               @drop-action="(index, action) => emit('dropAction', index, action)"
               @hover="emit('hover', $event && { ...$event, group })"
               @hint="emit('hint', $event)"
               @error="emit('error', $event)"
               @cancel="emit('cancel')"
-              @erase="emit('erase', $event)"
+              @erase="erase"
               @select="emit('select', $event)"
               @shift="(i, d) => emit('shift', i, d)"
             />

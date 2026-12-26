@@ -1,15 +1,23 @@
 <script setup lang="ts">
-import { Feather, LayoutTemplate, Music2, RotateCcw, Ruler, Type } from '@lucide/vue'
+import { Feather, Heading, LayoutTemplate, Music2, RotateCcw, Ruler, Type } from '@lucide/vue'
 import { colors, defaults, sliders, type Engraving } from './engraving'
-import { computed, onMounted, ref } from 'vue'
-import { fontRoles, musicFonts, textFonts } from './fonts'
-import { paperWidth, pixelBases } from './layout'
-import FontPicker from './FontPicker.vue'
+import { computed } from 'vue'
+import { musicFonts } from './fonts'
+import { pixelBases } from './layout'
+import TextStyles from './TextStyles.vue'
+import { textStyles } from './textStyles'
+import HeadingFields from './HeadingFields.vue'
+import type { HeaderChange } from './headings'
+import { openSections, setSection } from './panelSections'
 import type { Score } from './model'
-import { loadSystemFont, systemFonts } from './systemFonts'
 import { nabcFonts, nabcPlacement, otherTradition, tradition, traditions } from './nabc'
 
-const props = defineProps<{ score?: Score }>()
+const props = defineProps<{ score?: Score; busy?: boolean }>()
+const emit = defineEmits<{ heading: [changes: HeaderChange[]]; data: [] }>()
+const section = (name: string) => ({
+  open: openSections.value.includes(name),
+  onToggle: (event: Event) => setSection(name, (event.target as HTMLDetailsElement).open),
+})
 const style = defineModel<Engraving>({ required: true })
 const bases = computed(() => pixelBases(style.value, props.score?.lines ?? 4))
 const fonts = computed(() => (props.score ? nabcFonts(props.score, style.value) : []))
@@ -20,44 +28,15 @@ const bottom = computed({
     style.value.nabcTop = otherTradition(font)
   },
 })
-const installed = ref<string[]>([])
-const loading = ref(false)
-const fontError = ref('')
-onMounted(async () => {
-  try {
-    installed.value = await systemFonts()
-  } catch {
-    fontError.value = 'Não foi possível listar as fontes do sistema.'
-  }
-})
-type FontKey = (typeof fontRoles)[number][0]
-async function pickFont(name: string, key: FontKey) {
-  fontError.value = ''
-  loading.value = true
-  try {
-    if (!textFonts.includes(name)) await loadSystemFont(name)
-    style.value[key] = name
-  } catch (error) {
-    fontError.value =
-      typeof error === 'string' ? error : `Não foi possível usar a fonte ${name}.`
-  } finally {
-    loading.value = false
-  }
-}
-// Cada texto reúne fonte, tamanho e cor.
-const texts = [
-  { label: 'Letra', font: 'textFont', size: 'textSize', color: 'textColor' },
-  { label: 'Título', font: 'titleFont', size: 'titleSize', color: 'titleColor' },
-  { label: 'Capitular', font: 'initialFont', size: 'initialSize', color: 'initialColor' },
-  { label: 'Modo', font: 'modeFont', size: 'modeSize', color: 'modeColor' },
+const blocks = [
+  { name: 'Título e subtítulo', icon: Heading, roles: ['title', 'subtitle', 'commentary'] },
+  { name: 'Textos', icon: Type, roles: ['lyric', 'initial', 'mode', 'above'] },
 ] as const
-const sized: string[] = texts.map((text) => text.size)
+const sized: string[] = Object.values(textStyles).map((text) => text.size)
 const dimensions = sliders.filter(([key]) => !sized.includes(key) && key !== 'nabcSize')
 const range = (key: string) => sliders.find((slider) => slider[0] === key)!
-const pointsPerPixel = (210 / 25.4) * (72 / paperWidth)
-const points = (key: Dimension) => Number((pixels(key) * pointsPerPixel).toFixed(1))
 const tones = [
-  ['rubricColor', 'Rubricas', 'Asteriscos, cruzes, texto acima da pauta e trechos em cor'],
+  ['rubricColor', 'Rubricas', 'Asteriscos, cruzes e trechos em cor'],
   ['symbolColor', '℣ ℟ Ⱥ', 'Com o ponto que os acompanha'],
 ] as const
 const inks = colors.filter(([key]) => key === 'staffColor' || key === 'musicColor')
@@ -66,14 +45,14 @@ type Dimension = keyof ReturnType<typeof pixelBases>
 function pixels(key: Dimension) {
   return Number(((style.value[key] * bases.value[key]) / 100).toFixed(2))
 }
-function update(event: Event, key: Dimension, unit = 1) {
+function update(event: Event, key: Dimension) {
   const field = event.target as HTMLInputElement
   const [, , min, max] = range(key)
   if (Number.isFinite(field.valueAsNumber)) {
-    const percent = (field.valueAsNumber / unit / bases.value[key]) * 100
+    const percent = (field.valueAsNumber / bases.value[key]) * 100
     style.value[key] = Math.min(max, Math.max(min, Math.round(percent * 100) / 100))
   }
-  field.value = String(unit === 1 ? pixels(key) : points(key))
+  field.value = String(pixels(key))
 }
 </script>
 
@@ -84,37 +63,27 @@ function update(event: Event, key: Dimension, unit = 1) {
         <RotateCcw />Restaurar padrão
       </button>
     </slot>
-    <details open>
-      <summary><Type />Textos</summary>
-      <div v-for="text in texts" :key="text.font" class="text" role="group" :aria-label="text.label">
-        <b>{{ text.label }}</b>
-        <FontPicker
-          :label="'Fonte: ' + text.label"
-          :font="style[text.font]"
-          :installed="installed"
-          :disabled="loading"
-          @pick="pickFont($event, text.font)"
+    <details v-for="block in blocks" :key="block.name" v-bind="section(block.name)">
+      <summary><component :is="block.icon" />{{ block.name }}</summary>
+      <template v-if="block.name === 'Título e subtítulo'">
+        <label>Mostrar na partitura <input type="checkbox" v-model="style.title" /></label>
+        <HeadingFields
+          v-if="score"
+          :score="score"
+          :disabled="!!busy"
+          @change="emit('heading', $event)"
+          @more="emit('data')"
         />
-        <span class="measure">
-          <input
-            type="number"
-            step="0.5"
-            :min="+((range(text.size)[2] * points(text.size)) / style[text.size]).toFixed(1)"
-            :max="+((range(text.size)[3] * points(text.size)) / style[text.size]).toFixed(1)"
-            :value="points(text.size)"
-            :aria-label="'Tamanho: ' + text.label + ', em pontos'"
-            @change="update($event, text.size, pointsPerPixel)"
-          />pt
-          <input v-model="style[text.color]" type="color" :aria-label="'Cor: ' + text.label" />
-        </span>
-      </div>
-      <p v-if="fontError" class="alert" role="alert">{{ fontError }}</p>
-      <label v-for="[key, label, detail] in tones" :key="key">
-        <span>{{ label }}<small>{{ detail }}</small></span>
-        <input v-model="style[key]" type="color" :aria-label="'Cor: ' + label" />
-      </label>
+      </template>
+      <TextStyles v-model="style" :roles="block.roles" :lines="score?.lines" />
+      <template v-if="block.name === 'Textos'">
+        <label v-for="[key, label, detail] in tones" :key="key">
+          <span>{{ label }}<small>{{ detail }}</small></span>
+          <input v-model="style[key]" type="color" :aria-label="'Cor: ' + label" />
+        </label>
+      </template>
     </details>
-    <details open>
+    <details v-bind="section('Pauta e notas')">
       <summary><Music2 />Pauta e notas</summary>
       <label
         >Notação
@@ -128,7 +97,7 @@ function update(event: Event, key: Dimension, unit = 1) {
         {{ label }} <input v-model="style[key]" type="color" :aria-label="'Cor: ' + label" />
       </label>
     </details>
-    <details open>
+    <details v-bind="section('Composição')">
       <summary><LayoutTemplate />Composição</summary>
       <label
         >Capitular
@@ -162,13 +131,12 @@ function update(event: Event, key: Dimension, unit = 1) {
           <option value="hidden">Oculto</option>
         </select>
       </label>
-      <label>Título e parte litúrgica <input type="checkbox" v-model="style.title" /></label>
       <label>Linhas da pauta <input type="checkbox" v-model="style.staff" /></label>
       <label>Notas e sinais <input type="checkbox" v-model="style.notes" /></label>
       <label>Claves <input type="checkbox" v-model="style.clef" /></label>
       <label>Custos no fim da pauta <input type="checkbox" v-model="style.custos" /></label>
     </details>
-    <details>
+    <details v-bind="section('Dimensões e espaços')">
       <summary><Ruler />Dimensões e espaços</summary>
       <p>Pixels a 100% de zoom. A escala usa a distância entre linhas da pauta.</p>
       <div class="slider" v-for="[key, label, min, max] in dimensions" :key="key">
@@ -194,7 +162,7 @@ function update(event: Event, key: Dimension, unit = 1) {
         />
       </div>
     </details>
-    <details>
+    <details v-bind="section('Notações antigas')">
       <summary><Feather />Notações antigas · NABC</summary>
       <label
         >Exibição
@@ -344,32 +312,6 @@ label > input[type='color'] {
 }
 label small {
   display: block;
-}
-.text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  padding: 6px 0;
-}
-.text > b {
-  flex: 0 0 62px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.measure {
-  display: flex;
-  flex: 1 0 100%;
-  order: 1;
-  align-items: center;
-  gap: 4px;
-  padding-left: 68px;
-}
-.measure input[type='number'] {
-  width: 62px;
-}
-.measure input[type='color'] {
-  margin-left: auto;
 }
 .slider input[type='number'] {
   width: 62px;

@@ -8,11 +8,15 @@ export const cleanLabels = {
   stars: ['Asteriscos (*)', ''],
 } as const
 export type CleanKey = keyof typeof cleanLabels
-export type Clean = Record<CleanKey, boolean>
+/** Quebra posta depois das barras duplas: "z" estica a pauta e "Z" não. */
+export type Breaks = 'z' | 'Z' | null
+export type Clean = Record<CleanKey, boolean> & { breaks: Breaks }
 export const cleanKeys = Object.keys(cleanLabels) as CleanKey[]
 export const cleanNothing = (): Clean =>
-  Object.fromEntries(cleanKeys.map((key) => [key, false])) as Clean
-export const cleans = (options: Clean) => cleanKeys.some((key) => options[key])
+  ({ ...Object.fromEntries(cleanKeys.map((key) => [key, false])), breaks: null }) as Clean
+/** Quantas escolhas estão feitas. */
+export const cleans = (options: Clean) =>
+  cleanKeys.filter((key) => options[key]).length + (options.breaks ? 1 : 0)
 
 /** As escolhas da busca no GregoBase valem para os próximos cantos. */
 export function readClean(): Clean {
@@ -20,6 +24,7 @@ export function readClean(): Clean {
   try {
     const saved = JSON.parse(localStorage.getItem('notker.clean') ?? '{}')
     for (const key of cleanKeys) if (saved[key] === true) options[key] = true
+    if (saved.breaks === 'z' || saved.breaks === 'Z') options.breaks = saved.breaks
   } catch {
     // Sem escolhas legíveis, nada é retirado.
   }

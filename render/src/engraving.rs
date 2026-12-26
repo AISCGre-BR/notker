@@ -90,6 +90,9 @@ engraving! {
         music_font "musicFont" = MUSIC_FONTS;
         text_font "textFont" = TEXT_FONTS;
         title_font "titleFont" = TEXT_FONTS;
+        subtitle_font "subtitleFont" = TEXT_FONTS;
+        commentary_font "commentaryFont" = TEXT_FONTS;
+        above_font "aboveFont" = TEXT_FONTS;
         initial_font "initialFont" = TEXT_FONTS;
         mode_font "modeFont" = TEXT_FONTS;
         first_nabc "firstNabc" = ["auto", "gregall", "grelaon"];
@@ -110,6 +113,9 @@ engraving! {
         staff_weight "staffWeight" = 50..=200;
         text_size "textSize" = 70..=150;
         title_size "titleSize" = 50..=200;
+        subtitle_size "subtitleSize" = 50..=200;
+        commentary_size "commentarySize" = 50..=200;
+        above_size "aboveSize" = 60..=200;
         mode_size "modeSize" = 60..=200;
         initial_size "initialSize" = 60..=140;
         text_gap "textGap" = 60..=180;
@@ -127,10 +133,13 @@ engraving! {
         music_color "musicColor" = "#000000";
         text_color "textColor" = "#000000";
         title_color "titleColor" = "#000000";
+        subtitle_color "subtitleColor" = "#000000";
+        commentary_color "commentaryColor" = "#000000";
         initial_color "initialColor" = "#000000";
         mode_color "modeColor" = "#000000";
         rubric_color "rubricColor" = "#000000";
         symbol_color "symbolColor" = "#b22222";
+        above_color "aboveColor" = "#b22222";
     }
     switches {
         title "title" = false;
@@ -178,7 +187,15 @@ pub fn required_fonts(page: &Page, style: &Engraving) -> Vec<FontFile> {
     );
     let mut families = vec![style.music_font, style.text_font];
     if style.title {
-        families.push(style.title_font);
+        families.extend([style.title_font, style.subtitle_font, style.commentary_font]);
+    }
+    if page.groups.iter().any(|g| {
+        g.lyric.contains("<alt>")
+            || g.symbols.iter().any(|s| {
+                matches!(s, crate::Symbol::Note(n) if n.extras.iter().any(|e| e.starts_with("[alt:")))
+            })
+    }) {
+        families.push(style.above_font);
     }
     if style.initial_lines != "0" {
         families.push(style.initial_font);
@@ -204,7 +221,11 @@ pub fn required_fonts(page: &Page, style: &Engraving) -> Vec<FontFile> {
     if liturgical || style.title
             && std::iter::once(&page.title)
                 .chain(page.headers.iter().map(|(_, value)| value))
-                .any(|text| text::needs_junicode(text, style.title_font)) {
+                .any(|text| {
+                    [style.title_font, style.subtitle_font, style.commentary_font]
+                        .iter()
+                        .any(|font| text::needs_junicode(text, font))
+                }) {
         families.push("Junicode");
     }
     let mut fonts: Vec<FontFile> = Vec::new();

@@ -29,7 +29,7 @@ onMounted(() => dialog.value?.focus())
       <div class="sc-dialog__actions">
         <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">Cancelar</button>
         <button class="sc-btn sc-btn--filled" type="submit" :disabled="busy || !cleans(options)">
-          Retirar
+          Aplicar
         </button>
       </div>
     </form>

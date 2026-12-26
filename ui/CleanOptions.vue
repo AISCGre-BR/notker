@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cleanKeys, cleanLabels, type Clean, type CleanKey } from './clean'
+import { cleanLabels, cleanNothing, type Clean, type CleanKey } from './clean'
 const options = defineModel<Clean>({ required: true })
 const groups: { name: string; keys: CleanKey[] }[] = [
   { name: 'Sinais rítmicos', keys: ['episemas', 'ictus', 'moras', 'heights'] },
@@ -7,6 +7,10 @@ const groups: { name: string; keys: CleanKey[] }[] = [
 ]
 function set(keys: CleanKey[], value: boolean) {
   options.value = { ...options.value, ...Object.fromEntries(keys.map((key) => [key, value])) }
+}
+function setBreaks(event: Event) {
+  const { value } = event.target as HTMLSelectElement
+  options.value = { ...options.value, breaks: value === 'z' || value === 'Z' ? value : null }
 }
 const rhythmic: CleanKey[] = ['episemas', 'ictus', 'moras']
 </script>
@@ -25,11 +29,19 @@ const rhythmic: CleanKey[] = ['episemas', 'ictus', 'moras']
         <span>{{ cleanLabels[key][0] }}<small v-if="cleanLabels[key][1]">{{ cleanLabels[key][1] }}</small></span>
       </label>
     </fieldset>
+    <label class="breaks">
+      <span>Depois das barras duplas</span>
+      <select class="sc-select" :value="options.breaks ?? ''" @change="setBreaks">
+        <option value="">Não mudar</option>
+        <option value="Z">Quebrar a linha sem esticar</option>
+        <option value="z">Quebrar a linha e esticar</option>
+      </select>
+    </label>
     <div class="quick">
       <button type="button" class="sc-btn sc-btn--elevated" @click="set(rhythmic, true)">
         Como na edição Vaticana
       </button>
-      <button type="button" class="sc-btn" @click="set(cleanKeys, false)">Desmarcar tudo</button>
+      <button type="button" class="sc-btn" @click="options = cleanNothing()">Desmarcar tudo</button>
     </div>
   </div>
 </template>
@@ -49,6 +61,16 @@ fieldset {
   padding: 0;
   border: 0;
 }
+fieldset:first-child {
+  grid-row: span 2;
+}
+.breaks {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+}
+.breaks span,
 legend {
   padding: 0 0 4px;
   color: var(--ink-soft);

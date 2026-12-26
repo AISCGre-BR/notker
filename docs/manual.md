@@ -73,8 +73,13 @@ indica que ele tem notação NABC.
 mora, *ij.* e *iij.* ou os asteriscos. As prévias já mostram o resultado, e a escolha vale para
 as próximas buscas. **Como na edição Vaticana** marca os sinais rítmicos de uma vez.
 
+**Barras duplas.** Entre as mesmas opções, **Depois das barras duplas** pode começar outra linha em
+cada uma: **Quebrar a linha sem esticar** ou **Quebrar a linha e esticar**. Quebras que o canto já
+tenha ficam como estão.
+
 **Título na folha.** O diálogo do título tem uma prévia e a opção de mostrar ou não o título, a
-parte litúrgica, a ocasião e a referência. Os demais cabeçalhos ficam em **Outros dados**.
+parte litúrgica, a ocasião e a referência. Em **Fonte, tamanho e cor**, ajuste o título, o
+subtítulo, a referência e o modo; são os mesmos ajustes do painel **Aparência**. Os demais cabeçalhos ficam em **Outros dados**.
 
 **Preservação.** Sem edições, a regravação mantém o arquivo como estava. Se uma
 edição exigir reformatar, aparece um aviso antes de gravar.
@@ -116,9 +121,13 @@ outro, use o botão direito → **Neuma**.
 
 - **Altura:** arraste, ou `↑` e `↓`. `Esc` cancela o arrasto.
 - **Forma:** `Shift` + clique em uma forma da paleta.
-- **Apagar:** `Delete`, ou a **Borracha** (clique em notas, barras e quebras de linha).
+- **Apagar:** `Delete`, ou a **Borracha**.
+- **Borracha:** apaga só o elemento clicado, seja nota, episema, mora, barra, clave, acidente, quebra,
+  letra, tradução, texto acima da pauta, comentário, neuma NABC, arco, título ou modo. O que será
+  apagado fica destacado sob o ponteiro, e `Ctrl+Z` desfaz.
 - **Retirar sinais da peça inteira:** **Editar → Retirar sinais (episemas, ij., asteriscos)…**.
-  As notas e as barras ficam, e `Ctrl+Z` desfaz.
+  As notas e as barras ficam, e `Ctrl+Z` desfaz. A janela tem as mesmas opções da busca no
+  GregoBase, com a quebra de linha depois das barras duplas.
 
 ### Opções da nota e do neuma
 
@@ -171,8 +180,9 @@ No GABC, são o `z` e o `Z` do Gregorio. `Ctrl+Enter` usa a esticada.
 | Colar um trecho | Em **Editar texto**, **Colar trecho**: `Om-nes qui in Chri-sto`. `_` deixa um grupo sem letra. |
 | Formatar | Negrito, itálico, elisão, cor, sublinhado e versalete. |
 | Símbolos | ℣, ℟, Ⱥ, œ́, ǽ, † e ∗. Os três primeiros entram com ponto e têm cor própria; mude isso em **Configurações**. |
-| Texto acima da pauta | **Inserir → Texto acima da pauta…**, o botão da barra, ou clique em um texto que já existe. Sai em itálico, na cor das rubricas, também no LaTeX. |
-| Tradução, área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
+| Texto acima da pauta | **Inserir → Texto acima da pauta…**, o botão da barra, ou clique em um texto que já existe. É separado da letra: tem janela, fonte, tamanho e cor próprios (**Aparência**, seção **Textos**), também no LaTeX. |
+| Tradução da peça inteira | **Inserir → Tradução da peça…**, o botão da barra, ou clique em uma tradução que já existe. Cole o texto com uma linha para cada frase cantada, ou tudo seguido; as palavras se repartem sob a letra. |
+| Tradução de uma sílaba, área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
 | Dividir ou unir sílabas | **Editar → Opções da sílaba (dividir, unir)…** ou **Editar → Unir com a próxima sílaba**. |
 | Comentários | **Inserir → Comentário na sílaba…**, ou o botão **Comentar a sílaba**. Aparecem como balões amarelos; clique em um para editar. A janela lista os outros comentários da peça. Não são impressos. |
 
@@ -237,14 +247,17 @@ Gregorio** ou **Leitura ampliada**) ou use **Salvar como novo…** para dar nome
 
 Ao imprimir várias peças juntas, todas usam o estilo da peça aberta.
 
+As seções começam fechadas, e o painel lembra as que você deixou abertas.
+
 ![Painel de aparência](tutorial/aparencia.png)
 
 | Seção | Ajustes |
 | --- | --- |
-| Textos | Fonte, tamanho em pontos e cor da letra, do título, da capitular e do modo; cor das rubricas e de ℣ ℟ Ⱥ. A lista de fontes tem busca e inclui as instaladas no sistema. |
+| Título e subtítulo | Título, parte litúrgica, ocasião e referência, com fonte, tamanho e cor do título, do subtítulo e da referência. Cada campo é gravado ao sair dele. |
+| Textos | Fonte, tamanho em pontos e cor da letra, da capitular, do modo e do texto acima da pauta; cor das rubricas e de ℣ ℟ Ⱥ. A lista de fontes tem busca e inclui as instaladas no sistema. |
 | Pauta e notas | Greciliae, Gregorio ou Granapadano (e variantes OP); cores da pauta e das notas. |
 | Notações antigas | Automática, uma linha acima ou abaixo, Triplex ou oculta; tamanho, cor e alinhamento de cada tradição. |
-| Composição | Capitular, alinhamento da letra, última pauta, modo, título e o que mostrar. |
+| Composição | Capitular, alinhamento da letra, última pauta, modo e o que mostrar. |
 | Dimensões e espaços | Escala, margens, espessuras e espaçamentos. |
 
 ## Impressão e exportação

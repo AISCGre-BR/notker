@@ -543,6 +543,7 @@ mod tests {
             moras: true,
             repeats: true,
             stars: true,
+            breaks: Some('Z'),
         };
         for chant in chants.iter().filter(|c| c.gabc.is_some() && c.duplicate_of.is_none()) {
             let Ok(original) = revision(chant, Clean::default()) else { continue };

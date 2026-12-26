@@ -64,7 +64,7 @@ type Column = {
   translation: string
   translationX: number
   /** Textos acima da pauta, alinhados pela esquerda como no GregorioTeX. */
-  above: { text: string; x: number }[]
+  above: { text: string; x: number; note?: number }[]
   aboveY: number
   translationY: number
   formatted?: LyricRun[]
@@ -370,14 +370,18 @@ function column(
   } = arrangeMusic(group.symbols, lines, style)
   const { runs, extra } = alignNabc(group, glyphs, style, placement)
   const annotations = lyricAnnotations(group.lyric)
-  const above = annotations.above
+  const above: Column['above'] = annotations.above
     ? [{ text: annotationText(annotations.above), x: -originalLeft }]
     : []
   for (const g of glyphs)
     if (g.symbol.kind === 'note')
       for (const extra of g.symbol.extras ?? [])
         if (extra.startsWith('[alt:'))
-          above.push({ text: annotationText(extra.slice(5, -1)), x: g.x - noteWidth / 2 })
+          above.push({
+            text: annotationText(extra.slice(5, -1)),
+            x: g.x - noteWidth / 2,
+            note: g.symbol.index,
+          })
   const translation = annotationText(annotations.translation)
   const annotationWidth =
     textWidth(translation, size * 0.8, style.textFont) / 2
@@ -385,7 +389,7 @@ function column(
   let musicRight = Math.max(
     originalRight + extra,
     annotationWidth,
-    ...above.map((a) => a.x + textWidth(a.text, size * 0.85, style.textFont)),
+    ...above.map((a) => a.x + textWidth(a.text, (size * 0.85 * style.aboveSize) / 100, style.aboveFont)),
     ...runs.map((r) => r.x + r.run.right),
   )
   for (const g of glyphs) {
@@ -493,7 +497,6 @@ function heading(score: Score, style: Engraving, width: number) {
   const headings: Heading[] = []
   if (!style.title) return { headings, height: 0 }
   const headers = new Map(score.headers)
-  const unit = (lineGap * style.titleSize) / 100
   let y = 0
   for (const [role, text, nominal, lead] of [
     ['title', score.title === untitled ? '' : plainText(score.title), 2, 1],
@@ -501,7 +504,9 @@ function heading(score: Score, style: Engraving, width: number) {
     ['commentary', headers.get('commentary') ?? '', 1, 1.5],
   ] as const) {
     if (!text) continue
-    const size = Math.min(unit * nominal, width / Math.max(1, textWidth(text, 1, style.titleFont)))
+    const font = style[`${role}Font`]
+    const unit = (lineGap * style[`${role}Size`]) / 100
+    const size = Math.min(unit * nominal, width / Math.max(1, textWidth(text, 1, font)))
     y += size * (headings.length ? lead : 1)
     headings.push({ role, text, y, size })
   }
@@ -628,7 +633,7 @@ export function layout(
       columns.flatMap((c) =>
         c.glyphs.flatMap((g) =>
           g.symbol.kind === 'note' && g.symbol.bracket
-            ? [{ code: g.symbol.bracket, x: c.x + g.x * stretch }]
+            ? [{ code: g.symbol.bracket, x: c.x + g.x * stretch, note: g.symbol.index }]
             : [],
         ),
       ),
@@ -647,7 +652,7 @@ export function layout(
     let ascent = clearance + upper.height
     if (columns.some((c) => c.above.length)) {
       for (const col of columns) col.aboveY = -ascent - textSize * 0.3
-      ascent += textSize * 1.2
+      ascent += (textSize * 1.2 * style.aboveSize) / 100
     }
     y += ascent
     const lyricY = Math.max(
@@ -986,6 +991,9 @@ export function pixelBases(style: Engraving, lines: number) {
     textSize: unit * 1.25,
     initialSize: unit * (lines + 1) * Math.max(1, Number(style.initialLines)),
     titleSize: 2 * unit,
+    subtitleSize: 1.2 * unit,
+    commentarySize: unit,
+    aboveSize: text * 0.85,
     modeSize: unit * 1.25,
     textGap: text * 1.5,
     systemGap: unit * 0.75 + text / 4,

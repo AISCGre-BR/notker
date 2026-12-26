@@ -119,7 +119,10 @@ impl Drawing<'_> {
         for line in &sheet.headings {
             let at = (sheet.width / 2.0, sheet.margin + line.y);
             if line.role != Role::Commentary {
-                let (font, color) = (style.title_font, &style.title_color);
+                let (font, color) = match line.role {
+                    Role::Title => (style.title_font, &style.title_color),
+                    _ => (style.subtitle_font, &style.subtitle_color),
+                };
                 self.heading(&line.text, font, color, at, line.size);
                 continue;
             }
@@ -128,9 +131,9 @@ impl Drawing<'_> {
                 r#"<text x="{}" y="{}" text-anchor="end" font-style="italic" font-family="{}" font-size="{}" fill="{}">{}</text>"#,
                 N(sheet.width - sheet.margin),
                 N(at.1),
-                Family(style.title_font),
+                Family(style.commentary_font),
                 N(line.size),
-                style.title_color,
+                style.commentary_color,
                 Escaped(&line.text),
             );
         }
@@ -350,11 +353,12 @@ impl Drawing<'_> {
         for (text, x) in &col.above {
             put!(
                 self,
-                r#"<text x="{}" y="{}" font-size="{}" font-style="italic" fill="{}">{}</text>"#,
+                r#"<text x="{}" y="{}" font-family="{}" font-size="{}" font-style="italic" fill="{}">{}</text>"#,
                 N(*x),
                 N(col.above_y),
-                N(size * 0.85),
-                style.rubric_color,
+                Family(style.above_font),
+                N(size * 0.85 * style.above_size / 100.0),
+                style.above_color,
                 Escaped(text),
             );
         }

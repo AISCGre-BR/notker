@@ -40,6 +40,7 @@ import {
   groupControls,
 } from './model'
 import { slotsFor, snap } from './insertion'
+import { eraseKey, readEraseKey, type EraseTarget } from './eraser'
 
 const props = defineProps<{
   score: Score
@@ -74,13 +75,14 @@ const emit = defineEmits<{
   span: [first: number, last: number]
   dropAction: [index: number, action: Action]
   title: []
-  annotations: [group: number]
+  above: [group: number, note?: number]
+  translation: []
   comment: [group: number]
   insert: [slot: Insertion]
   insertNabc: [op: NabcInsertion, index?: number]
   hover: [slot?: Insertion]
   cancel: []
-  erase: [index: number]
+  erase: [target: EraseTarget]
   bar: [bar: { group: number; ordinal: number; symbol: MusicSymbol }]
 }>()
 const svg = ref<SVGSVGElement>()
@@ -102,10 +104,20 @@ const draggable = computed(
 const editable = computed(
   () => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !props.erasing && !insertingNabc.value,
 )
+// Com a borracha, cada elemento diz o que é. Fora dela, a folha não leva essas marcas.
+const erasing = computed(() => !!props.erasing && !props.inspect && !clean.value)
+const erasable = (...key: Parameters<typeof eraseKey>) =>
+  erasing.value ? eraseKey(...key) : undefined
+function erasableSymbol(group: number, symbol: MusicSymbol) {
+  // As barras já respondem ao clique em pickBar.
+  if (!erasing.value || symbol.kind === 'note' || symbol.kind === 'division') return
+  const ordinal = groupControls(props.score.groups[group]).indexOf(symbol)
+  return ordinal < 0 ? undefined : eraseKey('control', group, ordinal)
+}
 const symbolRuns = (runs: LyricRun[]) =>
   runs.flatMap((run) => splitSymbols(run.text).map((part) => ({ ...run, ...part })))
 const ancient = useNabcDrag(
-  computed(() => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !insertingNabc.value),
+  computed(() => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !props.erasing && !insertingNabc.value),
   (op) => emit('nabc', op),
 )
 const { preview: moving } = ancient
@@ -141,7 +153,7 @@ function included(index: number) {
 function down(event: PointerEvent) {
   picked = false
   // Quem captura o ponteiro recebe o clique. Os textos clicáveis precisam ficar com o deles.
-  const own = 'foreignObject, .syllable, .nabc, .heading, .title-hint, .above-annotation'
+  const own = 'foreignObject, .syllable, .nabc, .heading, .title-hint, .above-annotation, .translation'
   if (!draggable.value || (event.target as Element).closest(own)) return
   if (event.shiftKey) return sweep.down(event, props.anchor ?? props.selected)
   drag.down(event)
@@ -303,12 +315,17 @@ function place(event: MouseEvent) {
       event.stopPropagation()
       return
     }
+    event.stopPropagation()
+    const key = (event.target as Element | null)
+      ?.closest?.('[data-erase]')
+      ?.getAttribute('data-erase')
+    if (key) return emit('erase', readEraseKey(key))
+    // Perto de uma nota também vale.
     const matrix = svg.value?.getScreenCTM()
     if (!matrix) return
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
     const hit = nearestNote(sheet.value, p.x, p.y, matrix.d)
-    event.stopPropagation()
-    if (hit) emit('erase', hit.note.index)
+    if (hit) emit('erase', { kind: 'note', index: hit.note.index })
     return
   }
   // O clique pode arredondar os pixels fracionários do movimento do ponteiro.
@@ -429,10 +446,11 @@ function ledger(y: number) {
       :key="line.role"
       data-box="Cabeçalho"
       class="heading"
-      :font-family="textFamily(style.titleFont, !!printLayout)"
+      :data-erase="erasable(line.role)"
+      :font-family="textFamily(style[`${line.role}Font`], !!printLayout)"
       :text-anchor="line.role === 'commentary' ? 'end' : 'middle'"
       :font-style="line.role === 'commentary' ? 'italic' : undefined"
-      :fill="style.titleColor"
+      :fill="style[`${line.role}Color`]"
       :x="line.role === 'commentary' ? sheet.width - sheet.margin : sheet.width / 2"
       :y="sheet.margin + line.y"
       :font-size="line.size"
@@ -466,6 +484,7 @@ function ledger(y: number) {
       :font-size="sheet.modeSize"
       :fill="style.modeColor"
       data-box="Modo"
+      :data-erase="erasable('mode')"
       :font-family="textFamily(style.modeFont, !!printLayout)"
     >
       {{ sheet.annotation }}
@@ -480,12 +499,23 @@ function ledger(y: number) {
       class="syllable"
       :class="{ target: preview?.slot.group === sheet.initialIndex }"
       @contextmenu="context($event, sheet.initialIndex)"
+      :data-erase="erasable('lyric', sheet.initialIndex)"
       @click="$emit('lyric', sheet.initialIndex)"
       :fill="style.initialColor"
       :font-size="sheet.initialSize"
     >
       {{ sheet.initial }}
     </text>
+    <!-- A caixa da capitular cobre o modo, logo acima dela. -->
+    <rect
+      v-if="erasing && sheet.annotation && sheet.initialIndex >= 0 && sheet.systems.length"
+      class="erase-hit"
+      :data-erase="erasable('mode')"
+      :x="sheet.initialX - sheet.modeSize"
+      :width="2 * sheet.modeSize"
+      :y="sheet.modeY - sheet.modeSize * 0.85"
+      :height="sheet.modeSize * 1.1"
+    />
     <g
       v-for="(row, r) in sheet.systems"
       :key="r"
@@ -504,6 +534,15 @@ function ledger(y: number) {
       />
       <g v-if="style.notes" v-for="(arc, ai) in row.arcs" :key="'arc' + ai" data-box="Arco">
         <path :d="bracketPath(arc)" fill="none" stroke="currentColor" :stroke-width="barWidth" />
+        <path
+          v-if="erasing"
+          class="erase-line"
+          :data-erase="erasable('bracket', arc.note)"
+          :d="bracketPath(arc)"
+          fill="none"
+          stroke="transparent"
+          :stroke-width="lineGap * 0.7"
+        />
         <text
           v-if="arc.kind === 'ocba'"
           class="greciliae"
@@ -519,6 +558,7 @@ function ledger(y: number) {
         v-if="!clean && row.clefComments.length"
         :comments="row.clefComments"
         :editable="editable && row.clefGroup !== undefined"
+        :data-erase="row.clefGroup === undefined ? undefined : erasable('comment', row.clefGroup)"
         @edit="emit('comment', row.clefGroup!)"
         :x="row.left + lineGap"
         :y="-2 * lineGap"
@@ -538,6 +578,7 @@ function ledger(y: number) {
       <rect
         v-if="style.clef && row.clefGroup !== undefined && !clean && !inspect"
         class="clef-hit"
+        :data-erase="erasable('control', row.clefGroup, 0)"
         :x="row.left - lineGap / 4"
         :y="staffY(row.clef.line, score.lines) - lineGap"
         :width="clefWidth(row.clef.key) + (row.clef.flat ? lineGap : 0) + lineGap / 2"
@@ -626,10 +667,16 @@ function ledger(y: number) {
             :width="item.run.right - item.run.left"
             :height="item.run.bottom - item.run.top"
             fill="transparent"
+            :data-erase="
+              item.run.units.length === 1
+                ? erasable('nabc', col.index, item.segment, item.layer, 0)
+                : undefined
+            "
           />
           <text
             v-for="(sign, si) in item.run.signs"
             :key="si"
+            :data-erase="erasable('nabc', col.index, item.segment, item.layer, sign.unit)"
             :data-unit="clean ? undefined : sign.unit"
             :transform="
               moving?.item === item && moving.unit === sign.unit ? moving.transform : undefined
@@ -649,6 +696,7 @@ function ledger(y: number) {
           v-if="!clean && col.comments.length"
           :comments="col.comments"
           :editable="editable"
+          :data-erase="erasable('comment', col.index)"
           @edit="emit('comment', col.index)"
           :x="0"
           :y="
@@ -671,6 +719,7 @@ function ledger(y: number) {
           "
           :visibility="style.notes || g.symbol.kind === 'clef' ? undefined : 'hidden'"
           :data-glyph="i"
+          :data-erase="erasableSymbol(col.index, g.symbol)"
           @contextmenu="
             g.symbol.kind === 'note'
               ? context($event, col.index, g.symbol.index)
@@ -739,6 +788,7 @@ function ledger(y: number) {
               pointed: target?.note.index === g.symbol.index,
             }"
             :data-note="g.symbol.index"
+            :data-erase="erasable('note', g.symbol.index)"
           >
             <title>{{ pitchNames[g.symbol.pitch ?? ''] }} · {{ g.symbol.shape }}</title>
             <line
@@ -766,6 +816,7 @@ function ledger(y: number) {
             <text
               v-if="choralSign(g.symbol)"
               class="choral-sign"
+              :data-erase="erasable('choral', g.symbol.index)"
               :font-size="sheet.textSize * 0.65"
               :y="Math.min(-lineGap * 0.85, -g.y - lineGap * 0.2)"
               text-anchor="middle"
@@ -776,6 +827,7 @@ function ledger(y: number) {
             </text>
             <g
               v-if="nabcChoral(g.symbol)"
+              :data-erase="erasable('nabcChoral', g.symbol.index)"
               :transform="
                 'translate(0 ' +
                 (Math.min(-lineGap * 0.85, -g.y - lineGap * 0.2) -
@@ -828,6 +880,7 @@ function ledger(y: number) {
               text-anchor="middle"
               :y="Math.min(-g.y - lineGap, -lineGap)"
               :data-box="'Sinal r' + g.symbol.special"
+              :data-erase="erasable('special', g.symbol.index)"
             >
               {{ specialMarks[g.symbol.special] }}
             </text>
@@ -864,6 +917,37 @@ function ledger(y: number) {
               :y="g.stacked ? -lineGap / 4 : -lineGap / 2"
               :height="g.stacked ? lineGap / 2 : lineGap"
             />
+            <!-- Os sinais são finos. A borracha tem uma área maior sobre cada um. -->
+            <template v-if="erasing">
+              <rect
+                v-for="(stroke, h) in g.strokes"
+                :key="'ee' + h"
+                class="erase-hit"
+                :data-erase="erasable('horizontal', g.symbol.index)"
+                :x="stroke.start"
+                :width="Math.max(lineGap / 2, stroke.end - stroke.start)"
+                :y="stroke.y - lineGap * 0.3"
+                :height="lineGap * 0.6"
+              />
+              <rect
+                v-if="g.vertical"
+                class="erase-hit"
+                :data-erase="erasable('vertical', g.symbol.index)"
+                :x="-lineGap * 0.35"
+                :width="lineGap * 0.7"
+                :y="g.vertical + (Math.sign(g.vertical) * lineGap) / 6 - lineGap * 0.3"
+                :height="lineGap * 0.6"
+              />
+              <circle
+                v-for="(dot, d) in g.dots"
+                :key="'em' + d"
+                class="erase-hit"
+                :data-erase="erasable('mora', g.symbol.index)"
+                :cx="noteWidth"
+                :cy="dot"
+                :r="lineGap * 0.35"
+              />
+            </template>
           </g>
           <text
             v-else-if="g.symbol.kind === 'division' && g.symbol.sign === '`'"
@@ -901,10 +985,14 @@ function ledger(y: number) {
           class="above-annotation"
           :x="item.x"
           :y="col.aboveY"
-          :font-size="sheet.textSize * 0.85"
+          :font-size="(sheet.textSize * 0.85 * style.aboveSize) / 100"
+          :font-family="textFamily(style.aboveFont, !!printLayout)"
           font-style="italic"
-          :fill="style.rubricColor"
-          @click="editable && emit('annotations', col.index)"
+          :fill="style.aboveColor"
+          :data-erase="
+            item.note === undefined ? erasable('above', col.index) : erasable('aboveNote', item.note)
+          "
+          @click="editable && emit('above', col.index, item.note)"
         >
           {{ item.text }}
           <title v-if="editable">Clique para editar o texto acima da pauta</title>
@@ -918,8 +1006,11 @@ function ledger(y: number) {
           :font-size="sheet.textSize * 0.8"
           font-style="italic"
           :fill="style.textColor"
+          :data-erase="erasable('translation', col.index)"
+          @click="editable && emit('translation')"
         >
           <tspan font-style="italic">{{ col.translation }}</tspan>
+          <title v-if="editable">Clique para editar a tradução</title>
         </text>
         <g
           :transform="'translate(0 ' + row.lyricY + ')'"
@@ -932,6 +1023,7 @@ function ledger(y: number) {
             :class="{ target: preview?.slot.group === col.index || ghost?.operation.group===col.index }"
             :x="-col.textLeft"
             :data-box="'Sílaba · ' + col.lyric"
+            :data-erase="erasable('lyric', col.index)"
             @click="$emit('lyric', col.index)"
           >
             <template v-if="col.formatted">
@@ -1069,6 +1161,34 @@ function ledger(y: number) {
 .erasing * {
   cursor: crosshair !important;
 }
+/* Mostra o que será apagado. */
+.erase-hit {
+  fill: transparent;
+}
+.erasing .greciliae[data-erase] {
+  pointer-events: auto;
+}
+.erasing .erase-line {
+  pointer-events: stroke;
+}
+.erasing .erase-line:hover {
+  stroke: color-mix(in srgb, var(--sheet-invalid) 35%, transparent);
+}
+.erasing .note:hover .hit,
+.erasing .erase-hit:hover,
+.erasing .bar-hit:hover,
+.erasing .clef-hit:hover {
+  fill: color-mix(in srgb, var(--sheet-invalid) 35%, transparent);
+}
+.erasing .note:has(.erase-hit:hover) .hit {
+  fill: transparent;
+}
+.erasing text[data-erase]:hover,
+.erasing text[data-erase]:hover tspan,
+.erasing g[data-erase]:not(.note):hover {
+  fill: var(--sheet-invalid);
+  color: var(--sheet-invalid);
+}
 .bar-selected {
   fill: color-mix(in srgb, var(--sheet-select) 20%, transparent);
   stroke: var(--sheet-select);
@@ -1183,6 +1303,7 @@ function ledger(y: number) {
 .break-marker,
 .heading,
 .title-hint,
+.translation,
 .above-annotation {
   cursor: pointer;
 }
@@ -1190,6 +1311,7 @@ function ledger(y: number) {
 .break-selected,
 .heading:hover,
 .title-hint:hover,
+.translation:hover,
 .above-annotation:hover {
   fill: var(--sheet-hover);
 }
@@ -1202,6 +1324,7 @@ function ledger(y: number) {
 }
 .inserting .heading,
 .inserting .title-hint,
+.inserting .translation,
 .inserting .above-annotation {
   pointer-events: none;
 }

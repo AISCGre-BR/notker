@@ -13,7 +13,7 @@ const tasks = [
   ['Começar outra linha', 'Ctrl+Enter depois da sílaba selecionada. O mesmo atalho desfaz a quebra.'],
   ['Dar um título', 'Clique em “+ Título”, no alto da folha, ou no título que já existe.'],
   ['Retirar episemas, ij. e *', 'Editar › Retirar sinais. Na busca do GregoBase há a mesma opção.'],
-  ['Apagar', 'Selecione a nota, a barra ou o ↵ e tecle Delete, ou use a Borracha.'],
+  ['Apagar', 'Selecione a nota, a barra ou o ↵ e tecle Delete, ou use a Borracha, que apaga qualquer elemento.'],
   ['Desfazer', 'Ctrl+Z. Ctrl+Y refaz.'],
   ['Ouvir', 'Botão ▶ ou a tecla Espaço.'],
   ['Copiar um trecho', 'Arraste a partir de um espaço vazio da pauta, depois Ctrl+C e Ctrl+V.'],

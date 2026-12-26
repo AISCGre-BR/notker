@@ -1,7 +1,7 @@
 {
   "name": "notker",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.2",
   "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
     "test:nabc": "node tests/nabc.mjs",
     "test:feedback": "node tests/feedback.mjs",
     "test:drag": "node tests/drag.mjs",
+    "test:traducao": "node tests/traducao.mjs",
     "test:dominus": "node tests/dominus-dixit/run.mjs",
     "test:summary": "node tests/summary.mjs",
     "test:print": "node tests/print.mjs",

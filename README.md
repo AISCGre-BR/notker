@@ -13,7 +13,7 @@ com Laon acima da pauta e São Galo abaixo da letra.*
 
 **[Tutorial](docs/tutorial.md)** · **[Manual](docs/manual.md)** · **[Desenvolvimento](docs/desenvolvimento.md)**
 
-> **Versão 0.2.0**, a primeira para testes com usuários. Neumas complexos e sinais especiais
+> **Versão 0.2.2**, para testes com usuários. Neumas complexos e sinais especiais
 > podem sair simplificados em relação ao GregorioTeX. Veja os [limites](docs/manual.md#limites).
 
 ## O que ele faz
@@ -31,7 +31,10 @@ com Laon acima da pauta e São Galo abaixo da letra.*
 
 ## Instalar
 
-Ainda não há versão publicada para baixar. É preciso compilar o código, com Rust 1.91 ou superior,
+Baixe o instalador para Windows ou Linux na
+[página de versões](https://github.com/gigiodelchiaro/notker/releases/latest).
+
+Para compilar o código, instale o Rust 1.91 ou superior, o
 Node.js 22.12 ou superior e os [pré-requisitos do Tauri 2](https://v2.tauri.app/start/prerequisites/).
 No Fedora, as bibliotecas do sistema são:
 

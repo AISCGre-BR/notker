@@ -40,6 +40,7 @@ const emit = defineEmits<{
   edit: [index: number, action: Action]
   lyric: [group: number]
   annotations: [group: number]
+  above: [group: number]
   comment: [group: number]
   span: [first: number, last: number]
   highlight: [range?: Range]
@@ -567,7 +568,8 @@ onMounted(() => {
             <h4>{{ notes.length }} nota(s) associadas</h4>
             <button v-if="note" @click="select">Selecionar sílaba</button>
             <button @click="emit('lyric', target.group)">Editar letra na pauta</button>
-            <button @click="emit('annotations', target.group)">Tradução e texto acima da pauta…</button>
+            <button @click="emit('annotations', target.group)">Tradução e área sem quebra…</button>
+            <button @click="emit('above', target.group)">Texto acima da pauta…</button>
             <button @click="emit('comment', target.group)">
               Comentários ({{ group.comments.length }})…
             </button>

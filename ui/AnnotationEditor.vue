@@ -1,14 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { lyricAnnotations, replaceAnnotations } from './annotations'
-const props = defineProps<{ lyric: string; busy: boolean; notice: string; start?: 'above' }>()
+const props = defineProps<{ lyric: string; busy: boolean; notice: string }>()
 const dialog = ref<HTMLFormElement>()
-const aboveField = ref<HTMLInputElement>()
-onMounted(() => (props.start === 'above' ? (aboveField.value ?? dialog.value) : dialog.value)?.focus())
-const emit = defineEmits<{ close: []; save: [lyric: string] }>()
+onMounted(() => dialog.value?.focus())
+const emit = defineEmits<{ close: []; save: [lyric: string]; translate: [] }>()
 const parts = lyricAnnotations(props.lyric)
 const raw = ref(parts.lyric.replace(/<\/?nlba>/g, ''))
-const above = ref(parts.above)
 const translation = ref(parts.translation)
 const end = ref(parts.translationEnd)
 const noBreakStart = ref(parts.lyric.includes('<nlba>'))
@@ -21,7 +19,7 @@ const complex =
   /<[^>]+>/.test(parts.translation)
 function save() {
   if (complex) return
-  if (/[\[\]\r\n()%]/.test(translation.value) || /[<>\r\n()%]/.test(above.value)) {
+  if (/[\[\]\r\n()%]/.test(translation.value)) {
     error.value = 'Use texto simples, sem delimitadores GABC, nas anotações.'
     return
   }
@@ -30,7 +28,7 @@ function save() {
     replaceAnnotations(
       (noBreakStart.value ? '<nlba>' : '') + raw.value + (noBreakEnd.value ? '</nlba>' : ''),
       translation.value,
-      above.value,
+      parts.above,
       end.value,
     ),
   )
@@ -61,9 +59,9 @@ function save() {
           ><span>Tradução abaixo da letra</span
           ><input v-model="translation" class="sc-input sc-serif" placeholder="Ex.: Senhor"
         /></label>
-        <label class="sc-field"
-          ><span>Texto acima da pauta <small>Em itálico, na cor das rubricas</small></span
-          ><input ref="aboveField" v-model="above" class="sc-input sc-serif" placeholder="Ex.: Solo" /></label>
+        <button class="sc-btn whole" type="button" @click="emit('translate')">
+          Traduzir a peça inteira…
+        </button>
         <label class="check"
           ><input v-model="end" type="checkbox" /> Centralizar a tradução
           anterior até esta sílaba ([/])</label
@@ -98,3 +96,8 @@ function save() {
     </form>
   </div>
 </template>
+<style scoped>
+.whole {
+  justify-self: start;
+}
+</style>

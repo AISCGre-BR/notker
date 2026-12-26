@@ -19,6 +19,9 @@ export const loadedFonts = new Set<string>()
 export const fontRoles = [
   ['textFont', 'Letra'],
   ['titleFont', 'Título'],
+  ['subtitleFont', 'Subtítulo'],
+  ['commentaryFont', 'Referência'],
+  ['aboveFont', 'Texto acima da pauta'],
   ['initialFont', 'Capitular'],
   ['modeFont', 'Modo'],
 ] as const

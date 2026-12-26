@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { untitled, type Score } from './model'
+import { headingFields, officeParts } from './headings'
 import { styleHeader } from './presets'
+import type { Engraving } from './engraving'
+import { textFamily } from './layout'
+import TextStyles from './TextStyles.vue'
+import { textStyles, type TextRole } from './textStyles'
 const props = defineProps<{
   score: Score
-  /** O título já aparece na partitura. */
-  shown: boolean
+  engraving: Engraving
+  /** O estilo está guardado na partitura. */
+  own: boolean
   /** Aberto a partir da pauta, para dar ou corrigir o título. */
   title?: boolean
   busy: boolean
@@ -13,13 +19,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   close: []
-  save: [changes: { name: string; value: string }[], show: boolean]
+  save: [changes: { name: string; value: string }[], style: Engraving]
 }>()
 const main = {
-  name: ['Título', 'Ex.: Kyrie eleison'],
-  'office-part': ['Parte litúrgica', 'Ex.: Introitus'],
-  occasion: ['Ocasião', 'Ex.: Dominica Resurrectionis'],
-  commentary: ['Referência', 'Ex.: Ps. 138, 18'],
+  ...headingFields,
   mode: ['Modo', 'De 1 a 8'],
 } as const
 const labels: Record<string, string> = {
@@ -35,11 +38,6 @@ const labels: Record<string, string> = {
   'score-copyright': 'Direitos da partitura',
   'gabc-copyright': 'Direitos do GABC',
 }
-const parts = [
-  'Introitus', 'Graduale', 'Alleluia', 'Tractus', 'Sequentia', 'Offertorium', 'Communio',
-  'Kyriale', 'Antiphona', 'Responsorium', 'Responsorium breve', 'Hymnus', 'Psalmus', 'Canticum',
-  'Invitatorium', 'Toni communes', 'Varia',
-]
 const original = Object.fromEntries(props.score.headers ?? [])
 // O nome provisório de uma peça nova não precisa ser apagado antes de escrever.
 const initial = (name: string, value: string) => (name === 'name' && value === untitled ? '' : value)
@@ -54,7 +52,21 @@ const fields = ref(
 const field = (name: string) => fields.value.find((f) => f.name === name)!
 const others = computed(() => fields.value.filter((f) => !(f.name in main)))
 const filled = computed(() => others.value.filter((f) => f.value).length)
-const show = ref(props.shown || !!props.title)
+// Os ajustes só chegam à partitura com Aplicar.
+const style = ref<Engraving>({ ...props.engraving, title: props.engraving.title || !!props.title })
+const restyled = computed(() =>
+  (Object.keys(style.value) as (keyof Engraving)[]).some((key) => style.value[key] !== props.engraving[key]),
+)
+const roles = ['title', 'subtitle', 'commentary', 'mode'] as const
+// A prévia guarda as proporções da folha.
+const look = (role: TextRole, size: number) => {
+  const keys = textStyles[role]
+  return {
+    fontFamily: textFamily(style.value[keys.font]),
+    fontSize: (size * style.value[keys.size]) / 100 + 'px',
+    color: style.value[keys.color],
+  }
+}
 const custom = ref('')
 const error = ref('')
 const structural = (name: string) => ['staff-lines', 'nabc-lines'].includes(name)
@@ -88,7 +100,7 @@ function save() {
   emit(
     'save',
     changes.value.map(({ name, value }) => ({ name, value })),
-    show.value,
+    { ...style.value },
   )
 }
 </script>
@@ -99,18 +111,19 @@ function save() {
       role="dialog"
       aria-modal="true"
       aria-label="Metadados GABC"
+      novalidate
       @submit.prevent="save"
     >
       <h2 class="sc-dialog__title">Título e dados da peça</h2>
       <div class="dialog-body">
-        <div class="preview" aria-hidden="true" :class="{ off: !show }">
-          <span class="preview-mode">{{ field('mode').value }}</span>
-          <strong>{{ field('name').value || 'Título' }}</strong>
-          <span>{{ subtitle }}</span>
-          <em>{{ field('commentary').value }}</em>
+        <div class="preview" aria-hidden="true" :class="{ off: !style.title }">
+          <span class="preview-mode" :style="look('mode', 13)">{{ field('mode').value }}</span>
+          <strong :style="look('title', 21)">{{ field('name').value || 'Título' }}</strong>
+          <span :style="look('subtitle', 12.6)">{{ subtitle }}</span>
+          <em :style="look('commentary', 10.5)">{{ field('commentary').value }}</em>
         </div>
         <label class="check">
-          <input v-model="show" type="checkbox" /> Mostrar título, ocasião e referência na partitura
+          <input v-model="style.title" type="checkbox" /> Mostrar título, ocasião e referência na partitura
         </label>
         <div class="main">
           <label v-for="([label, example], name) in main" :key="name" class="sc-field" :class="{ wide: name === 'name' }">
@@ -125,9 +138,16 @@ function save() {
             />
           </label>
           <datalist id="office-parts">
-            <option v-for="part in parts" :key="part" :value="part" />
+            <option v-for="part in officeParts" :key="part" :value="part" />
           </datalist>
         </div>
+        <fieldset class="looks">
+          <legend>Fonte, tamanho e cor</legend>
+          <TextStyles v-model="style" :roles="roles" :lines="score.lines" wide />
+          <small>{{
+            own ? 'Valem só para esta partitura.' : 'Valem para todas as partituras, como no painel Aparência.'
+          }}</small>
+        </fieldset>
         <details>
           <summary>Outros dados<small v-if="filled"> · {{ filled }} preenchido(s)</small></summary>
           <div class="main">
@@ -169,7 +189,7 @@ function save() {
         <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">Cancelar</button>
         <button
           class="sc-btn sc-btn--filled"
-          :disabled="busy || (!changes.length && show === shown)"
+          :disabled="busy || (!changes.length && !restyled)"
           type="submit"
         >
           Aplicar
@@ -191,8 +211,7 @@ function save() {
   box-shadow: 0 0 0 1px var(--rule-soft);
   color: black;
   font-family: 'Latin Modern Roman', var(--font-serif);
-  font-size: 13px;
-  line-height: 18px;
+  line-height: 1.35;
   overflow-wrap: anywhere;
   text-align: center;
 }
@@ -200,18 +219,26 @@ function save() {
   opacity: 0.3;
 }
 .preview strong {
-  font-size: 21px;
   font-weight: 400;
-  line-height: 28px;
 }
 .preview em {
   justify-self: end;
-  font-size: 11px;
 }
 .preview-mode {
   position: absolute;
   bottom: 12px;
   left: 16px;
+}
+.looks {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.looks legend {
+  padding: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
 }
 .main {
   display: grid;

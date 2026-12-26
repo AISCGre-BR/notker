@@ -170,9 +170,11 @@ export type Operation =
   | {
       type: 'noteExtra'
       index: number
-      kind: 'choral' | 'nabcChoral' | 'ledger' | 'space'
+      kind: 'choral' | 'nabcChoral' | 'ledger' | 'space' | 'above'
       value: string
     }
+  | { type: 'eraseMark'; index: number; kind: 'mora' | 'horizontal' | 'vertical' | 'special' }
+  | { type: 'eraseText'; group: number; lyric: string }
   | { type: 'clean'; options: Clean }
   | { type: 'comment'; group: number; comments: string[] }
   | { type: 'split'; group: number; index: number; left: string; right: string }

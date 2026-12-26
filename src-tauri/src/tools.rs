@@ -1,6 +1,6 @@
 //! Edições de sinais, figuras e sílabas iniciadas na pauta.
 use crate::{
-    clean::{Clean, clean},
+    clean::{Clean, clean, drop_empty, is_height},
     edit::{Edit, apply},
     editor::{SharedEditor, View},
     lyrics::{LyricChange, change_lyrics},
@@ -87,6 +87,16 @@ pub enum Operation {
     },
     Clean {
         options: Clean,
+    },
+    /// Tira um sinal da nota, com o que dependa dele.
+    EraseMark {
+        index: usize,
+        kind: String,
+    },
+    /// Troca a letra. Um grupo que fique vazio sai da peça.
+    EraseText {
+        group: usize,
+        lyric: String,
     },
 }
 
@@ -532,6 +542,41 @@ fn mark(note: &mut Note, sign: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn erase_mark(score: &mut Score, index: usize, kind: &str) -> Result<(), String> {
+    let (g, s, n) = locate(score, index)?;
+    let events = &mut score.groups[g].segments[s].events;
+    let Event::Note(note) = &mut events[n] else {
+        return Err("Nota inexistente.".into());
+    };
+    let before = note.marks.len();
+    note.marks.retain(|m| match kind {
+        "mora" => !matches!(m, Mark::Mora(_)),
+        "vertical" => !matches!(m, Mark::VerticalEpisema(_)),
+        "horizontal" => !matches!(m, Mark::HorizontalEpisema(_)),
+        "special" => !matches!(m, Mark::Special(1..=5)),
+        _ => true,
+    });
+    if note.marks.len() == before {
+        return Err("A nota não tem esse sinal.".into());
+    }
+    if kind == "horizontal" {
+        // A altura ajustada à mão não faz sentido sem o episema.
+        let end = events[n + 1..]
+            .iter()
+            .position(|e| !matches!(e, Event::Directive(_)))
+            .map_or(events.len(), |i| n + 1 + i);
+        let mut i = n + 1;
+        for _ in n + 1..end {
+            if is_height(&events[i]) {
+                events.remove(i);
+            } else {
+                i += 1;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn boundary(events: &mut Vec<Event>, n: usize, sign: &str) -> Result<(), String> {
     let gap = matches!(events.get(n+1),Some(Event::Space(s)) if matches!(s.as_str(),"!"|"/"|"//"));
     let next = n + 1 + usize::from(gap);
@@ -919,6 +964,7 @@ fn note_extra(score: &mut Score, index: usize, kind: &str, value: &str) -> Resul
             (t.starts_with("[oll:") || t.starts_with("[ull:")) && !t.contains(['{', '}'])
         }
         ("space", Event::Space(_)) => true,
+        ("above", Event::Directive(t)) => t.starts_with("[alt:"),
         _ => false,
     };
     let event = if value.is_empty() {
@@ -942,6 +988,12 @@ fn note_extra(score: &mut Score, index: usize, kind: &str, value: &str) -> Resul
                             (matches!(left, "0" | "1") || length(left)) && length(right)
                         })
             }
+            "above" => {
+                let text = value.strip_prefix("[alt:").and_then(|v| v.strip_suffix(']'));
+                text.is_some_and(|t| {
+                    !t.trim().is_empty() && !t.contains(['[', '(', ')', '%', '|', '<', '>'])
+                })
+            }
             "space" => {
                 let raw = value.strip_prefix('!').unwrap_or(value);
                 matches!(raw, "" | "/" | "//" | "/0" | "/!" | " ")
@@ -958,7 +1010,7 @@ fn note_extra(score: &mut Score, index: usize, kind: &str, value: &str) -> Resul
         }
         Some(parsed.into_iter().next().unwrap())
     };
-    if !matches!(kind, "ledger" | "space") {
+    if !matches!(kind, "ledger" | "space" | "above") {
         return Err("Tipo de diretiva desconhecido.".into());
     }
     // Preserve a diretiva de arco que precisa estar imediatamente após a nota.
@@ -1136,6 +1188,21 @@ fn change(score: &mut Score, op: Operation) -> Result<(), String> {
             if clean(score, options) == 0 {
                 return Err("A partitura não tem os sinais escolhidos.".into());
             }
+        }
+        Operation::EraseMark { index, kind } => erase_mark(score, index, &kind)?,
+        Operation::EraseText { group, lyric } => {
+            let joined = score
+                .groups
+                .get(group)
+                .is_some_and(|g| g.before == Boundary::Continue);
+            let change = LyricChange {
+                group,
+                lyric,
+                joined,
+                append: false,
+            };
+            change_lyrics(score, vec![change])?;
+            drop_empty(score, group);
         }
         Operation::Mark { index, sign } => mark(
             score.notes_mut().nth(index).ok_or("Nota inexistente.")?,
@@ -1736,6 +1803,35 @@ mod tests {
             assert_eq!(score.groups[1].notation(), "g;h");
         }
     }
+    #[test]
+    fn eraser_removes_one_thing_at_a_time() {
+        let mut doc = Format::Gabc
+            .parse("%%\n(c4) Ky<alt>Solo</alt>[Se](g_[oh:h][alt:nota].'h_)ri(ir1..) *(;) *() e(g) (::)")
+            .unwrap();
+        let s = doc.scores_mut().next().unwrap();
+        for (index, kind, group, expected) in [
+            (0, "horizontal", 1, "g[alt:nota].'h_"),
+            (2, "special", 2, "i.."),
+            (2, "mora", 2, "i"),
+        ] {
+            invoke(s, json!({"type":"eraseMark","index":index,"kind":kind}));
+            assert_eq!(s.groups[group].notation(), expected);
+        }
+        assert!(erase_mark(s, 2, "vertical").is_err());
+        invoke(s, json!({"type":"noteExtra","index":0,"kind":"above","value":"[alt:tutti]"}));
+        assert_eq!(s.groups[1].notation(), "g[alt:tutti].'h_");
+        assert!(note_extra(s, 0, "above", "[alt:a(b]").is_err());
+        invoke(s, json!({"type":"noteExtra","index":0,"kind":"above","value":""}));
+        assert_eq!(s.groups[1].notation(), "g.'h_");
+        invoke(s, json!({"type":"eraseText","group":1,"lyric":"Ky[Se]"}));
+        assert_eq!(s.groups[1].lyric.as_deref(), Some("Ky[Se]"));
+        // O asterisco sob a barra some; o que estava sozinho leva o grupo.
+        invoke(s, json!({"type":"eraseText","group":3,"lyric":""}));
+        assert_eq!((s.groups.len(), s.groups[3].notation()), (7, ";".into()));
+        invoke(s, json!({"type":"eraseText","group":4,"lyric":""}));
+        assert_eq!((s.groups.len(), s.groups[4].notation()), (6, "g".into()));
+    }
+
     #[test]
     fn only_one_break_fits_between_two_notes() {
         let mut doc = Format::Gabc

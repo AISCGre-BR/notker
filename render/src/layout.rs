@@ -180,7 +180,6 @@ fn headings(page: &Page, style: &Engraving, width: f64) -> (Vec<Heading>, f64) {
     } else {
         plain_text(&page.title)
     };
-    let unit = LINE_GAP * style.title_size / 100.0;
     let mut y = 0.0;
     for (role, text, nominal, lead) in [
         (Role::Title, title, 2.0, 1.0),
@@ -190,7 +189,13 @@ fn headings(page: &Page, style: &Engraving, width: f64) -> (Vec<Heading>, f64) {
         if text.is_empty() {
             continue;
         }
-        let size = (unit * nominal).min(width / text_width(&text, 1.0, style.title_font).max(1.0));
+        let (font, scale) = match role {
+            Role::Title => (style.title_font, style.title_size),
+            Role::Subtitle => (style.subtitle_font, style.subtitle_size),
+            Role::Commentary => (style.commentary_font, style.commentary_size),
+        };
+        let unit = LINE_GAP * scale / 100.0;
+        let size = (unit * nominal).min(width / text_width(&text, 1.0, font).max(1.0));
         y += size * if lines.is_empty() { 1.0 } else { lead };
         lines.push(Heading {
             role,
@@ -680,7 +685,8 @@ impl<'a> Builder<'a, '_> {
             music_right = music_right.max(to);
         };
         for (text, x) in &above {
-            reserve(*x, x + self.text_width(text, 0.85));
+            let size = self.text_size * 0.85 * style.above_size / 100.0;
+            reserve(*x, x + text_width(text, size, style.above_font));
         }
         for r in &runs {
             reserve(r.x + r.run.left, r.x + r.run.right);
@@ -921,7 +927,7 @@ impl<'a> Builder<'a, '_> {
             for col in &mut columns {
                 col.above_y = -ascent - self.text_size * 0.3;
             }
-            ascent += self.text_size * 1.2;
+            ascent += self.text_size * 1.2 * style.above_size / 100.0;
         }
         self.y += ascent;
         let lyric_y = (self.bottom + self.text_size * 1.5 * style.text_gap / 100.0)

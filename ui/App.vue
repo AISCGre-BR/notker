@@ -25,6 +25,7 @@ import {
   PanelLeftOpen,
   PanelTop,
   Eraser,
+  Languages,
   Maximize2,
   FileMusic,
   FolderOpen,
@@ -50,9 +51,17 @@ import {
 import GabcEditor from './GabcEditor.vue'
 import MetadataEditor from './MetadataEditor.vue'
 import AnnotationEditor from './AnnotationEditor.vue'
+import AboveEditor from './AboveEditor.vue'
+import TranslationEditor from './TranslationEditor.vue'
+import { withAbove } from './above'
+import { erasure, type EraseTarget } from './eraser'
+import type { HeaderChange } from './headings'
+import type { LyricChange } from './lyrics'
+import { setSection } from './panelSections'
 import CommentEditor from './CommentEditor.vue'
 import CleanDialog from './CleanDialog.vue'
 import type { Clean } from './clean'
+import type { Engraving } from './engraving'
 import PresetPicker from './PresetPicker.vue'
 import TourGuide from './TourGuide.vue'
 import { markTour, tourSeen } from './tour'
@@ -370,7 +379,8 @@ const printing = ref(false)
 /** 'title' abre para dar ou corrigir o título; 'data', para os demais dados. */
 const metadata = ref<'title' | 'data'>()
 const annotationGroup = ref<number>()
-const annotationStart = ref<'above'>()
+const aboveTarget = ref<{ group: number; note?: number }>()
+const translating = ref(false)
 const commentGroup = ref<number>()
 const cleaning = ref(false)
 const tour = ref(false)
@@ -388,6 +398,8 @@ const dialog = computed(
     about.value ||
     !!feedback.value ||
     annotationGroup.value !== undefined ||
+    !!aboveTarget.value ||
+    translating.value ||
     !!settings.value ||
     searching.value ||
     !!recovery.value,
@@ -427,11 +439,49 @@ async function recover() {
   }
   notify('Cópia recuperada. Salve para confirmar as alterações.')
 }
-function editAnnotations(group: number, start?: 'above') {
+function editAnnotations(group: number) {
   if (!editable.value || !score.value?.groups[group]) return
   closeMenu()
-  annotationStart.value = start
   annotationGroup.value = group
+}
+function editAbove(group: number, note?: number) {
+  if (!editable.value || !score.value?.groups[group]) return
+  closeMenu()
+  aboveTarget.value = { group, note }
+}
+async function saveAbove(text: string) {
+  if (!aboveTarget.value) return
+  const { group, note } = aboveTarget.value
+  const { lyric, joined } = score.value.groups[group]
+  const saved =
+    note === undefined
+      ? await setLyrics([{ group, lyric: withAbove(lyric, text), joined }])
+      : await change({
+          type: 'noteExtra',
+          index: note,
+          kind: 'above',
+          value: text && '[alt:' + text + ']',
+        })
+  if (saved) aboveTarget.value = undefined
+}
+function styleAbove() {
+  aboveTarget.value = undefined
+  setSection('Textos', true)
+  showPanel('style')
+}
+function translate() {
+  if (!editable.value || !score.value) return
+  closeMenu()
+  annotationGroup.value = undefined
+  translating.value = true
+}
+async function saveTranslation(changes: LyricChange[]) {
+  if (!changes.length || (await setLyrics(changes))) translating.value = false
+}
+// Pelo painel, escrever um campo já o mostra na partitura.
+async function changeHeading(changes: HeaderChange[]) {
+  if ((await setMetadata(changes)) && changes.some((c) => c.value && c.value !== untitled))
+    engraving.value.title = true
 }
 async function saveAnnotations(lyric: string) {
   const group = annotationGroup.value
@@ -439,9 +489,9 @@ async function saveAnnotations(lyric: string) {
   if (await setLyrics([{ group, lyric, joined: score.value.groups[group].joined }]))
     annotationGroup.value = undefined
 }
-async function saveMetadata(changes: { name: string; value: string }[], show: boolean) {
+async function saveMetadata(changes: { name: string; value: string }[], style: Engraving) {
   if (changes.length && !(await setMetadata(changes))) return
-  engraving.value.title = show
+  engraving.value = style
   metadata.value = undefined
 }
 function editComment(group: number) {
@@ -632,7 +682,7 @@ async function createSyllables() {
 }
 // Diz o que dá para fazer com o que está selecionado agora.
 const guidance = computed(() => {
-  if (erasing.value) return 'Borracha: clique em uma nota, barra ou quebra de linha (↵) para apagar · Esc sai'
+  if (erasing.value) return 'Borracha: clique em qualquer elemento da folha para apagar só ele · Esc sai'
   if (tool.value) return 'Clique na pauta para inserir ' + tools[tool.value] + ' · Esc termina'
   if (selectedBar.value?.symbol.kind === 'break') return 'Quebra de linha selecionada · Delete ou Ctrl+Enter desfaz'
   if (selectedBar.value) return 'Barra selecionada · Delete apaga · Insert põe uma nota depois · ← → continua'
@@ -647,10 +697,19 @@ function toggleEraser() {
   keyGeneration++
   erasing.value = next
 }
-function erase(index: number) {
-  if (!editable.value) return
-  move(index)
-  apply('remove')
+async function erase(target: EraseTarget) {
+  if (!editable.value || !score.value) return
+  const found = erasure(target, score.value.groups)
+  if (!found) return
+  stop()
+  if ('note' in found) {
+    move(found.note)
+    apply('remove')
+  } else if ('headers' in found)
+    await setMetadata(
+      found.headers.map((name) => ({ name, value: name === 'name' ? untitled : null })),
+    )
+  else await change(found.operation)
 }
 function lockSyllable() {
   if (!editable.value || currentGroup.value < 0) return
@@ -1456,7 +1515,12 @@ const menus = computed<Menu[]>(() => {
         {
           label: 'Texto acima da pauta…',
           disabled: noGroup,
-          run: () => editAnnotations(currentGroup.value, 'above'),
+          run: () => editAbove(currentGroup.value),
+        },
+        {
+          label: 'Tradução da peça…',
+          disabled: !editing || !notes.value.length,
+          run: translate,
         },
         {
           label: 'Comentário na sílaba…',
@@ -1586,6 +1650,8 @@ onMounted(() => {
           lyricMenu.value?.changed ||
           !!metadata.value ||
           commentGroup.value !== undefined ||
+          !!aboveTarget.value ||
+          translating.value ||
           annotationGroup.value !== undefined,
       ))
     ) {
@@ -1645,7 +1711,8 @@ onMounted(() => {
   <MetadataEditor
     v-if="metadata && score"
     :score="score"
-    :shown="engraving.title"
+    :engraving="engraving"
+    :own="own"
     :title="metadata === 'title'"
     :busy="busy"
     :notice="notice"
@@ -1655,11 +1722,29 @@ onMounted(() => {
   <AnnotationEditor
     v-if="annotationGroup !== undefined && score"
     :lyric="score.groups[annotationGroup].lyric"
-    :start="annotationStart"
     :busy="busy"
     :notice="notice"
     @close="annotationGroup = undefined"
     @save="saveAnnotations"
+    @translate="translate"
+  />
+  <AboveEditor
+    v-if="aboveTarget && score?.groups[aboveTarget.group]"
+    :target="score.groups[aboveTarget.group]"
+    :note="aboveTarget.note"
+    :busy="busy"
+    :notice="notice"
+    @close="aboveTarget = undefined"
+    @save="saveAbove"
+    @style="styleAbove"
+  />
+  <TranslationEditor
+    v-if="translating && score"
+    :score="score"
+    :busy="busy"
+    :notice="notice"
+    @close="translating = false"
+    @save="saveTranslation"
   />
   <CommentEditor
     v-if="commentGroup !== undefined && score"
@@ -1789,9 +1874,18 @@ onMounted(() => {
             aria-label="Texto acima da pauta"
             title="Texto acima da pauta, na sílaba selecionada"
             :disabled="!editable || currentGroup < 0"
-            @click="editAnnotations(currentGroup, 'above')"
+            @click="editAbove(currentGroup)"
           >
             <PanelTop />
+          </button>
+          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Tradução da peça"
+            title="Tradução da peça"
+            :disabled="!editable || !notes.length"
+            @click="translate"
+          >
+            <Languages />
           </button>
         </template>
       </span>
@@ -1804,7 +1898,7 @@ onMounted(() => {
             aria-label="Borracha"
             :aria-pressed="erasing"
             :disabled="!editable"
-            title="Borracha: clique em notas, barras e quebras de linha para apagar (Esc sai)"
+            title="Borracha: clique em qualquer elemento da folha para apagar (Esc sai)"
             @click="toggleEraser"
           >
             <Eraser />
@@ -2009,7 +2103,13 @@ onMounted(() => {
         <NabcTools v-if="panel==='nabc' && score" :score="score" :engraving="engraving" :tool="nabcTool"
           :group="lockedGroup ?? currentGroup" :selected="selected" :disabled="!editable" @choose="chooseNabc" @insert="insertNabc"/>
         <div class="scroll" v-if="panel==='style'">
-          <EngravingPanel v-model="engraving" :score="score ?? undefined">
+          <EngravingPanel
+            v-model="engraving"
+            :score="score ?? undefined"
+            :busy="!editable"
+            @heading="changeHeading"
+            @data="metadata = 'data'"
+          >
             <PresetPicker
               label="Estilo"
               :style="engraving"
@@ -2187,7 +2287,8 @@ onMounted(() => {
               @lyric="editInline"
               title-hint
               @title="metadata = 'title'"
-              @annotations="editAnnotations($event, 'above')"
+              @above="editAbove"
+              @translation="translate"
               @comment="editComment"
             />
             <p v-else-if="editable" class="muted">Nenhuma peça para exibir. Abra uma partitura.</p>
@@ -2325,7 +2426,8 @@ onMounted(() => {
     @context="openMenu"
     @lyric="editInline"
     @comment="editComment"
-    @annotations="editAnnotations($event, 'above')"
+    @above="editAbove"
+    @translation="translate"
     @span="span"
     @drop-action="onNote"
     @hover="hover = $event"
@@ -2353,6 +2455,7 @@ onMounted(() => {
     @span="span"
     @lyric="editInline"
     @annotations="editAnnotations"
+    @above="editAbove"
     @comment="editComment"
     @change="operate"
   />

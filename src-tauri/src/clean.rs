@@ -1,6 +1,6 @@
 //! Retirada em lote dos sinais acrescentados pelas edições modernas: episemas,
 //! ictus, pontos mora, indicações de repetição (ij., iij.) e asteriscos.
-use notker::music::{Boundary, Event, Mark, Score};
+use notker::music::{Boundary, Division, Event, Mark, Score};
 use serde::Deserialize;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
@@ -14,11 +14,16 @@ pub struct Clean {
     pub moras: bool,
     pub repeats: bool,
     pub stars: bool,
+    /// Quebra de linha a pôr depois das barras duplas: `z` estica a pauta e `Z` não.
+    pub breaks: Option<char>,
 }
 
 /// Devolve quantos sinais foram retirados.
 pub fn clean(score: &mut Score, options: Clean) -> usize {
-    let mut count = 0;
+    let mut count = match options.breaks {
+        Some(kind @ ('z' | 'Z')) => break_after_double_bars(score, kind == 'Z'),
+        _ => 0,
+    };
     for event in score
         .groups
         .iter_mut()
@@ -39,7 +44,7 @@ pub fn clean(score: &mut Score, options: Clean) -> usize {
     for segment in score.groups.iter_mut().flat_map(|g| &mut g.segments) {
         let before = segment.events.len();
         segment.events.retain(|event| match event {
-            Event::Directive(_) => !(options.episemas || options.heights) || !height(event),
+            Event::Directive(_) => !(options.episemas || options.heights) || !is_height(event),
             // Escrito depois de uma diretiva, o sinal fica sem nota: `g[oh:h].`
             Event::Opaque(text) => !match text.chars().next() {
                 Some('_') => options.episemas,
@@ -65,17 +70,7 @@ pub fn clean(score: &mut Score, options: Clean) -> usize {
         if let Some((text, removed)) = found {
             count += removed;
             group.lyric = (!text.is_empty()).then_some(text);
-            let empty = group.lyric.is_none()
-                && group.comments.is_empty()
-                && !group.has_nabc()
-                && group.segments.iter().all(|s| s.events.is_empty());
-            if empty {
-                let before = score.groups.remove(i).before;
-                if let Some(next) = score.groups.get_mut(i)
-                    && next.before == Boundary::Continue
-                {
-                    next.before = before;
-                }
+            if drop_empty(score, i) {
                 continue;
             }
         }
@@ -84,7 +79,54 @@ pub fn clean(score: &mut Score, options: Clean) -> usize {
     count
 }
 
-fn height(event: &Event) -> bool {
+/// Tira o grupo que ficou sem letra, música e comentários.
+pub fn drop_empty(score: &mut Score, index: usize) -> bool {
+    let empty = score.groups.get(index).is_some_and(|group| {
+        group.lyric.is_none()
+            && group.comments.is_empty()
+            && !group.has_nabc()
+            && group.segments.iter().all(|s| s.events.is_empty())
+    });
+    if empty {
+        let before = score.groups.remove(index).before;
+        if let Some(next) = score.groups.get_mut(index)
+            && next.before == Boundary::Continue
+        {
+            next.before = before;
+        }
+    }
+    empty
+}
+
+/// Começa outra pauta depois de cada barra dupla que tenha música em seguida.
+/// Onde já há uma quebra, nada muda.
+fn break_after_double_bars(score: &mut Score, ragged: bool) -> usize {
+    let mut places = Vec::new();
+    let mut bar = None;
+    for (g, group) in score.groups.iter().enumerate() {
+        for (s, segment) in group.segments.iter().enumerate() {
+            for (e, event) in segment.events.iter().enumerate() {
+                match event {
+                    Event::Division(Division::Finalis) => bar = Some((g, s, e + 1)),
+                    Event::Break { .. } => bar = None,
+                    Event::Note(_) => places.extend(bar.take()),
+                    _ => (),
+                }
+            }
+        }
+    }
+    // De trás para a frente, as posições anteriores continuam valendo.
+    for &(g, s, e) in places.iter().rev() {
+        let event = Event::Break {
+            ragged,
+            custos: None,
+        };
+        score.groups[g].segments[s].events.insert(e, event);
+    }
+    places.len()
+}
+
+pub fn is_height(event: &Event) -> bool {
     let Event::Directive(text) = event else {
         return false;
     };
@@ -303,6 +345,7 @@ mod tests {
         moras: true,
         repeats: true,
         stars: true,
+        breaks: None,
     };
 
     fn run(source: &str, options: Clean) -> (String, usize) {
@@ -343,6 +386,24 @@ mod tests {
         );
         assert_eq!(run(source, Clean::default()), (source.into(), 0));
         assert_eq!(run("%%\n(c4) A(g_[oh:h].h)", ALL).0, "%%\n(c4) A(gh)");
+    }
+
+    #[test]
+    fn double_bars_start_a_new_staff_once() {
+        let breaks = |kind| Clean {
+            breaks: Some(kind),
+            ..Clean::default()
+        };
+        let source =
+            "%%\n(c4) A(g) (::) <i>Ps.</i>(::) Be(h) (::) (z) a(g) (:) tus(h) (::c3) e(g) (::) *()";
+        let broken = "%%\n(c4) A(g) (::) <i>Ps.</i>(::Z) Be(h) (::) (z) a(g) (:) tus(h) (::Zc3) e(g) (::) *()";
+        assert_eq!(run(source, breaks('Z')), (broken.into(), 2));
+        assert_eq!(run(broken, breaks('z')), (broken.into(), 0));
+        assert_eq!(run(source, breaks('x')), (source.into(), 0));
+        for (text, expected) in [("null", None), ("\"z\"", Some('z'))] {
+            let options: Clean = serde_json::from_str(&format!("{{\"breaks\":{text}}}")).unwrap();
+            assert_eq!(options.breaks, expected);
+        }
     }
 
     #[test]

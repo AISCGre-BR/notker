@@ -337,7 +337,7 @@ for (const musicFont of musicFonts) {
     textFont: 'TeX Gyre Termes',
   })
   assert.ok(svg.includes('font-family:' + musicFont + ';'))
-  assert.equal(svg.match(/data:font\/otf;base64,/g).length, 4)
+  assert.equal(svg.match(/data:font\/otf;base64,/g).length, 5)
   assert.equal(svg.match(/data:font\/ttf;base64,/g).length, 1)
 }
 for (const [id, score] of Object.entries(scores)) {

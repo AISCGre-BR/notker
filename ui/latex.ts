@@ -152,10 +152,11 @@ export function latexSource(score: Score, style: Engraving) {
       ? tex`\renewcommand{\GreMode}[3]{}`
       : tex`\gresetmodenumbersystem{roman-${style.mode === 'upper' ? 'majuscule' : 'minuscule'}}`
   const align = { title: tex`\centering`, subtitle: tex`\centering`, commentary: tex`\raggedleft\itshape` }
+  const faces = { title: 'Title', subtitle: 'Subtitle', commentary: 'Reference' }
   const title = sheet.headings.length
     ? sheet.headings
         .map(
-          (line) => tex`{${align[line.role]}\NotkerTitle${size(line.size)}\color{nkTitle}
+          (line) => tex`{${align[line.role]}\Notker${faces[line.role]}${size(line.size)}\color{nk${faces[line.role]}}
 ${escapeTitle(line.text)}\par}
 `,
         )
@@ -175,11 +176,17 @@ ${escapeTitle(line.text)}\par}
 \setmainfont{${font(style.textFont)}}${style.textFont === 'Latin Modern Roman' ? '[SmallCapsFont=Latin Modern Roman Caps]' : ''}
 \newfontfamily\NotkerInitial{${font(style.initialFont)}}
 \newfontfamily\NotkerTitle{${font(style.titleFont)}}
+\newfontfamily\NotkerSubtitle{${font(style.subtitleFont)}}
+\newfontfamily\NotkerReference{${font(style.commentaryFont)}}
+\newfontfamily\NotkerAbove{${font(style.aboveFont)}}
 \newfontfamily\NotkerMode{${font(style.modeFont)}}
 \definecolor{nkStaff}{HTML}{${style.staffColor.slice(1)}}
 \definecolor{nkMusic}{HTML}{${style.musicColor.slice(1)}}
 \definecolor{nkText}{HTML}{${style.textColor.slice(1)}}
 \definecolor{nkTitle}{HTML}{${style.titleColor.slice(1)}}
+\definecolor{nkSubtitle}{HTML}{${style.subtitleColor.slice(1)}}
+\definecolor{nkReference}{HTML}{${style.commentaryColor.slice(1)}}
+\definecolor{nkAbove}{HTML}{${style.aboveColor.slice(1)}}
 \definecolor{nkMode}{HTML}{${style.modeColor.slice(1)}}
 \definecolor{nkSymbol}{HTML}{${style.symbolColor.slice(1)}}
 \definecolor{nkInitial}{HTML}{${style.initialColor.slice(1)}}
@@ -199,7 +206,7 @@ ${size(sheet.textSize)}
 \grechangestyle{initial}{\NotkerInitial${size(sheet.initialSize)}\color{nkInitial}}
 \grechangestyle{annotation}{\NotkerMode${size(sheet.modeSize)}\color{nkMode}}
 \grechangestyle{modeline}{\NotkerMode${size(sheet.modeSize)}\color{nkMode}}
-\grechangestyle{abovelinestext}{\itshape${size(sheet.textSize * 0.85)}\color{gregoriocolor}}
+\grechangestyle{abovelinestext}{\NotkerAbove\itshape${size((sheet.textSize * 0.85 * style.aboveSize) / 100)}\color{nkAbove}}
 \renewcommand{\GreStar}{\GreColored{\gresixstar}}
 % ℣, ℟ e Ⱥ levam o ponto seguinte na mesma cor. O Gregorio o envolve em
 % \GreProtrusion, e \futurelet conserva o espaço que \@ifnextchar perderia.
