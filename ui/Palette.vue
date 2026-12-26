@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { ChevronRight, Search, X } from '@lucide/vue'
 import Clef from './Clef.vue'
 import Glyph from './Glyph.vue'
+import { fold } from './actions'
 import { barLabels, pitchedLabels, pitchedSigns, shapeLabels } from './summary'
 import { accidentals, custos, fontSize } from './greciliae'
 import { simpleShapes, type Action, type Note, tools, type Tool as InsertionTool } from './model'
@@ -91,7 +92,7 @@ const sections: { name: string; tools: Tool[] }[] = [
 const query = ref('')
 const collapsed = ref(new Set<string>())
 const filtered = computed(() => {
-  const match = (s: string) => s.toLowerCase().includes(query.value.toLowerCase().trim())
+  const match = (s: string) => fold(s).includes(fold(query.value).trim())
   return sections
     .map((section) => ({
       ...section,
@@ -104,7 +105,7 @@ const joined = ['pes', 'clivis', 'torculus', 'porrectus', 'scandicus', 'climacus
 const joinHint =
   'Clique várias notas na mesma sílaba para formar pes, clivis, torculus… Para o climacus, use virga e depois inclinatum.'
 const hint = computed(() => {
-  const text = query.value.toLowerCase().trim()
+  const text = fold(query.value).trim()
   return text
     ? joined.some((name) => name.includes(text))
     : !collapsed.value.has('Neumas simples')
@@ -289,14 +290,14 @@ function toggle(name: string) {
 }
 .grid button {
   flex-direction: column;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 14px;
   color: var(--ink-soft);
   background: var(--piece);
   box-shadow: var(--piece-shadow);
   min-width: 0;
   padding: 0 1px;
-  height: 57px;
+  height: 60px;
   gap: 2px;
 }
 .grid button.active {

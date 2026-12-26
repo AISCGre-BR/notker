@@ -20,4 +20,5 @@ jobs:
       - run: npm run build
       - run: cargo test --workspace --locked
       - run: npm run test:drag
+      - run: npm run test:feedback
       - run: npm run test:docs

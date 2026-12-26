@@ -14,7 +14,8 @@ export type MenuAction = {
 }
 export type Menu = { label: string; actions: MenuAction[] }
 
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+/** Ignora acentos e maiúsculas nas buscas. */
+export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /** Todas as palavras precisam aparecer no nome do menu ou da ação, sem acentos. */
 export function searchActions(menus: Menu[], query: string) {

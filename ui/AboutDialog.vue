@@ -36,8 +36,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
         licenças (SIL OFL 1.1 e GUST).
       </p>
       <p class="sc-dialog__body">
-        Encontrou um problema? Conte o que fez, o que esperava e o que aconteceu, e junte estes
-        dados e o arquivo da partitura:
+        Encontrou um problema? Use Ajuda › Enviar sugestão ou problema. Estes dados já vão no
+        relato:
       </p>
       <pre class="details">{{ details() }}</pre>
       <p v-if="copied" role="status" class="sc-dialog__body">{{ copied }}</p>

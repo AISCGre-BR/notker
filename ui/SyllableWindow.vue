@@ -41,6 +41,7 @@ const props = defineProps<{
   playing: boolean
   hint: string
   notice: string
+  failed: boolean
   previewStep?: PreviewStep
 }>()
 const zoom = defineModel<number>('zoom', { required: true })
@@ -57,6 +58,7 @@ const emit = defineEmits<{
   hint: [text: string]
   error: [message: string]
   cancel: []
+  dismiss: []
   erase: [index: number]
   select: [index: number]
   shift: [index: number, delta: number]
@@ -189,7 +191,11 @@ defineExpose({ lyricPoint: () => sheet.value?.lyricPoint(0) })
               @shift="(i, d) => emit('shift', i, d)"
             />
           </div>
-          <p class="status" role="status">{{ notice || hint }}</p>
+          <p v-if="failed" class="status alert" role="alert">
+            {{ notice }}
+            <button class="sc-btn" @click="emit('dismiss')">Fechar aviso</button>
+          </p>
+          <p v-else class="status" role="status">{{ notice || hint }}</p>
         </div>
       </div>
     </section>
@@ -248,5 +254,8 @@ defineExpose({ lyricPoint: () => sheet.value?.lyricPoint(0) })
   color: var(--ink-muted);
   font-size: 12px;
   line-height: 16px;
+}
+.status.alert {
+  color: var(--danger);
 }
 </style>

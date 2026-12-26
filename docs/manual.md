@@ -20,6 +20,7 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 <!-- só no repositório -->
 - [Terminal e biblioteca](#terminal-e-biblioteca)
 <!-- fim -->
+- [Enviar sugestão ou problema](#enviar-sugestão-ou-problema)
 - [Limites](#limites)
 
 ## Visão geral
@@ -303,6 +304,14 @@ versão. A biblioteca Rust é descrita no
 Para testes com usuários, defina `NOTKER_SESSAO` com um caminho de arquivo: o
 app registra cliques, teclas e a partitura, e avisa na barra de menus.
 <!-- fim -->
+
+## Enviar sugestão ou problema
+
+**Ajuda → Enviar sugestão ou problema** abre uma janela para escrever o relato. Você
+escolhe se inclui os dados técnicos e o GABC da partitura, confere em **Ver o que será
+enviado** e usa **Copiar relato** para colar em uma mensagem. O Notker não envia nada
+sozinho. Quando uma operação falha, o aviso fica na tela até ser fechado, e **Relatar**
+abre a mesma janela.
 
 ## Limites
 

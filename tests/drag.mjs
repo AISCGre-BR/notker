@@ -59,6 +59,7 @@ let source = readFileSync(insertedPath, 'utf8')
 let delayCode
 const codeEdits = []
 let late
+let saveError
 globalThis.HTMLSelectElement =
   globalThis.HTMLInputElement =
   globalThis.HTMLTextAreaElement =
@@ -121,6 +122,7 @@ window.__TAURI_INTERNALS__ = {
       case 'open_file':
         return { name: opened.title + '.gabc', format: 'gabc', view: view(opened) }
       case 'save_score':
+        if (saveError) throw saveError
         commands.push(args)
         return { name: 'salvo.gabc', count: 1 }
       case 'confirm_discard':
@@ -1009,6 +1011,60 @@ assert.deepEqual(commands.at(-1), { format: 'gabc', name: barred.title + '.gabc'
 await key('S', { ctrlKey: true, shiftKey: true })
 await tick()
 assert.deepEqual(commands.at(-1), { format: 'gabc', name: 'salvo.gabc', choose: true })
+// Espaço aciona o botão alcançado com Tab. Depois de um clique, toca a peça.
+for (const tab of [true, false]) {
+  if (tab) await key('Tab')
+  else window.dispatchEvent(new Event('pointerdown'))
+  const press = Object.assign(new Event('keydown', { cancelable: true }), { key: ' ' })
+  const button = Object.assign(new HTMLElement(), { matches: () => true })
+  Object.defineProperty(press, 'target', { value: button })
+  window.dispatchEvent(press)
+  await tick()
+  assert.equal(press.defaultPrevented, !tab)
+}
+await key(' ')
+// A busca da paleta ignora acentos.
+const paletteSearch = find((a) => a['aria-label'] === 'Buscar nas paletas')
+for (const [query, title] of [
+  ['minima', 'Inserir Mínima'],
+  ['clave de do', 'Inserir Clave de dó'],
+]) {
+  paletteSearch.attrs['onUpdate:modelValue'](query)
+  await tick()
+  assert(
+    find((a) => a.title?.startsWith(title)),
+    query,
+  )
+}
+paletteSearch.attrs['onUpdate:modelValue']('')
+await tick()
+// A nota selecionada é anunciada fora da pauta.
+await key('ArrowLeft')
+assert.match(byClass('sr-only').text, /^Nota \d+ de \d+: .+, .+/)
+// Um erro espera ser fechado, pode ser relatado e some na operação seguinte.
+const alert = () => find((a) => a.role === 'alert' && a.class?.includes('sc-toast'))
+saveError = 'disco cheio'
+await key('s', { ctrlKey: true })
+await tick()
+assert(alert())
+find((a) => a['aria-label'] === 'Fechar aviso').attrs.onClick()
+await tick()
+assert(!alert())
+await key('s', { ctrlKey: true })
+await tick()
+saveError = undefined
+await key('s', { ctrlKey: true })
+await tick()
+assert(!alert())
+saveError = 'disco cheio'
+await key('s', { ctrlKey: true })
+await tick()
+byText('Relatar').attrs.onClick()
+await tick()
+assert(find((a) => a['aria-labelledby'] === 'feedback-title'))
+assert(!alert())
+assert(find((a, n) => n.type === 'pre' && n.text?.includes('Último erro: disco cheio')))
+saveError = undefined
 app.unmount()
 // Sem arquivo, a tela inicial vem antes do editor e só libera o que faz sentido nela.
 incomingFile = null

@@ -2,6 +2,7 @@
 
 mod edit;
 mod editor;
+mod feedback;
 mod files;
 mod fonts;
 mod gregobase;
@@ -40,6 +41,7 @@ fn main() {
         .manage(files::Incoming::from_args(std::env::args_os(), &folder))
         .invoke_handler(tauri::generate_handler![
             session::session_log,
+            feedback::open_mail,
             gregobase::gregobase_search,
             gregobase::gregobase_preview,
             gregobase::gregobase_open,

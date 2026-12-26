@@ -12,6 +12,7 @@
     "test:advanced": "node tests/advanced.mjs",
     "test:triplex": "node tests/triplex.mjs",
     "test:nabc": "node tests/nabc.mjs",
+    "test:feedback": "node tests/feedback.mjs",
     "test:drag": "node tests/drag.mjs",
     "test:dominus": "node tests/dominus-dixit/run.mjs",
     "test:summary": "node tests/summary.mjs",

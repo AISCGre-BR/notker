@@ -356,6 +356,17 @@ aside > .sc-panel__head > .sc-panel__title {
   padding: 10px 14px;
 }
 
+/* Texto só para leitores de tela. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Janelas sobrepostas */
 .overlay {
   position: fixed;

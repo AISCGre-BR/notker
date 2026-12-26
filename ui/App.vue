@@ -81,6 +81,9 @@ import GregoBaseSearch from './GregoBaseSearch.vue'
 import WelcomeScreen from './WelcomeScreen.vue'
 import HelpDialog from './HelpDialog.vue'
 import AboutDialog from './AboutDialog.vue'
+import FeedbackDialog from './FeedbackDialog.vue'
+import NoticeToast from './NoticeToast.vue'
+import type { FeedbackKind } from './feedback'
 import type { Guide } from './GuidePanel.vue'
 import MenuBar from './MenuBar.vue'
 import CommandPalette from './CommandPalette.vue'
@@ -101,6 +104,8 @@ const {
   format,
   dirty,
   notice,
+  failed,
+  lastError,
   pages,
   piece,
   score,
@@ -138,6 +143,8 @@ const {
   select,
   undo,
   notify,
+  fail,
+  dismiss,
 } = useDocument(codeVisible, preferences.value.start === 'welcome')
 const { pending, applying } = code
 const sourceEditor = ref<InstanceType<typeof GabcEditor>>()
@@ -199,6 +206,7 @@ const docked = computed(() => lockedGroup.value !== undefined && !!syllable.valu
 const gregobase = ref(false)
 const help = ref(false)
 const about = ref(false)
+const feedback = ref<FeedbackKind>()
 // O tutorial fica ao lado da pauta para ser seguido com o app em uso.
 const GuidePanel = defineAsyncComponent(() => import('./GuidePanel.vue'))
 const guide = ref<Guide>()
@@ -236,7 +244,7 @@ function keyboardNote(position: string) {
       position,
       shape,
       bar: bar?.ordinal,
-    })).catch(() => notify('Não foi possível reproduzir a nota.'))
+    })).catch(() => fail('Não foi possível reproduzir a nota.'))
   })
 }
 watch([piece, view, pending], () => {
@@ -256,6 +264,24 @@ const destination = computed(() => {
   if (slot.bar !== undefined) return target + (slot.after ? ' · depois' : ' · antes') + ' da barra'
   if (slot.anchor === null) return target
   return target + (slot.after ? ' · depois da nota ' : ' · antes da nota ') + (slot.anchor + 1)
+})
+// O leitor de tela não percorre a pauta em SVG. Anuncie a nota ou o trecho selecionado.
+const announcement = ref('')
+watch([note, range, playing, view], () => {
+  if (playing.value) return
+  if (view.value === 2 || document.activeElement instanceof HTMLTextAreaElement) {
+    announcement.value = ''
+  } else if (range.value) {
+    announcement.value = `Trecho selecionado: notas ${range.value.first + 1} a ${range.value.last + 1}`
+  } else if (note.value) {
+    const lyric = plainText(score.value.groups[currentGroup.value]?.lyric ?? '')
+    announcement.value =
+      `Nota ${selected.value + 1} de ${notes.value.length}: ` +
+      (pitchNames[note.value.pitch ?? ''] || note.value.position) +
+      ', ' +
+      note.value.shape +
+      (lyric ? ', sílaba ' + lyric : '')
+  } else announcement.value = ''
 })
 // Salvar grava no arquivo aberto; "Salvar como" escolhe outro destino ou formato.
 async function save(target = format.value, choose = false) {
@@ -309,6 +335,7 @@ const dialog = computed(
     gregobase.value ||
     help.value ||
     about.value ||
+    !!feedback.value ||
     annotationGroup.value !== undefined ||
     !!settings.value ||
     searching.value ||
@@ -373,6 +400,11 @@ const workspace = ref<HTMLElement>()
 const zoom = ref(100)
 const lyricMenu = ref<InstanceType<typeof LyricsMenu>>()
 const lyricStart = ref<number>()
+// As janelas mostram os próprios avisos: um erro antigo não deve reaparecer nelas.
+watch(
+  () => dialog.value || printing.value || lyricStart.value !== undefined,
+  (open) => open && failed.value && dismiss(),
+)
 const fields = computed(() => lyricFields(score.value?.groups ?? []))
 const currentGroup = computed(
   () =>
@@ -428,7 +460,7 @@ function closeMenu() {
 }
 function openMenu(t: ContextTarget) {
   stop()
-  notice.value = ''
+  dismiss()
   closeMenu()
   context.value = t
 }
@@ -828,11 +860,11 @@ function listen(result: Promise<Note | undefined>) {
   return preferences.value.audition ? audition(result) : result
 }
 function hear(result: Promise<Note | undefined>) {
-  listen(result).catch(() => notify('Não foi possível reproduzir a nota.'))
+  listen(result).catch(() => fail('Não foi possível reproduzir a nota.'))
 }
 function togglePlayback() {
   if (lockedGroup.value !== undefined && !lockedRange.value) return
-  toggle(range.value ?? lockedRange.value).catch(() => notify('Não foi possível iniciar a reprodução de áudio.'))
+  toggle(range.value ?? lockedRange.value).catch(() => fail('Não foi possível iniciar a reprodução de áudio.'))
 }
 
 watch([view, sidebar, () => !!guide.value], async () => {
@@ -876,6 +908,12 @@ watch([selected, selectedBar, score, view], async () => {
     ?.querySelector('.selected, .bar-selected')
     ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 })
+// O WebKit mantém :focus-visible após um clique se o teclado foi usado antes.
+let tabbed = false
+function trackFocus(event: Event) {
+  if (event.type === 'pointerdown') tabbed = false
+  else if ((event as KeyboardEvent).key === 'Tab') tabbed = true
+}
 function keydown(event: KeyboardEvent) {
   if (printing.value || dialog.value) return
   if (lyricStart.value !== undefined || inline.value || context.value) return
@@ -976,6 +1014,15 @@ function keydown(event: KeyboardEvent) {
     typing ||
     event.target instanceof HTMLSelectElement ||
     event.target instanceof HTMLTextAreaElement
+  )
+    return
+  // Quem chega a um botão com Tab espera que Espaço o acione. Depois de um clique com o
+  // mouse, Espaço continua a tocar a peça.
+  if (
+    event.key === ' ' &&
+    tabbed &&
+    event.target instanceof HTMLElement &&
+    event.target.matches('button, a[href], summary')
   )
     return
   const editing = !inspecting.value && view.value !== 2 && editable.value
@@ -1367,7 +1414,13 @@ const menus = computed<Menu[]>(() => {
         { label: 'Partitura de exemplo', anytime: true, run: () => load(true, true) },
         { label: 'Como fazer', anytime: true, run: () => (help.value = true) },
         { label: 'Configurar atalhos…', searchOnly: true, anytime: true, run: () => openSettings('shortcuts') },
-        { label: 'Sobre o Notker', separator: true, anytime: true, run: () => (about.value = true) },
+        {
+          label: 'Enviar sugestão ou problema…',
+          separator: true,
+          anytime: true,
+          run: () => (feedback.value = 'suggestion'),
+        },
+        { label: 'Sobre o Notker', anytime: true, run: () => (about.value = true) },
       ],
     },
   ]
@@ -1377,9 +1430,13 @@ const menus = computed<Menu[]>(() => {
     actions: menu.actions.map((a) => ({ ...a, disabled: a.disabled || !a.anytime })),
   }))
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', keydown)
+  for (const type of ['keydown', 'pointerdown']) window.removeEventListener(type, trackFocus, true)
+})
 onMounted(() => {
   window.addEventListener('keydown', keydown)
+  for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, trackFocus, true)
   getCurrentWindow().onCloseRequested(async (event) => {
     event.preventDefault()
     if (
@@ -1665,6 +1722,9 @@ onMounted(() => {
       :recent="recent"
       :busy="busy"
       :notice="notice || recoveryWarning"
+      :error="failed"
+      @dismiss="dismiss"
+      @report="feedback = 'problem'"
       @create="load(true)"
       @open="load()"
       @search="gregobase = true"
@@ -1857,7 +1917,7 @@ onMounted(() => {
               "
               @shift="shiftNote"
               @hint="noteHint = $event"
-              @error="notify"
+              @error="fail"
               @insert="place"
               @hover="hover = $event"
               @cancel="chooseTool()"
@@ -1946,13 +2006,27 @@ onMounted(() => {
         <ReferencePanel v-if="reference" @close="reference = false" />
         <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
       </div>
-      <div v-if="notice && !context" role="status" class="notice sc-toast">{{ notice }}</div>
+      <NoticeToast
+        v-if="notice && !context"
+        :message="notice"
+        :error="failed"
+        @close="dismiss"
+        @report="feedback = 'problem'"
+      />
       <div v-else-if="recoveryWarning" role="status" class="notice sc-toast">{{ recoveryWarning }}</div>
     </div>
   </main>
 
   <HelpDialog v-if="help" @close="help = false" @tutorial="openTutorial" />
   <AboutDialog v-if="about" @close="about = false" />
+  <FeedbackDialog
+    v-if="feedback"
+    :kind="feedback"
+    :score="!welcome && !!score"
+    :last-error="lastError"
+    @close="feedback = undefined"
+  />
+  <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
   <GregoBaseSearch
     v-if="gregobase"
@@ -1986,6 +2060,8 @@ onMounted(() => {
     :playing="playing"
     :hint="tool && hover ? tools[tool] + ' · ' + destination : noteHint"
     :notice="notice"
+    :failed="failed"
+    @dismiss="dismiss"
     :preview-step="editable && !inline && !context ? previewStep : undefined"
     @insert="place"
     @insert-nabc="insertNabc"
@@ -1997,7 +2073,7 @@ onMounted(() => {
     @drop-action="onNote"
     @hover="hover = $event"
     @hint="noteHint = $event"
-    @error="notify"
+    @error="fail"
     @cancel="chooseTool()"
     @erase="erase"
     @select="move"

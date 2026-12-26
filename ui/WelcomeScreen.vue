@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { BookOpen, FolderOpen, Plus, Search } from '@lucide/vue'
+import NoticeToast from './NoticeToast.vue'
 import type { Recent } from './useDocument'
 
-defineProps<{ recent: Recent[]; busy: boolean; notice: string }>()
+defineProps<{ recent: Recent[]; busy: boolean; notice: string; error: boolean }>()
 const emit = defineEmits<{
   create: []
   open: []
   search: []
   example: []
   recent: [path: string]
+  dismiss: []
+  report: []
 }>()
 </script>
 
@@ -47,7 +50,13 @@ const emit = defineEmits<{
         </ul>
       </section>
     </div>
-    <div v-if="notice" role="status" class="notice sc-toast">{{ notice }}</div>
+    <NoticeToast
+      v-if="notice"
+      :message="notice"
+      :error="error"
+      @close="emit('dismiss')"
+      @report="emit('report')"
+    />
   </div>
 </template>
 

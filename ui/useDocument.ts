@@ -40,6 +40,8 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
   const canRedo = ref(false)
   const busy = ref(false)
   const notice = ref('')
+  const failed = ref(false)
+  const lastError = ref('')
   const pages = shallowRef<Score[]>([])
   const piece = ref(0)
   const score = computed(() => pages.value[piece.value])
@@ -157,12 +159,22 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
     stopListening?.()
   })
 
-  function notify(message: string) {
-    notice.value = message
+  function dismiss() {
     clearTimeout(timer)
-    timer = setTimeout(() => {
-      notice.value = ''
-    }, 5000)
+    notice.value = ''
+    failed.value = false
+  }
+  function notify(message: string) {
+    clearTimeout(timer)
+    notice.value = message
+    failed.value = false
+    timer = setTimeout(dismiss, 5000)
+  }
+  // Um erro fica visível até ser fechado ou até a próxima operação.
+  function fail(message: string) {
+    clearTimeout(timer)
+    notice.value = lastError.value = message
+    failed.value = true
   }
 
   // Sem arquivo na linha de comando, a tela inicial oferece por onde começar.
@@ -194,10 +206,11 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
   async function run<T>(task: () => Promise<T>, discard = false) {
     if (busy.value || (code.pending.value && !discard)) return
     busy.value = true
+    if (failed.value) dismiss()
     try {
       return await task()
     } catch (e) {
-      notify(String(e))
+      fail(String(e))
     } finally {
       busy.value = false
     }
@@ -318,7 +331,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
     name.value = file.name
     format.value = file.format
     selected.value = piece.value = 0
-    notice.value = ''
+    dismiss()
     show(file.view)
     welcome.value = false
     opened.value++
@@ -451,7 +464,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
     try {
       file = await invoke<Opened | null>('incoming_file')
     } catch (error) {
-      notify(String(error))
+      fail(String(error))
     }
     if (file) format.value = file.format
     name.value = file?.name ?? 'Sem título.gabc'
@@ -472,6 +485,8 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
     format,
     dirty,
     notice,
+    failed,
+    lastError,
     pages,
     piece,
     score,
@@ -509,5 +524,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
     select,
     undo,
     notify,
+    fail,
+    dismiss,
   }
 }
