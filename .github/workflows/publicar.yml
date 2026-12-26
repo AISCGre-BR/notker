@@ -1,0 +1,41 @@
+name: Publicar
+# Publica o release da tag quando os instaladores ficam prontos. Se houver um rascunho
+# com o nome da tag, o texto dele é mantido.
+on:
+  workflow_run:
+    workflows: [Instaladores]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Número da execução de Instaladores
+        required: true
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id || inputs.run }}
+    steps:
+      - name: Baixar e renomear os instaladores
+        run: |
+          tag=$(gh run view "$RUN" --json headBranch,conclusion,workflowName \
+            -q 'select(.conclusion == "success" and .workflowName == "Instaladores") | .headBranch')
+          [[ "$tag" == v* ]] || { echo "A execução $RUN não é de uma tag concluída."; exit 1; }
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+          gh run download "$RUN"
+          cp notker-Linux/appimage/*.AppImage Notker-Linux.AppImage
+          cp notker-Windows/nsis/*.exe Notker-Windows.exe
+      - name: Publicar
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --draft --verify-tag --title "Notker ${TAG#v}" --generate-notes
+          gh release upload "$TAG" Notker-Linux.AppImage Notker-Windows.exe --clobber
+          gh release edit "$TAG" --draft=false --latest
