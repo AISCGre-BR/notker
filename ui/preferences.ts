@@ -2,6 +2,9 @@ import type { InjectionKey, Ref } from 'vue'
 // Preferências do editor. A aparência da partitura fica em engraving.ts.
 export const startViews = { score: 'Partitura', split: 'Dividido', code: 'Código' } as const
 export const startScreens = { welcome: 'Tela inicial', blank: 'Partitura em branco' } as const
+/** De que lado da sílaba clicada entra a quebra de linha. */
+export const breakSides = { after: 'Depois da sílaba clicada', before: 'Antes da sílaba clicada' } as const
+export type BreakSide = keyof typeof breakSides
 export type Preferences = {
   view: keyof typeof startViews
   start: keyof typeof startScreens
@@ -12,6 +15,7 @@ export type Preferences = {
   sidebar: boolean
   /** Põe o ponto depois de ℣, ℟ e Ⱥ ao inseri-los. */
   symbolDot: boolean
+  breakSide: BreakSide
 }
 export const preferenceDefaults: Preferences = {
   view: 'score',
@@ -20,9 +24,12 @@ export const preferenceDefaults: Preferences = {
   tempo: 90,
   sidebar: false,
   symbolDot: true,
+  breakSide: 'after',
 }
 /** Leva a preferência do ponto às barras de símbolos das várias janelas. */
 export const symbolDot: InjectionKey<Readonly<Ref<boolean>>> = Symbol('ponto')
+/** Leva o lado da quebra às pautas da janela principal e da janela da sílaba. */
+export const breakSide: InjectionKey<Readonly<Ref<BreakSide>>> = Symbol('quebra')
 export const clampTempo = (value: number) => Math.max(30, Math.min(240, Math.round(value) || 90))
 
 export function readPreferences(): Preferences {
@@ -31,6 +38,7 @@ export function readPreferences(): Preferences {
     const saved = JSON.parse(localStorage.getItem('notker.preferences') ?? '{}')
     if (Object.hasOwn(startViews, saved.view)) next.view = saved.view
     if (Object.hasOwn(startScreens, saved.start)) next.start = saved.start
+    if (Object.hasOwn(breakSides, saved.breakSide)) next.breakSide = saved.breakSide
     for (const key of ['audition', 'sidebar', 'symbolDot'] as const)
       if (typeof saved[key] === 'boolean') next[key] = saved[key]
     if (Number.isFinite(saved.tempo)) next.tempo = clampTempo(saved.tempo)

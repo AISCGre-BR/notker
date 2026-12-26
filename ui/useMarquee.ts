@@ -1,47 +1,29 @@
 import { onBeforeUnmount, shallowRef, watch, type Ref } from 'vue'
-import type { layout } from './layout'
-import { lineGap } from './greciliae'
+import { frames, withoutAttached, type Box, type Frame } from './selection'
 
-// Arrasto no espaço livre seleciona em ordem musical, inclusive entre sistemas.
-export function useSweep(
+/** Arrastar desenha um retângulo e seleciona tudo o que ele tocar. Sem arrasto, é um clique. */
+export function useMarquee(
   svg: Ref<SVGSVGElement | undefined>,
-  sheet: Ref<ReturnType<typeof layout>>,
-  select: (first: number, last: number) => void,
+  sheet: Ref<unknown>,
+  select: (keys: string[], start: PointerEvent) => void,
+  click: (start: PointerEvent) => void,
 ) {
-  const span = shallowRef<{ first: number; last: number }>()
+  const area = shallowRef<Box>()
+  const touched = shallowRef<string[]>()
   let start: PointerEvent | undefined
+  let origin: { x: number; y: number } | undefined
   let latest: PointerEvent | undefined
+  let elements: Frame[] = []
   let frame = 0
 
-  function nearest(event: PointerEvent) {
+  function locate(event: PointerEvent) {
     const matrix = svg.value?.getScreenCTM()
-    if (!matrix) return
-    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
-    let best = Infinity,
-      index: number | undefined
-    let rowDistance = Infinity
-    for (const row of sheet.value.systems) {
-      const distance = Math.abs(row.y + sheet.value.bottom / 2 - p.y)
-      if (distance > rowDistance) continue
-      for (const col of row.columns)
-        for (const g of col.glyphs) {
-          if (g.symbol.kind !== 'note') continue
-          const d =
-            Math.abs(col.x + g.x * row.stretch - p.x) +
-            Math.min(lineGap, Math.abs(row.y + g.y - p.y)) * 0.15
-          if (distance < rowDistance || d < best) {
-            best = d
-            index = g.symbol.index
-            rowDistance = distance
-          }
-        }
-    }
-    return index
+    if (matrix) return new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
   }
   function cancel() {
     const active = start
-    start = latest = undefined
-    span.value = undefined
+    start = latest = origin = area.value = touched.value = undefined
+    elements = []
     if (frame) cancelAnimationFrame(frame)
     frame = 0
     window.removeEventListener('blur', cancel)
@@ -50,22 +32,43 @@ export function useSweep(
       svg.value.releasePointerCapture(active.pointerId)
   }
   function escape(event: KeyboardEvent) {
-    if (event.key === 'Escape') cancel()
+    if (event.key !== 'Escape') return
+    // Cancela só o retângulo. A seleção anterior continua.
+    event.stopPropagation()
+    cancel()
   }
-  function down(event: PointerEvent, initial?: number) {
-    if (!svg.value || event.button !== 0 || !event.isPrimary || start) return
-    const first = initial ?? nearest(event)
-    if (first === undefined) return
+  function down(event: PointerEvent) {
+    if (!svg.value || start) return
+    origin = locate(event)
+    if (!origin) return
     start = event
     svg.value.setPointerCapture(event.pointerId)
-    span.value = { first, last: nearest(event) ?? first }
     window.addEventListener('blur', cancel)
     window.addEventListener('keydown', escape, true)
   }
+  function draw(event: PointerEvent) {
+    const point = locate(event)
+    if (!point || !origin) return
+    const box = {
+      left: Math.min(origin.x, point.x),
+      right: Math.max(origin.x, point.x),
+      top: Math.min(origin.y, point.y),
+      bottom: Math.max(origin.y, point.y),
+    }
+    area.value = box
+    const keys = elements
+      .filter(
+        ({ box: b }) =>
+          b.left <= box.right && b.right >= box.left && b.top <= box.bottom && b.bottom >= box.top,
+      )
+      .map(({ key }) => key)
+    const next = withoutAttached([...new Set(keys)])
+    if (next.join() !== touched.value?.join()) touched.value = next
+  }
   function scroll() {
     frame = 0
-    const host = svg.value?.closest('.workspace')
-    if (!host || !latest || !span.value) return
+    const host = svg.value?.closest('.workspace, .paper')
+    if (!host || !latest || !area.value) return
     const box = host.getBoundingClientRect()
     const speed = (v: number, min: number, max: number) =>
       Math.min(24, Math.max(-24, Math.min(0, v - min - 32) + Math.max(0, v - max + 32))) / 2
@@ -73,30 +76,31 @@ export function useSweep(
     const dy = speed(latest.clientY, box.top, box.bottom)
     if (!dx && !dy) return
     host.scrollBy(dx, dy)
-    const last = nearest(latest)
-    if (last !== undefined && last !== span.value.last)
-      span.value = { first: span.value.first, last }
+    draw(latest)
     frame = requestAnimationFrame(scroll)
   }
   function move(event: PointerEvent) {
-    if (!start || !span.value || start.pointerId !== event.pointerId) return false
+    if (!start || start.pointerId !== event.pointerId) return false
+    if (!area.value) {
+      if (Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <= 3) return true
+      if (svg.value) elements = frames(svg.value)
+    }
     latest = event
-    const last = nearest(event)
-    if (last !== undefined && span.value.last !== last)
-      span.value = { first: span.value.first, last }
+    draw(event)
     if (!frame) frame = requestAnimationFrame(scroll)
     return true
   }
   function up(event: PointerEvent) {
-    if (!start || start.pointerId !== event.pointerId || !span.value) return
-    const { first } = span.value
-    const last = nearest(event) ?? span.value.last
-    const changed =
-      start.shiftKey || Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 3
+    if (!start || start.pointerId !== event.pointerId) return false
+    move(event)
+    const first = start
+    const keys = touched.value
     cancel()
-    if (changed) select(first, last)
+    if (keys) select(keys, first)
+    else click(first)
+    return true
   }
   watch(sheet, cancel)
   onBeforeUnmount(cancel)
-  return { span, down, move, up, cancel }
+  return { area, touched, down, move, up, cancel }
 }

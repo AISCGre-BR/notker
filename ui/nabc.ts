@@ -210,7 +210,7 @@ export function shapeNabc(source: string, font: Tradition, size: number) {
   const scale = size / 1000
   const signs: NabcSign[] = []
   const units: NabcUnit[] = []
-  const bounds: { left: number; right: number }[] = []
+  const bounds: { left: number; right: number; top: number; bottom: number }[] = []
   const unsupported: string[] = []
   let x = 0,
     left = 0,
@@ -231,6 +231,8 @@ export function shapeNabc(source: string, font: Tradition, size: number) {
     const box = bounds[units.length - 1]
     box.left = Math.min(box.left, (at + xMin) * scale)
     box.right = Math.max(box.right, (at + xMax) * scale)
+    box.top = Math.min(box.top, (y - yMax) * scale)
+    box.bottom = Math.max(box.bottom, (y - yMin) * scale)
     left = Math.min(left, at + xMin)
     right = Math.max(right, at + xMax)
     top = Math.min(top, y - yMax)
@@ -329,7 +331,7 @@ export function shapeNabc(source: string, font: Tradition, size: number) {
     }
     const unit = readUnit(source, i)
     units.push(unit)
-    bounds.push({ left: Infinity, right: -Infinity })
+    bounds.push({ left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity })
     if (!compose(unit)) {
       lastMargin = 0
       unsupported.push(unit.code)

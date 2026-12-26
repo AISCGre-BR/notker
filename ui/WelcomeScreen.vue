@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { BookOpen, Compass, FolderOpen, Plus, Search } from '@lucide/vue'
+import { Compass, FolderOpen, Plus, Search } from '@lucide/vue'
+import { ScoreIcon } from './scoreIcons'
 import NoticeToast from './NoticeToast.vue'
 import type { Recent } from './useDocument'
 
@@ -32,7 +33,7 @@ const emit = defineEmits<{
         <Compass />
         <p>
           <strong>É a sua primeira vez aqui?</strong>
-          Conheça a janela em nove passos, com uma partitura de exemplo.
+          Conheça a janela em doze passos, com uma partitura de exemplo.
         </p>
         <button class="sc-btn" @click="emit('skipTour')">Agora não</button>
         <button class="sc-btn sc-btn--filled" :disabled="busy" @click="emit('tour')">
@@ -48,7 +49,7 @@ const emit = defineEmits<{
           <Search />Buscar no GregoBase
         </button>
         <button class="card" :disabled="busy" @click="emit('example')">
-          <BookOpen />Partitura de exemplo
+          <ScoreIcon />Partitura de exemplo
         </button>
       </div>
       <section v-if="recent.length" class="sc-panel recent" aria-labelledby="recent-title">

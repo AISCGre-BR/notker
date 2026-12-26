@@ -2,8 +2,9 @@
 use crate::{
     clean::{Clean, clean, drop_empty, is_height},
     edit::{Edit, apply},
-    editor::{SharedEditor, View},
+    editor::{Editor, HeaderChange, SharedEditor, View, update_metadata},
     lyrics::{LyricChange, change_lyrics},
+    passage::remove_notes,
 };
 use notker::music::*;
 use serde::Deserialize;
@@ -326,19 +327,51 @@ pub fn control(event: &Event) -> bool {
     )
 }
 
+type Place = (usize, usize, usize);
+
 /// A quebra entre a última nota antes do grupo `cut` e a primeira nota a partir dele.
-fn break_between_notes(score: &mut Score, cut: usize) -> Option<&mut Event> {
-    let (before, after) = score.groups.split_at_mut(cut);
-    fn events(groups: &mut [Group]) -> impl DoubleEndedIterator<Item = &mut Event> {
-        groups
-            .iter_mut()
-            .flat_map(|g| &mut g.segments)
-            .flat_map(|s| &mut s.events)
+/// O segundo valor diz se há uma barra entre a quebra e `cut`.
+fn break_between_notes(score: &Score, cut: usize) -> Option<(Place, bool)> {
+    let events: Vec<(Place, &Event)> = score
+        .groups
+        .iter()
+        .enumerate()
+        .flat_map(|(g, group)| {
+            group.segments.iter().enumerate().flat_map(move |(s, segment)| {
+                let events = segment.events.iter().enumerate();
+                events.map(move |(e, event)| ((g, s, e), event))
+            })
+        })
+        .collect();
+    let (before, after) = events.split_at(events.partition_point(|((g, ..), _)| *g < cut));
+    let silent = |(_, event): &&(Place, &Event)| event.note().is_none();
+    let mut bar = false;
+    for (place, event) in before.iter().rev().take_while(silent) {
+        match event {
+            Event::Break { .. } => return Some((*place, bar)),
+            Event::Division(_) => bar = true,
+            _ => (),
+        }
     }
-    let left = events(before).rev().take_while(|e| e.note().is_none());
-    let right = events(after).take_while(|e| e.note().is_none());
-    left.chain(right)
-        .find(|e| matches!(e, Event::Break { .. }))
+    after
+        .iter()
+        .take_while(silent)
+        .find(|(_, event)| matches!(event, Event::Break { .. }))
+        .map(|(place, _)| (*place, false))
+}
+
+/// Onde a música recomeça depois de uma sílaba. As barras e os textos sem nota que a
+/// seguem ficam com ela: a frase termina com a divisão, em vez de começar com uma.
+fn next_music(score: &Score, from: usize) -> usize {
+    let starts = |group: &Group| {
+        let has = |test: fn(&Event) -> bool| {
+            group.segments.iter().flat_map(|s| &s.events).any(test)
+        };
+        has(|e| e.note().is_some())
+            || has(|e| matches!(e, Event::Clef(_))) && !has(|e| matches!(e, Event::Division(_)))
+    };
+    let rest = score.groups.iter().skip(from);
+    from + rest.take_while(|group| !starts(group)).count()
 }
 
 fn sign_at(
@@ -383,16 +416,19 @@ fn sign_at(
     };
     let target = score.groups.get(group).ok_or("Grupo inexistente.")?;
     let before = s == 0 && n == 0;
-    // Uma quebra já escrita depois da última nota não impede a troca.
-    let end = target.segments.len() == s + 1
-        && target.segments[s].events[n..]
-            .iter()
-            .all(|e| matches!(e, Event::Break { .. }));
     if matches!(event, Event::Break { .. }) {
-        if !before && !end {
+        let last = target.segments.len() == s + 1
+            && target.segments[s].events[n..]
+                .iter()
+                .all(|e| e.note().is_none());
+        if !before && !last {
             return Err("Insira a quebra entre duas sílabas.".into());
         }
-        let cut = group + usize::from(!before);
+        let mut cut = if before {
+            group
+        } else {
+            next_music(score, group + 1)
+        };
         let has_notes = |items: &[Group]| {
             items
                 .iter()
@@ -405,12 +441,20 @@ fn sign_at(
         }
         // A quebra existente pode estar em um grupo próprio, como em "son.(g) (z)".
         // Entre as duas notas vizinhas cabe só uma: o outro tipo toma o lugar dela.
-        if let Some(existing) = break_between_notes(score, cut) {
-            if *existing == event {
-                return Err("Já existe uma quebra neste ponto.".into());
+        // Uma quebra escrita antes da barra passa para depois dela.
+        if let Some(((g, s, e), bar)) = break_between_notes(score, cut) {
+            let events = &mut score.groups[g].segments[s].events;
+            if !bar {
+                if events[e] == event {
+                    return Err("Já existe uma quebra neste ponto.".into());
+                }
+                events[e] = event;
+                return Ok(());
             }
-            *existing = event;
-            return Ok(());
+            events.remove(e);
+            if drop_empty(score, g) {
+                cut -= 1;
+            }
         }
         let previous = &mut score.groups[cut - 1];
         if previous.segments.is_empty() {
@@ -461,7 +505,7 @@ fn sign_at(
     Ok(())
 }
 
-fn mark(note: &mut Note, sign: &str) -> Result<(), String> {
+pub(crate) fn mark(note: &mut Note, sign: &str) -> Result<(), String> {
     match sign {
         ".." => {
             let count = note
@@ -542,7 +586,7 @@ fn mark(note: &mut Note, sign: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn erase_mark(score: &mut Score, index: usize, kind: &str) -> Result<(), String> {
+pub(crate) fn erase_mark(score: &mut Score, index: usize, kind: &str) -> Result<(), String> {
     let (g, s, n) = locate(score, index)?;
     let events = &mut score.groups[g].segments[s].events;
     let Event::Note(note) = &mut events[n] else {
@@ -1243,14 +1287,118 @@ pub fn change_score(
         .edit(piece, |score| change(score, operation))
 }
 
+/// Apaga elementos de vários tipos em uma só revisão. As operações vêm do fim para o começo da
+/// peça, porque um grupo que fica vazio sai dela. As notas saem por último.
+fn erase(
+    editor: &mut Editor,
+    piece: usize,
+    operations: Vec<Operation>,
+    notes: Vec<usize>,
+    headers: Vec<HeaderChange>,
+) -> Result<View, String> {
+    editor.batch(|draft| {
+        draft.edit(piece, |score| {
+            for operation in operations {
+                change(score, operation)?;
+            }
+            if !notes.is_empty() {
+                // Um grupo vazio que já estava na peça fica como está.
+                let musical = |g: &Group| g.segments.iter().any(|s| s.events.iter().any(|e| e.note().is_some()));
+                let before: Vec<_> = (0..score.groups.len())
+                    .rev()
+                    .filter(|&i| musical(&score.groups[i]))
+                    .collect();
+                remove_notes(score, &notes);
+                for index in before {
+                    let segments = &mut score.groups[index].segments;
+                    if segments.iter().all(|s| {
+                        s.events.is_empty() && s.nabc.iter().all(|field| field.is_empty())
+                    }) {
+                        segments.iter_mut().for_each(|s| s.nabc.clear());
+                    }
+                    drop_empty(score, index);
+                }
+            }
+            Ok(())
+        })?;
+        if !headers.is_empty() {
+            update_metadata(draft, piece, headers)?;
+        }
+        Ok(())
+    })
+}
+
+#[tauri::command]
+pub fn erase_elements(
+    editor: tauri::State<'_, SharedEditor>,
+    piece: usize,
+    operations: Vec<Operation>,
+    notes: Vec<usize>,
+    headers: Vec<HeaderChange>,
+) -> Result<View, String> {
+    erase(
+        &mut editor.lock().unwrap(),
+        piece,
+        operations,
+        notes,
+        headers,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::editor::Editor;
     use notker::document::{Format, Revision};
     use serde_json::{Value, json};
     fn invoke(s: &mut Score, op: Value) {
         change(s, serde_json::from_value(op).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn mixed_elements_leave_in_one_revision_or_not_at_all() {
+        let input = "name: Teste;\nmode: 2;\nnabc-lines: 1;\n%%\n(c4) Ky(g_h|vi)ri(i.) (,) e(j) () (::)\n";
+        let mut editor = Editor::default();
+        editor.load(Revision::parse(Format::Gabc, input).unwrap());
+        let original = editor.revision();
+        let operations = |last: Value| -> Vec<Operation> {
+            serde_json::from_value(json!([
+                {"type":"removeSign","group":3,"ordinal":0},
+                {"type":"eraseText","group":2,"lyric":""},
+                {"type":"nabc","group":1,"updates":[{"segment":0,"layer":0,"value":""}]},
+                last
+            ]))
+            .unwrap()
+        };
+        let headers = || {
+            vec![HeaderChange {
+                name: "mode".into(),
+                value: None,
+            }]
+        };
+        let mark = json!({"type":"eraseMark","index":0,"kind":"horizontal"});
+        erase(&mut editor, 0, operations(mark), vec![1, 2], headers()).unwrap();
+        let next = editor.revision();
+        let score = next.document.scores().next().unwrap();
+        let groups: Vec<_> = score.groups.iter().map(|g| g.notation()).collect();
+        assert_eq!(groups, ["c4", "g|", "j", "", "::"]);
+        assert!(!score.headers.iter().any(|h| h.name == "mode"));
+        editor.history(false);
+        assert!(editor.revision() == original);
+        // Sem letra, neuma e notas, a sílaba inteira sai.
+        let all = serde_json::from_value(json!([
+            {"type":"nabc","group":1,"updates":[{"segment":0,"layer":0,"value":""}]},
+            {"type":"eraseText","group":1,"lyric":""}
+        ]))
+        .unwrap();
+        erase(&mut editor, 0, all, vec![0, 1], vec![]).unwrap();
+        let next = editor.revision();
+        let score = next.document.scores().next().unwrap();
+        assert_eq!(score.groups[1].lyric.as_deref(), Some("ri"));
+        editor.history(false);
+        assert!(editor.revision() == original);
+        let bad = json!({"type":"removeSign","group":90,"ordinal":0});
+        assert!(erase(&mut editor, 0, operations(bad), vec![], vec![]).is_err());
+        assert!(editor.revision() == original);
     }
 
     #[test]
@@ -1850,6 +1998,34 @@ mod tests {
         // Depois de outra nota ainda cabe uma quebra nova.
         sign_at(s, 4, Some(1), true, "z".into()).unwrap();
         assert_eq!(s.groups[4].notation(), "hz");
+    }
+
+    #[test]
+    fn a_break_goes_after_the_bar_that_follows_the_syllable() {
+        let place = |text: &str, group, anchor, after| {
+            let mut doc = Format::Gabc.parse(&format!("%%\n{text}")).unwrap();
+            let s = doc.scores_mut().next().unwrap();
+            sign_at(s, group, Some(anchor), after, "z".into()).map(|_| {
+                let written: Vec<_> = s.groups.iter().map(|g| g.notation()).collect();
+                written.join(" ")
+            })
+        };
+        // Barra em grupo próprio, na mesma sílaba, com asterisco e antes de uma clave.
+        for (text, expected) in [
+            ("(c4) A(g) (,) B(h)", "c4 g ,z h"),
+            ("(c4) A(g;) B(h)", "c4 g;z h"),
+            ("(c4) A(g) *(:) *() B(h)", "c4 g : z h"),
+            ("(c4) A(g) (::) (f3) B(h)", "c4 g ::z f3 h"),
+            ("(c4) A(g) B(h)", "c4 gz h"),
+        ] {
+            assert_eq!(place(text, 1, 0, true).unwrap(), expected, "{text}");
+        }
+        // Uma quebra que deixava a barra no começo da linha muda de lugar.
+        assert_eq!(place("(c4) A(gz) (,) B(h)", 1, 0, true).unwrap(), "c4 g ,z h");
+        assert_eq!(place("(c4) A(g) (z) (,) B(h)", 1, 0, true).unwrap(), "c4 g ,z h");
+        assert!(place("(c4) A(g) (,z) B(h)", 1, 0, true).is_err());
+        assert!(place("(c4) A(g) (::)", 1, 0, true).is_err());
+        assert_eq!(place("(c4) A(g) (,) B(h)", 3, 1, false).unwrap(), "c4 g ,z h");
     }
 
     #[test]

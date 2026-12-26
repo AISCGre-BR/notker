@@ -21,7 +21,7 @@ enum SimpleShape {
     LineaPunctum,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "type", content = "value")]
 pub enum Edit {
     Step(i8),
@@ -135,7 +135,7 @@ pub(crate) fn apply(
     Ok(())
 }
 
-fn edit_group(score: &mut Score, mut index: usize, edit: Edit) -> Result<(), String> {
+pub(crate) fn edit_group(score: &mut Score, mut index: usize, edit: Edit) -> Result<(), String> {
     let lines = score.staff_lines();
     for group in &mut score.groups {
         for segment in &mut group.segments {

@@ -1,6 +1,7 @@
 import { pitchedSigns } from './summary'
 import { lineGap, noteWidth } from './greciliae'
 import { noteY, type layout } from './layout'
+import type { BreakSide } from './preferences'
 import {
   type Group,
   groupControls,
@@ -65,9 +66,8 @@ export function snap(row: System, slots: Slot[], lines: number, x: number, y: nu
   const position = positions[step]
   const edge = (a: Slot) =>
     !slots.some((other) => other.group === a.group && (a.after ? other.x > a.x : other.x < a.x))
-  const choices = shape === 'break' || shape === 'ragged' ? slots.filter(edge) : slots
-  if (!choices.length) return
-  const nearest = choices.reduce((a, b) => (Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a))
+  if (!slots.length) return
+  const nearest = slots.reduce((a, b) => (Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a))
   const { group, anchor, after, bar } = nearest
   const slot: Insertion = { group, anchor, after, position, shape }
   if (bar !== undefined) slot.bar = bar
@@ -81,4 +81,85 @@ export function snap(row: System, slots: Slot[], lines: number, x: number, y: nu
     }
   }
   return { x: nearest.x, y: row.y + offset, offset, slot }
+}
+
+const noteIndexes = (group?: Group) =>
+  group?.symbols.flatMap((s) => (s.kind === 'note' ? [s.index] : [])) ?? []
+const has = (group: Group, kind: string) => group.symbols.some((s) => s.kind === kind)
+
+/**
+ * Onde a quebra de linha entra ao clicar em `x`. Uma frase termina com a divisão: clicar na
+ * barra, na nota anterior ou na seguinte põe a quebra depois dela. Longe das barras, vale a
+ * preferência. O Rust repete a regra das barras em `next_music`.
+ */
+export function breakSlot(
+  systems: System[],
+  row: System,
+  groups: Group[],
+  lines: number,
+  x: number,
+  y: number,
+  shape: 'break' | 'ragged',
+  side: BreakSide,
+) {
+  if (x < row.left || x > row.right) return
+  if (y < row.y - 2 * lineGap || y > row.y + (lines + 1) * lineGap) return
+  const notes = row.columns.flatMap((col) =>
+    col.glyphs.flatMap((g) =>
+      g.symbol.kind === 'note' ? [{ x: col.x + g.x * row.stretch, group: col.index }] : [],
+    ),
+  )
+  if (!notes.length) return
+  const clicked = notes.reduce((a, b) => (Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a))
+  const { group } = clicked
+  const musical = groups.flatMap((g, i) => (has(g, 'note') ? [i] : []))
+  const previous = musical[musical.indexOf(group) - 1]
+  const next = musical[musical.indexOf(group) + 1]
+  // Uma barra que abre a própria sílaba não conta: a quebra só cabe entre sílabas.
+  const barAfter = (from: number, to?: number) => {
+    if (to === undefined) return false
+    const symbols = groups[from].symbols
+    const last = symbols.map((s) => s.kind).lastIndexOf('note')
+    return (
+      symbols.some((s, i) => i > last && s.kind === 'division') ||
+      groups.slice(from + 1, to).some((g) => has(g, 'division'))
+    )
+  }
+  // No pes, duas notas ocupam a mesma coluna.
+  const inside = notes.filter((n) => n.group === group)
+  const opens = previous !== undefined && clicked.x === inside[0].x && barAfter(previous, group)
+  const closes = clicked.x === inside.at(-1)!.x && barAfter(group, next)
+  let left: number | undefined = group
+  if (opens && !(closes && x >= clicked.x)) left = previous
+  else if (!closes && side === 'before') left = previous
+
+  const slot: Insertion = {
+    group: left ?? group,
+    anchor: left === undefined ? noteIndexes(groups[group])[0] : noteIndexes(groups[left]).at(-1)!,
+    after: left !== undefined,
+    position: 'g',
+    shape,
+    edge: true,
+  }
+  // A indicação diz "depois da barra". A operação usa só a nota.
+  if (left === undefined) return { x: inside[0].x - noteWidth, y: row.y, offset: 0, slot }
+  const following = musical[musical.indexOf(left) + 1]
+  if (barAfter(left, following)) slot.bar = 0
+  let cut = left + 1
+  while (
+    cut < groups.length &&
+    !has(groups[cut], 'note') &&
+    (!has(groups[cut], 'clef') || has(groups[cut], 'division'))
+  )
+    cut++
+  // A prévia fica entre o último sinal da linha e a música que passa à linha seguinte.
+  const at = systems.filter((s) => s.columns.some((c) => c.index < cut)).at(-1) ?? row
+  const marks = (test: (index: number) => boolean) =>
+    at.columns
+      .filter((c) => test(c.index))
+      .flatMap((c) => c.glyphs.map((g) => c.x + g.x * at.stretch))
+  const end = Math.max(at.left, ...marks((index) => index < cut))
+  const start = Math.min(...marks((index) => index >= cut))
+  const middle = Number.isFinite(start) ? (end + start) / 2 : Math.min(at.right, end + noteWidth)
+  return { x: middle, y: at.y, offset: 0, slot }
 }

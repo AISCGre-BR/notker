@@ -36,6 +36,11 @@
 - [x] Quebra de linha nas barras duplas ao abrir do GregoBase e em Retirar sinais.
 - [x] Fonte, tamanho e cor do título, do subtítulo, da referência e do modo também na janela do título.
 - [x] Fonte do texto acima da pauta.
+- [x] Cores oficiais e salvas em todos os botões de cor.
+- [x] Tradução em sílabas, com a folha acompanhando.
+- [x] Texto acima da pauta com um clique no lugar.
+- [x] Cor e tamanho de um texto só, também no LaTeX.
+- [x] Botão direito curto; as demais opções na aba Seleção.
 
 ## Ainda pouco intuitivo (ver nos próximos testes)
 

@@ -13,7 +13,7 @@ com Laon acima da pauta e São Galo abaixo da letra.*
 
 **[Tutorial](docs/tutorial.md)** · **[Manual](docs/manual.md)** · **[Desenvolvimento](docs/desenvolvimento.md)**
 
-> **Versão 0.2.2**, para testes com usuários. Neumas complexos e sinais especiais
+> **Versão 0.2.3**, para testes com usuários. Neumas complexos e sinais especiais
 > podem sair simplificados em relação ao GregorioTeX. Veja os [limites](docs/manual.md#limites).
 
 ## O que ele faz
@@ -23,6 +23,8 @@ com Laon acima da pauta e São Galo abaixo da letra.*
 - **Pauta e código juntos:** na vista **Dividido**, mudar a pauta atualiza o GABC, e vice-versa.
 - **Notação antiga (NABC):** São Galo e Laon em até duas linhas, com catálogo de neumas,
   letras significativas e ajuste de posição com o mouse.
+- **Marcações e tradução:** clique acima da pauta para escrever *Schola* ou *Todos*, e ponha a tradução
+  em sílabas sob a letra, com cor e tamanho próprios.
 - **GregoBase:** busque um canto e abra-o no editor. Depois da primeira busca, funciona sem conexão.
 - **Reprodução:** ouça a peça ou só o trecho selecionado para conferir a melodia.
 - **Impressão e exportação:** PDF vetorial, SVG, PNG e um projeto LaTeX para o GregorioTeX.

@@ -38,11 +38,28 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 
 ![Busca de ações](tutorial/busca-acoes.png)
 
-**Tour:** **Ajuda → Tour pela janela** apresenta cada parte em nove passos. Na primeira vez, a
+**Tour:** **Ajuda → Tour pela janela** apresenta cada parte em doze passos. Na primeira vez, a
 tela inicial também oferece **Fazer o tour**.
 
 **Zoom:** `Ctrl++`, `Ctrl+-`, `Ctrl+0`, `Ctrl` + roda, ou o controle no canto inferior direito.
+No trackpad, a pinça amplia a partitura no ponto em que estão os dedos, e arrastar com dois dedos
+move a folha em qualquer direção. Os painéis e os botões não mudam de tamanho.
 Arraste com o botão central para mover a página.
+
+### Ferramentas
+
+A barra mostra a ferramenta em uso. Fora de **Selecionar**, a faixa acima da pauta diz o nome do
+modo. Ao inserir e com a borracha, a mesa também ganha uma moldura colorida.
+
+| Ferramenta | O que o clique faz |
+| --- | --- |
+| **Selecionar** | Escolhe qualquer elemento: nota, sinal, neuma NABC, letra, barra ou título. O clique duplo abre o editor dele. Arrastar uma nota muda a altura; arrastar a partir de um espaço vazio desenha um retângulo de seleção. |
+| **Mão** | Só move a folha. Nem o clique nem as teclas alteram a peça. |
+| **Zoom** | Amplia no ponto clicado, ou o trecho que você arrastar. `Shift` + clique e o botão direito afastam. |
+| **Inserir** | Cada clique na pauta põe a última forma escolhida na paleta. |
+| **Borracha** | Apaga o elemento clicado. |
+
+`Esc` volta a **Selecionar**. As três primeiras também estão no menu **Exibir**.
 
 **Referência:** **Exibir → Referência (PDF ou imagem)** abre um PDF ou uma imagem ao lado da
 pauta, para copiar de um livro.
@@ -61,7 +78,7 @@ Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
 | Salvar no arquivo aberto | **Arquivo → Salvar** (`Ctrl+S`) |
 | Salvar com outro nome | **Arquivo → Salvar como GABC…** (`Ctrl+Shift+S`) |
 | Reabrir um arquivo recente | Fim do menu **Arquivo** |
-| Título, modo, autor e outros cabeçalhos | **Arquivo → Título e dados da peça…** (`Ctrl+Shift+M`), ou clique no título da folha |
+| Título, modo, autor e outros cabeçalhos | **Arquivo → Título e dados da peça…** (`Ctrl+Shift+M`), ou clique duplo no título da folha |
 
 **GregoBase.** O Notker baixa a base de
 [gregobase.net/downloads](https://gregobase.net/downloads/) e guarda as três
@@ -108,19 +125,31 @@ e associa os arquivos `.gabc` e `.nabc`.
 | Arrastar um item da paleta até a pauta | Aplica no ponto em que soltar. |
 | **Adicionar nota** ou `Insert` | Acrescenta uma nota após a selecionada. |
 | **Abrir sílaba** | Janela ampliada para compor um melisma, com as mesmas ferramentas da janela principal: paletas, NABC, aparência, borracha, teclado, atalhos e botão direito. Os comandos valem só para a sílaba aberta. |
-| **Entrada por teclado** (`Ctrl+K`) | Digitar posições GABC em sequência. |
+| **Entrada por teclado** (`Ctrl+K`) | Escrever em GABC com a pauta à vista. |
 
 Formas simples: Punctum, Virga, Inclinatum, Quilisma, Oriscus, Stropha,
 Virga invertida, Scapus, Quadratum, Quilisma quadratum e Linea.
 
 Os neumas maiores se formam ao inserir várias notas na mesma sílaba. O climacus
 usa uma Virga seguida de Inclinata descendentes. Para trocar um neuma pronto por
-outro, use o botão direito → **Neuma**.
+outro, abra a aba **Seleção** do painel lateral, em **Neuma**.
+
+**Entrada por teclado.** Uma faixa acima da pauta mostra o código, com o cursor depois da nota
+selecionada. Digite qualquer GABC: notas, formas, sinais, barras e letra. A pauta acompanha.
+
+- `(` já abre e fecha os parênteses, e `)` passa por cima do que se fechou. Para a sílaba seguinte,
+  digite `)ri(`.
+- Clicar em uma nota leva o cursor até ela.
+- Em **Dividido**, o cursor vai para o próprio painel do código.
+- `Esc` sai. Se houver um erro, corrija-o ou use **Reverter**.
 
 ### Alterar
 
 - **Altura:** arraste, ou `↑` e `↓`. `Esc` cancela o arrasto.
 - **Forma:** `Shift` + clique em uma forma da paleta.
+- **Várias notas:** com um trecho selecionado, a forma, a mora, os episemas e as marcas valem para
+  todas. Se alguma já tem o sinal, o primeiro clique o tira de todas; o seguinte o põe em todas. O
+  botão direito sobre o trecho faz o mesmo.
 - **Apagar:** `Delete`, ou a **Borracha**.
 - **Borracha:** apaga só o elemento clicado, seja nota, episema, mora, barra, clave, acidente, quebra,
   letra, tradução, texto acima da pauta, comentário, neuma NABC, arco, título ou modo. O que será
@@ -129,11 +158,24 @@ outro, use o botão direito → **Neuma**.
   As notas e as barras ficam, e `Ctrl+Z` desfaz. A janela tem as mesmas opções da busca no
   GregoBase, com a quebra de linha depois das barras duplas.
 
+### Botão direito
+
+O menu tem só o que se faz ali, sobre o elemento clicado. `Shift+F10` o abre pelo teclado.
+
+| Sobre | O menu oferece |
+| --- | --- |
+| Nota ou trecho | **Mora**, **Episema H** e **Episema V**; letra, texto acima da pauta, tradução e comentário da sílaba; acrescentar nota, quebra de linha e excluir. |
+| Letra, tradução ou texto acima da pauta | Editar, cor e tamanho, apagar. |
+| Neuma antigo | Editar a transcrição, ou apagar. |
+| Barra, clave, acidente ou quebra | Remover. |
+
+**Mais opções…** abre a aba **Seleção** do painel, com tudo o que segue.
+
 ### Opções da nota e do neuma
 
-Clique com o botão direito na nota, pressione `Shift+F10`, ou use
-**Editar → Opções da nota e do neuma…**. As opções menos usadas ficam em seções
-recolhidas. Cada aba reabre a última seção usada.
+Abra o painel lateral na aba **Seleção**, ou use **Editar → Opções da nota e do neuma…**. O painel
+fica aberto e acompanha a nota selecionada. As opções menos usadas ficam em seções recolhidas.
+Cada aba reabre a última seção usada.
 
 | Aba | Opções |
 | --- | --- |
@@ -144,8 +186,8 @@ recolhidas. Cada aba reabre a última seção usada.
 | Nota → Gravura avançada | Sinal coral (comum e NABC), linha suplementar fixa, espaço personalizado. |
 | Nota → Polifonia e arcos | Segunda voz com puncta cava; arco, chave ou chave com acento, de comprimento fixo ou até outra nota. |
 | Neuma | Initio debilis; deminutus e auctus; 19 modelos de neuma; substituir a figura ou acrescentar notas. |
-| Sílaba | Letra, tradução, texto acima da pauta, comentários, dividir e unir. |
-| NABC | Edição da notação antiga. |
+| Sílaba | Área sem quebra e anotações, dividir e unir. |
+| Transcrição | Edição da notação antiga. |
 
 ## Sinais de pauta
 
@@ -164,9 +206,11 @@ use o botão direito sobre ele ou a Borracha.
 | Tarefa | Como |
 | --- | --- |
 | Começar outra linha depois da sílaba | `Ctrl+Enter` ou **Inserir → Quebra de linha depois da sílaba**. A barra e o asterisco que seguem a sílaba ficam com ela. |
+| Pôr a quebra com o mouse | Escolha o tipo no painel lateral e clique na sílaba. A quebra entra depois dela, ou antes, conforme **Quebra de linha ao clicar** nas **Configurações**. |
+| Quebrar junto de uma barra | Clique na barra, na nota anterior ou na seguinte. A quebra fica sempre depois da barra, para a frase terminar com a divisão. |
 | Desfazer a quebra | `Ctrl+Enter` de novo; clique no ↵ e `Delete`; ou a Borracha no ↵. |
 | Escolher o tipo | No painel lateral, em **Claves e quebras**: **Quebra esticada** leva as notas até a margem; **Quebra sem esticar** deixa o resto da pauta em branco. Inserir um tipo onde há o outro faz a troca. |
-| Forçar ou retirar o custos | Botão direito na nota → **Inserir sinal de pauta**. |
+| Forçar ou retirar o custos | Aba **Seleção** → **Nota** → **Inserir sinal de pauta**. |
 
 No GABC, são o `z` e o `Z` do Gregorio. `Ctrl+Enter` usa a esticada.
 
@@ -175,30 +219,83 @@ No GABC, são o `z` e o `Z` do Gregorio. `Ctrl+Enter` usa a esticada.
 | Tarefa | Como |
 | --- | --- |
 | Criar as sílabas de uma peça nova | Campo **Comece pela letra**. |
-| Editar uma sílaba na pauta | Clique nela ou `F2`. |
+| Editar uma sílaba na pauta | Clique duplo nela, ou `F2`. |
 | Editar várias | **Editar texto** (`Ctrl+L`). `Ctrl+←/→` navega entre os campos. |
 | Colar um trecho | Em **Editar texto**, **Colar trecho**: `Om-nes qui in Chri-sto`. `_` deixa um grupo sem letra. |
 | Formatar | Negrito, itálico, elisão, cor, sublinhado e versalete. |
 | Símbolos | ℣, ℟, Ⱥ, œ́, ǽ, † e ∗. Os três primeiros entram com ponto e têm cor própria; mude isso em **Configurações**. |
-| Texto acima da pauta | **Inserir → Texto acima da pauta…**, o botão da barra, ou clique em um texto que já existe. É separado da letra: tem janela, fonte, tamanho e cor próprios (**Aparência**, seção **Textos**), também no LaTeX. |
-| Tradução da peça inteira | **Inserir → Tradução da peça…**, o botão da barra, ou clique em uma tradução que já existe. Cole o texto com uma linha para cada frase cantada, ou tudo seguido; as palavras se repartem sob a letra. |
-| Tradução de uma sílaba, área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
+| Texto acima da pauta | Clique em **Texto acima da pauta** na barra, aponte para o lugar e clique: o campo abre ali. Veja [Marcações acima da pauta](#marcações-acima-da-pauta). |
+| Tradução | **Inserir → Tradução da peça…**, o botão da barra, ou clique duplo em uma tradução que já existe. Veja [Tradução](#tradução). |
+| Área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
 | Dividir ou unir sílabas | **Editar → Opções da sílaba (dividir, unir)…** ou **Editar → Unir com a próxima sílaba**. |
-| Comentários | **Inserir → Comentário na sílaba…**, ou o botão **Comentar a sílaba**. Aparecem como balões amarelos; clique em um para editar. A janela lista os outros comentários da peça. Não são impressos. |
+| Comentários | **Inserir → Comentário na sílaba…**, ou o botão **Comentar a sílaba**. Aparecem como balões amarelos; dê um clique duplo em um para editar. A janela lista os outros comentários da peça. Não são impressos. |
+
+### Marcações acima da pauta
+
+Para *Schola*, *Todos* e outras indicações:
+
+1. Clique em **Texto acima da pauta** na barra. Sob o ponteiro aparece onde o texto vai começar.
+2. Clique no lugar. Escreva e tecle `Enter`, ou escolha uma das sugestões, que incluem os textos já
+   usados na peça.
+3. Clique no próximo lugar. A cor e o tamanho do último texto se repetem. `Esc` termina.
+
+Um clique em um texto que já existe o abre para mudar ou apagar. O texto é separado da letra: fonte,
+tamanho e cor de todos ficam em **Aparência**, seção **Textos**.
+
+### Tradução
+
+O campo se abre acima da folha, com a peça inteira em sílabas. Cada sílaba fica sob uma sílaba
+cantada, e a folha mostra o resultado enquanto você escreve. **Aplicar tradução** (`Ctrl+Enter`) grava.
+
+| Escreva | Para |
+| --- | --- |
+| `Se-nhor, pi-e-da-de` | separar as sílabas: hífen dentro da palavra, espaço entre palavras |
+| `_` | deixar uma sílaba cantada sem tradução |
+| `de~pi-` | pôr duas palavras sob a mesma sílaba |
+| uma linha nova | começar a frase seguinte, depois da barra |
+
+No Notker e no PDF dele, a pauta se alarga para a tradução caber. O LaTeX não faz isso: lá, uma
+sílaba traduzida mais larga que a cantada pode encostar na seguinte.
+
+### Cor e tamanho de um texto só
+
+Selecione a letra de uma sílaba, uma tradução ou um texto acima da pauta (`Ctrl` + clique junta
+vários). A faixa acima da folha mostra a cor e o tamanho, em pontos, e a seta volta ao estilo da
+partitura. Os valores ficam no GABC, como `\color` e `\fontsize`, e valem também no LaTeX.
+
+### Cores salvas
+
+Todo botão de cor abre a mesma lista: **Livretos do Vaticano** (`#ec008c`, o magenta puro das
+rubricas, 100% de magenta em CMYK), **GregorioTeX (gregoriocolor)** (`#e5352c`),
+o vermelho do Notker e preto. Abaixo, escolha outra cor ou escreva o código dela; a estrela a
+guarda em **Cores salvas**, neste computador.
 
 Dividir exige duas notas. Sílabas com NABC não podem ser divididas nem unidas.
 
 ## Seleção e passagens
 
-Selecione arrastando a partir de um espaço vazio, com `Shift` + clique,
-`Shift+←/→`, ou `Ctrl+A` para tudo.
+| Para selecionar | Gesto |
+| --- | --- |
+| Um elemento | Clique nele. |
+| Vários de uma vez | Arraste a partir de um espaço vazio. Tudo o que o retângulo tocar entra. |
+| Um a mais, ou um a menos | `Ctrl` + clique. |
+| Tudo entre dois elementos | Clique no primeiro e `Shift` + clique no último. Entre duas sílabas, entra a letra; entre dois neumas, o NABC. |
+| Mais uma área | `Ctrl` ou `Shift` + arrastar. |
+| Um trecho de notas pelo teclado | `Shift+←/→`, ou `Ctrl+A` para todas. |
+
+Tudo o que está selecionado ganha um contorno. `Esc` ou um clique no vazio desfaz a seleção.
+
+- `Delete` apaga só o que está selecionado, de uma vez. Se houver mais de uma nota, ou notas com
+  outros elementos, o Notker pede confirmação.
+- As setas e os sinais da paleta valem para as notas da seleção, mesmo separadas.
+- Copiar, recortar e duplicar valem para notas seguidas.
 
 Com um trecho selecionado você pode copiar, recortar, colar, duplicar, transpor
 um grau (`↑` `↓`), excluir ou ouvir.
 
 - Sílabas completas levam letra, comentários e NABC.
 - Trechos parciais levam só a música.
-- Recortar e excluir conservam a letra, os sinais de pauta e o NABC no lugar.
+- Recortar e excluir um trecho só de notas conservam a letra, os sinais de pauta e o NABC no lugar.
 - A área de transferência é interna ao Notker.
 
 `Ctrl+Z` desfaz e `Ctrl+Shift+Z` refaz (até 100 alterações).
@@ -222,7 +319,7 @@ São Galo e Laon, em até duas camadas editáveis na interface.
 2. Escolha a tradição e um neuma (há busca por nome ou código).
 3. Clique na pauta para acrescentá-lo ao segmento.
 
-Pelo botão direito (aba **NABC**) há o catálogo completo, letras significativas,
+Na aba **Seleção**, em **Transcrição** (ou com um clique duplo no neuma), há o catálogo completo, letras significativas,
 pontos e o ajuste de alinhamento entre segmentos. Na pauta, arraste um neuma
 antigo para ajustar altura e espaço. O canto inferior avisa quando um código não tem
 desenho.
@@ -304,6 +401,7 @@ interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
 | Opção | Efeito |
 | --- | --- |
 | **Tema** | **Automático** segue o sistema; **Pergaminho** é claro e **Vigília** é escuro. A folha continua branca. |
+| **Quebra de linha ao clicar** | Depois ou antes da sílaba clicada. Perto de uma barra, a quebra fica sempre depois dela. |
 | **Ponto depois de ℣, ℟ e Ⱥ** | Põe o ponto ao inserir o símbolo na letra. |
 | **Cor de ℣, ℟ e Ⱥ** | Cor desses símbolos no estilo geral. |
 | **Estilos** | Escolhe e ajusta o estilo geral; cria, renomeia e exclui os seus. |

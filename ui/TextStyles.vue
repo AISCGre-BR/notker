@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { sliders, type Engraving } from './engraving'
 import { textFonts } from './fonts'
 import { paperWidth, pixelBases } from './layout'
+import ColorField from './ColorField.vue'
 import FontPicker from './FontPicker.vue'
 import { loadSystemFont, systemFonts } from './systemFonts'
 import { textStyles, type TextRole } from './textStyles'
@@ -79,7 +80,7 @@ function resize(event: Event, key: Text['size']) {
           @change="resize($event, text.size)"
           @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
         />pt
-        <input v-model="style[text.color]" type="color" :aria-label="'Cor: ' + text.label" />
+        <ColorField v-model="style[text.color]" class="color" :label="'Cor: ' + text.label" />
       </span>
     </div>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
@@ -117,14 +118,8 @@ b {
 .measure input[type='number'] {
   width: 62px;
 }
-.measure input[type='color'] {
-  width: 44px;
-  height: 24px;
+.measure :deep(.color) {
   margin-left: auto;
-  padding: 2px;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
 }
 .wide .text {
   padding: 3px 0;
@@ -138,7 +133,7 @@ b {
   order: 1;
   margin: 0;
 }
-.wide .measure input[type='color'] {
+.wide .measure :deep(.color) {
   margin-left: 6px;
 }
 </style>

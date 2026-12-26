@@ -1,4 +1,5 @@
 import { lyricAnnotations } from './annotations'
+import { stripInk } from './ink'
 export const formats = {
   b: 'Negrito',
   i: 'Itálico',
@@ -80,8 +81,8 @@ export function splitSymbols(text: string) {
 
 export function lyricRuns(raw: string, active: Set<Tag>) {
   const runs: LyricRun[] = []
-  const text = lyricAnnotations(raw)
-    .lyric.replace(/<sp>([^<]+)<\/sp>/g, (_, key) => lyricSymbols[key] ?? key)
+  const text = stripInk(lyricAnnotations(raw).lyric)
+    .replace(/<sp>([^<]+)<\/sp>/g, (_, key) => lyricSymbols[key] ?? key)
     .replace(/[{}]/g, '')
     .replace(/\+/g, '†')
     .replace(/\*/g, '∗')

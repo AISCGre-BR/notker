@@ -32,7 +32,10 @@ export function useNabcDrag(enabled: Ref<boolean>, commit: (op: Operation) => vo
     return raw == null ? undefined : Number(raw)
   }
   function down(event: PointerEvent, group: number, item: Transcription) {
-    if (active) return cancel()
+    if (active) {
+      cancel()
+      if (event.button !== 0) return
+    }
     suppress = false
     clicked = unitAt(event)
     // A caixa de texto pode ser bem menor que a área visível do campo.

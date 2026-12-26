@@ -1,4 +1,5 @@
 import type { Group } from './model'
+import { bareLyric } from './textInk'
 
 export type LyricChange = { group: number; lyric: string; joined: boolean; append?: boolean }
 
@@ -8,7 +9,7 @@ export function lyricFields(groups: Group[]) {
     // Rubricas com texto continuam editáveis, mas não recebem sílabas ao colar.
     const musical = notes.length > 0 || !symbols.length
     if (!musical && !lyric) return []
-    return [{ group, lyric, joined, musical, notes }]
+    return [{ group, lyric: bareLyric(lyric), joined, musical, notes }]
   })
 }
 

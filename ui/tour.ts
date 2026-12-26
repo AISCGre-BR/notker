@@ -6,14 +6,24 @@ export const tourSteps: TourStep[] = [
     text: 'Em menos de um minuto você conhece a janela. Use Enter ou → para avançar e Esc para sair. Nada do que está aberto é alterado.',
   },
   {
+    target: '[data-tour="tools"]',
+    title: 'As ferramentas',
+    text: 'Selecionar escolhe qualquer elemento: nota, letra, neuma ou barra. Arraste um retângulo para vários, ou use Ctrl e Shift + clique. Mão só move a folha, sem mudar nada. Zoom amplia onde você clicar ou a área que você arrastar; com Shift, afasta.',
+  },
+  {
+    target: '[data-tour="insert"]',
+    title: 'Inserir é um modo',
+    text: 'Ao escolher um item da paleta, cada clique na pauta insere, e a mesa ganha uma moldura verde. Para voltar a selecionar, use Esc, o botão direito ou a ferramenta Selecionar.',
+  },
+  {
     target: '.workspace .sheet .note',
     title: 'As notas',
-    text: 'Clique em uma nota para escolhê-la. Arraste, ou use ↑ e ↓, para mudar a altura. O botão direito mostra as demais opções.',
+    text: 'Clique em uma nota para escolhê-la. Arraste, ou use ↑ e ↓, para mudar a altura. O botão direito mostra o mais usado, e a aba Seleção do painel, todas as opções.',
   },
   {
     target: '.workspace .sheet .syllable',
     title: 'A letra',
-    text: 'Clique em uma sílaba e escreva na própria pauta. O hífen passa à próxima sílaba e o espaço começa outra palavra.',
+    text: 'Dê um clique duplo em uma sílaba e escreva na própria pauta. O hífen passa à próxima sílaba e o espaço começa outra palavra.',
   },
   {
     target: '[data-tour="panel"]',
@@ -26,9 +36,14 @@ export const tourSteps: TourStep[] = [
     text: 'Com ela ligada, clique em qualquer elemento da folha: nota, episema, letra, barra ou título. Ctrl+Z desfaz.',
   },
   {
+    target: '[data-tour="keyboard"]',
+    title: 'Escrever pelo teclado',
+    text: 'Ctrl+K abre uma faixa com o código GABC, já no ponto da nota escolhida. Digite notas, sinais e letra: a pauta acompanha. Esc sai.',
+  },
+  {
     target: '[data-tour="title"]',
     title: 'Título, comentários e textos',
-    text: 'Estes botões abrem o título e os dados da peça, o comentário da sílaba e o texto acima da pauta.',
+    text: 'Estes botões abrem o título, o comentário da sílaba, o texto acima da pauta (clique no lugar e escreva Schola, Todos…) e a tradução em sílabas.',
   },
   {
     target: '[data-tour="views"]',

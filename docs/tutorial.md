@@ -17,7 +17,7 @@ A janela tem, de cima para baixo: os menus e botões principais; as vistas
 **Partitura**, **Dividido**, **Código** e **Inspecionar**; o painel lateral à
 esquerda, recolhido em uma faixa de ícones; a pauta ao centro; e o canto inferior, que diz o que está selecionado.
 
-> Prefere ver em vez de ler? **Ajuda → Tour pela janela** mostra cada parte em nove passos.
+> Prefere ver em vez de ler? **Ajuda → Tour pela janela** mostra cada parte em doze passos.
 
 > Se você não lembrar onde fica um comando, pressione `Ctrl+Shift+P` e digite
 > o que quer fazer.
@@ -42,7 +42,7 @@ Clique em **+ Título**, no alto da folha, ou use **Título e dados da peça**
 (`Ctrl+Shift+M`). Escreva `Kyrie` em **Título** e, se quiser, `1` em **Modo**.
 A prévia mostra como fica. Clique em **Aplicar**.
 
-Para mudar depois, clique no próprio título.
+Para mudar depois, dê um clique duplo no próprio título.
 
 ## 3. Ajustar a melodia
 
@@ -56,7 +56,7 @@ Ao passar o ponteiro, o canto inferior mostra a altura e a sílaba. Errou? `Ctrl
 
 ## 4. Acrescentar notas
 
-1. No painel lateral, clique no ícone de notas, **Neumas simples**, e escolha **Punctum**.
+1. No painel lateral, clique no ícone da virga, **Neumas simples**, e escolha **Punctum**.
 2. Aponte para a pauta. A prévia verde mostra onde a nota vai entrar.
 3. Clique. A ferramenta continua ativa; `Esc` termina.
 
@@ -68,8 +68,8 @@ Para um melisma longo, selecione uma nota da sílaba, clique em **Abrir sílaba*
 e vá clicando na pauta ampliada. As paletas e o botão direito funcionam como na
 janela principal. Clique em **Concluir** ao terminar.
 
-Quem prefere o teclado: selecione uma nota, pressione `Ctrl+K` e digite as
-posições GABC (`a` a `m` numa pauta de quatro linhas).
+Quem prefere o teclado: selecione uma nota, pressione `Ctrl+K` e escreva em GABC. A pauta
+acompanha, e `Esc` sai.
 
 ## 5. Ritmo e divisões
 
@@ -81,15 +81,19 @@ posições GABC (`a` a `m` numa pauta de quatro linhas).
 
 ## 6. Corrigir a letra
 
-Clique em uma sílaba (ou pressione `F2`) e escreva na própria pauta. `Enter`
+Dê um clique duplo em uma sílaba (ou pressione `F2`) e escreva na própria pauta. `Enter`
 confirma, hífen passa à próxima sílaba da mesma palavra e espaço começa outra.
 
 Para revisar a letra inteira de uma vez, use o botão **Editar texto** (`Ctrl+L`).
 
+Para marcar quem canta (*Schola*, *Todos*), clique em **Texto acima da pauta**, na barra, e depois no
+lugar. Para traduzir, clique em **Tradução da peça** e escreva em sílabas: `Se-nhor, ten-de`. Cada uma
+aparece sob a sua sílaba cantada.
+
 ## 7. Ouvir
 
 Pressione `Espaço`, ou o botão ▶. Para ouvir só um trecho, selecione-o antes:
-arraste a partir de um espaço vazio da pauta, ou use `Shift` + clique.
+arraste um retângulo a partir de um espaço vazio, ou use `Shift` + clique.
 O andamento, em BPM, fica ao lado do botão de tocar.
 
 ## 8. Ver o código (opcional)

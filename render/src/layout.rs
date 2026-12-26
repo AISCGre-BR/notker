@@ -75,6 +75,14 @@ pub struct Transcription<'a> {
     pub run: nabc::Run,
 }
 
+/// Texto acima da pauta. A cor só vem quando ele tem uma própria.
+pub struct Above {
+    pub text: String,
+    pub x: f64,
+    pub size: f64,
+    pub color: Option<String>,
+}
+
 pub struct Column<'a> {
     pub index: usize,
     pub runs: Vec<Transcription<'a>>,
@@ -88,13 +96,17 @@ pub struct Column<'a> {
     shrink: f64,
     pub hyphen: Option<f64>,
     pub lyric: String,
+    pub size: f64,
+    pub color: Option<String>,
     pub formatted: Option<Vec<Run>>,
     /// Tamanho em bytes da rubrica no início da letra.
     pub rubric: usize,
     /// Textos acima da pauta e onde começam, como no GregorioTeX.
-    pub above: Vec<(String, f64)>,
+    pub above: Vec<Above>,
     pub above_y: f64,
     pub translation: String,
+    pub translation_size: f64,
+    pub translation_color: Option<String>,
     pub translation_x: f64,
     pub translation_y: f64,
     joined: bool,
@@ -665,28 +677,45 @@ impl<'a> Builder<'a, '_> {
         let (runs, extra) = align_nabc(group, &mut glyphs, style, self.placement);
         place_signs(&mut glyphs);
         let notes = annotations(&group.lyric);
+        let inked = |source: &str, usual: f64| {
+            let ink = text::ink(source).0;
+            let size = ink.points.map(|p| p * 25.4 / 72.27 * self.mm);
+            (size.unwrap_or(usual), ink.color)
+        };
+        let (size, color) = inked(&notes.lyric, self.text_size);
+        let place = |source: &str, x: f64| {
+            let usual = self.text_size * 0.85 * style.above_size / 100.0;
+            let (size, color) = inked(source, usual);
+            Above {
+                text: annotation_text(source),
+                x,
+                size,
+                color,
+            }
+        };
         let mut above = Vec::new();
         if !notes.above.is_empty() {
-            above.push((annotation_text(&notes.above), -left));
+            above.push(place(&notes.above, -left));
         }
         for g in &glyphs {
             let extras = g.note().map_or(&[][..], |note| &note.extras);
             for text in extras.iter().filter_map(|e| e.strip_prefix("[alt:")) {
-                let text = annotation_text(text.strip_suffix(']').unwrap_or(text));
-                above.push((text, g.x - NOTE_WIDTH / 2.0));
+                let text = text.strip_suffix(']').unwrap_or(text);
+                above.push(place(text, g.x - NOTE_WIDTH / 2.0));
             }
         }
         let translation = annotation_text(&notes.translation);
-        let half = self.text_width(&translation, 0.8) / 2.0;
+        let (translation_size, translation_color) =
+            inked(&notes.translation, self.text_size * 0.8);
+        let half = text_width(&translation, translation_size, style.text_font) / 2.0;
         let mut music_left = left.max(half);
         let mut music_right = (right + extra).max(half);
         let mut reserve = |from: f64, to: f64| {
             music_left = music_left.max(-from);
             music_right = music_right.max(to);
         };
-        for (text, x) in &above {
-            let size = self.text_size * 0.85 * style.above_size / 100.0;
-            reserve(*x, x + text_width(text, size, style.above_font));
+        for a in &above {
+            reserve(a.x, a.x + text_width(&a.text, a.size, style.above_font));
         }
         for r in &runs {
             reserve(r.x + r.run.left, r.x + r.run.right);
@@ -709,8 +738,8 @@ impl<'a> Builder<'a, '_> {
         }
         let text_left = text::lyric_center(
             &lyric,
-            &group.lyric,
-            self.text_size,
+            text::ink(&notes.lyric).1,
+            size,
             style.text_font,
             style.centering,
         );
@@ -721,7 +750,7 @@ impl<'a> Builder<'a, '_> {
             music_left,
             music_right,
             text_left,
-            text_right: self.text_width(&lyric, 1.0) - text_left,
+            text_right: text_width(&lyric, size, style.text_font) - text_left,
             bar: matches!(
                 glyphs[..],
                 [Glyph {
@@ -733,10 +762,14 @@ impl<'a> Builder<'a, '_> {
             hyphen: None,
             rubric: rubric_length(&lyric),
             lyric,
+            size,
+            color,
             formatted: None,
             above,
             above_y: 0.0,
             translation,
+            translation_size,
+            translation_color,
             translation_x: 0.0,
             translation_y: 0.0,
             joined: group.joined,
@@ -927,16 +960,25 @@ impl<'a> Builder<'a, '_> {
             for col in &mut columns {
                 col.above_y = -ascent - self.text_size * 0.3;
             }
-            ascent += self.text_size * 1.2 * style.above_size / 100.0;
+            let sizes = columns.iter().flat_map(|c| &c.above).map(|a| a.size);
+            ascent += sizes.fold(0.0, f64::max) * 1.2 / 0.85;
         }
         self.y += ascent;
-        let lyric_y = (self.bottom + self.text_size * 1.5 * style.text_gap / 100.0)
-            .max(low + self.text_size * 2.0 / 3.0);
-        let edge = lyric_y + self.text_size * 0.35;
+        // Uma sílaba maior que as outras afasta a letra da pauta inteira.
+        let sizes = columns.iter().filter(|c| !c.lyric.is_empty());
+        let tall = sizes.map(|c| c.size).fold(self.text_size, f64::max);
+        let raise = tall - self.text_size;
+        let lyric_y = (self.bottom + self.text_size * 1.5 * style.text_gap / 100.0 + raise * 0.7)
+            .max(low + tall * 2.0 / 3.0);
+        let edge = lyric_y + tall * 0.35;
         let mut below = band(&mut columns, self.placement.below, edge, false);
         if columns.iter().any(|c| !c.translation.is_empty()) {
-            self.place_translations(&mut columns, lyric_y + below, stretch);
-            below += self.text_size * 1.3;
+            let usual = self.text_size * 0.8;
+            let sizes = columns.iter().filter(|c| !c.translation.is_empty());
+            let largest = sizes.map(|c| c.translation_size).fold(usual, f64::max);
+            let grown = largest - usual + raise * 0.3;
+            self.place_translations(&mut columns, lyric_y + below + grown, stretch);
+            below += self.text_size * 1.3 + grown * 1.3;
         }
         let short = last && style.last_line == "short";
         let system = System {

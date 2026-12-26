@@ -6,6 +6,7 @@ import type { LyricChange } from './lyrics'
 import type { Clean } from './clean'
 import type { Engraving } from './engraving'
 import { useGabc } from './useGabc'
+import { eraseAll } from './selection'
 import type { SourceGroup } from './gabcPositions'
 import { latexSource } from './latex'
 import { readRecovery, writeRecovery, clearRecovery, type Recovery } from './recovery'
@@ -261,7 +262,8 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
   }
   const copied = ref(0)
   const inlineCopy = ref(false)
-  function passage(type: Passage, delta = 0) {
+  /** `scattered` leva notas que não são vizinhas. Sem ele, vale o trecho selecionado. */
+  function passage(type: Passage, delta = 0, details: object = {}, scattered?: number[]) {
     const { first, last } = range.value ?? { first: selected.value, last: selected.value }
     return run(async () => {
       const target = piece.value
@@ -269,7 +271,8 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
         piece: target,
         first,
         last,
-        action: { type, delta },
+        ...(scattered && { notes: scattered }),
+        action: { type, delta, ...details },
       })
       if (type === 'copy' || type === 'cut') {
         copied.value = last - first + 1
@@ -298,6 +301,33 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
   function setMetadata(changes: { name: string; value: string | null }[]) {
     return run(async () => {
       show(await invoke<View>('set_metadata', { piece: piece.value, changes }))
+      return true
+    })
+  }
+
+  /** Apaga elementos de vários tipos em uma só revisão. */
+  function eraseElements(keys: string[]) {
+    return run(async () => {
+      const { operations, notes, headers } = eraseAll(keys, score.value.groups)
+      show(
+        await invoke<View>('erase_elements', {
+          piece: piece.value,
+          operations,
+          notes,
+          headers: headers.map((name) => ({ name, value: name === 'name' ? untitled : null })),
+        }),
+      )
+      select(notes[0] ?? selected.value)
+      return true
+    })
+  }
+
+  /** Várias mudanças em uma só revisão, para desfazer de uma vez. */
+  function changeAll(operations: Operation[]) {
+    return run(async () => {
+      show(
+        await invoke<View>('erase_elements', { piece: piece.value, operations, notes: [], headers: [] }),
+      )
       return true
     })
   }
@@ -528,6 +558,8 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
     insert,
     setLyrics,
     setMetadata,
+    eraseElements,
+    changeAll,
     select,
     undo,
     notify,

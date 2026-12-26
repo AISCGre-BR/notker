@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Feather, Heading, LayoutTemplate, Music2, RotateCcw, Ruler, Type } from '@lucide/vue'
+import { LayoutTemplate, RotateCcw, Ruler } from '@lucide/vue'
+import { LyricIcon, PorrectusIcon, ScoreIcon, TitleIcon } from './scoreIcons'
 import { colors, defaults, sliders, type Engraving } from './engraving'
 import { computed } from 'vue'
 import { musicFonts } from './fonts'
 import { pixelBases } from './layout'
+import ColorField from './ColorField.vue'
 import TextStyles from './TextStyles.vue'
 import { textStyles } from './textStyles'
 import HeadingFields from './HeadingFields.vue'
@@ -29,8 +31,8 @@ const bottom = computed({
   },
 })
 const blocks = [
-  { name: 'Título e subtítulo', icon: Heading, roles: ['title', 'subtitle', 'commentary'] },
-  { name: 'Textos', icon: Type, roles: ['lyric', 'initial', 'mode', 'above'] },
+  { name: 'Título e subtítulo', icon: TitleIcon, roles: ['title', 'subtitle', 'commentary'] },
+  { name: 'Textos', icon: LyricIcon, roles: ['lyric', 'initial', 'mode', 'above'] },
 ] as const
 const sized: string[] = Object.values(textStyles).map((text) => text.size)
 const dimensions = sliders.filter(([key]) => !sized.includes(key) && key !== 'nabcSize')
@@ -79,12 +81,12 @@ function update(event: Event, key: Dimension) {
       <template v-if="block.name === 'Textos'">
         <label v-for="[key, label, detail] in tones" :key="key">
           <span>{{ label }}<small>{{ detail }}</small></span>
-          <input v-model="style[key]" type="color" :aria-label="'Cor: ' + label" />
+          <ColorField v-model="style[key]" :label="'Cor: ' + label" />
         </label>
       </template>
     </details>
     <details v-bind="section('Pauta e notas')">
-      <summary><Music2 />Pauta e notas</summary>
+      <summary><ScoreIcon />Pauta e notas</summary>
       <label
         >Notação
         <select v-model="style.musicFont">
@@ -94,7 +96,7 @@ function update(event: Event, key: Dimension) {
         </select>
       </label>
       <label v-for="[key, label] in inks" :key="key">
-        {{ label }} <input v-model="style[key]" type="color" :aria-label="'Cor: ' + label" />
+        {{ label }} <ColorField v-model="style[key]" :label="'Cor: ' + label" />
       </label>
     </details>
     <details v-bind="section('Composição')">
@@ -163,7 +165,7 @@ function update(event: Event, key: Dimension) {
       </div>
     </details>
     <details v-bind="section('Notações antigas')">
-      <summary><Feather />Notações antigas · NABC</summary>
+      <summary><PorrectusIcon />Notações antigas · NABC</summary>
       <label
         >Exibição
         <select v-model="style.nabcMode" aria-label="Exibição de NABC">
@@ -245,7 +247,7 @@ function update(event: Event, key: Dimension) {
         />
       </div>
       <label v-for="[key, label] in ancient" :key="key">
-        Cor de {{ label }} <input v-model="style[key]" type="color" :aria-label="'Cor: ' + label" />
+        Cor de {{ label }} <ColorField v-model="style[key]" :label="'Cor: ' + label" />
       </label>
       <p>O segundo campo usa a outra tradição. A posição das linhas não altera o GABC.</p>
     </details>
@@ -295,20 +297,8 @@ label {
   justify-content: space-between;
   min-height: 34px;
 }
-input[type='color'] {
-  width: 44px;
-  height: 24px;
-  padding: 2px;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-}
 select {
   width: 60%;
-}
-label > input[type='color'] {
-  flex: none;
-  margin-left: 8px;
 }
 label small {
   display: block;

@@ -51,7 +51,7 @@ const shortcuts = new Set(menus.flatMap((m) => m.actions.map((a) => a.shortcut))
 // Teclas tratadas fora dos menus. Confira aqui ao mudar o teclado do editor.
 for (const key of [
   'Esc', 'Enter', 'Shift', 'Ctrl', '←', '→', 'F2', 'Ctrl+Enter', 'Ctrl+Espaço', 'Ctrl+F', 'Ctrl+H',
-  'Ctrl+Y', 'Ctrl+←/→', 'Shift+←/→',
+  'Ctrl+Y', 'Ctrl+←/→', 'Shift+←/→', 'Shift+F10',
 ])
   shortcuts.add(key)
 

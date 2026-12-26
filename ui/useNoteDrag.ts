@@ -187,5 +187,6 @@ export function useNoteDrag(
     }
     return ''
   })
-  return { target, gesture, invalid, projection, description, down, move, up, leave, cancel, lost }
+  const moving = () => delta.value !== 0
+  return { moving, target, gesture, invalid, projection, description, down, move, up, leave, cancel, lost }
 }

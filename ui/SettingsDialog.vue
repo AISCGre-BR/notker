@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import ColorField from './ColorField.vue'
 import PresetManager from './PresetManager.vue'
 import ShortcutEditor from './ShortcutEditor.vue'
 import type { Engraving } from './engraving'
 import type { Preset } from './presets'
-import { clampTempo, startScreens, startViews, type Preferences } from './preferences'
+import { breakSides, clampTempo, startScreens, startViews, type Preferences } from './preferences'
 import type { Shortcuts } from './shortcuts'
 import { themes, type Theme } from './theme'
 
@@ -93,6 +94,24 @@ function setTempo(event: Event) {
         <h3>Escrita</h3>
         <label class="row">
           <span
+            >Quebra de linha ao clicar<small
+              >Perto de uma barra, a quebra fica sempre depois dela.</small
+            ></span
+          >
+          <select
+            class="sc-select"
+            :value="preferences.breakSide"
+            @change="
+              set({
+                breakSide: ($event.target as HTMLSelectElement).value as Preferences['breakSide'],
+              })
+            "
+          >
+            <option v-for="(label, id) in breakSides" :key="id" :value="id">{{ label }}</option>
+          </select>
+        </label>
+        <label class="row">
+          <span
             >Ponto depois de ℣, ℟ e Ⱥ<small
               >Ao inserir o símbolo na letra. O ponto recebe a mesma cor.</small
             ></span
@@ -105,7 +124,7 @@ function setTempo(event: Event) {
         </label>
         <label class="row">
           <span>Cor de ℣, ℟ e Ⱥ<small>No estilo geral das partituras.</small></span>
-          <input v-model="style.symbolColor" type="color" aria-label="Cor de ℣, ℟ e Ⱥ" />
+          <ColorField v-model="style.symbolColor" label="Cor de ℣, ℟ e Ⱥ" />
         </label>
         <h3>Ao abrir o Notker</h3>
         <label class="row">

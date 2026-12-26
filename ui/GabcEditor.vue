@@ -17,12 +17,18 @@ const props = defineProps<{
   busy: boolean
   error: string
   converted: boolean
+  /** Entrada por teclado: o cursor acompanha a nota escolhida e os parênteses se fecham. */
+  entry?: boolean
+  /** Só algumas linhas, acima da pauta. */
+  compact?: boolean
+  /** Grupo da barra selecionada, que recebe o cursor no lugar da nota. */
+  barGroup?: number
 }>()
 const emit = defineEmits<{
   input: [text: string]
   reset: []
   apply: []
-  navigate: [range: Range]
+  navigate: [range: Range, typed: boolean]
 }>()
 const field = ref<HTMLTextAreaElement>()
 const mirror = ref<HTMLElement>()
@@ -54,8 +60,33 @@ async function useCompletion(item: Completion) {
   await nextTick()
   selectText([cursor, cursor], true)
 }
+/** Fecha os parênteses ao abrir, para a pauta continuar válida enquanto se digita. */
+function pair(event: KeyboardEvent) {
+  const el = field.value
+  if (!props.entry || !el || el.readOnly || event.ctrlKey || event.metaKey || event.altKey)
+    return false
+  const { selectionStart: start, selectionEnd: end, value } = el
+  const empty = value[start - 1] === '(' && value[start] === ')'
+  // Dentro de um grupo, ")" sai dele, por cima do que ainda falta, como os campos NABC.
+  const inside = value.lastIndexOf('(', start - 1) > value.lastIndexOf(')', start - 1)
+  const rest = inside && start ? /^[^()\n]*\)/.exec(value.slice(start)) : null
+  if (event.key === ')' && start === end && rest) {
+    const out = start + rest[0].length
+    el.setSelectionRange(out, out)
+  } else if (event.key === '(' && !rest) {
+    el.setRangeText('(' + value.slice(start, end) + ')', start, end)
+    el.setSelectionRange(start + 1, start + 1)
+    emit('input', el.value)
+  } else if (event.key === 'Backspace' && start === end && empty) {
+    el.setRangeText('', start - 1, start + 1, 'end')
+    emit('input', el.value)
+  } else return false
+  return true
+}
 function codeKey(event: KeyboardEvent) {
-  if ((event.ctrlKey || event.metaKey) && event.key === ' ') {
+  if (pair(event)) {
+    completion.value = undefined
+  } else if ((event.ctrlKey || event.metaKey) && event.key === ' ') {
     complete()
   } else if (completion.value && event.key === 'Escape') {
     completion.value = undefined
@@ -153,7 +184,7 @@ function followCursor(typed = false) {
   const el = field.value
   if (!el || !props.ready || props.pending || props.busy) return
   const range = notesAt(props.groups, el.selectionStart, el.selectionEnd, typed)
-  if (range) emit('navigate', range)
+  if (range) emit('navigate', range, typed)
 }
 function onSelect() {
   if (document.activeElement === field.value) followCursor()
@@ -232,8 +263,32 @@ function leaveCode() {
   if (search.value?.visible) search.value.close()
   field.value?.blur()
 }
-defineExpose({ shortcut, leaveCode })
+/** Põe o cursor depois da nota ou da barra escolhida, pronto para digitar. */
+function enter() {
+  const el = field.value
+  if (!el || !props.ready) return
+  const bar = props.barGroup === undefined ? undefined : props.groups[props.barGroup]
+  const last = props.groups.at(-1)
+  // Sem notas, a música entra antes da barra final.
+  const at = bar
+    ? bar.end - 1
+    : (linked.value?.[1] ?? (last && !last.notes.length ? last.lyric[0] : props.text.length))
+  selectText([at, at], true)
+  el.scrollTop = 0
+  reveal('.linked')
+}
+defineExpose({ shortcut, leaveCode, enter })
 function sheetSelection() {
+  if (props.entry) {
+    const { activeElement } = document
+    const writing =
+      activeElement === field.value ||
+      activeElement instanceof HTMLInputElement ||
+      activeElement instanceof HTMLTextAreaElement ||
+      activeElement instanceof HTMLSelectElement
+    if (!writing && linked.value) enter()
+    return
+  }
   if (!linked.value || document.activeElement === field.value || search.value?.visible) return
   selectText(linked.value)
   reveal('.linked')
@@ -251,6 +306,14 @@ watch(
     }
   },
 )
+watch(
+  () => props.entry && props.ready,
+  async (ready) => {
+    await nextTick()
+    if (ready) enter()
+  },
+  { immediate: true },
+)
 let resize: ResizeObserver | undefined
 onMounted(() => {
   if (typeof ResizeObserver !== 'undefined') {
@@ -263,9 +326,19 @@ onMounted(() => {
 onBeforeUnmount(() => resize?.disconnect())
 watch(
   () => props.text,
-  async () => {
+  async (text, old) => {
     match.value = undefined
+    const el = field.value
+    const at = el?.selectionStart ?? 0
+    const external = !!el && el.value !== text
     await nextTick()
+    // Desfazer troca o texto inteiro, e o navegador levaria o cursor para o fim.
+    if (external && document.activeElement === el) {
+      let same = 0
+      while (same < at && text[same] === old[same]) same++
+      const caret = same === at ? at : Math.max(same, text.length - (old.length - at))
+      el.setSelectionRange(caret, caret)
+    }
     sync()
     position()
   },
@@ -273,8 +346,8 @@ watch(
 </script>
 
 <template>
-  <section class="code sc-panel" aria-label="Editor GABC">
-    <div class="sc-panel__head">
+  <section class="code sc-panel" :class="{ compact }" aria-label="Editor GABC">
+    <div v-if="!compact" class="sc-panel__head">
       <h2 class="sc-panel__title">GABC</h2>
       <span v-if="converted" class="sc-badge" title="A formatação é gerada a partir do GLY">Peça do GLY</span>
       <div class="actions">
@@ -354,6 +427,14 @@ watch(
       <button v-if="badLine" @click="gotoError" title="Ir para a linha">{{ status }}</button>
       <span v-else>{{ status }}</span>
       <span v-if="!error">Linha {{ location }}</span>
+      <button
+        v-else-if="compact"
+        title="Restaurar a última versão válida"
+        :disabled="busy"
+        @click="emit('reset')"
+      >
+        <Undo2 />Reverter
+      </button>
     </div>
   </section>
 </template>
@@ -366,6 +447,17 @@ watch(
 .code.split {
   flex: 0 0 35%;
   margin-left: 0;
+}
+.code.compact {
+  flex: 1 0 100%;
+  margin: 4px 0 2px;
+}
+.compact .source {
+  flex: none;
+  height: 76px;
+}
+.compact .state {
+  padding-block: 4px;
 }
 .completion {
   display: flex;
@@ -478,6 +570,7 @@ textarea::selection {
   content: attr(data-line);
   position: absolute;
   right: calc(100% + 14px);
+  white-space: nowrap;
   color: var(--ink-muted);
   font-size: 12px;
   line-height: 23px;

@@ -1,5 +1,6 @@
 import { choralSign, fixedLedger, nabcChoral } from './noteExtras'
 import { annotationText, lyricAnnotations } from './annotations'
+import { pointsPerMm, readInk, stripInk } from './ink'
 import { lyricRuns, type LyricRun, type Tag } from './markup'
 import { brackets, type Bracket } from './brackets'
 import {
@@ -61,10 +62,15 @@ type Column = {
   shrink: number
   hyphen?: number
   lyric: string
+  /** Tamanho e cor da letra. A cor só vem quando a sílaba tem uma própria. */
+  size: number
+  color?: string
   translation: string
+  translationSize: number
+  translationColor?: string
   translationX: number
   /** Textos acima da pauta, alinhados pela esquerda como no GregorioTeX. */
-  above: { text: string; x: number; note?: number }[]
+  above: { text: string; x: number; size: number; color?: string; note?: number }[]
   aboveY: number
   translationY: number
   formatted?: LyricRun[]
@@ -370,8 +376,21 @@ function column(
   } = arrangeMusic(group.symbols, lines, style)
   const { runs, extra } = alignNabc(group, glyphs, style, placement)
   const annotations = lyricAnnotations(group.lyric)
+  const point = (74 * lineGap * 100) / style.scale / 210 / pointsPerMm
+  const inked = (source: string, usual: number) => {
+    const { color, points } = readInk(source)
+    return { color, size: points ? points * point : usual }
+  }
+  const ink = inked(annotations.lyric, size)
+  const usualAbove = (size * 0.85 * style.aboveSize) / 100
   const above: Column['above'] = annotations.above
-    ? [{ text: annotationText(annotations.above), x: -originalLeft }]
+    ? [
+        {
+          text: annotationText(annotations.above),
+          x: -originalLeft,
+          ...inked(annotations.above, usualAbove),
+        },
+      ]
     : []
   for (const g of glyphs)
     if (g.symbol.kind === 'note')
@@ -379,17 +398,18 @@ function column(
         if (extra.startsWith('[alt:'))
           above.push({
             text: annotationText(extra.slice(5, -1)),
+            ...inked(extra.slice(5, -1), usualAbove),
             x: g.x - noteWidth / 2,
             note: g.symbol.index,
           })
   const translation = annotationText(annotations.translation)
-  const annotationWidth =
-    textWidth(translation, size * 0.8, style.textFont) / 2
+  const translated = inked(annotations.translation, size * 0.8)
+  const annotationWidth = textWidth(translation, translated.size, style.textFont) / 2
   let musicLeft = Math.max(originalLeft, annotationWidth, ...runs.map((r) => -r.x - r.run.left))
   let musicRight = Math.max(
     originalRight + extra,
     annotationWidth,
-    ...above.map((a) => a.x + textWidth(a.text, (size * 0.85 * style.aboveSize) / 100, style.aboveFont)),
+    ...above.map((a) => a.x + textWidth(a.text, a.size, style.aboveFont)),
     ...runs.map((r) => r.x + r.run.right),
   )
   for (const g of glyphs) {
@@ -414,15 +434,18 @@ function column(
       musicRight = Math.max(musicRight, g.x + ledger.x2)
     }
   }
-  const textLeft = lyricCenter(lyric, group.lyric, size, style)
+  const textLeft = lyricCenter(lyric, stripInk(annotations.lyric), ink.size, style)
   return {
     index,
     runs,
     comments: [...group.comments],
     glyphs,
     lyric,
+    ...ink,
     above,
     translation,
+    translationSize: translated.size,
+    translationColor: translated.color,
     aboveY: 0,
     translationY: 0,
     translationX: 0,
@@ -434,7 +457,7 @@ function column(
     musicLeft,
     musicRight,
     textLeft,
-    textRight: textWidth(lyric, size, style.textFont) - textLeft,
+    textRight: textWidth(lyric, ink.size, style.textFont) - textLeft,
     bar: glyphs.length === 1 && glyphs[0].symbol.kind === 'division',
   }
 }
@@ -652,25 +675,31 @@ export function layout(
     let ascent = clearance + upper.height
     if (columns.some((c) => c.above.length)) {
       for (const col of columns) col.aboveY = -ascent - textSize * 0.3
-      ascent += (textSize * 1.2 * style.aboveSize) / 100
+      ascent += (Math.max(...columns.flatMap((c) => c.above.map((a) => a.size))) * 1.2) / 0.85
     }
     y += ascent
+    // Uma sílaba maior que as outras afasta a letra da pauta inteira.
+    const tall = Math.max(textSize, ...columns.map((c) => (c.lyric ? c.size : 0)))
     const lyricY = Math.max(
-      bottom + (((textSize * 3) / 2) * style.textGap) / 100,
-      low + (textSize * 2) / 3,
+      bottom + (((textSize * 3) / 2) * style.textGap) / 100 + (tall - textSize) * 0.7,
+      low + (tall * 2) / 3,
     )
     const lower = band(
       columns,
       placement.below,
-      lyricY + textSize * 0.35,
+      lyricY + tall * 0.35,
       false,
       tool?.font === placement.below ? sample : undefined,
     )
     let below = lower.height
     if (columns.some((c) => c.translation)) {
       let translationStart: Column | undefined
+      const grown =
+        Math.max(0, ...columns.map((c) => (c.translation ? c.translationSize : 0)) , textSize * 0.8) -
+        textSize * 0.8 +
+        (tall - textSize) * 0.3
       for (const col of columns) {
-        col.translationY = lyricY + below + textSize * 1.15
+        col.translationY = lyricY + below + textSize * 1.15 + grown
         if (col.translation) translationStart = col
         if (
           lyricAnnotations(score.groups[col.index]?.lyric ?? '').translationEnd &&
@@ -680,7 +709,7 @@ export function layout(
           translationStart = undefined
         }
       }
-      below += textSize * 1.3
+      below += textSize * 1.3 + grown * 1.3
     }
     const short = last && style.lastLine === 'short'
     systems.push({

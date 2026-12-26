@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { lyricAnnotations, replaceAnnotations } from './annotations'
+import { readInk, stripInk, withInk } from './ink'
 const props = defineProps<{ lyric: string; busy: boolean; notice: string }>()
 const dialog = ref<HTMLFormElement>()
 onMounted(() => dialog.value?.focus())
 const emit = defineEmits<{ close: []; save: [lyric: string]; translate: [] }>()
 const parts = lyricAnnotations(props.lyric)
-const raw = ref(parts.lyric.replace(/<\/?nlba>/g, ''))
-const translation = ref(parts.translation)
+const lyricText = parts.lyric.replace(/<\/?nlba>/g, '')
+const raw = ref(stripInk(lyricText))
+const translation = ref(stripInk(parts.translation))
 const end = ref(parts.translationEnd)
 const noBreakStart = ref(parts.lyric.includes('<nlba>'))
 const noBreakEnd = ref(parts.lyric.includes('</nlba>'))
@@ -15,8 +17,8 @@ const error = ref('')
 const complex =
   (props.lyric.match(/<alt>/g)?.length ?? 0) > 1 ||
   (props.lyric.match(/\[(?!\/\])/g)?.length ?? 0) > 1 ||
-  /<[^>]+>/.test(parts.above) ||
-  /<[^>]+>/.test(parts.translation)
+  /<[^>]+>/.test(stripInk(parts.above)) ||
+  /<[^>]+>/.test(stripInk(parts.translation))
 function save() {
   if (complex) return
   if (/[\[\]\r\n()%]/.test(translation.value)) {
@@ -26,8 +28,12 @@ function save() {
   emit(
     'save',
     replaceAnnotations(
-      (noBreakStart.value ? '<nlba>' : '') + raw.value + (noBreakEnd.value ? '</nlba>' : ''),
-      translation.value,
+      withInk(
+        (noBreakStart.value ? '<nlba>' : '') + raw.value + (noBreakEnd.value ? '</nlba>' : ''),
+        readInk(lyricText),
+        true,
+      ),
+      withInk(translation.value, readInk(parts.translation), true),
       parts.above,
       end.value,
     ),

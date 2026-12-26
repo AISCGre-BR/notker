@@ -31,7 +31,7 @@ Para cancelar o arrasto, use `Esc`, o botão direito ou volte à altura
 inicial. Soltar fora dos limites de altura também cancela a mudança.
 Se estiver inserindo notas, pressione `Esc` antes de arrastar.
 
-Clique em uma sílaba ou pressione `F2` para escrever na própria pauta.
+Dê um clique duplo em uma sílaba ou pressione `F2` para escrever na própria pauta.
 Confirme com `Enter`, cancele com `Esc` ou avance com hífen ou espaço.
 Para editar várias sílabas em conjunto, abra **Texto**. Cada
 campo corresponde a um grupo da partitura. As notas da sílaba ativa aparecem
@@ -63,9 +63,9 @@ Use o modo **Dividido** para acompanhar as alterações no código GABC.
 | Onde editar | Como usar |
 | --- | --- |
 | Paleta | Escolha uma forma, clave, divisão, acidente ou custos. Aponte para a posição desejada na pauta e clique. As divisões complementares incluem a vírgula e as barras dominicanas 1, 2, 3 e 6. |
-| Botão direito → Nota | Alterne mora e episemas. Em **Marcas da nota**, alterne mora dupla, *cavum*, *linea cava* e sinais de `r1` a `r5`. Para escrever `gr0r2`, use **Linea cava** e **Acento inv.** em um punctum na posição `g`. |
+| Aba Seleção → Nota | Alterne mora e episemas. Em **Marcas da nota**, alterne mora dupla, *cavum*, *linea cava* e sinais de `r1` a `r5`. Para escrever `gr0r2`, use **Linea cava** e **Acento inv.** em um punctum na posição `g`. |
 | Nota → Polifonia e arcos | Para obter `{fr}hr`, selecione um punctum em `h` e escolha `f` para a segunda voz. Para um arco ou uma chave, informe o comprimento em mm ou desmarque **Comprimento fixo** e escolha a nota final. Remova o arco pela nota inicial. |
-| Botão direito → Neuma | Mude a terminação ou aplique um dos 19 modelos. O modelo substitui a nota clicada e transpõe os intervalos a partir dela. As demais notas e os campos NABC continuam no segmento. |
+| Aba Seleção → Neuma | Mude a terminação ou aplique um dos 19 modelos. O modelo substitui a nota clicada e transpõe os intervalos a partir dela. As demais notas e os campos NABC continuam no segmento. |
 | Letra na pauta (`F2`) ou **Texto** | Selecione um trecho para alternar negrito, itálico, cor, sublinhado ou versalete. Sem seleção, a formatação vale para toda a sílaba. Insira ℣, ℟, Ⱥ, œ́, ǽ, † e ∗ com os botões da mesma barra. |
 
 O teste `npm run test:summary` verifica a reabertura do GABC e compara a estrutura
@@ -91,15 +91,14 @@ vão embutidas, sob licença SIL OFL 1.1
 
 ## GABC avançado (0.8)
 
-O botão **Metadados** edita o cabeçalho da peça. No menu de contexto da
-sílaba, **Tradução e texto auxiliar** insere traduções, textos acima da
-pauta e áreas sem quebra; na nota, **Gravura avançada** dá acesso a
+O botão **Metadados** edita o cabeçalho da peça. Na aba **Seleção**, em
+**Sílaba**, **Área sem quebra e anotações…** reúne as anotações da sílaba; em **Nota**, **Gravura avançada** dá acesso a
 sinais corais, linhas suplementares fixas e espaços personalizados.
 As anotações são gravadas em GABC e entram nas exportações do
 renderizador próprio.
 
-Use **Teclado** (Ctrl+K) para inserir sucessivamente as posições GABC
-após a nota selecionada. **Editar → Configurações → Atalhos** configura as
+Use **Entrada por teclado** (Ctrl+K) para escrever GABC após a nota
+selecionada, com a pauta à vista. **Editar → Configurações → Atalhos** configura as
 nove ações principais. **Ctrl+Espaço** abre sugestões no editor de código;
 **Ctrl+F/H** oferece regex e busca sem distinção de caixa. Há uma cópia
 de recuperação local para alterações não salvas e rascunhos inválidos,
@@ -117,7 +116,7 @@ o código. As duas formas de edição compartilham o histórico.
 
 Clique em uma nota da pauta para localizar sua grafia completa no GABC.
 Em `Ky(gh_)`, tanto o `h` quanto o episema `_` apontam para a segunda nota.
-Clique na letra para localizar a primeira nota da sílaba ou selecione o texto
+No código, clique na letra para localizar a primeira nota da sílaba ou selecione o texto
 da sílaba para marcar todas as suas notas. Você também pode selecionar uma
 passagem em qualquer painel. Os campos NABC não contam como notas.
 
@@ -151,11 +150,12 @@ Código. O formato `.notker` só será reconsiderado se surgir uma necessidade c
 | Editar a letra na pauta | `F2` |
 | Abrir o menu de contexto | Botão direito ou `Shift+F10` |
 | Estender uma seleção | `Shift` + clique ou `Shift+←/→` |
+| Acrescentar ou tirar um elemento da seleção | `Ctrl` + clique |
 | Selecionar todas as notas ou limpar a seleção | `Ctrl+A` ou `Esc` |
 | Copiar, recortar, colar ou duplicar | `Ctrl+C`, `Ctrl+X`, `Ctrl+V`, `Ctrl+D` |
 | Transpor uma passagem um grau para cima ou para baixo | ↑ ou ↓ com a passagem selecionada |
 | Reproduzir a seleção ou a partir da nota atual | Espaço |
-| Mover a página ou ampliar junto ao ponteiro | Arraste com o botão central ou use `Ctrl` + roda |
+| Mover a página ou ampliar junto ao ponteiro | Arraste com o botão central ou use `Ctrl` + roda. No trackpad, dois dedos ou pinça |
 | Ampliar, reduzir ou voltar a 100% | `Ctrl++`, `Ctrl+-` ou `Ctrl+0` |
 
 Para inserir notas com o mouse, escolha uma forma em **Neumas simples**.
@@ -177,23 +177,25 @@ possível arrastar um item da paleta até a pauta. Soltar fora dela cancela.
 antes de clicar. A indicação no canto inferior distingue o interior da sílaba das extremidades.
 Para a clave, mova o ponteiro verticalmente para escolher a linha. A posição
 escrita das notas é preservada e o som segue a nova clave até a próxima
-mudança. Insira quebras entre sílabas. A seta de quebra na margem aparece
+mudança. As quebras entram entre sílabas: depois da que foi clicada, ou antes,
+conforme as Configurações, e sempre depois da barra vizinha. A seta de quebra na margem aparece
 só no editor. Para remover um desses sinais, pressione `Esc` e use o botão
 direito sobre ele. No início da pauta, só as claves escritas na peça oferecem
 essa ação. As repetições automáticas acompanham a última clave escrita.
 `Shift` + clique em uma divisão a insere após a nota atual.
 
-**Menu de contexto.** Clique com o botão direito sobre uma nota. A aba
+**Aba Seleção.** O painel lateral acompanha a nota selecionada. A aba
 **Nota** altera forma, ritmo, orientação e ligação à próxima nota. A aba
 **Neuma** permite mudar o ataque e a terminação, substituir a figura ou
 acrescentar notas. Na troca, as marcas rítmicas seguem a ordem das notas
 mantidas e a terminação passa à nova cauda. Os sinais de notas excedentes
-são descartados. A aba **Sílaba** edita a letra e os comentários e permite
+são descartados. A aba **Sílaba** abre as anotações e permite
 dividir ou unir sílabas simples. Grupos com NABC ficam protegidos contra
 divisão e união. Confira os vínculos após mudar o número de notas.
 
-**Passagens.** Arraste a partir de um espaço livre da pauta ou da margem.
-Para atravessar pautas, aproxime o ponteiro da borda da área de trabalho.
+**Passagens.** Arraste a partir de um espaço livre da pauta ou da margem. O
+retângulo seleciona o que tocar. Para um trecho que atravesse pautas, clique na
+primeira nota e use `Shift` + clique na última.
 A barra de seleção mostra as notas incluídas. Uma transposição que exceda
 os limites da pauta é rejeitada por inteiro.
 
@@ -211,15 +213,15 @@ O disquete salva no arquivo aberto. Os avisos aparecem antes da gravação.
 ## Notações antigas em NABC
 
 Abra o [estudo de duas camadas](../examples/edicao-06-nabc.gabc). O Notker
-desenha Laon acima da pauta e São Galo abaixo da letra. Clique em um neuma
-ou use o botão direito em uma nota e escolha **NABC**. Selecione o segmento
+desenha Laon acima da pauta e São Galo abaixo da letra. Dê um clique duplo em um neuma
+ou abra **Seleção → Transcrição** no painel. Selecione o segmento
 da sílaba e a tradição. Clique na paleta para acrescentar um sinal ou use
 **Shift + clique** para substituir o campo. Confira a prévia e pressione
 **Aplicar NABC**. O GABC da aba Código acompanha a edição.
 
 Na **0.9**, arraste um neuma antigo na pauta para ajustar a altura e o
 espaço. Solte para confirmar ou pressione **Esc** para cancelar. Para
-ajustes de um passo, clique no sinal e use as setas do menu. Se houver
+ajustes de um passo, dê um clique duplo no sinal e use as setas do menu. Se houver
 vários neumas no campo, escolha um deles na prévia ou no seletor.
 
 Em **Letras** e **Pontos**, acrescente, reposicione ou remova sinais do

@@ -9,6 +9,8 @@ mod fonts;
 mod gregobase;
 mod lyrics;
 mod passage;
+#[cfg(target_os = "linux")]
+mod pinch;
 mod recent;
 mod session;
 mod source;
@@ -35,6 +37,13 @@ fn main() {
         }));
     }
     builder
+        .setup(|_app| {
+            #[cfg(target_os = "linux")]
+            if let Some(window) = _app.get_webview_window("main") {
+                pinch::forward(&window)?;
+            }
+            Ok(())
+        })
         .plugin(tauri_plugin_dialog::init())
         .manage(editor::SharedEditor::default())
         .manage(passage::Clipboard::default())
@@ -69,6 +78,7 @@ fn main() {
             edit::insert_note,
             passage::edit_passage,
             tools::change_score,
+            tools::erase_elements,
             lyrics::set_lyrics,
         ])
         .run(tauri::generate_context!())

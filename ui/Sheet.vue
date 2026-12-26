@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, inject, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
 import { pitchedSigns } from './summary'
 import { bracketPath } from './brackets'
 import { choralSign, fixedLedger, nabcChoral } from './noteExtras'
@@ -22,7 +22,7 @@ import {
 } from './layout'
 import { splitSymbols, type LyricRun } from './markup'
 import { useNabcDrag } from './useNabcDrag'
-import { useSweep } from './useSweep'
+import { useMarquee } from './useMarquee'
 import { useNoteDrag, type PreviewStep, nearestNote } from './useNoteDrag'
 import { defaults, type Engraving } from './engraving'
 import {
@@ -39,14 +39,22 @@ import {
   type MusicSymbol,
   groupControls,
 } from './model'
-import { slotsFor, snap } from './insertion'
+import { breakSlot, slotsFor, snap } from './insertion'
+import { breakSide } from './preferences'
 import { eraseKey, readEraseKey, type EraseTarget } from './eraser'
+import { between, frames, groupOf, noteKey, pickedNotes, type Box, type PickMode } from './selection'
 
 const props = defineProps<{
   score: Score
   selected: number
   selectedBar?: MusicSymbol
+  /** Chaves dos elementos selecionados, quando não são só notas seguidas. */
+  elements?: string[]
   erasing?: boolean
+  /** Cada clique escolhe onde escrever acima da pauta. */
+  writing?: boolean
+  /** Mão ou zoom: a folha só é vista, e nada nela responde ao clique. */
+  viewing?: boolean
   zoom: number
   inspect: boolean
   tool?: Tool
@@ -73,15 +81,18 @@ const emit = defineEmits<{
   context: [target: ContextTarget]
   nabc: [op: Operation]
   span: [first: number, last: number]
+  pick: [keys: string[], how: PickMode]
   dropAction: [index: number, action: Action]
   title: []
   above: [group: number, note?: number]
-  translation: []
+  translation: [group: number]
   comment: [group: number]
   insert: [slot: Insertion]
   insertNabc: [op: NabcInsertion, index?: number]
   hover: [slot?: Insertion]
   cancel: []
+  /** Clique fora da pauta com uma ferramenta de inserção. */
+  miss: []
   erase: [target: EraseTarget]
   bar: [bar: { group: number; ordinal: number; symbol: MusicSymbol }]
 }>()
@@ -97,30 +108,49 @@ const sheet = computed(
     props.printLayout ??
     layout(props.score, style.value, !!tool.value || props.inline !== undefined, undefined, insertingNabc.value),
 )
+const side = inject(breakSide, ref('after' as const))
 const draggable = computed(
-  () => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !props.erasing && !insertingNabc.value && style.value.notes,
+  () => !!props.previewStep && !props.viewing && !props.inspect && !clean.value && !tool.value && !props.erasing && !props.writing && !insertingNabc.value && style.value.notes,
 )
-// Fora das ferramentas, um clique nos textos da folha abre o editor de cada um.
+// Fora das ferramentas, o clique seleciona um elemento e o clique duplo abre o editor dele.
 const editable = computed(
-  () => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !props.erasing && !insertingNabc.value,
+  () => !!props.previewStep && !props.viewing && !props.inspect && !clean.value && !tool.value && !props.erasing && !props.writing && !insertingNabc.value,
 )
-// Com a borracha, cada elemento diz o que é. Fora dela, a folha não leva essas marcas.
 const erasing = computed(() => !!props.erasing && !props.inspect && !clean.value)
+// Cada elemento diz o que é, para a seleção e a borracha. O que se imprime não leva essas marcas.
+const marking = computed(() => !props.inspect && !clean.value)
 const erasable = (...key: Parameters<typeof eraseKey>) =>
-  erasing.value ? eraseKey(...key) : undefined
+  marking.value ? eraseKey(...key) : undefined
 function erasableSymbol(group: number, symbol: MusicSymbol) {
-  // As barras já respondem ao clique em pickBar.
-  if (!erasing.value || symbol.kind === 'note' || symbol.kind === 'division') return
+  // Com a borracha, as barras já respondem ao clique em pickBar.
+  if (!marking.value || symbol.kind === 'note') return
+  if (erasing.value && symbol.kind === 'division') return
   const ordinal = groupControls(props.score.groups[group]).indexOf(symbol)
   return ordinal < 0 ? undefined : eraseKey('control', group, ordinal)
+}
+function symbolKey(symbol: MusicSymbol) {
+  const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
+  return group < 0 ? undefined : erasableSymbol(group, symbol)
 }
 const symbolRuns = (runs: LyricRun[]) =>
   runs.flatMap((run) => splitSymbols(run.text).map((part) => ({ ...run, ...part })))
 const ancient = useNabcDrag(
-  computed(() => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !props.erasing && !insertingNabc.value),
+  computed(() => !!props.previewStep && !props.viewing && !props.inspect && !clean.value && !tool.value && !props.erasing && !props.writing && !insertingNabc.value),
   (op) => emit('nabc', op),
 )
 const { preview: moving } = ancient
+// Com Ctrl ou Shift, o gesto é da seleção.
+const combined = (event: MouseEvent) => event.ctrlKey || event.metaKey || event.shiftKey
+function ancientDown(event: PointerEvent, group: number, item: Transcription) {
+  if (!combined(event)) ancient.down(event, group, item)
+}
+function ancientClick(event: MouseEvent, group: number, item: Transcription) {
+  if (!editable.value || combined(event)) return
+  const unit = ancient.click(event)?.unit
+  if (unit === undefined) return
+  pivot = eraseKey('nabc', group, item.segment, item.layer, unit)
+  emit('pick', [pivot], 'set')
+}
 function ancientMenu(event: MouseEvent, group: number, item: Transcription) {
   const selected = ancient.click(event)
   if (selected)
@@ -142,32 +172,135 @@ const drag = useNoteDrag(
   (message) => emit('error', message),
 )
 const { target, gesture, invalid, projection } = drag
-const sweep = useSweep(svg, sheet, (first, last) => emit('span', first, last))
-const selection = computed(() => props.highlight ?? sweep.span.value ?? props.range)
+const marquee = useMarquee(
+  svg,
+  sheet,
+  (keys, start) => emit('pick', keys, combined(start) ? 'add' : 'set'),
+  clicked,
+)
+const { area } = marquee
+const barKey = computed(() => props.selectedBar && symbolKey(props.selectedBar))
+/** O que está selecionado, com o que o retângulo já tocou. */
+const shown = computed(() => {
+  const now = props.elements ?? []
+  const { touched } = marquee
+  if (!touched.value) return now
+  return adding.value ? [...now, ...touched.value] : touched.value
+})
+/** Com Ctrl ou Shift, o retângulo acrescenta. Sem eles, começa outra seleção. */
+const adding = ref(false)
+const shownNotes = computed(() => new Set(pickedNotes(shown.value)))
 function included(index: number) {
-  const span = selection.value
-  return (
-    !!span && index >= Math.min(span.first, span.last) && index <= Math.max(span.first, span.last)
-  )
+  const span = marquee.touched.value && !adding.value ? undefined : (props.highlight ?? props.range)
+  return shownNotes.value.has(index) || (!!span && index >= span.first && index <= span.last)
+}
+// As notas e as barras têm o contorno próprio. Os demais elementos ganham uma caixa.
+const boxes = shallowRef<Box[]>([])
+watch(
+  [shown, barKey, sheet, svg, marking],
+  () => {
+    const keys = new Set(shown.value.filter((key) => !key.startsWith('note:')))
+    if (barKey.value && props.selectedBar?.kind === 'break') keys.add(barKey.value)
+    if (svg.value && keys.size && marking.value)
+      boxes.value = frames(svg.value, keys).map(({ box }) => box)
+    else if (boxes.value.length) boxes.value = []
+  },
+  { flush: 'post', immediate: true },
+)
+/** Elemento sob o ponteiro no último clique, e aquele de onde Shift + clique parte. */
+let pressed: string | undefined
+let pivot: string | undefined
+function keyAt(event: MouseEvent) {
+  const key = (event.target as Element).closest('[data-erase]')?.getAttribute('data-erase')
+  if (key && !key.startsWith('note:')) return key
+  const matrix = svg.value?.getScreenCTM()
+  if (!matrix || !style.value.notes) return
+  const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+  const hit = nearestNote(sheet.value, x, y, matrix.d)
+  return hit && noteKey(hit.note.index)
+}
+function clicked(event: PointerEvent) {
+  const key = pressed
+  if (event.shiftKey) {
+    if (key) extendTo(key)
+  } else if (!combined(event)) {
+    pivot = key
+    emit('pick', key ? [key] : [], 'set')
+  } else if (key) {
+    pivot = key
+    emit('pick', [key], 'toggle')
+  }
+}
+function extendTo(key: string) {
+  const now = props.elements ?? []
+  const from = now.length
+    ? pivot && now.includes(pivot)
+      ? pivot
+      : now[0]
+    : (barKey.value ?? noteKey(props.anchor ?? props.selected))
+  pivot = from
+  const [a, b] = [readEraseKey(from), readEraseKey(key)]
+  if (a.kind === 'note' && b.kind === 'note') return emit('span', a.index, b.index)
+  const keys = svg.value ? frames(svg.value).map((f) => f.key) : []
+  emit('pick', between(keys, from, key, props.score.groups), 'set')
+}
+/** Clique duplo: abre o editor do elemento. */
+function open(event: MouseEvent) {
+  if (!editable.value || !pressed || combined(event)) return
+  const target = readEraseKey(pressed)
+  switch (target.kind) {
+    case 'lyric':
+      return emit('lyric', target.group)
+    case 'above':
+      return emit('above', target.group)
+    case 'aboveNote': {
+      const group = groupOf(target, props.score.groups)
+      if (group !== undefined) emit('above', group, target.index)
+      return
+    }
+    case 'translation':
+      return emit('translation', target.group)
+    case 'comment':
+      return emit('comment', target.group)
+    case 'title':
+    case 'subtitle':
+    case 'commentary':
+      return emit('title')
+  }
 }
 function down(event: PointerEvent) {
   picked = false
-  // Quem captura o ponteiro recebe o clique. Os textos clicáveis precisam ficar com o deles.
-  const own = 'foreignObject, .syllable, .nabc, .heading, .title-hint, .above-annotation, .translation'
-  if (!draggable.value || (event.target as Element).closest(own)) return
-  if (event.shiftKey) return sweep.down(event, props.anchor ?? props.selected)
-  drag.down(event)
-  if (!gesture.value) sweep.down(event)
+  // O botão direito cancela o arrasto de uma nota.
+  if (gesture.value && event.button === 2) return drag.down(event)
+  // Um gesto que perdeu o seu fim não pode travar os cliques seguintes.
+  if (event.button === 0) {
+    drag.cancel()
+    marquee.cancel()
+  }
+  if (!editable.value || event.button !== 0 || !event.isPrimary) return
+  const element = event.target as Element
+  if (element.closest('.title-hint')) return
+  pressed = keyAt(event)
+  if (!combined(event)) {
+    // O neuma captura o ponteiro e recebe o próprio clique.
+    if (element.closest('.nabc')) return
+    if (!pressed || pressed.startsWith('note:')) drag.down(event)
+    if (gesture.value) {
+      pivot = pressed
+      return
+    }
+  }
+  adding.value = combined(event)
+  marquee.down(event)
 }
 function up(event: PointerEvent) {
-  if (ancient.up(event)) return
-  sweep.up(event)
+  if (ancient.up(event) || marquee.up(event)) return
   drag.up(event)
 }
 function lost(event: PointerEvent) {
   ancient.lost(event)
   drag.lost(event)
-  sweep.cancel()
+  marquee.cancel()
 }
 function context(
   event: MouseEvent,
@@ -179,8 +312,10 @@ function context(
   if (
     tool.value ||
     insertingNabc.value ||
+    props.writing ||
+    props.viewing ||
     gesture.value ||
-    sweep.span.value ||
+    area.value ||
     props.inspect ||
     !props.previewStep ||
     clean.value
@@ -188,7 +323,19 @@ function context(
     return
   event.stopPropagation()
   event.preventDefault()
-  emit('context', { group, index, ordinal, nabc, x: event.clientX, y: event.clientY })
+  const key = (event.target as Element | undefined)
+    ?.closest?.('[data-erase]')
+    ?.getAttribute('data-erase')
+  emit('context', {
+    group,
+    index,
+    ordinal,
+    nabc,
+    key: key?.startsWith('note:') ? undefined : (key ?? undefined),
+    x: event.clientX,
+    y: event.clientY,
+    direct: event.type === 'dblclick',
+  })
 }
 function controlMenu(event: MouseEvent, symbol: MusicSymbol) {
   const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
@@ -199,7 +346,9 @@ function controlMenu(event: MouseEvent, symbol: MusicSymbol) {
 let picked = false
 /** Escolhe uma barra ou uma quebra de linha. */
 function pickBar(event: PointerEvent, symbol: MusicSymbol) {
-  if (event.button !== 0 || tool.value || insertingNabc.value || props.inspect) return
+  if (event.button !== 0 || tool.value || insertingNabc.value || props.viewing || props.inspect) return
+  // Ctrl ou Shift + clique passa para a seleção.
+  if (!props.erasing && combined(event)) return
   const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
   if (group < 0) return
   const ordinal = groupControls(props.score.groups[group]).indexOf(symbol)
@@ -207,6 +356,7 @@ function pickBar(event: PointerEvent, symbol: MusicSymbol) {
   event.stopPropagation()
   // O clique que vem depois não pode apagar também a nota mais próxima.
   picked = !!props.erasing
+  pivot = pressed = eraseKey('control', group, ordinal)
   emit('bar', { group, ordinal, symbol })
 }
 function dragOver(event: DragEvent) {
@@ -234,7 +384,47 @@ function lyricPoint(group: number) {
       )
   }
 }
-defineExpose({ lyricPoint })
+/** Onde fica, na folha, o texto acima de uma sílaba ou de uma nota dela. */
+type AbovePlace = { group: number; note?: number; x: number; y: number; stretch: number }
+function abovePlaces(row: SheetLayout['systems'][number]): AbovePlace[] {
+  const y = row.y + (row.columns.find((c) => c.aboveY)?.aboveY ?? -row.ascent - sheet.value.textSize * 0.3)
+  return row.columns.flatMap((col) => {
+    const glyphs = col.glyphs.filter((g) => g.symbol.kind === 'note')
+    return glyphs.map((g, i) => ({
+      group: col.index,
+      // O texto da primeira nota é o da sílaba, `<alt>` no GABC.
+      note: i && g.symbol.kind === 'note' ? g.symbol.index : undefined,
+      x: col.x + (g.x - noteWidth / 2) * row.stretch,
+      y,
+      stretch: row.stretch,
+    }))
+  })
+}
+function abovePoint(group: number, note?: number) {
+  const matrix = svg.value?.getScreenCTM()
+  if (!matrix) return
+  for (const row of sheet.value.systems) {
+    const place = abovePlaces(row).find((p) => p.group === group && p.note === note)
+    if (place) return new DOMPoint(place.x, place.y).matrixTransform(matrix)
+  }
+}
+const spot = shallowRef<AbovePlace>()
+function locateAbove(event: MouseEvent) {
+  const matrix = svg.value?.getScreenCTM()
+  if (!matrix) return
+  const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+  let top = -Infinity
+  for (const row of sheet.value.systems) {
+    const end = row.y + row.lyricY + row.below
+    if (y > top && y <= end) {
+      const places = abovePlaces(row)
+      if (!places.length) return
+      return places.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a))
+    }
+    top = end
+  }
+}
+defineExpose({ lyricPoint, abovePoint })
 
 const ancientTargets=computed(()=>nabcSlots(sheet.value,props.score))
 const ghost=shallowRef<ReturnType<typeof previewNabc>>()
@@ -277,6 +467,15 @@ function locate(event: MouseEvent) {
   const matrix = svg.value?.getScreenCTM()
   if (!matrix) return
   const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+  const shape = tool.value
+  if (shape === 'break' || shape === 'ragged') {
+    const { systems } = sheet.value
+    for (const row of systems) {
+      const hit = breakSlot(systems, row, props.score.groups, props.score.lines, x, y, shape, side.value)
+      if (hit) return hit
+    }
+    return
+  }
   for (const { row, slots } of targets.value) {
     const hit = snap(row, slots, props.score.lines, x, y, tool.value)
     if (hit) return hit
@@ -285,9 +484,14 @@ function locate(event: MouseEvent) {
 let pointerX = 0
 let pointerY = 0
 function hover(event: PointerEvent) {
-  if (ancient.move(event) || sweep.move(event)) return
+  if (ancient.move(event) || marquee.move(event)) return
   pointerX = event.clientX
   pointerY = event.clientY
+  if (props.writing) {
+    const hit = locateAbove(event)
+    if (hit?.group !== spot.value?.group || hit?.note !== spot.value?.note) spot.value = hit
+    return
+  }
   if (insertingNabc.value) {
     const hit=locateNabc(event)
     if(hit?.operation.group!==ghost.value?.operation.group || hit?.operation.segment!==ghost.value?.operation.segment || hit?.index!==ghost.value?.index) ghost.value=hit
@@ -298,12 +502,19 @@ function hover(event: PointerEvent) {
   if (hit?.x !== preview.value?.x || hit?.y !== preview.value?.y) preview.value = hit
 }
 function clear() {
+  spot.value = undefined
   ghost.value=undefined
   ancient.cancel()
   preview.value = undefined
   drag.cancel()
 }
+/** No trackpad, a folha ainda desliza quando vem o clique. Só um arrasto em curso se cancela. */
+function scrolled() {
+  if (moving.value || drag.moving()) return clear()
+  leave()
+}
 function leave() {
+  spot.value = undefined
   ghost.value=undefined
   preview.value = undefined
   drag.leave()
@@ -328,6 +539,19 @@ function place(event: MouseEvent) {
     if (hit) emit('erase', { kind: 'note', index: hit.note.index })
     return
   }
+  if (props.writing) {
+    event.stopPropagation()
+    const key = (event.target as Element | null)?.closest?.('[data-erase]')?.getAttribute('data-erase')
+    const target = key ? readEraseKey(key) : undefined
+    if (target?.kind === 'above') return emit('above', target.group)
+    if (target?.kind === 'aboveNote') {
+      const group = groupOf(target, props.score.groups)
+      if (group !== undefined) return emit('above', group, target.index)
+    }
+    const hit = locateAbove(event)
+    if (hit) emit('above', hit.group, hit.note)
+    return
+  }
   // O clique pode arredondar os pixels fracionários do movimento do ponteiro.
   const samePoint = Math.abs(event.clientX - pointerX) < 1 && Math.abs(event.clientY - pointerY) < 1
   if(insertingNabc.value) {
@@ -335,6 +559,7 @@ function place(event: MouseEvent) {
     const hit=samePoint && ghost.value ? ghost.value : locateNabc(event)
     clear()
     if(hit && props.previewStep) emit('insertNabc',hit.operation,hit.index)
+    else if(props.previewStep) emit('miss')
     return
   }
   const hit = samePoint && preview.value ? preview.value : locate(event)
@@ -342,12 +567,12 @@ function place(event: MouseEvent) {
     event.stopPropagation()
     clear()
     emit('insert', hit.slot)
-  }
+  } else if (tool.value && props.previewStep) emit('miss')
 }
 function cancel(event: MouseEvent) {
-  if (sweep.span.value) {
+  if (area.value) {
     event.preventDefault()
-    sweep.cancel()
+    marquee.cancel()
     return
   }
   if (gesture.value) {
@@ -355,7 +580,7 @@ function cancel(event: MouseEvent) {
     drag.cancel()
     return
   }
-  if (!tool.value && !insertingNabc.value) return
+  if (!tool.value && !insertingNabc.value && !props.writing) return
   event.preventDefault()
   emit('cancel')
 }
@@ -364,13 +589,13 @@ watch(preview, (hit) => emit('hover', hit?.slot))
 onMounted(() => {
   if (clean.value) return
   window.addEventListener('blur', clear)
-  window.addEventListener('scroll', clear, true)
+  window.addEventListener('scroll', scrolled, true)
 })
 onBeforeUnmount(() => {
   if (clean.value) return
   emit('hint', '')
   window.removeEventListener('blur', clear)
-  window.removeEventListener('scroll', clear, true)
+  window.removeEventListener('scroll', scrolled, true)
 })
 const bottom = computed(() => sheet.value.bottom)
 const weight = computed(() => ((lineGap / 13) * style.value.staffWeight) / 100)
@@ -402,7 +627,7 @@ function ledger(y: number) {
   <svg
     ref="svg"
     class="sheet"
-    :class="{ erasing, inspecting: inspect, inserting: tool || insertingNabc, 'inserting-nabc': insertingNabc, dragging: gesture, invalid, pointing: target }"
+    :class="{ erasing, viewing, inspecting: inspect, inserting: tool || insertingNabc || writing, 'inserting-nabc': insertingNabc, dragging: gesture, invalid, pointing: target }"
     @pointerdown="down"
     @dragover="dragOver"
     @drop="drop"
@@ -413,6 +638,7 @@ function ledger(y: number) {
     @pointercancel="lost"
     @lostpointercapture="lost"
     @click.capture="place"
+    @dblclick="open"
     @contextmenu="cancel"
     :style="{
       '--music-font': style.musicFont,
@@ -454,10 +680,9 @@ function ledger(y: number) {
       :x="line.role === 'commentary' ? sheet.width - sheet.margin : sheet.width / 2"
       :y="sheet.margin + line.y"
       :font-size="line.size"
-      @click="editable && emit('title')"
     >
       {{ line.text }}
-      <title v-if="editable">Clique para editar o título</title>
+      <title v-if="editable">Clique duplo para editar o título</title>
     </text>
     <text
       v-if="editable && titleHint && !sheet.headings.length && sheet.systems.length"
@@ -500,7 +725,6 @@ function ledger(y: number) {
       :class="{ target: preview?.slot.group === sheet.initialIndex }"
       @contextmenu="context($event, sheet.initialIndex)"
       :data-erase="erasable('lyric', sheet.initialIndex)"
-      @click="$emit('lyric', sheet.initialIndex)"
       :fill="style.initialColor"
       :font-size="sheet.initialSize"
     >
@@ -508,7 +732,7 @@ function ledger(y: number) {
     </text>
     <!-- A caixa da capitular cobre o modo, logo acima dela. -->
     <rect
-      v-if="erasing && sheet.annotation && sheet.initialIndex >= 0 && sheet.systems.length"
+      v-if="marking && sheet.annotation && sheet.initialIndex >= 0 && sheet.systems.length"
       class="erase-hit"
       :data-erase="erasable('mode')"
       :x="sheet.initialX - sheet.modeSize"
@@ -535,7 +759,7 @@ function ledger(y: number) {
       <g v-if="style.notes" v-for="(arc, ai) in row.arcs" :key="'arc' + ai" data-box="Arco">
         <path :d="bracketPath(arc)" fill="none" stroke="currentColor" :stroke-width="barWidth" />
         <path
-          v-if="erasing"
+          v-if="marking"
           class="erase-line"
           :data-erase="erasable('bracket', arc.note)"
           :d="bracketPath(arc)"
@@ -619,6 +843,7 @@ function ledger(y: number) {
         fill="#51709b"
         class="break-marker"
         :class="{ 'break-selected': selectedBar === row.forced }"
+        :data-erase="symbolKey(row.forced)"
         @pointerdown="pickBar($event, row.forced)"
         @contextmenu="controlMenu($event, row.forced)"
       >
@@ -646,8 +871,9 @@ function ledger(y: number) {
           :fill="layerColor(style, item.font)"
           :font-size="item.size"
           :font-family="item.font"
-          @pointerdown="ancient.down($event, col.index, item)"
-          @click="ancientMenu($event, col.index, item)"
+          @pointerdown="ancientDown($event, col.index, item)"
+          @click="ancientClick($event, col.index, item)"
+          @dblclick.stop="editable && ancientMenu($event, col.index, item)"
           @contextmenu="ancientMenu($event, col.index, item)"
         >
           <title>
@@ -657,7 +883,7 @@ function ledger(y: number) {
                 ? ' · Sem glifo para ' + item.run.unsupported.join(', ')
                 : clean
                   ? ''
-                  : ' · Clique para editar ou arraste para posicionar'
+                  : ' · Clique duplo para editar ou arraste para posicionar'
             }}
           </title>
           <rect
@@ -667,12 +893,20 @@ function ledger(y: number) {
             :width="item.run.right - item.run.left"
             :height="item.run.bottom - item.run.top"
             fill="transparent"
-            :data-erase="
-              item.run.units.length === 1
-                ? erasable('nabc', col.index, item.segment, item.layer, 0)
-                : undefined
-            "
           />
+          <template v-if="marking">
+            <rect
+              v-for="(box, unit) in item.run.bounds"
+              :key="'unit' + unit"
+              :x="box.left"
+              :y="box.top"
+              :width="box.right - box.left"
+              :height="box.bottom - box.top"
+              fill="transparent"
+              :data-unit="unit"
+              :data-erase="erasable('nabc', col.index, item.segment, item.layer, unit)"
+            />
+          </template>
           <text
             v-for="(sign, si) in item.run.signs"
             :key="si"
@@ -740,6 +974,7 @@ function ledger(y: number) {
           />
           <rect
             v-if="!clean && g.symbol.kind === 'clef'"
+            class="sign-hit"
             :x="-noteWidth"
             :width="2 * noteWidth"
             :height="bottom"
@@ -747,6 +982,7 @@ function ledger(y: number) {
           />
           <rect
             v-if="!clean && (g.symbol.kind === 'accidental' || g.symbol.kind === 'custos')"
+            class="sign-hit"
             :x="-noteWidth / 2"
             :y="(g.custos ?? 0) - lineGap * 0.8"
             :width="noteWidth"
@@ -917,8 +1153,8 @@ function ledger(y: number) {
               :y="g.stacked ? -lineGap / 4 : -lineGap / 2"
               :height="g.stacked ? lineGap / 2 : lineGap"
             />
-            <!-- Os sinais são finos. A borracha tem uma área maior sobre cada um. -->
-            <template v-if="erasing">
+            <!-- Os sinais são finos. O clique tem uma área maior sobre cada um. -->
+            <template v-if="marking">
               <rect
                 v-for="(stroke, h) in g.strokes"
                 :key="'ee' + h"
@@ -985,17 +1221,16 @@ function ledger(y: number) {
           class="above-annotation"
           :x="item.x"
           :y="col.aboveY"
-          :font-size="(sheet.textSize * 0.85 * style.aboveSize) / 100"
+          :font-size="item.size"
           :font-family="textFamily(style.aboveFont, !!printLayout)"
           font-style="italic"
-          :fill="style.aboveColor"
+          :fill="item.color ?? style.aboveColor"
           :data-erase="
             item.note === undefined ? erasable('above', col.index) : erasable('aboveNote', item.note)
           "
-          @click="editable && emit('above', col.index, item.note)"
         >
           {{ item.text }}
-          <title v-if="editable">Clique para editar o texto acima da pauta</title>
+          <title v-if="editable">Clique duplo para editar o texto acima da pauta</title>
         </text>
         <text
           v-if="col.translation"
@@ -1003,14 +1238,13 @@ function ledger(y: number) {
           text-anchor="middle"
           :x="col.translationX"
           :y="col.translationY"
-          :font-size="sheet.textSize * 0.8"
+          :font-size="col.translationSize"
           font-style="italic"
-          :fill="style.textColor"
+          :fill="col.translationColor ?? style.textColor"
           :data-erase="erasable('translation', col.index)"
-          @click="editable && emit('translation')"
         >
           <tspan font-style="italic">{{ col.translation }}</tspan>
-          <title v-if="editable">Clique para editar a tradução</title>
+          <title v-if="editable">Clique duplo para editar a tradução</title>
         </text>
         <g
           :transform="'translate(0 ' + row.lyricY + ')'"
@@ -1022,9 +1256,10 @@ function ledger(y: number) {
             class="syllable"
             :class="{ target: preview?.slot.group === col.index || ghost?.operation.group===col.index }"
             :x="-col.textLeft"
+            :font-size="col.size === sheet.textSize ? undefined : col.size"
+            :fill="col.color"
             :data-box="'Sílaba · ' + col.lyric"
             :data-erase="erasable('lyric', col.index)"
-            @click="$emit('lyric', col.index)"
           >
             <template v-if="col.formatted">
               <tspan
@@ -1033,7 +1268,7 @@ function ledger(y: number) {
                 :font-weight="part.bold ? 'bold' : undefined"
                 :font-style="part.italic ? 'italic' : undefined"
                 :text-decoration="part.underline ? 'underline' : undefined"
-                :font-size="part.small ? sheet.textSize * 0.8 : undefined"
+                :font-size="part.small ? col.size * 0.8 : undefined"
                 :fill="
                   part.symbol
                     ? style.symbolColor
@@ -1061,6 +1296,27 @@ function ledger(y: number) {
         </g>
       </g>
     </g>
+    <g
+      v-if="spot && writing"
+      class="above-ghost"
+      aria-hidden="true"
+      :transform="'translate(' + spot.x + ' ' + spot.y + ')'"
+    >
+      <rect
+        :y="-sheet.textSize"
+        :width="sheet.textSize * 5"
+        :height="sheet.textSize * 1.35"
+        :rx="sheet.textSize / 6"
+      />
+      <text
+        :x="sheet.textSize * 0.3"
+        :font-size="sheet.textSize * 0.85"
+        :font-family="textFamily(style.aboveFont, false)"
+        font-style="italic"
+      >
+        Escrever
+      </text>
+    </g>
     <g v-if="ghost && insertingNabc" class="nabc-ghost" aria-hidden="true"
       :transform="'translate('+ghost.x+' '+ghost.y+') scale('+ghost.stretch+' 1)'"
       :font-size="ghost.size" :font-family="insertingNabc.font">
@@ -1068,6 +1324,25 @@ function ledger(y: number) {
       <text v-for="(sign,i) in ghost.run.signs" :key="i" :x="sign.x" :y="sign.y"
         :font-family="sign.missing ? 'serif':undefined"
         :fill="sign.unit===ghost.run.units.length-1?'#006b61':layerColor(style,insertingNabc.font)">{{sign.char}}</text>
+    </g>
+    <g v-if="boxes.length || area" class="selection" aria-hidden="true">
+      <rect
+        v-for="(box, i) in boxes"
+        :key="i"
+        class="chosen"
+        :x="box.left - lineGap / 8"
+        :y="box.top - lineGap / 8"
+        :width="box.right - box.left + lineGap / 4"
+        :height="box.bottom - box.top + lineGap / 4"
+      />
+      <rect
+        v-if="area"
+        class="marquee"
+        :x="area.left"
+        :y="area.top"
+        :width="area.right - area.left"
+        :height="area.bottom - area.top"
+      />
     </g>
     <g
       v-if="preview"
@@ -1157,6 +1432,18 @@ function ledger(y: number) {
 </template>
 
 <style scoped>
+.above-ghost {
+  pointer-events: none;
+}
+.above-ghost rect {
+  fill: #d4f6eb;
+  stroke: #007c72;
+  stroke-width: 6;
+  stroke-dasharray: 28 18;
+}
+.above-ghost text {
+  fill: #006b61;
+}
 .erasing,
 .erasing * {
   cursor: crosshair !important;
@@ -1165,11 +1452,30 @@ function ledger(y: number) {
 .erase-hit {
   fill: transparent;
 }
-.erasing .greciliae[data-erase] {
+.greciliae[data-erase] {
   pointer-events: auto;
 }
-.erasing .erase-line {
+.erase-line {
   pointer-events: stroke;
+}
+.erase-hit,
+.erase-line,
+.bar-hit {
+  cursor: pointer;
+}
+.selection {
+  pointer-events: none;
+}
+.chosen,
+.marquee {
+  fill: color-mix(in srgb, var(--sheet-select) 12%, transparent);
+  stroke: var(--sheet-select);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+.marquee {
+  stroke-width: 1px;
+  stroke-dasharray: 5 3;
 }
 .erasing .erase-line:hover {
   stroke: color-mix(in srgb, var(--sheet-invalid) 35%, transparent);
@@ -1194,7 +1500,8 @@ function ledger(y: number) {
   stroke: var(--sheet-select);
   stroke-width: 8;
 }
-.inspecting {
+.inspecting,
+.viewing * {
   pointer-events: none;
 }
 .sheet {

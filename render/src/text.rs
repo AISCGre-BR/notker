@@ -131,6 +131,66 @@ fn closing_bracket(text: &str) -> Option<usize> {
     None
 }
 
+/// Cor e tamanho próprios de um texto, em comandos comuns do TeX. A leitura é a de `ui/ink.ts`.
+#[derive(Default, PartialEq, Debug)]
+pub struct Ink {
+    pub color: Option<String>,
+    pub points: Option<f64>,
+}
+
+fn braced(text: &str) -> Option<(&str, &str)> {
+    let (value, rest) = text.strip_prefix('{')?.split_once('}')?;
+    (!value.contains('{')).then_some((value, rest))
+}
+
+fn hex(value: &str) -> Option<String> {
+    let mut parts = value.strip_prefix("rgb,255:")?.split(';');
+    let mut color = String::from("#");
+    for name in ["red,", "green,", "blue,"] {
+        let part: u8 = parts.next()?.strip_prefix(name)?.parse().ok()?;
+        color += &format!("{part:02x}");
+    }
+    parts.next().is_none().then_some(color)
+}
+
+/// Separa a cor e o tamanho do texto a que se aplicam.
+pub fn ink(source: &str) -> (Ink, &str) {
+    let verbatim = source.strip_prefix("<v>");
+    let mut rest = verbatim.unwrap_or(source);
+    let mut ink = Ink::default();
+    let mut any = false;
+    loop {
+        if let Some((value, after)) = rest.strip_prefix(r"\color").and_then(braced) {
+            ink.color = hex(value).or(ink.color);
+            rest = after;
+        } else if let Some((points, after)) = rest
+            .strip_prefix(r"\fontsize")
+            .and_then(braced)
+            .and_then(|(points, after)| {
+                let after = braced(after)?.1.strip_prefix(r"\selectfont")?;
+                Some((points, after.strip_prefix(' ').unwrap_or(after)))
+            })
+        {
+            ink.points = points.parse().ok().filter(|p| *p > 0.0).or(ink.points);
+            rest = after;
+        } else {
+            break;
+        }
+        any = true;
+    }
+    if verbatim.is_some() {
+        match rest.strip_prefix("</v>") {
+            Some(after) => rest = after,
+            None => any = false,
+        }
+    }
+    if any {
+        (ink, rest)
+    } else {
+        (Ink::default(), source)
+    }
+}
+
 /// Tamanho da marca no início do texto, com os sinais `<` e `>`.
 fn tag_length(text: &str) -> Option<usize> {
     let end = text.strip_prefix('<')?.find('>')?;
@@ -140,7 +200,7 @@ fn tag_length(text: &str) -> Option<usize> {
 /// Remove as marcas e resolve os escapes.
 pub fn annotation_text(source: &str) -> String {
     let mut result = String::new();
-    let mut rest = source;
+    let mut rest = ink(source).1;
     while let Some(c) = rest.chars().next() {
         if let Some(length) = tag_length(rest) {
             rest = &rest[length..];
@@ -233,7 +293,7 @@ pub fn split_symbols(text: &str) -> impl Iterator<Item = (&str, bool)> {
 
 /// As marcas de texto podem começar em uma sílaba e terminar em outra.
 pub fn lyric_runs(raw: &str, active: &mut Format) -> Vec<Run> {
-    let text = replace_specials(&annotations(raw).lyric)
+    let text = replace_specials(ink(&annotations(raw).lyric).1)
         .replace(['{', '}'], "")
         .replace('+', "†")
         .replace('*', "∗");
@@ -343,6 +403,24 @@ fn explicit_center(source: &str) -> Option<(&str, &str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ink_is_read_from_tex_and_left_out_of_the_text() {
+        let tex = r"\color{rgb,255:red,236;green,0;blue,140}\fontsize{12}{14.4}\selectfont ";
+        let expected = Ink {
+            color: Some("#ec008c".into()),
+            points: Some(12.0),
+        };
+        assert_eq!(ink(&format!("{tex}La schola:")), (expected, "La schola:"));
+        let source = format!("<v>{tex}</v>K{{y}}<alt>{tex}Todos</alt>[<v>{tex}</v>Se-]");
+        assert_eq!(plain_text(&source), "Ky");
+        assert_eq!(annotation_text(&annotations(&source).above), "Todos");
+        assert_eq!(annotation_text(&annotations(&source).translation), "Se-");
+        // Outros comandos não são do Notker e ficam como estão.
+        for other in [r"<v>\textbf{a}</v>b", r"\color{red", "Ky"] {
+            assert_eq!(ink(other), (Ink::default(), other));
+        }
+    }
 
     #[test]
     fn width_uses_kerning_and_a_fallback_font() {

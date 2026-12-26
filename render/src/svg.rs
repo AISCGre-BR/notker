@@ -350,16 +350,16 @@ impl Drawing<'_> {
                 self.glyph(g);
             }
         }
-        for (text, x) in &col.above {
+        for a in &col.above {
             put!(
                 self,
                 r#"<text x="{}" y="{}" font-family="{}" font-size="{}" font-style="italic" fill="{}">{}</text>"#,
-                N(*x),
+                N(a.x),
                 N(col.above_y),
                 Family(style.above_font),
-                N(size * 0.85 * style.above_size / 100.0),
-                style.above_color,
-                Escaped(text),
+                N(a.size),
+                a.color.as_deref().unwrap_or(&style.above_color),
+                Escaped(&a.text),
             );
         }
         if !col.translation.is_empty() {
@@ -368,8 +368,8 @@ impl Drawing<'_> {
                 r#"<text{MIDDLE} x="{}" y="{}" font-size="{}" font-style="italic" fill="{}">{}</text>"#,
                 N(col.translation_x),
                 N(col.translation_y),
-                N(size * 0.8),
-                style.text_color,
+                N(col.translation_size),
+                col.translation_color.as_deref().unwrap_or(&style.text_color),
                 Escaped(&col.translation),
             );
         }
@@ -379,8 +379,8 @@ impl Drawing<'_> {
                 r#"<text x="{}" y="{}" font-size="{}" fill="{}">"#,
                 N(-col.text_left),
                 N(row.lyric_y),
-                N(size),
-                style.text_color,
+                N(col.size),
+                col.color.as_deref().unwrap_or(&style.text_color),
             );
             self.lyric(col);
             self.out += "</text>";
@@ -455,7 +455,7 @@ impl Drawing<'_> {
                 self.out += r#" text-decoration="underline""#;
             }
             if small {
-                put!(self, r#" font-size="{}""#, N(self.sheet.text_size * 0.8));
+                put!(self, r#" font-size="{}""#, N(col.size * 0.8));
             }
             if symbol {
                 put!(self, r#" fill="{}""#, style.symbol_color);

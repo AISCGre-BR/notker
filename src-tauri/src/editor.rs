@@ -93,6 +93,19 @@ impl Editor {
         Ok(self.replace(next))
     }
 
+    /// Várias mudanças em uma só revisão. Se uma falhar, nenhuma vale.
+    pub fn batch(
+        &mut self,
+        changes: impl FnOnce(&mut Editor) -> Result<(), String>,
+    ) -> Result<View, String> {
+        let mut draft = Editor {
+            current: self.current.clone(),
+            ..Editor::default()
+        };
+        changes(&mut draft)?;
+        Ok(self.replace((*draft.current).clone()))
+    }
+
     pub fn replace(&mut self, next: Revision) -> View {
         if next != *self.current {
             self.past.push_back(self.current.clone());
@@ -259,12 +272,12 @@ fn apply_text(editor: &mut Editor, piece: usize, text: &str) -> Result<View, Str
 
 #[derive(Deserialize)]
 pub struct HeaderChange {
-    name: String,
+    pub(crate) name: String,
     /// Sem valor, o campo é retirado.
-    value: Option<String>,
+    pub(crate) value: Option<String>,
 }
 
-fn update_metadata(
+pub(crate) fn update_metadata(
     editor: &mut Editor,
     piece: usize,
     changes: Vec<HeaderChange>,

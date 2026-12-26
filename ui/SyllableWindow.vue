@@ -4,8 +4,10 @@
 import { computed, ref } from 'vue'
 import { Redo2, Undo2 } from '@lucide/vue'
 import Sheet from './Sheet.vue'
-import type { EraseTarget } from './eraser'
+import { eraseKey, readEraseKey, type EraseTarget } from './eraser'
+import type { PickMode } from './selection'
 import type { Engraving } from './engraving'
+import { viewGesture, type ViewTool } from './viewTools'
 import type { PreviewStep } from './useNoteDrag'
 import type { NabcTool } from './nabc'
 import type { NabcInsertion } from './nabcInsertion'
@@ -28,12 +30,15 @@ const props = defineProps<{
   engraving: Engraving
   selected: number
   selectedBar?: MusicSymbol
+  elements: string[]
   range?: Range
   anchor?: number
   highlight?: Range
   tool?: Tool
   nabcTool?: NabcTool
   erasing: boolean
+  writing: boolean
+  viewTool?: ViewTool
   paletteDrag?: Action
   editingLyric: boolean
   busy: boolean
@@ -55,13 +60,15 @@ const emit = defineEmits<{
   lyric: [group: number]
   comment: [group: number]
   above: [group: number, note?: number]
-  translation: []
+  translation: [group: number]
   span: [first: number, last: number]
+  pick: [keys: string[], how: PickMode]
   dropAction: [index: number, action: Action]
   hover: [slot?: Insertion]
   hint: [text: string]
   error: [message: string]
   cancel: []
+  miss: []
   dismiss: []
   erase: [target: EraseTarget]
   select: [index: number]
@@ -70,6 +77,9 @@ const emit = defineEmits<{
   play: []
   close: []
 }>()
+const paper = ref<HTMLElement>()
+const setZoom = (value: number) =>
+  (zoom.value = Math.max(100, Math.min(500, Math.round(value * 10) / 10)))
 const sheet = ref<InstanceType<typeof Sheet>>()
 const current = computed(() => props.score.groups[props.group])
 const notes = computed(() => current.value.symbols.filter((s) => s.kind === 'note'))
@@ -105,13 +115,36 @@ function bar(target: Bar) {
 }
 function context(target: ContextTarget) {
   const at = target.ordinal === undefined ? undefined : ordinal(target.ordinal)
-  if (at === undefined || at >= 0) emit('context', { ...target, group: props.group, ordinal: at })
+  const key = target.key && moveKey(target.key, props.group, -borrowedSigns.value)[0]
+  if (at === undefined || at >= 0)
+    emit('context', { ...target, group: props.group, ordinal: at, key })
 }
 function erase(target: EraseTarget) {
   if (!('group' in target)) return emit('erase', target)
   if (target.kind !== 'control') return emit('erase', { ...target, group: props.group })
   const at = ordinal(target.ordinal)
   if (at >= 0) emit('erase', { ...target, group: props.group, ordinal: at })
+}
+/** Troca o grupo de uma chave, entre a peça e o recorte. A clave emprestada fica de fora. */
+function moveKey(key: string, group: number, shift: number) {
+  const target = readEraseKey(key)
+  if (!('group' in target)) return [key]
+  if (target.kind === 'nabc')
+    return [eraseKey('nabc', group, target.segment, target.layer, target.unit)]
+  if (target.kind !== 'control') return [eraseKey(target.kind, group)]
+  const at = target.ordinal + shift
+  return at < 0 ? [] : [eraseKey('control', group, at)]
+}
+const borrowedSigns = computed(() => (borrowed.value ? 1 : 0))
+const elementsHere = computed(() =>
+  props.elements.flatMap((key) => {
+    const target = readEraseKey(key)
+    if ('group' in target && target.group !== props.group) return []
+    return moveKey(key, 0, borrowedSigns.value)
+  }),
+)
+function pick(keys: string[], how: PickMode) {
+  emit('pick', keys.flatMap((key) => moveKey(key, props.group, -borrowedSigns.value)), how)
 }
 function insert(slot: Insertion) {
   if (!props.busy) emit('insert', { ...slot, group: props.group })
@@ -123,7 +156,12 @@ const preview = computed<PreviewStep | undefined>(() => {
   const step = props.previewStep
   return step && ((_group, index, delta) => step(props.group, index, delta))
 })
-defineExpose({ lyricPoint: () => sheet.value?.lyricPoint(0) })
+defineExpose({
+  paper,
+  setZoom,
+  lyricPoint: () => sheet.value?.lyricPoint(0),
+  abovePoint: (note?: number) => sheet.value?.abovePoint(0, note),
+})
 </script>
 
 <template>
@@ -166,13 +204,21 @@ defineExpose({ lyricPoint: () => sheet.value?.lyricPoint(0) })
         <div id="syllable-panel" class="slot"></div>
         <div class="stage">
           <div id="syllable-strip"></div>
-          <div class="paper sc-workspace">
+          <div
+            ref="paper"
+            class="paper sc-workspace"
+            :class="viewTool"
+            @pointerdown="viewGesture($event, paper, viewTool, zoom, setZoom)"
+            @contextmenu="viewTool && $event.preventDefault()"
+          >
             <Sheet
               ref="sheet"
               :score="single"
               :inspect="false"
               :engraving="look"
-              :selected="selectedBar ? -1 : selected"
+              :selected="selectedBar || elements.length ? -1 : selected"
+              :elements="elementsHere"
+              @pick="pick"
               :selected-bar="selectedBar"
               :range="range"
               :anchor="anchor"
@@ -181,6 +227,8 @@ defineExpose({ lyricPoint: () => sheet.value?.lyricPoint(0) })
               :tool="tool"
               :nabc-tool="nabcTool"
               :erasing="erasing"
+              :writing="writing"
+              :viewing="!!viewTool"
               :palette-drag="paletteDrag"
               :inline="editingLyric ? 0 : undefined"
               :preview-step="preview"
@@ -192,13 +240,14 @@ defineExpose({ lyricPoint: () => sheet.value?.lyricPoint(0) })
               @lyric="emit('lyric', group)"
               @comment="emit('comment', group)"
               @above="(_group, note) => emit('above', group, note)"
-              @translation="emit('translation')"
+              @translation="emit('translation', group)"
               @span="(first, last) => emit('span', first, last)"
               @drop-action="(index, action) => emit('dropAction', index, action)"
               @hover="emit('hover', $event && { ...$event, group })"
               @hint="emit('hint', $event)"
               @error="emit('error', $event)"
               @cancel="emit('cancel')"
+              @miss="emit('miss')"
               @erase="erase"
               @select="emit('select', $event)"
               @shift="(i, d) => emit('shift', i, d)"
@@ -258,6 +307,7 @@ defineExpose({ lyricPoint: () => sheet.value?.lyricPoint(0) })
 .paper {
   flex: 1;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 12px;
   border-radius: var(--radius-lg);
 }

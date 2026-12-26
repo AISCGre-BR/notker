@@ -23,6 +23,7 @@ export function useGabc(
   let accepted: Score | undefined
   let timer: ReturnType<typeof setTimeout>
   let newline = '\n'
+  let wait = 400
 
   function reset() {
     clearTimeout(timer)
@@ -80,9 +81,10 @@ export function useGabc(
   }
   function schedule() {
     clearTimeout(timer)
-    if (pending.value) timer = setTimeout(apply, 400)
+    if (pending.value) timer = setTimeout(apply, wait)
   }
-  function input(value: string) {
+  function input(value: string, delay = 400) {
+    wait = delay
     text.value = value
     error.value = ''
     schedule()

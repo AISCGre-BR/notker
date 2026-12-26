@@ -274,8 +274,10 @@ aside > .sc-panel__head {
   flex: none;
   padding: 0 6px;
 }
+/* Quatro abas e o botão de recolher cabem na largura do painel. */
 aside > .sc-panel__head .sc-seg > button {
-  padding: 0 11px;
+  padding: 0 6px;
+  font-size: 13px;
 }
 aside > .sc-panel__head > .sc-panel__title {
   padding-left: 8px;
@@ -294,6 +296,7 @@ aside > .sc-panel__head > .sc-panel__title {
 }
 .workspace {
   overflow: auto;
+  overscroll-behavior: contain;
   flex: 1;
   min-width: 0;
   padding: 12px 30px 60px;
@@ -320,6 +323,52 @@ aside > .sc-panel__head > .sc-panel__title {
 }
 .context-strip .guidance {
   margin-right: auto;
+}
+
+/* O modo em uso aparece na faixa e na moldura da mesa. */
+.context-strip .mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--mode, var(--ink-soft));
+  color: white;
+}
+.context-strip:is(.insert, .above),
+.workspace:is(.insert, .above) {
+  --mode: var(--sheet-insert);
+}
+.context-strip.erase,
+.workspace.erase {
+  --mode: var(--sheet-invalid);
+}
+.context-strip:is(.hand, .zoom, .keyboard),
+.workspace:is(.hand, .zoom) {
+  --mode: var(--sheet-hover);
+}
+.context-strip:is(.insert, .above, .erase, .hand, .zoom, .keyboard) {
+  background: color-mix(in srgb, var(--mode) 12%, transparent);
+}
+.workspace:is(.insert, .above, .erase) {
+  outline: 3px solid var(--mode);
+  outline-offset: -3px;
+}
+.hand {
+  cursor: grab;
+}
+.zoom {
+  cursor: zoom-in;
+}
+.context-strip {
+  cursor: default;
+}
+.zoom-frame {
+  position: fixed;
+  z-index: 40;
+  border: 1px solid var(--sheet-hover);
+  background: color-mix(in srgb, var(--sheet-hover) 15%, transparent);
+  pointer-events: none;
 }
 
 /* Peças pousadas sobre a mesa. */
@@ -434,6 +483,12 @@ aside > .sc-panel__head > .sc-panel__title {
   z-index: 11;
 }
 
+/* Com menos espaço, só a vista em uso leva o nome. */
+@media (max-width: 1480px) {
+  .views [aria-selected='false'] span {
+    display: none;
+  }
+}
 @media (max-width: 1240px) {
   .views span {
     display: none;
@@ -458,6 +513,7 @@ aside > .sc-panel__head > .sc-panel__title {
     width: 244px;
   }
   aside > .sc-panel__head .sc-seg > button {
-    padding: 0 7px;
+    padding: 0 4px;
+    font-size: 12px;
   }
 }

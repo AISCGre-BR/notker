@@ -1,5 +1,6 @@
 // As anotações pertencem à sílaba GABC, mas não fazem parte da letra cantada.
 // Os escapes $ protegem os delimitadores; conteúdo verbatim não é interpretado.
+import { stripInk } from './ink'
 export type LyricAnnotations = {
   lyric: string
   translation: string
@@ -45,7 +46,7 @@ export function lyricAnnotations(source: string): LyricAnnotations {
 }
 
 export function annotationText(source: string) {
-  return source.replace(/\$(.)|<[^>]+>/gu, (_, escaped) => escaped ?? '')
+  return stripInk(source).replace(/\$(.)|<[^>]+>/gu, (_, escaped) => escaped ?? '')
 }
 
 export function replaceAnnotations(

@@ -149,7 +149,7 @@ export const signs = {
 export const tools = { ...simpleShapes, ...controls }
 export type Tool = keyof typeof tools
 export type Range = { first: number; last: number }
-export type Passage = 'copy' | 'paste' | 'duplicate' | 'delete' | 'cut' | 'transpose'
+export type Passage = 'copy' | 'paste' | 'duplicate' | 'delete' | 'cut' | 'transpose' | 'edit' | 'mark'
 export type Operation =
   | { type: 'pattern'; index: number; template: string }
   | { type: 'overlay'; index: number; pitch: string | null }
@@ -188,6 +188,10 @@ export type ContextTarget = {
   y: number
   ordinal?: number
   nabc?: { segment: number; layer: number; unit?: number }
+  /** O elemento sob o ponteiro, quando não é uma nota. */
+  key?: string
+  /** Clique duplo: abre o editor direto, sem o menu. */
+  direct?: boolean
 }
 
 /** Sinais do grupo na ordem usada pelo Rust para localizá-los. */

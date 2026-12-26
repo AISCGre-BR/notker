@@ -119,6 +119,7 @@ window.__TAURI_INTERNALS__ = {
         commands.push(args)
         return [view(study), args.first, args.last]
       case 'change_score':
+      case 'erase_elements':
       case 'set_lyrics':
       case 'set_metadata':
         commands.push(args)
@@ -171,6 +172,7 @@ globalThis.DOMPoint = class {
   }
 }
 let capture
+const descend = (n, test) => [...(test(n) ? [n] : []), ...n.children.flatMap((c) => descend(c, test))]
 function node(type) {
   return markRaw({
     type,
@@ -193,9 +195,46 @@ function node(type) {
     addEventListener(name, handler) {
       if (type === 'select' && name === 'change') this.change = handler
     },
-    querySelector: () => null,
+    get tagName() {
+      return type
+    },
+    getAttribute(name) {
+      return this.attrs[name] ?? null
+    },
+    querySelector(selector) {
+      const names = selector.match(/(?<=\.)[\w-]+/g) ?? []
+      return this.children.map((c) => descend(c, (n) =>
+        n.attrs.class?.split?.(' ').some((c) => names.includes(c)))[0]).find(Boolean) ?? null
+    },
+    querySelectorAll(selector) {
+      return descend(this, (n) => n.attrs[selector.slice(1, -1)] !== undefined)
+    },
+    // Só o necessário para o retângulo de seleção: as posições dos grupos e as áreas de clique.
+    getBoundingClientRect() {
+      const { x = 0, y = 0, width = 40, height = 40 } = this.attrs
+      let [left, right, top] = [+x, +x + +width, type === 'text' ? y - height : +y]
+      const tall = +height
+      for (let n = this; n && n.attrs.class?.split(' ')[0] !== 'sheet'; n = n.parent) {
+        const [dx, dy = 0, stretch = 1] = n.attrs.transform?.match(/-?[\d.]+/g)?.map(Number) ?? [0]
+        left = left * stretch + dx
+        right = right * stretch + dx
+        top += dy
+      }
+      return {
+        left: 93 + scale * left,
+        right: 93 + scale * right,
+        top: -44 + scale * top,
+        bottom: -44 + scale * (top + tall),
+      }
+    },
     closest: () => null,
     scrollTo() {},
+    scrollBy() {},
+    scrollIntoView() {},
+    contains(other) {
+      for (let n = other; n; n = n.parent) if (n === this) return true
+      return false
+    },
     getScreenCTM: () => ({ a: scale, d: scale, inverse: () => scale }),
     setPointerCapture(id) {
       capture = id
@@ -431,19 +470,27 @@ await key('Escape')
 assert(!find((a) => a.role === 'alertdialog'))
 assert.equal(commands.length, 2)
 
+// Arrastar desenha um retângulo. O que ele toca fica selecionado, e as notas formam um trecho.
 const start = point(0)
-fire('Pointerdown', { ...start, clientX: start.clientX - 22 })
-fire('Pointermove', point(13))
+const last = point(11)
+const corner = { clientX: start.clientX - 22, clientY: start.clientY - 26 }
+const end = { clientX: last.clientX, clientY: last.clientY + 12 }
+fire('Pointerdown', corner)
+assert(!byClass('marquee'))
+fire('Pointermove', end)
 await nextTick()
-assert(ranged(0) && ranged(13) && !ranged(14))
-fire('Pointerup', point(13))
+assert(byClass('marquee'))
+assert(ranged(0) && ranged(11) && !ranged(12))
+fire('Pointerup', end)
 await tick()
-assert(ranged(0) && ranged(13))
+assert(!byClass('marquee'))
+assert(ranged(0) && ranged(11) && !ranged(12))
 await key('Escape')
+assert(!ranged(10))
 fire('Pointerdown', point(16), 0, { shiftKey: true })
 fire('Pointerup', point(16))
 await tick()
-assert(ranged(13) && ranged(16) && !ranged(17))
+assert(ranged(11) && ranged(16) && !ranged(17))
 await key('Escape')
 
 const countBefore = commands.length
@@ -485,22 +532,33 @@ function context(index) {
     ...point(index),
   })
 }
+// O menu é curto. As demais opções ficam na aba Seleção do painel, que segue a nota.
+async function options(index, tab) {
+  context(index)
+  await tick()
+  byText('Mais opções').attrs.onClick()
+  await tick()
+  assert(!byClass('popup') && byClass('options'))
+  if (tab) find((a, n) => n.type === 'button' && n.text === tab, byClass('options')).attrs.onClick()
+  await tick()
+}
 context(1)
 await tick()
 assert(byClass('popup'))
-assert(ranged(1) && !ranged(0))
-byText('Neuma').attrs.onClick()
+assert.equal(byClass('selected').attrs['data-note'], 1)
+assert(descend(byClass('popup'), (n) => n.type === 'button').length <= 11)
+find((a) => a.class === 'back').attrs.onPointerdown({ target: 1, currentTarget: 1 })
 await tick()
+assert(!byClass('popup'))
+await options(1, 'Neuma')
 assert(ranged(0) && ranged(1))
 byText('Auctus ↑').attrs.onClick()
 await tick()
 assert.deepEqual(commands.at(-1).operation, { type: 'mark', sign: '<', index: 1 })
-assert(!byClass('popup'))
+assert(byClass('options'))
 context(1)
 await tick()
-byText('Sílaba').attrs.onClick()
-await tick()
-byText('Comentários').attrs.onClick()
+byText('Comentário…').attrs.onClick()
 await tick()
 assert(!byClass('popup'))
 const commentForm = () => find((a) => a['aria-labelledby'] === 'comment-title')
@@ -755,7 +813,7 @@ assert(layerY() < 0)
 assert.equal(field().attrs.value, beforePrint)
 const ancient = find((a) => a['data-segment'] === 1 && a['data-layer'] === 0)
 assert(ancient)
-ancient.attrs.onClick({ preventDefault() {}, stopPropagation() {}, clientX: 180, clientY: 270 })
+ancient.attrs.onDblclick({ type: 'dblclick', preventDefault() {}, stopPropagation() {}, clientX: 180, clientY: 270 })
 await tick()
 assert.equal(find((a) => a['aria-label'] === 'Transcrição NABC').value, 'ta')
 byText('Laon').attrs.onClick()
@@ -775,10 +833,7 @@ const openAlignment = async () => {
   source = readFileSync(sources.at(-2), 'utf8')
   action('Abrir (Ctrl+O)')
   await tick()
-  context(0)
-  await tick()
-  byText('NABC').attrs.onClick()
-  await tick()
+  await options(0, 'Transcrição')
 }
 await openAlignment()
 byText('Catálogo').attrs.onClick()
@@ -845,7 +900,7 @@ fire('Pointermove', offset)
 fire('Pointerup', offset)
 firstField.attrs.onClick(tap)
 await tick()
-assert(!byClass('ancient'))
+assert(!byClass('popup'))
 assert.deepEqual(commands.at(-1).operation, {
   type: 'nabc',
   group: 1,
@@ -856,6 +911,9 @@ const hit09 = hitAncient(field09, 0)
 field09.attrs.onPointerdown(hit09)
 fire('Pointerup', hit09)
 field09.attrs.onClick(hit09)
+await tick()
+assert(byClass('chosen') && !byClass('popup'))
+field09.attrs.onDblclick({ ...hit09, type: 'dblclick' })
 await tick()
 const transcription = () => find((a) => a['aria-label'] === 'Transcrição NABC').value
 const press = async (label) => {
@@ -922,40 +980,107 @@ for (const [label, sign] of [
   ['Acento inv.', 'r2'],
   ['Semic. inv.', 'r5'],
 ]) {
-  context(0)
-  await tick()
+  await options(0, 'Nota')
   byText(label).attrs.onClick()
   await tick()
   assert.deepEqual(commands.at(-1).operation, { type: 'mark', index: 0, sign })
 }
-context(0)
-await tick()
+await options(0, 'Nota')
 await choose('Altura da voz sobreposta', 'f')
 byText('Sobrepor dois').attrs.onClick()
 await tick()
 assert.deepEqual(commands.at(-1).operation, { type: 'overlay', index: 0, pitch: 'f' })
-context(0)
-await tick()
+await options(0, 'Nota')
 await choose('Tipo de arco', 'ocb')
 byText('Inserir arco').attrs.onClick()
 await tick()
 assert.deepEqual(commands.at(-1).operation, { type: 'bracket', index: 0, kind: 'ocb', mm: 33 })
-context(0)
-await tick()
-byText('Neuma').attrs.onClick()
-await tick()
+await options(0, 'Neuma')
 await choose('Modelo de neuma', 'gwig>.')
 byText('Aplicar modelo').attrs.onClick()
 await tick()
 assert.deepEqual(commands.at(-1).operation, { type: 'pattern', index: 0, template: 'gwig>.' })
-// Atalhos e o teclado sequencial chegam à mesma operação Rust da paleta.
-action('Entrada sequencial por teclado')
+// A entrada por teclado escreve no código, com só a pauta à vista e o cursor depois da nota.
+opened = lab
+source = readFileSync(labPath, 'utf8')
+action('Abrir (Ctrl+O)')
 await tick()
+action('Partitura')
+await tick()
+assert(!field())
+action('Escrever em GABC pelo teclado')
+await tick()
+await tick()
+assert(byClass('compact') && byClass('sheet'))
+const caret = source.indexOf('gh)') + 1
+assert.deepEqual([field().selectionStart, field().selectionEnd], [caret, caret])
+// Clicar em outra nota leva o cursor até ela. A tecla seguinte cai no código.
+document.activeElement = null
+await key('ArrowRight')
+assert.equal(field().selectionStart, caret + 1)
+const slots = commands.length
 await key('h')
+assert.equal(commands.length, slots)
+// Os parênteses se fecham sozinhos, e o que se digita vira partitura.
+const entry = field()
+entry.setRangeText = function (text, from, to) {
+  this.value = this.value.slice(0, from) + text + this.value.slice(to)
+}
+const type = async (key) => {
+  entry.value = entry.attrs.value
+  entry.attrs.onKeydown({ key, preventDefault() {}, stopPropagation() {} })
+  await tick()
+}
+document.activeElement = entry
+await type(')')
+assert.equal(entry.selectionStart, caret + 2)
+await type('(')
+assert.equal(entry.attrs.value, source.slice(0, caret + 2) + '()' + source.slice(caret + 2))
+assert.equal(entry.selectionStart, caret + 3)
+await type('Backspace')
+assert.equal(entry.attrs.value, source)
+input(labText + '% rápido')
 await tick()
-assert.equal(commands.at(-1).slot.shape, 'punctum')
-assert.equal(commands.at(-1).slot.position, 'h')
+// Sair aplica o que faltava. Um erro mantém a faixa aberta até ser corrigido.
+positions.set(labText + '% rápido', positions.get(labText))
 await key('Escape')
+await tick()
+assert.equal(codeEdits.at(-1).text, labText + '% rápido')
+assert(!byClass('compact'))
+action('Escrever em GABC pelo teclado')
+await tick()
+input(broken)
+await tick()
+await key('Escape')
+await tick()
+assert(byClass('compact') && find((a) => a.title?.startsWith('Restaurar a última')))
+action('Restaurar a última')
+await tick()
+await key('Escape')
+assert(!byClass('compact'))
+document.activeElement = null
+source = labText
+// Em uma sílaba com NABC, ")" sai do grupo inteiro.
+opened = nabc
+source = readFileSync(sources.at(-1), 'utf8')
+action('Abrir (Ctrl+O)')
+await tick()
+action('Escrever em GABC pelo teclado')
+await tick()
+await tick()
+const ancientEntry = field()
+ancientEntry.value = source
+const close = source.indexOf(')', source.indexOf('gh|'))
+ancientEntry.setSelectionRange(source.indexOf('gh|') + 2, source.indexOf('gh|') + 2)
+ancientEntry.attrs.onKeydown({ key: ')', preventDefault() {}, stopPropagation() {} })
+assert.equal(ancientEntry.selectionStart, close + 1)
+await key('Escape')
+opened = lab
+source = labText
+action('Abrir (Ctrl+O)')
+await tick()
+action('Dividido')
+await tick()
 action('Título e dados')
 await tick()
 const titleForm = () => find((a) => a['aria-label'] === 'Metadados GABC')
@@ -963,14 +1088,91 @@ assert(titleForm())
 byText('Cancelar').attrs.onClick()
 await tick()
 assert(!find((a) => a['aria-label'] === 'Metadados GABC'))
-context(0)
-await tick()
-byText('Sílaba').attrs.onClick()
-await tick()
-byText('Tradução e área sem quebra').attrs.onClick()
+await options(0, 'Sílaba')
+byText('Área sem quebra e anotações').attrs.onClick()
 await tick()
 assert(find((a) => a['aria-label'] === 'Anotações GABC'))
 byText('Cancelar').attrs.onClick()
+await tick()
+const clickKey = async (key, extra = {}) => {
+  const target = { closest: (s) => (s === '[data-erase]' ? { getAttribute: () => key } : null) }
+  const at = { clientX: 5, clientY: 5 }
+  fire('Pointerdown', at, 0, { target, ...extra })
+  fire('Pointerup', at, 0, { target, ...extra })
+  await tick()
+}
+// Texto acima: a ferramenta mostra o lugar, um clique abre o campo ali e uma sugestão já grava.
+opened = study
+action('Abrir (Ctrl+O)')
+await tick()
+const labelled = (label) => find((a) => a['aria-label'] === label)
+labelled('Texto acima da pauta').attrs.onClick()
+await tick()
+assert(labelled('Texto acima da pauta').attrs['aria-pressed'])
+fire('Pointermove', point(2))
+await tick()
+assert(byClass('above-ghost'))
+fire('ClickCapture', point(2), 0, { stopPropagation() {} })
+await tick()
+assert(byClass('above-box'))
+byText('Schola').attrs.onClick()
+await tick()
+const wrote = commands.at(-1)
+const placedAbove = wrote.changes?.[0].lyric ?? wrote.operation.value
+assert(/<alt>Schola<\/alt>|\[alt:Schola\]/.test(placedAbove), placedAbove)
+assert(!byClass('above-box') && labelled('Texto acima da pauta').attrs['aria-pressed'])
+await key('Escape')
+assert(!labelled('Texto acima da pauta').attrs['aria-pressed'])
+// Tradução: a folha mostra o encaixe enquanto se escreve, e nada é gravado antes de aplicar.
+labelled('Tradução da peça').attrs.onClick()
+await tick()
+const beforeTranslation = commands.length
+labelled('Tradução em sílabas').attrs['onUpdate:modelValue']('Es-tre-la')
+await tick()
+const shownTranslation = () =>
+  descend(root, (n) => n.type === 'text' && n.attrs.class === 'translation').map((n) => descend(n, (c) => c.type === 'tspan')[0].text)
+assert.deepEqual(shownTranslation().slice(0, 2), ['Es-', 'tre-'])
+assert.equal(commands.length, beforeTranslation)
+byClass('translation-strip').attrs.onSubmit({ preventDefault() {} })
+await tick()
+assert.equal(commands.length, beforeTranslation + 1)
+assert(commands.at(-1).changes[0].lyric.endsWith('[Es-]'))
+assert(!byClass('translation-strip'))
+// Cor de um texto só, pela faixa da seleção.
+await clickKey('lyric:2')
+labelled('Tamanho deste texto, em pontos').attrs.onChange({ target: { valueAsNumber: 14, value: '14' } })
+await tick()
+assert.match(commands.at(-1).operations[0].lyric, /^<v>\\fontsize\{14\}\{16\.8\}\\selectfont <\/v>/)
+labelled('Cor deste texto').attrs.onClick({ preventDefault() {} })
+await tick()
+find((a, n) => n.type === 'button' && a.class === 'official', body).attrs.onClick()
+await tick()
+assert.match(commands.at(-1).operations[0].lyric, /^<v>\\color\{rgb,255:red,236;green,0;blue,140\}/)
+// O seletor do sistema tira o foco da janela e avisa a cada cor provada. Só a última é gravada.
+labelled('Cor deste texto').attrs.onClick({ preventDefault() {} })
+await tick()
+const systemColor = () => find((a) => a['aria-label'] === 'Escolher outra cor', body)
+const hadFocus = document.hasFocus
+document.hasFocus = () => false
+const beforeColor = commands.length
+systemColor().attrs.onClick({})
+window.dispatchEvent(new Event('blur'))
+for (const value of ['#112233', '#1a6b5f']) {
+  systemColor().attrs.onInput({ target: { value } })
+  systemColor().attrs.onChange({ target: { value } })
+  await tick()
+}
+assert(systemColor())
+assert.equal(commands.length, beforeColor)
+window.dispatchEvent(new Event('focus'))
+document.hasFocus = hadFocus
+await tick()
+assert.equal(commands.length, beforeColor + 1)
+assert.match(commands.at(-1).operations[0].lyric, /red,26;green,107;blue,95/)
+await key('Escape')
+opened = nabc
+source = readFileSync(sources.at(-1), 'utf8')
+action('Abrir (Ctrl+O)')
 await tick()
 // Busca por regex usa a seleção real da área de código.
 await key('f', { ctrlKey: true })
@@ -980,6 +1182,36 @@ regexSearch.attrs.onInput({ target: { value: 'g|h' } })
 await tick()
 assert(/^[gh]$/.test(selection()))
 await key('Escape')
+// Um sinal vale para o trecho inteiro, na paleta e no botão direito, e o trecho continua marcado.
+opened = study
+action('Abrir (Ctrl+O)')
+await tick()
+await key('ArrowRight', { shiftKey: true })
+await key('ArrowRight', { shiftKey: true })
+const wholeRange = (action) =>
+  assert.deepEqual(commands.at(-1), { piece: 0, first: 0, last: 2, action: { delta: 0, ...action } })
+find((a, n) => n.type === 'button' && a.title?.startsWith('Episema H')).attrs.onClick({})
+await tick()
+wholeRange({ type: 'edit', edit: { type: 'horizontal' } })
+assert(ranged(0) && ranged(2) && !ranged(3))
+find((a) => a.title?.startsWith('Inserir Virga')).attrs.onClick({ shiftKey: true })
+await tick()
+wholeRange({ type: 'edit', edit: { type: 'shape', value: { shape: 'virga' } } })
+await options(1, 'Nota')
+byText('Acento inv.').attrs.onClick()
+await tick()
+wholeRange({ type: 'mark', sign: 'r2' })
+context(1)
+await tick()
+byText('Mora').attrs.onClick()
+await tick()
+wholeRange({ type: 'edit', edit: { type: 'mora' } })
+// Fora do trecho, o botão direito vale só para a nota clicada.
+context(5)
+await tick()
+byText('Mora').attrs.onClick()
+await tick()
+assert.deepEqual(edits.at(-1), { piece: 0, index: 5, edit: { type: 'mora', value: undefined } })
 // As setas passam pela barra interna, e a nota nova pode entrar dos dois lados dela.
 opened = barred
 source = readFileSync(barredPath, 'utf8')
@@ -1053,6 +1285,198 @@ await key('ArrowRight')
 await key('ArrowRight')
 await key('Enter', { ctrlKey: true })
 assert.deepEqual(commands.at(-1).operation, undone)
+// Clicar antes, em cima ou depois da barra põe a quebra depois dela: A(g) (,) B(hz) C(g).
+const breakAt = async (index, side = 0) => {
+  await openLines()
+  find((a) => a.title?.startsWith('Inserir Quebra esticada')).attrs.onClick({})
+  await tick()
+  const near = point(index)
+  near.clientX += side * 20 * scale
+  fire('Pointermove', near)
+  await tick()
+  assert(byClass('preview'))
+  const hint = byClass('position').text
+  fire('ClickCapture', near, 0, { stopPropagation() {} })
+  await tick()
+  const { type, anchor, after, sign } = commands.at(-1).operation
+  assert.deepEqual({ type, after, sign }, { type: 'sign', after: true, sign: 'z' })
+  await key('Escape')
+  return [anchor, hint.includes('depois da barra')]
+}
+for (const [index, side] of [[0, -1], [0, 1], [1, -1], [1, 1]])
+  assert.deepEqual(await breakAt(index, side), [0, true])
+// Longe da barra, a quebra entra depois da sílaba clicada, dos dois lados da nota.
+opened = lab
+action('Abrir (Ctrl+O)')
+await tick()
+for (const side of [-1, 1]) {
+  find((a) => a.title?.startsWith('Inserir Quebra esticada')).attrs.onClick({})
+  await tick()
+  const near = point(2)
+  near.clientX += side * 20 * scale
+  fire('Pointermove', near)
+  fire('ClickCapture', near, 0, { stopPropagation() {} })
+  await tick()
+  assert.equal(commands.at(-1).operation.anchor, 2)
+  await key('Escape')
+  opened = structuredClone(lab)
+  action('Abrir (Ctrl+O)')
+  await tick()
+}
+// A faixa, a barra e a moldura dizem o modo em uso. Um clique fora da pauta avisa.
+const pressedTool = (label) => find((a) => a['aria-label'] === label).attrs['aria-pressed']
+const strip = () => byClass('context-strip').attrs.class
+action('Modo de inserção')
+await tick()
+assert(pressedTool('Inserir') && !pressedTool('Selecionar') && strip().includes('insert'))
+assert(byClass('workspace').attrs.class.includes('insert'))
+const outside = { ...point(0), clientY: -4000 }
+fire('Pointermove', outside)
+fire('ClickCapture', outside, 0, { stopPropagation() {} })
+await tick()
+assert(find((a, n) => n.text?.startsWith('Modo de inserção: clique')))
+// Com a Mão, clique e teclado não mudam nada. Esc volta a selecionar.
+action('Mão')
+await tick()
+assert(pressedTool('Mão') && !pressedTool('Inserir') && byClass('viewing'))
+const quiet = [commands.length, edits.length]
+fire('Pointerdown', point(1))
+fire('Pointerup', point(1), 2)
+context(1)
+await key('ArrowUp')
+await key('Delete')
+await tick()
+assert(!byClass('popup') && !byClass('ranged'))
+assert.deepEqual([commands.length, edits.length], quiet)
+await key('Escape')
+assert(pressedTool('Selecionar') && !byClass('viewing'))
+// Pinça no Windows e Ctrl + rolagem: só a partitura muda de tamanho, e a janela nunca.
+const shownZoom = () => Number(find((a) => a.title === 'Restaurar zoom (Ctrl+0)').text.match(/\d+/)[0])
+const wheel = async (over, deltaY) => {
+  document.elementFromPoint = () => over
+  const before = globalThis.requestAnimationFrame
+  globalThis.requestAnimationFrame = (draw) => (queueMicrotask(draw), 1)
+  const event = Object.assign(new Event('wheel', { cancelable: true }), {
+    ctrlKey: true, deltaMode: 0, deltaY, clientX: 400 + deltaY, clientY: 300,
+  })
+  window.dispatchEvent(event)
+  await tick()
+  globalThis.requestAnimationFrame = before
+  assert(event.defaultPrevented)
+  return shownZoom()
+}
+const initialZoom = shownZoom()
+const larger = await wheel(byClass('sheet'), -15)
+assert(larger > initialZoom && larger <= initialZoom * 1.12)
+assert.equal(await wheel(body, -90), larger)
+assert(await wheel(byClass('sheet'), 400) < larger)
+await key('0', { ctrlKey: true })
+assert.equal(shownZoom(), 100)
+// O clique seleciona qualquer elemento. Ctrl acrescenta ou tira, e Shift estende.
+const boxes = () => descend(root, (n) => n.attrs.class === 'chosen').length
+const clickNote = async (index, extra) => {
+  fire('Pointerdown', point(index), 0, extra)
+  fire('Pointerup', point(index), 0, extra)
+  await tick()
+}
+const ctrl = { ctrlKey: true }
+const shift = { shiftKey: true }
+opened = structuredClone(lab)
+action('Abrir (Ctrl+O)')
+await tick()
+await clickKey('lyric:1')
+assert(boxes() >= 1 && !byClass('selected') && !byClass('inline-lyric'))
+// Sem nota selecionada, as setas não mudam a melodia.
+let quietly = [commands.length, edits.length]
+await key('ArrowUp')
+await key('Insert')
+assert.deepEqual([commands.length, edits.length], quietly)
+fire('Dblclick', { clientX: 5, clientY: 5 })
+await tick()
+assert(byClass('inline-lyric'))
+byClass('inline-back').attrs.onPointerdown({ target: 1, currentTarget: 1 })
+await tick()
+await clickKey('lyric:1')
+await clickKey('lyric:2', ctrl)
+const two = boxes()
+await clickKey('lyric:2', ctrl)
+assert(boxes() < two)
+await clickKey('lyric:3', shift)
+assert(boxes() >= 3 && !ranged(0))
+// Texto e nota saem juntos, em uma só revisão, depois de confirmar.
+await clickKey('lyric:1')
+await clickNote(2, ctrl)
+assert(ranged(2) && !ranged(1) && boxes() >= 1)
+await key('Delete')
+assert(find((a) => a.role === 'alertdialog'))
+quietly = commands.length
+find((a, n) => n.type === 'button' && n.text?.trim() === 'Excluir', find((a) => a.role === 'alertdialog')).attrs.onClick()
+await tick()
+assert.equal(commands.length, quietly + 1)
+assert.deepEqual(commands.at(-1).notes, [2])
+assert.deepEqual(commands.at(-1).operations.map((o) => [o.type, o.group]), [['eraseText', 1]])
+// Só textos: Delete apaga sem perguntar.
+opened = structuredClone(lab)
+action('Abrir (Ctrl+O)')
+await tick()
+await clickKey('lyric:1')
+await clickKey('lyric:2', ctrl)
+await key('Delete')
+assert(!find((a) => a.role === 'alertdialog'))
+assert.deepEqual(commands.at(-1).operations.map((o) => o.group), [2, 1])
+// Notas avulsas mudam juntas. Notas vizinhas viram um trecho comum.
+opened = structuredClone(lab)
+action('Abrir (Ctrl+O)')
+await tick()
+await clickNote(0)
+await clickNote(2, ctrl)
+assert(ranged(0) && !ranged(1) && ranged(2))
+await key('ArrowUp')
+assert.deepEqual(commands.at(-1).notes, [0, 2])
+assert.deepEqual(commands.at(-1).action, { type: 'transpose', delta: 1 })
+quietly = commands.length
+await key('c', ctrl)
+assert.equal(commands.length, quietly)
+await clickNote(1, ctrl)
+assert(ranged(0) && ranged(1) && ranged(2))
+await key('c', ctrl)
+assert.deepEqual([commands.at(-1).first, commands.at(-1).last, commands.at(-1).notes], [0, 2, undefined])
+await clickNote(0)
+await clickNote(2, shift)
+assert(ranged(0) && ranged(1) && ranged(2) && !ranged(3))
+// A folha que ainda desliza não cancela o clique, só um arrasto em curso.
+fire('Pointerdown', point(3))
+window.dispatchEvent(new Event('scroll'))
+fire('Pointerup', point(3))
+await tick()
+assert.equal(byClass('selected').attrs['data-note'], 3)
+quietly = edits.length
+fire('Pointerdown', point(3))
+fire('Pointermove', point(3), 1)
+window.dispatchEvent(new Event('scroll'))
+fire('Pointerup', point(3), 1)
+await tick()
+assert.equal(edits.length, quietly)
+// Um gesto que perdeu o fim não trava os seguintes: nem o da nota, nem o do retângulo.
+fire('Pointerdown', point(3))
+await clickNote(1)
+assert.equal(byClass('selected').attrs['data-note'], 1)
+fire('Pointerdown', { clientX: 5, clientY: 5 })
+await clickKey('lyric:2')
+assert(boxes() >= 1)
+await clickNote(1)
+await clickNote(2, shift)
+// O menu do WebKit só abre em campos de texto.
+const menuAt = (field) => {
+  const event = new Event('contextmenu', { cancelable: true })
+  Object.defineProperty(event, 'target', { value: { closest: () => field } })
+  window.dispatchEvent(event)
+  return event.defaultPrevented
+}
+assert(menuAt(null) && !menuAt({}))
+// Um clique no vazio desfaz a seleção.
+await clickKey(null)
+assert(!ranged(1) && !boxes())
 // Um clique no ↵ seleciona a quebra. Delete ou a borracha a desfazem, sem apagar notas.
 const pressBreak = () =>
   byClass('break-marker').attrs.onPointerdown({ button: 0, stopPropagation() {} })
@@ -1091,7 +1515,6 @@ for (const [key, check] of [
 }
 assert(find((a) => a['data-erase'] === 'lyric:1'))
 await key('Escape')
-assert(!find((a) => a['data-erase']))
 // O título novo é gravado e passa a aparecer. O estilo pode ficar na partitura.
 await openLines()
 byClass('title-hint').attrs.onClick()
@@ -1197,7 +1620,7 @@ await tick()
 assert(!newCard() && sheetShown())
 fresh.unmount()
 
-console.log('Também verificados: teclado sequencial, metadados, anotações e busca regex.')
+console.log('Também verificados: entrada em GABC, quebras, sinais em trechos, modos, metadados, anotações e busca regex.')
 console.log(
   'Arrasto, prévia, cancelamento, áudio e seleção de ' +
     notes.length +

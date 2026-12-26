@@ -73,7 +73,7 @@ onBeforeUnmount(() => close())
       ref="marker"
       class="marker"
       tabindex="0"
-      :aria-label="'Comentário: ' + comments.join(' · ') + (editable ? '. Clique para editar' : '')"
+      :aria-label="'Comentário: ' + comments.join(' · ') + (editable ? '. Enter para editar' : '')"
       :class="{ editable }"
       :aria-describedby="visible ? id : undefined"
       @mouseenter="show"
@@ -110,7 +110,7 @@ onBeforeUnmount(() => close())
         @mouseleave="leave"
       >
         <p v-for="(text, index) in comments" :key="index">{{ text }}</p>
-        <small v-if="editable">Clique no balão para editar</small>
+        <small v-if="editable">Clique duplo no balão para editar</small>
       </div>
     </Teleport>
   </foreignObject>

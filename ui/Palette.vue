@@ -9,7 +9,13 @@ import { barLabels, pitchedLabels, pitchedSigns, shapeLabels } from './summary'
 import { accidentals, custos, fontSize } from './greciliae'
 import { simpleShapes, type Action, type Note, tools, type Tool as InsertionTool } from './model'
 
-const props = defineProps<{ note?: Note; tool?: InsertionTool; canInsert: boolean }>()
+const props = defineProps<{
+  note?: Note
+  /** Todas as notas selecionadas. Os sinais valem para elas em conjunto. */
+  notes: Note[]
+  tool?: InsertionTool
+  canInsert: boolean
+}>()
 /** Seções abertas. As outras mostram só o título. */
 const open = defineModel<string[]>('open', { required: true })
 const emit = defineEmits<{
@@ -31,9 +37,25 @@ function choose(action: Action, replace: boolean) {
   if (simple(action) && !(replace && props.note && action in simpleShapes)) {
     emit('tool', props.tool === action ? undefined : action)
   } else {
-    emit('tool', undefined)
     emit('edit', action)
   }
+}
+const marks: Partial<Record<Action, (note: Note) => boolean>> = {
+  mora: (note) => !!note.mora,
+  horizontal: (note) => note.horizontal,
+  vertical: (note) => note.vertical,
+}
+/** 'mixed' quando só parte da seleção tem o sinal. */
+function held(action: Action) {
+  const has = marks[action]
+  if (!has) return
+  const count = props.notes.filter(has).length
+  return count && count < props.notes.length ? 'mixed' : !!count
+}
+function markTitle(action: Action, label: string) {
+  if (!props.note) return 'Selecione uma nota'
+  if (props.notes.length < 2 || !marks[action]) return label
+  return label + (held(action) ? ' · tirar das ' : ' · pôr nas ') + props.notes.length + ' notas'
 }
 type Tool = [Action, string, string?]
 const sections: { name: string; tools: Tool[] }[] = [
@@ -166,24 +188,17 @@ function toggle(name: string) {
         v-for="[action, label, path] in section.tools"
         :key="action"
         :disabled="simple(action) ? !canInsert : !note"
-        :aria-pressed="simple(action) ? tool === action : undefined"
-        :class="{
-          active:
-            tool === action ||
-            (action === 'mora' && note?.mora) ||
-            (action === 'horizontal' && note?.horizontal) ||
-            (action === 'vertical' && note?.vertical),
-        }"
+        :aria-pressed="simple(action) ? tool === action : held(action)"
+        :class="{ active: tool === action || held(action) }"
         :title="
           simple(action)
             ? 'Inserir ' +
               label +
               (note && action in simpleShapes
-                ? ' · Shift + clique para alterar a nota selecionada'
+                ? ' · Shift + clique para alterar ' +
+                  (notes.length > 1 ? 'as notas selecionadas' : 'a nota selecionada')
                 : '')
-            : note
-              ? label
-              : 'Selecione uma nota'
+            : markTitle(action, label)
         "
         :draggable="true"
         @dragstart="begin($event, action)"
