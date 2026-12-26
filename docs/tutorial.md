@@ -14,8 +14,10 @@ No app, este texto está em **Ajuda → Tutorial**, ao lado da pauta.
 ![Janela do Notker](tutorial/tela.png)
 
 A janela tem, de cima para baixo: os menus e botões principais; as vistas
-**Partitura**, **Dividido**, **Código** e **Inspecionar**; a paleta à
-esquerda; a pauta ao centro; e o canto inferior, que diz o que está selecionado.
+**Partitura**, **Dividido**, **Código** e **Inspecionar**; o painel lateral à
+esquerda, recolhido em uma faixa de ícones; a pauta ao centro; e o canto inferior, que diz o que está selecionado.
+
+> Prefere ver em vez de ler? **Ajuda → Tour pela janela** mostra cada parte em nove passos.
 
 > Se você não lembrar onde fica um comando, pressione `Ctrl+Shift+P` e digite
 > o que quer fazer.
@@ -36,11 +38,11 @@ Cada sílaba recebe uma nota (um *punctum*), que você ajustará a seguir.
 
 ## 2. Dar um título
 
-Clique em **Metadados** (`Ctrl+Shift+M`), preencha **Título** com `Kyrie` e,
-se quiser, **Modo** com `1`. Aplique.
+Clique em **+ Título**, no alto da folha, ou use **Título e dados da peça**
+(`Ctrl+Shift+M`). Escreva `Kyrie` em **Título** e, se quiser, `1` em **Modo**.
+A prévia mostra como fica. Clique em **Aplicar**.
 
-Para que o título apareça na pauta, abra **Exibir → Aparência…**, seção
-**Composição**, e marque **Título e parte litúrgica**.
+Para mudar depois, clique no próprio título.
 
 ## 3. Ajustar a melodia
 
@@ -54,7 +56,7 @@ Ao passar o ponteiro, o canto inferior mostra a altura e a sílaba. Errou? `Ctrl
 
 ## 4. Acrescentar notas
 
-1. Na paleta, em **Neumas simples**, clique em **Punctum**.
+1. No painel lateral, clique no ícone de notas, **Neumas simples**, e escolha **Punctum**.
 2. Aponte para a pauta. A prévia verde mostra onde a nota vai entrar.
 3. Clique. A ferramenta continua ativa; `Esc` termina.
 
@@ -74,6 +76,8 @@ posições GABC (`a` a `m` numa pauta de quatro linhas).
 - Com uma nota selecionada, clique em **Mora**, **Episema H** ou **Episema V**.
 - Para uma barra, escolha **Mínima**, **Menor**, **Maior** ou **Final** em
   **Divisões** e clique na pauta onde ela deve ficar.
+- Para começar outra linha depois da sílaba selecionada, pressione `Ctrl+Enter`. Aparece um ↵
+  no fim da pauta. O mesmo atalho desfaz a quebra, assim como clicar no ↵ e usar `Delete`.
 
 ## 6. Corrigir a letra
 

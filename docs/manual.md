@@ -33,10 +33,13 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 | Dividido | Pauta e código GABC lado a lado. |
 | Código | Só o GABC. |
 | Inspecionar | Mostra as caixas e medidas de cada elemento do desenho. |
-| Painel lateral | **Paletas**, **NABC** e **Aparência**. |
+| Painel lateral | **Paletas**, **NABC** e **Aparência**. Começa recolhido em uma faixa de ícones; cada ícone abre o seu grupo. **Recolher painel** volta à faixa, que nunca some. |
 | Canto inferior da mesa | Avisos de NABC, nota sob o ponteiro e zoom. O estado de gravação fica ao lado do título. |
 
 ![Busca de ações](tutorial/busca-acoes.png)
+
+**Tour:** **Ajuda → Tour pela janela** apresenta cada parte em nove passos. Na primeira vez, a
+tela inicial também oferece **Fazer o tour**.
 
 **Zoom:** `Ctrl++`, `Ctrl+-`, `Ctrl+0`, `Ctrl` + roda, ou o controle no canto inferior direito.
 Arraste com o botão central para mover a página.
@@ -58,13 +61,20 @@ Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
 | Salvar no arquivo aberto | **Arquivo → Salvar** (`Ctrl+S`) |
 | Salvar com outro nome | **Arquivo → Salvar como GABC…** (`Ctrl+Shift+S`) |
 | Reabrir um arquivo recente | Fim do menu **Arquivo** |
-| Título, modo, autor e outros cabeçalhos | **Arquivo → Metadados da peça…** |
+| Título, modo, autor e outros cabeçalhos | **Arquivo → Título e dados da peça…** (`Ctrl+Shift+M`), ou clique no título da folha |
 
 **GregoBase.** O Notker baixa a base de
 [gregobase.net/downloads](https://gregobase.net/downloads/) e guarda as três
 últimas cópias, usadas quando não há conexão. A primeira busca precisa de rede.
 Cada resultado mostra a primeira pauta do canto. O selo vermelho com um neuma
 indica que ele tem notação NABC.
+
+**Retirar sinais.** Na busca, **Retirar sinais ao abrir** tira do canto os episemas, os pontos
+mora, *ij.* e *iij.* ou os asteriscos. As prévias já mostram o resultado, e a escolha vale para
+as próximas buscas. **Como na edição Vaticana** marca os sinais rítmicos de uma vez.
+
+**Título na folha.** O diálogo do título tem uma prévia e a opção de mostrar ou não o título, a
+parte litúrgica, a ocasião e a referência. Os demais cabeçalhos ficam em **Outros dados**.
 
 **Preservação.** Sem edições, a regravação mantém o arquivo como estava. Se uma
 edição exigir reformatar, aparece um aviso antes de gravar.
@@ -106,7 +116,9 @@ outro, use o botão direito → **Neuma**.
 
 - **Altura:** arraste, ou `↑` e `↓`. `Esc` cancela o arrasto.
 - **Forma:** `Shift` + clique em uma forma da paleta.
-- **Apagar:** `Delete`, ou a **Borracha** (clique em notas e barras).
+- **Apagar:** `Delete`, ou a **Borracha** (clique em notas, barras e quebras de linha).
+- **Retirar sinais da peça inteira:** **Editar → Retirar sinais (episemas, ij., asteriscos)…**.
+  As notas e as barras ficam, e `Ctrl+Z` desfaz.
 
 ### Opções da nota e do neuma
 
@@ -123,7 +135,7 @@ recolhidas. Cada aba reabre a última seção usada.
 | Nota → Gravura avançada | Sinal coral (comum e NABC), linha suplementar fixa, espaço personalizado. |
 | Nota → Polifonia e arcos | Segunda voz com puncta cava; arco, chave ou chave com acento, de comprimento fixo ou até outra nota. |
 | Neuma | Initio debilis; deminutus e auctus; 19 modelos de neuma; substituir a figura ou acrescentar notas. |
-| Sílaba | Letra, tradução, comentários, dividir e unir. |
+| Sílaba | Letra, tradução, texto acima da pauta, comentários, dividir e unir. |
 | NABC | Edição da notação antiga. |
 
 ## Sinais de pauta
@@ -133,10 +145,21 @@ Escolha na paleta (ou pela busca de ações, `Ctrl+Shift+P`) e clique na posiç�
 - **Divisões:** mínima, menor, maior, final, vírgula e dominicanas 1, 2, 3 e 6;
 - **Claves:** dó, fá e dó com bemol, na linha apontada;
 - **Acidentes:** bemol, bequadro e sustenido;
-- **Custos** manual e **Quebra** de linha (entre sílabas).
+- **Custos** manual e duas quebras de linha, entre sílabas: **Quebra esticada** e **Quebra sem esticar**.
 
 `Shift` + clique numa divisão a insere após a nota atual. Para remover um sinal,
 use o botão direito sobre ele ou a Borracha.
+
+### Quebra de linha
+
+| Tarefa | Como |
+| --- | --- |
+| Começar outra linha depois da sílaba | `Ctrl+Enter` ou **Inserir → Quebra de linha depois da sílaba**. A barra e o asterisco que seguem a sílaba ficam com ela. |
+| Desfazer a quebra | `Ctrl+Enter` de novo; clique no ↵ e `Delete`; ou a Borracha no ↵. |
+| Escolher o tipo | No painel lateral, em **Claves e quebras**: **Quebra esticada** leva as notas até a margem; **Quebra sem esticar** deixa o resto da pauta em branco. Inserir um tipo onde há o outro faz a troca. |
+| Forçar ou retirar o custos | Botão direito na nota → **Inserir sinal de pauta**. |
+
+No GABC, são o `z` e o `Z` do Gregorio. `Ctrl+Enter` usa a esticada.
 
 ## Letra e anotações
 
@@ -147,10 +170,11 @@ use o botão direito sobre ele ou a Borracha.
 | Editar várias | **Editar texto** (`Ctrl+L`). `Ctrl+←/→` navega entre os campos. |
 | Colar um trecho | Em **Editar texto**, **Colar trecho**: `Om-nes qui in Chri-sto`. `_` deixa um grupo sem letra. |
 | Formatar | Negrito, itálico, elisão, cor, sublinhado e versalete. |
-| Símbolos | ℣, ℟, Ⱥ, œ́, ǽ, † e ∗. |
-| Tradução, texto acima da pauta, área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
-| Dividir ou unir sílabas | **Editar → Opções da sílaba (dividir, comentar)…** ou **Editar → Unir com a próxima sílaba**. |
-| Comentários | Na mesma janela, em **Comentários**. Aparecem como balões amarelos. |
+| Símbolos | ℣, ℟, Ⱥ, œ́, ǽ, † e ∗. Os três primeiros entram com ponto e têm cor própria; mude isso em **Configurações**. |
+| Texto acima da pauta | **Inserir → Texto acima da pauta…**, o botão da barra, ou clique em um texto que já existe. Sai em itálico, na cor das rubricas, também no LaTeX. |
+| Tradução, área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
+| Dividir ou unir sílabas | **Editar → Opções da sílaba (dividir, unir)…** ou **Editar → Unir com a próxima sílaba**. |
+| Comentários | **Inserir → Comentário na sílaba…**, ou o botão **Comentar a sílaba**. Aparecem como balões amarelos; clique em um para editar. A janela lista os outros comentários da peça. Não são impressos. |
 
 Dividir exige duas notas. Sílabas com NABC não podem ser divididas nem unidas.
 
@@ -201,18 +225,27 @@ Exemplos: [duas camadas](../examples/edicao-06-nabc.gabc),
 
 ## Aparência
 
-**Exibir → Aparência…**. Vale para todas as peças e para a exportação, fica
-salva neste computador e não altera o GABC.
+**Exibir → Aparência…**, ou o ícone da paleta no painel lateral. Vale também para a exportação.
+
+**Estilos.** No alto do painel, escolha um estilo pronto (**Padrão do Notker**, **Vermelho do
+Gregorio** ou **Leitura ampliada**) ou use **Salvar como novo…** para dar nome aos ajustes atuais.
+
+| Onde o estilo fica | Efeito |
+| --- | --- |
+| Estilo geral | Vale para todas as peças e fica neste computador. Não altera o GABC. |
+| **Guardar este estilo nesta partitura** | Os ajustes valem só para ela e vão no arquivo, no cabeçalho `notker-style`. Outros programas o ignoram. |
+
+Ao imprimir várias peças juntas, todas usam o estilo da peça aberta.
 
 ![Painel de aparência](tutorial/aparencia.png)
 
 | Seção | Ajustes |
 | --- | --- |
-| Fontes | Greciliae, Gregorio ou Granapadano (e variantes OP); fontes da letra, título, capitular e modo, inclusive as instaladas no sistema. |
-| Notações antigas | Automática, uma linha acima ou abaixo, Triplex ou oculta; alinhamento de cada tradição. |
-| Composição | Inicial, alinhamento da letra, última pauta, modo, título e o que mostrar. |
+| Textos | Fonte, tamanho em pontos e cor da letra, do título, da capitular e do modo; cor das rubricas e de ℣ ℟ Ⱥ. A lista de fontes tem busca e inclui as instaladas no sistema. |
+| Pauta e notas | Greciliae, Gregorio ou Granapadano (e variantes OP); cores da pauta e das notas. |
+| Notações antigas | Automática, uma linha acima ou abaixo, Triplex ou oculta; tamanho, cor e alinhamento de cada tradição. |
+| Composição | Capitular, alinhamento da letra, última pauta, modo, título e o que mostrar. |
 | Dimensões e espaços | Escala, margens, espessuras e espaçamentos. |
-| Cores | Pauta, música, letra, inicial e rubricas; botão para o vermelho do Gregorio. |
 
 ## Impressão e exportação
 
@@ -258,6 +291,9 @@ interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
 | Opção | Efeito |
 | --- | --- |
 | **Tema** | **Automático** segue o sistema; **Pergaminho** é claro e **Vigília** é escuro. A folha continua branca. |
+| **Ponto depois de ℣, ℟ e Ⱥ** | Põe o ponto ao inserir o símbolo na letra. |
+| **Cor de ℣, ℟ e Ⱥ** | Cor desses símbolos no estilo geral. |
+| **Estilos** | Escolhe e ajusta o estilo geral; cria, renomeia e exclui os seus. |
 | **Vista inicial** | Partitura, Dividido ou Código ao abrir o app. |
 | **Começar com** | Tela inicial ou partitura em branco, quando nenhum arquivo é aberto. |
 | **Ouvir a nota ao editar** | Toca a nota inserida ou movida. |
@@ -279,6 +315,7 @@ interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
 | Subir ou descer | `↑` `↓` |
 | Inserir / apagar nota | `Insert` / `Delete` |
 | Letra na pauta | `F2` |
+| Quebra de linha depois da sílaba | `Ctrl+Enter` |
 | Menu de contexto | `Shift+F10` |
 | Selecionar tudo | `Ctrl+A` |
 | Copiar, recortar, colar, duplicar | `Ctrl+C`, `Ctrl+X`, `Ctrl+V`, `Ctrl+D` |

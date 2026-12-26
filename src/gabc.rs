@@ -43,6 +43,17 @@ pub fn update_headers(source: &str, changes: &[(String, String)]) -> Result<Stri
     Ok(write(&score))
 }
 
+/// Retira todas as ocorrências de um campo, sem mexer no resto do arquivo.
+pub fn remove_header(source: &str, name: &str) -> Result<String, ParseError> {
+    let mut score = parse(source)?;
+    for header in score.headers.iter_mut().filter(|h| h.name == name) {
+        // O que vem antes do campo, como um comentário, continua no lugar.
+        (header.name, header.separator, header.ending) = ("", "", "");
+        header.value.clear();
+    }
+    Ok(write(&score))
+}
+
 #[derive(Debug)]
 pub struct Score<'a> {
     pub headers: Vec<Header<'a>>,

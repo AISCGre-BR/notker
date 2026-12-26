@@ -1,6 +1,7 @@
 //! Busca no GregoBase. A base do dia é baixada quando há conexão, e as três
 //! últimas cópias ficam no disco para quando não houver.
 
+use crate::clean::{Clean, clean};
 use crate::editor::SharedEditor;
 use crate::files::Opened;
 use notker::document::{Format, Revision};
@@ -373,9 +374,18 @@ pub async fn gregobase_search(
     .map_err(|e| e.to_string())?
 }
 
-fn preview(chant: &Chant) -> Result<String, String> {
-    let document = Format::Gabc.parse(&score(chant)?).map_err(|e| e.to_string())?;
-    let pages = Page::for_document(&document);
+/// O canto sem os sinais recusados. A versão limpa passa a ser o original.
+fn revision(chant: &Chant, options: Clean) -> Result<Revision, String> {
+    let mut revision = Revision::parse(Format::Gabc, &score(chant)?)?;
+    let score = revision.document.scores_mut().next();
+    if score.is_some_and(|score| clean(score, options) > 0) {
+        revision = Revision::parse(Format::Gabc, &revision.gabc_source(0)?)?;
+    }
+    Ok(revision)
+}
+
+fn preview(chant: &Chant, options: Clean) -> Result<String, String> {
+    let pages = Page::for_document(&revision(chant, options)?.document);
     pages
         .first()
         .and_then(|page| render_first_line(page, &Engraving::default()))
@@ -384,11 +394,15 @@ fn preview(chant: &Chant) -> Result<String, String> {
 
 /// Primeira pauta do canto, em SVG.
 #[tauri::command]
-pub async fn gregobase_preview(app: AppHandle, id: u64) -> Result<String, String> {
+pub async fn gregobase_preview(
+    app: AppHandle,
+    id: u64,
+    clean: Clean,
+) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let base = base(&app, false)?;
         let chant = base.chants.iter().find(|c| c.id == id);
-        preview(chant.ok_or("Canto não encontrado.")?)
+        preview(chant.ok_or("Canto não encontrado.")?, clean)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -399,6 +413,7 @@ pub async fn gregobase_open(
     app: AppHandle,
     editor: State<'_, SharedEditor>,
     id: u64,
+    clean: Clean,
 ) -> Result<Opened, String> {
     let base = tauri::async_runtime::spawn_blocking(move || base(&app, false))
         .await
@@ -408,7 +423,7 @@ pub async fn gregobase_open(
         .iter()
         .find(|c| c.id == id)
         .ok_or("Canto não encontrado.")?;
-    let document = Revision::parse(Format::Gabc, &score(chant)?)
+    let document = revision(chant, clean)
         .map_err(|e| format!("O Notker ainda não lê este canto: {e}"))?;
     let title: String = chant
         .incipit
@@ -491,7 +506,7 @@ mod tests {
         assert!(!score(&plain).unwrap().contains("nabc-lines"));
         let document = Format::Gabc.parse(&score(&marked).unwrap()).unwrap();
         assert_eq!(document.scores().next().unwrap().notes().count(), 2);
-        assert!(preview(&marked).unwrap().contains("gregall"));
+        assert!(preview(&marked, Clean::default()).unwrap().contains("gregall"));
     }
 
     /// `GREGOBASE=caminho cargo test -p notker-desktop -- --ignored --nocapture`
@@ -510,7 +525,7 @@ mod tests {
                 continue;
             }
             let start = std::time::Instant::now();
-            match preview(chant) {
+            match preview(chant, Clean::default()) {
                 Ok(svg) => {
                     assert!(!svg.contains("NaN") && !svg.contains("inf\""), "{}", chant.id);
                     drawn += 1;
@@ -519,6 +534,34 @@ mod tests {
                 Err(e) => println!("sem prévia: {} {e}", chant.id),
             }
             slowest = slowest.max(start.elapsed());
+        }
+        // Retirar os sinais não pode perder notas nem deixar indicações para trás.
+        let all = Clean {
+            episemas: true,
+            heights: true,
+            ictus: true,
+            moras: true,
+            repeats: true,
+            stars: true,
+        };
+        for chant in chants.iter().filter(|c| c.gabc.is_some() && c.duplicate_of.is_none()) {
+            let Ok(original) = revision(chant, Clean::default()) else { continue };
+            let mut cleaned = revision(chant, all).unwrap();
+            let count = |r: &Revision| r.document.scores().flat_map(|s| s.notes()).count();
+            assert_eq!(count(&original), count(&cleaned), "{}", chant.id);
+            let score = cleaned.document.scores_mut().next().unwrap();
+            let music = |s: &notker::music::Score| {
+                s.groups.iter().map(|g| g.notation() + " ").collect::<String>()
+            };
+            let before = music(score);
+            if clean(score, all) != 0 {
+                println!("segunda passada em {}: {before}\n{}", chant.id, music(score));
+            }
+            for lyric in score.groups.iter().filter_map(|g| g.lyric.as_deref()) {
+                if lyric.contains('*') || lyric.contains("ij.") {
+                    println!("restou em {}: {lyric}", chant.id);
+                }
+            }
         }
         println!("{} de {total} não abriram: {:?}", failed.len(), &failed[..failed.len().min(8)]);
         println!("{drawn} prévias; maior: {largest} bytes; mais lenta: {slowest:?}");

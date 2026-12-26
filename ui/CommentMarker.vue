@@ -2,7 +2,8 @@
 import { lineGap } from './greciliae'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
-const props = defineProps<{ comments: string[]; x: number; y: number }>()
+const props = defineProps<{ comments: string[]; x: number; y: number; editable?: boolean }>()
+const emit = defineEmits<{ edit: [] }>()
 const id = useId()
 const marker = ref<HTMLButtonElement>()
 const popup = ref<HTMLElement>()
@@ -35,6 +36,10 @@ function close(event?: Event) {
 }
 
 function activate() {
+  if (props.editable) {
+    close()
+    return emit('edit')
+  }
   // O WebKit pode deixar o foco no controle anterior ao clicar num botão.
   marker.value?.focus()
   show()
@@ -68,7 +73,8 @@ onBeforeUnmount(() => close())
       ref="marker"
       class="marker"
       tabindex="0"
-      aria-label="Comentário"
+      :aria-label="'Comentário: ' + comments.join(' · ') + (editable ? '. Clique para editar' : '')"
+      :class="{ editable }"
       :aria-describedby="visible ? id : undefined"
       @mouseenter="show"
       @mouseleave="leave"
@@ -104,6 +110,7 @@ onBeforeUnmount(() => close())
         @mouseleave="leave"
       >
         <p v-for="(text, index) in comments" :key="index">{{ text }}</p>
+        <small v-if="editable">Clique no balão para editar</small>
       </div>
     </Teleport>
   </foreignObject>
@@ -118,6 +125,15 @@ onBeforeUnmount(() => close())
   outline-offset: -2px;
   cursor: help;
   fill: #ffda76;
+}
+.marker.editable {
+  cursor: pointer;
+}
+.comment small {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink-muted);
+  font-size: 12px;
 }
 .marker:hover,
 .marker:focus-visible {

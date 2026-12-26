@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { lyricAnnotations, replaceAnnotations } from './annotations'
-const props = defineProps<{ lyric: string; busy: boolean; notice: string }>()
+const props = defineProps<{ lyric: string; busy: boolean; notice: string; start?: 'above' }>()
 const dialog = ref<HTMLFormElement>()
-onMounted(() => dialog.value?.focus())
+const aboveField = ref<HTMLInputElement>()
+onMounted(() => (props.start === 'above' ? (aboveField.value ?? dialog.value) : dialog.value)?.focus())
 const emit = defineEmits<{ close: []; save: [lyric: string] }>()
 const parts = lyricAnnotations(props.lyric)
 const raw = ref(parts.lyric.replace(/<\/?nlba>/g, ''))
@@ -61,8 +62,8 @@ function save() {
           ><input v-model="translation" class="sc-input sc-serif" placeholder="Ex.: Senhor"
         /></label>
         <label class="sc-field"
-          ><span>Texto acima da pauta</span
-          ><input v-model="above" class="sc-input sc-serif" placeholder="Ex.: Solo" /></label>
+          ><span>Texto acima da pauta <small>Em itálico, na cor das rubricas</small></span
+          ><input ref="aboveField" v-model="above" class="sc-input sc-serif" placeholder="Ex.: Solo" /></label>
         <label class="check"
           ><input v-model="end" type="checkbox" /> Centralizar a tradução
           anterior até esta sílaba ([/])</label

@@ -253,6 +253,23 @@ aside {
   margin: 12px 0 12px 12px;
   flex: none;
 }
+aside.rail {
+  width: 44px;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  overflow: auto;
+}
+.rail hr {
+  width: 24px;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--rule-soft);
+}
+.tool-group {
+  display: flex;
+  align-items: center;
+}
 aside > .sc-panel__head {
   flex: none;
   padding: 0 6px;
@@ -437,7 +454,7 @@ aside > .sc-panel__head > .sc-panel__title {
   .recording {
     margin-left: 12px;
   }
-  aside {
+  aside:not(.rail) {
     width: 244px;
   }
   aside > .sc-panel__head .sc-seg > button {

@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { LyricChange } from './lyrics'
+import type { Clean } from './clean'
 import type { Engraving } from './engraving'
 import { useGabc } from './useGabc'
 import type { SourceGroup } from './gabcPositions'
@@ -11,6 +12,7 @@ import { readRecovery, writeRecovery, clearRecovery, type Recovery } from './rec
 import {
   glySupport,
   simpleShapes,
+  untitled,
   type Action,
   type Format,
   type Group,
@@ -293,7 +295,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
     })
   }
 
-  function setMetadata(changes: { name: string; value: string }[]) {
+  function setMetadata(changes: { name: string; value: string | null }[]) {
     return run(async () => {
       show(await invoke<View>('set_metadata', { piece: piece.value, changes }))
       return true
@@ -382,10 +384,10 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
     }, true)
   }
 
-  function openGregobase(id: number) {
+  function openGregobase(id: number, clean: Clean) {
     return run(async () => {
       if (!(await confirmDiscard())) return
-      adopt(await invoke<Opened>('gregobase_open', { id }))
+      adopt(await invoke<Opened>('gregobase_open', { id, clean }))
       return true
     }, true)
   }
@@ -397,10 +399,15 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
       const syllables = words.map((word) => word.split('-'))
       if (syllables.flat().some((s) => !s || /[()%]/.test(s)))
         throw 'Use hífen só entre sílabas, sem parênteses nem %.'
+      // O título e o estilo escolhidos antes da letra continuam na peça.
+      const headers = (score.value?.headers ?? [['name', untitled]])
+        .filter(([, value]) => !value.includes('\n'))
+        .map(([name, value]) => name + ': ' + value + ';\n')
+        .join('')
       const body = syllables.map((word) => word.map((s) => s + '(g)').join('')).join(' ')
       const [view] = await invoke<[View, SourceGroup[]]>('apply_gabc', {
         piece: piece.value,
-        text: 'name: Sem título;\n%%\n(c4) ' + body + ' (::)\n',
+        text: headers + '%%\n(c4) ' + body + ' (::)\n',
       })
       code.reset()
       selected.value = 0

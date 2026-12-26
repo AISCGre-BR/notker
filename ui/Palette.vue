@@ -4,11 +4,14 @@ import { ChevronRight, Search, X } from '@lucide/vue'
 import Clef from './Clef.vue'
 import Glyph from './Glyph.vue'
 import { fold } from './actions'
+import { sectionIcons } from './paletteSections'
 import { barLabels, pitchedLabels, pitchedSigns, shapeLabels } from './summary'
 import { accidentals, custos, fontSize } from './greciliae'
 import { simpleShapes, type Action, type Note, tools, type Tool as InsertionTool } from './model'
 
 const props = defineProps<{ note?: Note; tool?: InsertionTool; canInsert: boolean }>()
+/** Seções abertas. As outras mostram só o título. */
+const open = defineModel<string[]>('open', { required: true })
 const emit = defineEmits<{
   edit: [action: Action]
   drag: [action: Action]
@@ -45,8 +48,8 @@ const sections: { name: string; tools: Tool[] }[] = [
     name: 'Sinais rítmicos',
     tools: [
       ['mora', 'Mora', 'M-10-4H0V5H-10Z M5 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0'],
-      ['horizontal', 'Episema H.', 'M-5-3H5V6H-5Z M-7-9H7'],
-      ['vertical', 'Episema V.', 'M-5-6H5V3H-5Z M0 6V12'],
+      ['horizontal', 'Episema H', 'M-5-3H5V6H-5Z M-7-9H7'],
+      ['vertical', 'Episema V', 'M-5-6H5V3H-5Z M0 6V12'],
     ],
   },
   {
@@ -85,12 +88,21 @@ const sections: { name: string; tools: Tool[] }[] = [
       ['c', 'Clave de dó'],
       ['f', 'Clave de fá'],
       ['cb', 'Dó com ♭'],
-      ['break', 'Quebra', 'M12-10V3H-10L-4-3M-10 3L-4 9'],
+      // As notas ocupam a linha toda ou ficam juntas, com o resto da pauta vazio.
+      [
+        'break',
+        'Quebra esticada',
+        'M-16-2H16M-15-9h4v4h-4zM-2-9h4v4h-4zM11-9h4v4h-4zM10 4V9M10 9H-6M-6 9L-2 5M-6 9L-2 13',
+      ],
+      [
+        'ragged',
+        'Quebra sem esticar',
+        'M-16-2H16M-15-9h4v4h-4zM-8-9h4v4h-4zM-1-9h4v4h-4zM10 4V9M10 9H-6M-6 9L-2 5M-6 9L-2 13',
+      ],
     ],
   },
 ]
 const query = ref('')
-const collapsed = ref(new Set<string>())
 const filtered = computed(() => {
   const match = (s: string) => fold(s).includes(fold(query.value).trim())
   return sections
@@ -108,11 +120,12 @@ const hint = computed(() => {
   const text = fold(query.value).trim()
   return text
     ? joined.some((name) => name.includes(text))
-    : !collapsed.value.has('Neumas simples')
+    : open.value.includes('Neumas simples')
 })
 function toggle(name: string) {
-  if (collapsed.value.has(name)) collapsed.value.delete(name)
-  else collapsed.value.add(name)
+  open.value = open.value.includes(name)
+    ? open.value.filter((item) => item !== name)
+    : [...open.value, name]
 }
 </script>
 
@@ -133,19 +146,20 @@ function toggle(name: string) {
       <X />
     </button>
   </div>
-  <section v-for="section in filtered" :key="section.name">
+  <section v-for="section in filtered" :key="section.name" :data-section="section.name">
     <button
       class="heading"
       @click="toggle(section.name)"
-      :aria-expanded="!!query || !collapsed.has(section.name)"
+      :aria-expanded="!!query || open.includes(section.name)"
     >
-      <ChevronRight :class="{ expanded: query || !collapsed.has(section.name) }" />{{
-        section.name
-      }}
+      <ChevronRight :class="{ expanded: query || open.includes(section.name) }" /><component
+        :is="sectionIcons[section.name]"
+        class="icon"
+      />{{ section.name }}
     </button>
     <div
       class="grid"
-      v-if="query || !collapsed.has(section.name)"
+      v-if="query || open.includes(section.name)"
       :class="{ bars: section.name === 'Divisões' }"
     >
       <button
@@ -266,11 +280,14 @@ function toggle(name: string) {
   justify-content: flex-start;
   border-radius: 0;
 }
-.heading svg {
+.heading .icon {
+  color: var(--ink-soft);
+}
+.heading svg:first-child {
   color: var(--ink-muted);
   transition: transform var(--dur) var(--ease);
 }
-.expanded {
+.heading .expanded {
   transform: rotate(90deg);
 }
 .grid {

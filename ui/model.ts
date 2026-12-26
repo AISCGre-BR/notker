@@ -1,3 +1,4 @@
+import type { Clean } from './clean'
 import { annotationText, lyricAnnotations } from './annotations'
 import { barLabels, extraBars, pitchedLabels } from './summary'
 export type Format = 'gabc' | 'gly'
@@ -55,6 +56,8 @@ export type Group = {
   joined: boolean
   symbols: MusicSymbol[]
 }
+/** Nome provisório de uma peça nova. Não é desenhado como título. */
+export const untitled = 'Sem título'
 export type Score = {
   comments: string[]
   title: string
@@ -131,7 +134,8 @@ export const controls = {
   cb: 'Dó com bemol',
   c: 'Clave de dó',
   f: 'Clave de fá',
-  break: 'Quebra de pauta',
+  break: 'Quebra esticada',
+  ragged: 'Quebra sem esticar',
 }
 export const signs = {
   ...extraBars,
@@ -140,6 +144,7 @@ export const signs = {
   maior: ':',
   finalis: '::',
   break: 'z',
+  ragged: 'Z',
 }
 export const tools = { ...simpleShapes, ...controls }
 export type Tool = keyof typeof tools
@@ -168,6 +173,7 @@ export type Operation =
       kind: 'choral' | 'nabcChoral' | 'ledger' | 'space'
       value: string
     }
+  | { type: 'clean'; options: Clean }
   | { type: 'comment'; group: number; comments: string[] }
   | { type: 'split'; group: number; index: number; left: string; right: string }
   | { type: 'join'; group: number }

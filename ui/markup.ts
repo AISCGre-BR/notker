@@ -26,7 +26,14 @@ export type LyricRun = {
   small: boolean
 }
 
-export function formatLyric(value: string, start: number, end: number, key: string) {
+export const dotted = ['V/', 'R/', 'A/']
+export function formatLyric(
+  value: string,
+  start: number,
+  end: number,
+  key: string,
+  dot = false,
+) {
   const tag = Object.hasOwn(formats, key)
   if (tag && start === end) {
     start = 0
@@ -49,6 +56,7 @@ export function formatLyric(value: string, start: number, end: number, key: stri
       end: end - open.length,
     }
   else replacement = open + content + close
+  if (dot && dotted.includes(key) && !after.startsWith('.')) replacement += '.'
   const cursor = start + replacement.length
   return {
     value: before + replacement + after,
@@ -59,6 +67,17 @@ export function formatLyric(value: string, start: number, end: number, key: stri
 
 // As marcas de texto podem começar em uma sílaba e terminar em outra.
 // Só os atributos conhecidos chegam ao SVG, sempre como texto.
+/**
+ * Separa ℣, ℟ e Ⱥ, com o ponto que os acompanha, do restante da letra. O espaço seguinte vai com
+ * o texto. Se não houver texto, fica com o símbolo: sozinho, alguns leitores de SVG o ignoram.
+ */
+export function splitSymbols(text: string) {
+  return text
+    .split(/([℣℟Ⱥ]\.?(?: +(?=[℣℟Ⱥ]|$))?)/)
+    .filter(Boolean)
+    .map((part) => ({ text: part, symbol: /^[℣℟Ⱥ]/.test(part) }))
+}
+
 export function lyricRuns(raw: string, active: Set<Tag>) {
   const runs: LyricRun[] = []
   const text = lyricAnnotations(raw)

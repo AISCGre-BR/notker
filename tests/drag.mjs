@@ -25,12 +25,15 @@ const insertedPath = dir + '/virga.gabc'
 writeFileSync(insertedPath, readFileSync(labPath, 'utf8').replace('Ky(gh)', 'Ky(ggvh)'))
 const barredPath = dir + '/barras.gabc'
 writeFileSync(barredPath, '%%\n(c4) A(g,h) (::)')
+const brokenPath = dir + '/quebra.gabc'
+writeFileSync(brokenPath, '%%\n(c4) A(g) (,) B(hz) C(g) (::)')
 const sources = [
   ...files,
   'examples/glifos.gabc',
   labPath,
   insertedPath,
   barredPath,
+  brokenPath,
   'examples/edicao-07-nabc.gabc',
   'examples/edicao-02-nabc.gabc',
 ]
@@ -43,7 +46,7 @@ const pages = execFileSync(
   .split('\n')
   .map((line) => JSON.parse(line))
 
-const [original, up, down, ledger, study, lab, inserted, barred, aligned, nabc] = pages.map(
+const [original, up, down, ledger, study, lab, inserted, barred, lines, aligned, nabc] = pages.map(
   ([page]) => page,
 )
 const positions = new Map(sources.map((path, i) => [readFileSync(path, 'utf8'), pages[i][1]]))
@@ -117,6 +120,7 @@ window.__TAURI_INTERNALS__ = {
         return [view(study), args.first, args.last]
       case 'change_score':
       case 'set_lyrics':
+      case 'set_metadata':
         commands.push(args)
         return view(study)
       case 'open_file':
@@ -271,6 +275,17 @@ function fire(type, p, steps = 0, extra = {}) {
   })
 }
 const p = point(1)
+// O painel lateral começa recolhido, com um ícone para cada grupo, e nunca some.
+assert(byClass('rail'))
+assert(!find((a) => a.title?.startsWith('Inserir Virga')))
+action('Divisões')
+await tick()
+assert(!byClass('rail') && find((a) => a.title?.startsWith('Inserir Maior')))
+action('Recolher painel')
+await tick()
+assert(byClass('rail'))
+action('Neumas simples')
+await tick()
 // Na paleta de inserção, o mesmo gesto só deve mover a nota provisória.
 find((a) => a.title?.startsWith('Inserir Virga')).attrs.onClick({ shiftKey: false })
 await tick()
@@ -445,22 +460,23 @@ for (const [name, sign] of [
   ['Bequadro', 'hy'],
   ['Sustenido', 'h#'],
   ['Custos', 'h+'],
-  ['Quebra', 'z'],
+  ['Quebra esticada', 'z'],
+  ['Quebra sem esticar', 'Z'],
 ]) {
   find((a) => a.title?.startsWith('Inserir ' + name)).attrs.onClick({})
   await tick()
   const loc = point(0)
-  const extra = { clientX: loc.clientX + (name === 'Quebra' ? 12 : -10), stopPropagation() {} }
+  const extra = { clientX: loc.clientX + (name.startsWith('Quebra') ? 12 : -10), stopPropagation() {} }
   fire('Pointermove', loc, 1, extra)
   await nextTick()
   assert(byClass('preview'))
   fire('ClickCapture', loc, 1, extra)
   await tick()
   assert.equal(commands.at(-1).operation.sign, sign)
-  if (sign === 'z') assert(commands.at(-1).operation.after)
+  if (/z/i.test(sign)) assert(commands.at(-1).operation.after)
   await key('Escape')
 }
-assert.equal(commands.length, countBefore + 13)
+assert.equal(commands.length, countBefore + 14)
 assert.equal(tones.length, 1)
 function context(index) {
   find((a) => a['data-note'] === index).parent.attrs.onContextmenu({
@@ -486,9 +502,19 @@ byText('Sílaba').attrs.onClick()
 await tick()
 byText('Comentários').attrs.onClick()
 await tick()
-byText('Aplicar comentários').attrs.onClick()
+assert(!byClass('popup'))
+const commentForm = () => find((a) => a['aria-labelledby'] === 'comment-title')
+const commentField = find((a, n) => n.type === 'textarea', commentForm())
+commentField.attrs['onUpdate:modelValue']('conferir\n\n com o códice ')
 await tick()
-assert.equal(commands.at(-1).operation.type, 'comment')
+commentForm().attrs.onSubmit({ preventDefault() {} })
+await tick()
+assert.deepEqual(commands.at(-1).operation, {
+  type: 'comment',
+  group: 1,
+  comments: ['conferir', 'com o códice'],
+})
+assert(!commentForm())
 await key('F2')
 assert(byClass('inline-lyric'))
 const syllable = find((a) => a['aria-label'] === 'Sílaba na pauta')
@@ -500,7 +526,7 @@ assert.equal(syllable.value, '<b>' + originalLyric + '</b>')
 syllable.setSelectionRange(syllable.value.length, syllable.value.length)
 find((a) => a.title === 'Inserir ℣').attrs.onClick()
 await tick()
-assert.equal(syllable.value, '<b>' + originalLyric + '</b><sp>V/</sp>')
+assert.equal(syllable.value, '<b>' + originalLyric + '</b><sp>V/</sp>.')
 byClass('inline-lyric').attrs.onSubmit({ preventDefault() {} })
 await tick()
 assert(commands.at(-1).changes)
@@ -930,9 +956,10 @@ await tick()
 assert.equal(commands.at(-1).slot.shape, 'punctum')
 assert.equal(commands.at(-1).slot.position, 'h')
 await key('Escape')
-action('Metadados')
+action('Título e dados')
 await tick()
-assert(find((a) => a['aria-label'] === 'Metadados GABC'))
+const titleForm = () => find((a) => a['aria-label'] === 'Metadados GABC')
+assert(titleForm())
 byText('Cancelar').attrs.onClick()
 await tick()
 assert(!find((a) => a['aria-label'] === 'Metadados GABC'))
@@ -940,7 +967,7 @@ context(0)
 await tick()
 byText('Sílaba').attrs.onClick()
 await tick()
-byText('Tradução e texto auxiliar').attrs.onClick()
+byText('Tradução e texto acima').attrs.onClick()
 await tick()
 assert(find((a) => a['aria-label'] === 'Anotações GABC'))
 byText('Cancelar').attrs.onClick()
@@ -1004,10 +1031,77 @@ for (const [index, side, expected] of [
   await tick()
 }
 await key('Escape')
+// Ctrl+Enter põe a quebra depois da barra que segue a sílaba e desfaz a que já existe.
+async function openLines() {
+  opened = lines
+  source = readFileSync(brokenPath, 'utf8')
+  action('Abrir (Ctrl+O)')
+  await tick()
+}
+const undone = { type: 'removeSign', group: 3, ordinal: 0 }
+await openLines()
+await key('Enter', { ctrlKey: true })
+assert.deepEqual(commands.at(-1).operation, {
+  type: 'sign',
+  group: 3,
+  anchor: null,
+  after: false,
+  sign: 'z',
+})
+await openLines()
+await key('ArrowRight')
+await key('ArrowRight')
+await key('Enter', { ctrlKey: true })
+assert.deepEqual(commands.at(-1).operation, undone)
+// Um clique no ↵ seleciona a quebra. Delete ou a borracha a desfazem, sem apagar notas.
+const pressBreak = () =>
+  byClass('break-marker').attrs.onPointerdown({ button: 0, stopPropagation() {} })
+await openLines()
+pressBreak()
+await tick()
+assert(byClass('break-selected') && !byClass('selected'))
+const beforeBreak = commands.length
+await key('Insert')
+assert.equal(commands.length, beforeBreak)
+await key('Delete')
+assert.deepEqual(commands.at(-1).operation, undone)
+await openLines()
+action('Borracha')
+await tick()
+const beforeErase = [commands.length, edits.length]
+pressBreak()
+fire('ClickCapture', point(1), 0, { stopPropagation() {} })
+await tick()
+assert.deepEqual(commands.at(-1).operation, undone)
+assert.deepEqual([commands.length - 1, edits.length], beforeErase)
+await key('Escape')
+// O título novo é gravado e passa a aparecer. O estilo pode ficar na partitura.
+await openLines()
+byClass('title-hint').attrs.onClick()
+await tick()
+const titleField = find((a, n) => n.type === 'input' && a.placeholder?.includes('Kyrie'), titleForm())
+titleField.attrs['onUpdate:modelValue']('Puer natus')
+await tick()
+titleForm().attrs.onSubmit({ preventDefault() {} })
+await tick()
+assert.deepEqual(commands.at(-1).changes, [{ name: 'name', value: 'Puer natus' }])
+assert(!titleForm())
+assert(find((a) => a.class === 'heading'))
+const appearance = find((a) => a['aria-label'] === 'Aparência')
+;(appearance ?? byText('Aparência')).attrs.onClick()
+await tick()
+const keep = find((a, n) => n.type === 'input' && a.type === 'checkbox', byClass('own'))
+keep.attrs.onChange({ target: { checked: true } })
+await tick()
+assert.equal(commands.at(-1).changes[0].name, 'notker-style')
+assert.equal(JSON.parse(commands.at(-1).changes[0].value).title, true)
+byText('Paletas').attrs.onClick()
+await tick()
+await openLines()
 // Salvar usa o arquivo aberto. Só "Salvar como" pede sempre um destino.
 await key('s', { ctrlKey: true })
 await tick()
-assert.deepEqual(commands.at(-1), { format: 'gabc', name: barred.title + '.gabc', choose: false })
+assert.deepEqual(commands.at(-1), { format: 'gabc', name: lines.title + '.gabc', choose: false })
 await key('S', { ctrlKey: true, shiftKey: true })
 await tick()
 assert.deepEqual(commands.at(-1), { format: 'gabc', name: 'salvo.gabc', choose: true })

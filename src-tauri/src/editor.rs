@@ -260,7 +260,8 @@ fn apply_text(editor: &mut Editor, piece: usize, text: &str) -> Result<View, Str
 #[derive(Deserialize)]
 pub struct HeaderChange {
     name: String,
-    value: String,
+    /// Sem valor, o campo é retirado.
+    value: Option<String>,
 }
 
 fn update_metadata(
@@ -280,7 +281,9 @@ fn update_metadata(
         {
             return Err("Nome de campo inválido.".into());
         }
-        if value.contains(['\n', '\r', ';', '%']) || value.trim() != value {
+        if let Some(value) = &value
+            && (value.contains(['\n', '\r', ';', '%']) || value.trim() != value)
+        {
             return Err(format!(
                 "Campo {name}: use uma linha sem ';' ou '%', nem espaços nas extremidades."
             ));
@@ -289,11 +292,23 @@ fn update_metadata(
     }
     if editor.current.format() == Format::Gabc {
         let current = editor.current.gabc_source(piece)?;
-        let next = notker::gabc::update_headers(&current, &values).map_err(|e| e.to_string())?;
+        let (mut next, mut changed) = (current, Vec::new());
+        for (name, value) in values {
+            if let Some(value) = value {
+                changed.push((name, value));
+            } else {
+                next = notker::gabc::remove_header(&next, &name).map_err(|e| e.to_string())?;
+            }
+        }
+        next = notker::gabc::update_headers(&next, &changed).map_err(|e| e.to_string())?;
         return apply_text(editor, piece, &next);
     }
     editor.edit(piece, |score| {
         for (name, value) in values {
+            let Some(value) = value else {
+                score.headers.retain(|h| h.name != name);
+                continue;
+            };
             if let Some(header) = score.headers.iter_mut().rev().find(|h| h.name == name) {
                 header.value = value;
             } else {
@@ -341,11 +356,11 @@ mod tests {
         let changes = vec![
             HeaderChange {
                 name: "name".into(),
-                value: "Novo".into(),
+                value: Some("Novo".into()),
             },
             HeaderChange {
                 name: "author".into(),
-                value: "Anônimo".into(),
+                value: Some("Anônimo".into()),
             },
         ];
         assert!(update_metadata(&mut editor, 0, changes).unwrap().dirty);
@@ -380,7 +395,7 @@ mod tests {
                 0,
                 vec![HeaderChange {
                     name: "nabc-lines".into(),
-                    value: "3".into()
+                    value: Some("3".into())
                 }]
             )
             .is_err()
@@ -388,6 +403,31 @@ mod tests {
         assert!(!editor.history(false).dirty);
         assert_eq!(editor.current.gabc_source(0).unwrap(), source);
         assert!(editor.history(true).dirty);
+    }
+
+    #[test]
+    fn the_score_style_is_a_removable_header() {
+        for (format, source) in [
+            (Format::Gabc, "name: A; % nota\nmode: 1;\n%%\n(c4) A(g) (::)\n"),
+            (Format::Gly, "\\score\n\\name A\n\\m c4 g ::\n\\l A\n"),
+        ] {
+            let mut editor = Editor::default();
+            editor.load(Revision::parse(format, source).unwrap());
+            let style = r##"{"scale":120,"staffColor":"#e5352c","textFont":"TeX Gyre Pagella"}"##;
+            let change = |value: Option<&str>| {
+                vec![HeaderChange {
+                    name: "notker-style".into(),
+                    value: value.map(Into::into),
+                }]
+            };
+            update_metadata(&mut editor, 0, change(Some(style))).unwrap();
+            let written = editor.current.write(format).unwrap().files.remove(0);
+            let reopened = format.parse(&written).unwrap();
+            let score = reopened.scores().next().unwrap();
+            assert_eq!(score.header("notker-style"), Some(style), "{written}");
+            update_metadata(&mut editor, 0, change(None)).unwrap();
+            assert_eq!(editor.current.write(format).unwrap().files.remove(0), source);
+        }
     }
 
     #[test]
@@ -405,7 +445,7 @@ mod tests {
                 0,
                 vec![HeaderChange {
                     name: "name".into(),
-                    value: "Recuperado".into(),
+                    value: Some("Recuperado".into()),
                 }],
             )
             .unwrap();

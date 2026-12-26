@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import { BookOpen, FolderOpen, Plus, Search } from '@lucide/vue'
+import { BookOpen, Compass, FolderOpen, Plus, Search } from '@lucide/vue'
 import NoticeToast from './NoticeToast.vue'
 import type { Recent } from './useDocument'
 
-defineProps<{ recent: Recent[]; busy: boolean; notice: string; error: boolean }>()
+defineProps<{
+  recent: Recent[]
+  busy: boolean
+  notice: string
+  error: boolean
+  /** Primeira vez: convida para o tour. */
+  invite: boolean
+}>()
 const emit = defineEmits<{
   create: []
   open: []
@@ -12,13 +19,26 @@ const emit = defineEmits<{
   recent: [path: string]
   dismiss: []
   report: []
+  tour: []
+  skipTour: []
 }>()
 </script>
 
 <template>
   <div class="welcome">
     <div class="center">
-      <h1>Notker</h1>
+      <h1>{{ invite ? 'Bem-vindo ao Notker' : 'Notker' }}</h1>
+      <section v-if="invite" class="sc-panel invite" aria-label="Tour">
+        <Compass />
+        <p>
+          <strong>É a sua primeira vez aqui?</strong>
+          Conheça a janela em nove passos, com uma partitura de exemplo.
+        </p>
+        <button class="sc-btn" @click="emit('skipTour')">Agora não</button>
+        <button class="sc-btn sc-btn--filled" :disabled="busy" @click="emit('tour')">
+          Fazer o tour
+        </button>
+      </section>
       <div class="cards">
         <button class="card primary" :disabled="busy" @click="emit('create')">
           <Plus />Nova partitura
@@ -81,6 +101,24 @@ const emit = defineEmits<{
 h1 {
   margin: 0;
   font: 600 42px/48px var(--font-serif);
+}
+.invite {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 16px;
+}
+.invite p {
+  flex: 1;
+  margin: 0;
+}
+.invite strong {
+  display: block;
+}
+.invite .lucide {
+  flex: none;
+  color: var(--rubric);
 }
 .cards {
   display: grid;

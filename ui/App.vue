@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
   ArrowDown,
@@ -7,6 +17,13 @@ import {
   ClipboardPaste,
   CodeXml,
   Columns2,
+  Feather,
+  Heading,
+  MessageSquareText,
+  Palette as PaletteIcon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelTop,
   Eraser,
   Maximize2,
   FileMusic,
@@ -15,7 +32,6 @@ import {
   Minus,
   MousePointer2,
   Music2,
-  PanelLeft,
   Pause,
   Play,
   Plus,
@@ -24,7 +40,6 @@ import {
   Scan,
   ScanSearch,
   SkipBack,
-  Tags,
   Trash2,
   Undo2,
   X,
@@ -35,15 +50,22 @@ import {
 import GabcEditor from './GabcEditor.vue'
 import MetadataEditor from './MetadataEditor.vue'
 import AnnotationEditor from './AnnotationEditor.vue'
+import CommentEditor from './CommentEditor.vue'
+import CleanDialog from './CleanDialog.vue'
+import type { Clean } from './clean'
+import PresetPicker from './PresetPicker.vue'
+import TourGuide from './TourGuide.vue'
+import { markTour, tourSeen } from './tour'
+import { useStyles } from './useStyles'
+import { sectionIcons } from './paletteSections'
 import SettingsDialog, { type SettingsSection } from './SettingsDialog.vue'
-import { clampTempo, readPreferences, startViews } from './preferences'
+import { clampTempo, readPreferences, startViews, symbolDot } from './preferences'
 import { readShortcuts, shortcutChord, type ShortcutAction, type Shortcuts } from './shortcuts'
 import InlineLyric from './InlineLyric.vue'
 import ScoreMenu from './ScoreMenu.vue'
 import PrintPreview from './PrintPreview.vue'
 import Sheet from './Sheet.vue'
 import { pitchedSigns, shapeLabels } from './summary'
-import { engravingText, readEngraving } from './engraving'
 import { nabcIssues, type NabcTool } from './nabc'
 import NabcTools from './NabcTools.vue'
 import type { NabcInsertion } from './nabcInsertion'
@@ -55,6 +77,7 @@ import {
   pitchNames,
   positions,
   type SimpleShape,
+  untitled,
   plainText,
   simpleShapes,
   type Action,
@@ -141,7 +164,7 @@ const {
   setLyrics,
   setMetadata,
   select,
-  undo,
+  undo: history,
   notify,
   fail,
   dismiss,
@@ -161,7 +184,15 @@ const views = [
   { label: 'Inspecionar', icon: ScanSearch },
 ]
 const inspecting = computed(() => view.value === 3)
-const sidebar = ref(true)
+// Recolhido, o painel lateral continua visível como uma faixa de ícones.
+const sidebar = computed({
+  get: () => preferences.value.sidebar,
+  set: (sidebar) => (preferences.value = { ...preferences.value, sidebar }),
+})
+provide(
+  symbolDot,
+  computed(() => preferences.value.symbolDot),
+)
 const theme = ref(readTheme())
 function chooseTheme(value: Theme) {
   theme.value = value
@@ -180,20 +211,30 @@ watch(preferences, (value, old) => {
     notify('As configurações serão mantidas só nesta sessão.')
   }
 })
-const engraving = ref(readEngraving())
+const styles = useStyles(
+  score,
+  computed(() => opened.value + ':' + piece.value),
+  editable,
+  setMetadata,
+  notify,
+)
+const { engraving, general, presets, own } = styles
+async function undo(redo = false) {
+  await styles.flush()
+  await history(redo)
+}
 const panel = ref<'notes' | 'nabc' | 'style'>('notes')
 const nabcTool = ref<NabcTool>()
-watch(
-  engraving,
-  (value) => {
-    try {
-      localStorage.setItem('notker.engraving', engravingText(value))
-    } catch {
-      notify('Os ajustes de aparência serão mantidos só nesta sessão.')
-    }
-  },
-  { deep: true },
-)
+const paletteOpen = ref(Object.keys(sectionIcons))
+const paletteScroll = ref<HTMLElement>()
+async function showSection(name: string) {
+  showPanel('notes')
+  if (!paletteOpen.value.includes(name)) paletteOpen.value = [...paletteOpen.value, name]
+  await nextTick()
+  paletteScroll.value
+    ?.querySelector('[data-section="' + name + '"]')
+    ?.scrollIntoView({ block: 'start' })
+}
 const tool = ref<Tool>()
 const erasing = ref(false)
 const reference = ref(false)
@@ -231,7 +272,7 @@ function keyboardNote(position: string) {
     if (generation !== keyGeneration || !keyboardEntry.value || !editable.value || !score.value)
       return
     const empty = score.value.groups.findIndex((g) => !g.symbols.length)
-    const bar = selectedBar.value
+    const bar = selectedBar.value?.symbol.kind === 'break' ? undefined : selectedBar.value
     const group =
       bar?.group ??
       lockedGroup.value ??
@@ -286,6 +327,7 @@ watch([note, range, playing, view], () => {
 // Salvar grava no arquivo aberto; "Salvar como" escolhe outro destino ou formato.
 async function save(target = format.value, choose = false) {
   if (pending.value) await code.apply()
+  await styles.flush()
   await write(target, choose)
 }
 function chooseNabc(chosen?: NabcTool) {
@@ -325,13 +367,22 @@ watch([view, piece, name, () => engraving.value.notes], () => {
 })
 const searching = ref(false)
 const printing = ref(false)
-const metadata = ref(false)
+/** 'title' abre para dar ou corrigir o título; 'data', para os demais dados. */
+const metadata = ref<'title' | 'data'>()
 const annotationGroup = ref<number>()
+const annotationStart = ref<'above'>()
+const commentGroup = ref<number>()
+const cleaning = ref(false)
+const tour = ref(false)
+const invite = ref(!tourSeen())
 const settings = ref<SettingsSection>()
 const shortcuts = ref(readShortcuts())
 const dialog = computed(
   () =>
-    metadata.value ||
+    !!metadata.value ||
+    commentGroup.value !== undefined ||
+    cleaning.value ||
+    tour.value ||
     gregobase.value ||
     help.value ||
     about.value ||
@@ -376,9 +427,10 @@ async function recover() {
   }
   notify('Cópia recuperada. Salve para confirmar as alterações.')
 }
-function editAnnotations(group: number) {
+function editAnnotations(group: number, start?: 'above') {
   if (!editable.value || !score.value?.groups[group]) return
   closeMenu()
+  annotationStart.value = start
   annotationGroup.value = group
 }
 async function saveAnnotations(lyric: string) {
@@ -387,8 +439,39 @@ async function saveAnnotations(lyric: string) {
   if (await setLyrics([{ group, lyric, joined: score.value.groups[group].joined }]))
     annotationGroup.value = undefined
 }
-async function saveMetadata(changes: { name: string; value: string }[]) {
-  if (await setMetadata(changes)) metadata.value = false
+async function saveMetadata(changes: { name: string; value: string }[], show: boolean) {
+  if (changes.length && !(await setMetadata(changes))) return
+  engraving.value.title = show
+  metadata.value = undefined
+}
+function editComment(group: number) {
+  if (!editable.value || !score.value?.groups[group]) return
+  closeMenu()
+  commentGroup.value = group
+}
+async function saveComment(group: number, comments: string[]) {
+  if (await change({ type: 'comment', group, comments })) commentGroup.value = undefined
+}
+async function cleanScore(options: Clean) {
+  stop()
+  if (await change({ type: 'clean', options })) cleaning.value = false
+}
+// O tour mostra a janela com a peça aberta, ou com o exemplo a partir da tela inicial.
+async function startTour() {
+  if (welcome.value) await load(true, true)
+  if (welcome.value || !score.value) return
+  chooseTool()
+  closeMenu()
+  closeInline()
+  guide.value = undefined
+  view.value = 0
+  workspace.value?.scrollTo(0, 0)
+  await nextTick()
+  tour.value = true
+}
+function endTour() {
+  tour.value = invite.value = false
+  markTour()
 }
 async function openPrint() {
   if (pending.value) await code.apply()
@@ -485,7 +568,7 @@ async function operate(op: Operation) {
     closeMenu()
   }
 }
-// Barra selecionada na pauta. Outro clique, tecla de navegação ou edição a solta.
+// Barra ou quebra de linha selecionada na pauta. Outro clique, tecla de navegação ou edição a solta.
 const selectedBar = shallowRef<{ group: number; ordinal: number; symbol: MusicSymbol }>()
 watch([score, selected, view], () => (selectedBar.value = undefined))
 function leaveForSheet() {
@@ -499,32 +582,59 @@ function selectBar(bar: NonNullable<typeof selectedBar.value>) {
   selectedBar.value = bar
   if (erasing.value) apply('remove')
 }
-async function chooseChant(id: number) {
+/** A quebra que já existe entre a sílaba atual e a seguinte, ou o lugar para uma nova. */
+const lineBreak = computed(() => {
+  const groups = score.value?.groups ?? []
+  const from = selectedBar.value?.group ?? currentGroup.value
+  if (from < 0) return
+  const next = groups.findIndex(
+    (g, i) => i > from && g.symbols.some((s) => s.kind === 'note' || s.kind === 'clef'),
+  )
+  for (let group = from; group < (next < 0 ? groups.length : next); group++) {
+    const ordinal = groupControls(groups[group]).findIndex((s) => s.kind === 'break')
+    if (ordinal >= 0) return { group, ordinal }
+  }
+  return next < 0 ? undefined : { group: next }
+})
+function toggleBreak() {
+  const place = lineBreak.value
+  if (!editable.value || lockedGroup.value !== undefined) return
+  if (!place) return notify('Não há música depois desta sílaba para começar outra linha.')
+  // A barra e o asterisco que seguem a sílaba ficam na mesma linha que ela.
+  void operate(
+    place.ordinal === undefined
+      ? { type: 'sign', group: place.group, anchor: null, after: false, sign: 'z' }
+      : { type: 'removeSign', group: place.group, ordinal: place.ordinal },
+  )
+}
+async function chooseChant(id: number, clean: Clean) {
   stop()
-  if (await openGregobase(id)) gregobase.value = false
+  if (await openGregobase(id, clean)) gregobase.value = false
 }
 // Nada é desenhado até o Rust dizer se há um arquivo a abrir.
 const editorOpen = computed(() => !welcome.value && opened.value > 0)
 const starter = ref('')
 const blank = computed(
   () =>
-    !dirty.value &&
-    name.value === 'Sem título.gabc' &&
+    !pending.value &&
+    name.value === untitled + '.gabc' &&
     notes.value.length === 1 &&
+    notes.value[0].position === 'g' &&
     fields.value.length === 1 &&
     fields.value[0].lyric === 'A',
 )
 function declineRecovery() {
   discardRecovery()
-  if (blank.value && preferences.value.start === 'welcome') welcome.value = true
+  if (blank.value && !dirty.value && preferences.value.start === 'welcome') welcome.value = true
 }
 async function createSyllables() {
   if (starter.value.trim() && (await startWithLyrics(starter.value))) starter.value = ''
 }
 // Diz o que dá para fazer com o que está selecionado agora.
 const guidance = computed(() => {
-  if (erasing.value) return 'Borracha: clique em uma nota ou barra para apagar · Esc sai'
+  if (erasing.value) return 'Borracha: clique em uma nota, barra ou quebra de linha (↵) para apagar · Esc sai'
   if (tool.value) return 'Clique na pauta para inserir ' + tools[tool.value] + ' · Esc termina'
+  if (selectedBar.value?.symbol.kind === 'break') return 'Quebra de linha selecionada · Delete ou Ctrl+Enter desfaz'
   if (selectedBar.value) return 'Barra selecionada · Delete apaga · Insert põe uma nota depois · ← → continua'
   if (range.value) return 'Trecho selecionado · Ctrl+C copia · ↑ ↓ transpõe · Delete apaga'
   if (!activeNote.value) return 'Escolha uma forma na paleta e clique na pauta'
@@ -812,6 +922,7 @@ function apply(action: Action, value?: number) {
     selectedBar.value = bar
     return
   }
+  if (bar?.symbol.kind === 'break' && action === 'insert') return
   if (bar && action === 'insert') {
     if (editable.value)
       hear(
@@ -973,7 +1084,7 @@ function keydown(event: KeyboardEvent) {
         if (editing) toggleKeyboard()
       },
       metadata: () => {
-        if (editable.value && score.value) metadata.value = true
+        if (editable.value && score.value) metadata.value = 'data'
       },
       annotations: () => {
         if (editing) editAnnotations(lockedGroup.value ?? currentGroup.value)
@@ -1075,6 +1186,7 @@ function keydown(event: KeyboardEvent) {
             if (note.value) selectionAction('duplicate')
           },
           v: () => selectionAction('paste'),
+          enter: toggleBreak,
         }
       : {}),
 
@@ -1203,11 +1315,11 @@ const menus = computed<Menu[]>(() => {
           run: () => exportLatex(engraving.value),
         },
         {
-          label: 'Metadados da peça…',
+          label: 'Título e dados da peça…',
           shortcut: keys.metadata,
           disabled: !ready,
           separator: true,
-          run: () => (metadata.value = true),
+          run: () => (metadata.value = 'title'),
         },
         ...recent.value.map((file, i) => ({
           label: file.name + (file.folder ? ' — ' + file.folder : ''),
@@ -1298,9 +1410,15 @@ const menus = computed<Menu[]>(() => {
           run: () => openOptions(selected.value),
         },
         {
-          label: 'Opções da sílaba (dividir, comentar)…',
+          label: 'Opções da sílaba (dividir, unir)…',
           disabled: noGroup,
           run: () => openOptions(),
+        },
+        {
+          label: 'Retirar sinais (episemas, ij., asteriscos)…',
+          disabled: !editing,
+          separator: true,
+          run: () => (cleaning.value = true),
         },
         {
           label: 'Configurações…',
@@ -1326,6 +1444,24 @@ const menus = computed<Menu[]>(() => {
           disabled: !editing,
           checked: keyboardEntry.value,
           run: toggleKeyboard,
+        },
+        {
+          label: 'Quebra de linha depois da sílaba',
+          shortcut: 'Ctrl+Enter',
+          disabled: noGroup || !lineBreak.value,
+          checked: lineBreak.value?.ordinal !== undefined,
+          separator: true,
+          run: toggleBreak,
+        },
+        {
+          label: 'Texto acima da pauta…',
+          disabled: noGroup,
+          run: () => editAnnotations(currentGroup.value, 'above'),
+        },
+        {
+          label: 'Comentário na sílaba…',
+          disabled: noGroup,
+          run: () => editComment(currentGroup.value),
         },
         {
           label: 'Neumas NABC…',
@@ -1412,8 +1548,10 @@ const menus = computed<Menu[]>(() => {
         { label: 'Tutorial', separator: true, anytime: true, run: () => (guide.value = 'tutorial') },
         { label: 'Manual', anytime: true, run: () => (guide.value = 'manual') },
         { label: 'Partitura de exemplo', anytime: true, run: () => load(true, true) },
+        { label: 'Tour pela janela', anytime: true, run: startTour },
         { label: 'Como fazer', anytime: true, run: () => (help.value = true) },
         { label: 'Configurar atalhos…', searchOnly: true, anytime: true, run: () => openSettings('shortcuts') },
+        { label: 'Configurar estilos…', searchOnly: true, anytime: true, run: () => openSettings('styles') },
         {
           label: 'Enviar sugestão ou problema…',
           separator: true,
@@ -1439,13 +1577,15 @@ onMounted(() => {
   for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, trackFocus, true)
   getCurrentWindow().onCloseRequested(async (event) => {
     event.preventDefault()
+    await styles.flush()
     if (
       !busy.value &&
       (await confirmDiscard(
         !!inline.value ||
           !!context.value ||
           lyricMenu.value?.changed ||
-          metadata.value ||
+          !!metadata.value ||
+          commentGroup.value !== undefined ||
           annotationGroup.value !== undefined,
       ))
     ) {
@@ -1486,6 +1626,13 @@ onMounted(() => {
   <SettingsDialog
     v-if="settings"
     v-model:preferences="preferences"
+    v-model:style="general"
+    :presets="presets"
+    :own="own"
+    @choose-preset="styles.choose($event, 'general')"
+    @save-preset="styles.savePreset($event, general)"
+    @rename-preset="styles.renamePreset"
+    @remove-preset="styles.removePreset"
     :section="settings"
     :theme="theme"
     :score="!welcome"
@@ -1498,19 +1645,40 @@ onMounted(() => {
   <MetadataEditor
     v-if="metadata && score"
     :score="score"
+    :shown="engraving.title"
+    :title="metadata === 'title'"
     :busy="busy"
     :notice="notice"
-    @close="metadata = false"
+    @close="metadata = undefined"
     @save="saveMetadata"
   />
   <AnnotationEditor
     v-if="annotationGroup !== undefined && score"
     :lyric="score.groups[annotationGroup].lyric"
+    :start="annotationStart"
     :busy="busy"
     :notice="notice"
     @close="annotationGroup = undefined"
     @save="saveAnnotations"
   />
+  <CommentEditor
+    v-if="commentGroup !== undefined && score"
+    :score="score"
+    :group="commentGroup"
+    :busy="busy"
+    :notice="notice"
+    @close="commentGroup = undefined"
+    @save="saveComment"
+    @go="commentGroup = $event"
+  />
+  <CleanDialog
+    v-if="cleaning && score"
+    :busy="busy"
+    :notice="notice"
+    @close="cleaning = false"
+    @apply="cleanScore"
+  />
+  <TourGuide v-if="tour" @close="endTour" />
   <CommandPalette v-if="searching" :menus="menus" @close="searching = false" />
   <header class="app-head" :inert="printing || modal">
     <div class="sc-menubar">
@@ -1528,7 +1696,7 @@ onMounted(() => {
       >
     </div>
     <div v-if="editorOpen" class="sc-toolbar">
-      <div class="sc-seg views" role="tablist" aria-label="Vista">
+      <div class="sc-seg views" data-tour="views" role="tablist" aria-label="Vista">
         <button
           v-for="(item, i) in views"
           :key="item.label"
@@ -1589,30 +1757,54 @@ onMounted(() => {
       </button>
       <button
         class="sc-btn sc-btn--icon"
+        data-tour="search"
         aria-label="Buscar ações"
         title="Buscar ações (Ctrl+Shift+P)"
         @click="openSearch"
       >
         <Search />
       </button>
-      <button
-        class="sc-btn sc-btn--icon"
-        aria-label="Metadados"
-        :title="'Metadados (' + shortcuts.metadata + ')'"
-        :disabled="!editable || !score"
-        @click="metadata = true"
-      >
-        <Tags />
-      </button>
+      <span class="tool-group" data-tour="title">
+        <button
+          class="sc-btn sc-btn--icon"
+          aria-label="Título e dados da peça"
+          :title="'Título e dados da peça (' + shortcuts.metadata + ')'"
+          :disabled="!editable || !score"
+          @click="metadata = 'title'"
+        >
+          <Heading />
+        </button>
+        <template v-if="view !== 2 && !inspecting">
+          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Comentar a sílaba"
+            title="Comentar a sílaba selecionada"
+            :disabled="!editable || currentGroup < 0"
+            @click="editComment(currentGroup)"
+          >
+            <MessageSquareText />
+          </button>
+          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Texto acima da pauta"
+            title="Texto acima da pauta, na sílaba selecionada"
+            :disabled="!editable || currentGroup < 0"
+            @click="editAnnotations(currentGroup, 'above')"
+          >
+            <PanelTop />
+          </button>
+        </template>
+      </span>
       <template v-if="view !== 2 && !inspecting">
         <span class="sc-toolbar__sep" />
         <Teleport :to="docked ? '#syllable-actions' : 'body'" :disabled="!docked">
           <button
             class="sc-btn sc-btn--icon"
+            data-tour="eraser"
             aria-label="Borracha"
             :aria-pressed="erasing"
             :disabled="!editable"
-            title="Borracha: clique em notas e barras para apagar (Esc sai)"
+            title="Borracha: clique em notas, barras e quebras de linha para apagar (Esc sai)"
             @click="toggleEraser"
           >
             <Eraser />
@@ -1708,6 +1900,7 @@ onMounted(() => {
       </button>
       <button
         class="sc-btn sc-btn--filled"
+        data-tour="play"
         :title="playing ? 'Pausar (Espaço)' : 'Reproduzir (Espaço)'"
         @click="togglePlayback"
         :disabled="!notes.length"
@@ -1723,6 +1916,9 @@ onMounted(() => {
       :busy="busy"
       :notice="notice || recoveryWarning"
       :error="failed"
+      :invite="invite"
+      @tour="startTour"
+      @skip-tour="endTour"
       @dismiss="dismiss"
       @report="feedback = 'problem'"
       @create="load(true)"
@@ -1735,8 +1931,47 @@ onMounted(() => {
   </main>
   <main v-else-if="editorOpen" class="sc-workspace" :inert="printing || modal">
     <aside v-if="inspecting" id="inspector" class="sc-panel"></aside>
-    <Teleport v-else-if="sidebar && view !== 2" :to="docked ? '#syllable-panel' : 'body'" :disabled="!docked">
-      <aside class="sc-panel">
+    <Teleport v-else-if="view !== 2" :to="docked ? '#syllable-panel' : 'body'" :disabled="!docked">
+      <aside v-if="!sidebar" class="sc-panel rail" aria-label="Painel lateral" data-tour="panel">
+        <button
+          class="sc-btn sc-btn--icon"
+          aria-label="Abrir painel"
+          title="Abrir painel"
+          aria-expanded="false"
+          @click="sidebar = true"
+        >
+          <PanelLeftOpen />
+        </button>
+        <hr />
+        <button
+          v-for="(icon, name) in sectionIcons"
+          :key="name"
+          class="sc-btn sc-btn--icon"
+          :aria-label="String(name)"
+          :title="String(name)"
+          @click="showSection(String(name))"
+        >
+          <component :is="icon" />
+        </button>
+        <hr />
+        <button
+          class="sc-btn sc-btn--icon"
+          aria-label="Neumas NABC"
+          title="Neumas NABC"
+          @click="showPanel('nabc')"
+        >
+          <Feather />
+        </button>
+        <button
+          class="sc-btn sc-btn--icon"
+          aria-label="Aparência"
+          title="Aparência"
+          @click="showPanel('style')"
+        >
+          <PaletteIcon />
+        </button>
+      </aside>
+      <aside v-else class="sc-panel" aria-label="Painel lateral" data-tour="panel">
         <div class="sc-panel__head">
           <div class="sc-seg">
             <button :aria-pressed="panel === 'notes'" @click="panel = 'notes'">Paletas</button>
@@ -1751,15 +1986,17 @@ onMounted(() => {
           </div>
           <button
             class="sc-btn sc-btn--icon"
-            aria-label="Ocultar painel"
-            title="Ocultar painel"
+            aria-label="Recolher painel"
+            title="Recolher painel"
+            aria-expanded="true"
             @click="sidebar = false"
           >
-            <X />
+            <PanelLeftClose />
           </button>
         </div>
-        <div class="scroll" v-show="panel==='notes'">
+        <div ref="paletteScroll" class="scroll" v-show="panel==='notes'">
           <Palette
+            v-model:open="paletteOpen"
             :note="editable ? activeNote : undefined"
             :tool="tool"
             :can-insert="editable && !!score && engraving.notes"
@@ -1772,22 +2009,36 @@ onMounted(() => {
         <NabcTools v-if="panel==='nabc' && score" :score="score" :engraving="engraving" :tool="nabcTool"
           :group="lockedGroup ?? currentGroup" :selected="selected" :disabled="!editable" @choose="chooseNabc" @insert="insertNabc"/>
         <div class="scroll" v-if="panel==='style'">
-          <EngravingPanel v-model="engraving" :score="score ?? undefined" />
+          <EngravingPanel v-model="engraving" :score="score ?? undefined">
+            <PresetPicker
+              label="Estilo"
+              :style="engraving"
+              :presets="presets"
+              @choose="styles.choose($event)"
+              @save="styles.savePreset($event, engraving)"
+            />
+            <label class="own">
+              <span
+                >Guardar este estilo nesta partitura<small>{{
+                  own
+                    ? 'Os ajustes valem só para ela e vão no arquivo.'
+                    : 'Sem marcar, os ajustes valem para todas.'
+                }}</small></span
+              >
+              <input
+                type="checkbox"
+                :checked="own"
+                :disabled="!editable"
+                @change="styles.keepInScore(($event.target as HTMLInputElement).checked)"
+              />
+            </label>
+          </EngravingPanel>
         </div>
       </aside>
     </Teleport>
     <div class="editor">
       <Teleport v-if="view !== 2 && !inspecting" :to="docked ? '#syllable-strip' : 'body'" :disabled="!docked">
         <div class="context-strip">
-          <button
-            v-if="!sidebar"
-            class="sc-btn sc-btn--icon"
-            aria-label="Mostrar painel"
-            title="Mostrar painel"
-            @click="sidebar = true"
-          >
-            <PanelLeft />
-          </button>
           <template v-if="keyboardEntry">
             <span class="guidance"
               >Digite posições GABC ({{ positions.slice(0, 2 * score.lines + 5) }}) para inserir depois
@@ -1934,6 +2185,10 @@ onMounted(() => {
               @nabc="operate"
               @drop-action="onNote"
               @lyric="editInline"
+              title-hint
+              @title="metadata = 'title'"
+              @annotations="editAnnotations($event, 'above')"
+              @comment="editComment"
             />
             <p v-else-if="editable" class="muted">Nenhuma peça para exibir. Abra uma partitura.</p>
           </div>
@@ -2069,6 +2324,8 @@ onMounted(() => {
     @bar="selectBar"
     @context="openMenu"
     @lyric="editInline"
+    @comment="editComment"
+    @annotations="editAnnotations($event, 'above')"
     @span="span"
     @drop-action="onNote"
     @hover="hover = $event"
@@ -2096,6 +2353,7 @@ onMounted(() => {
     @span="span"
     @lyric="editInline"
     @annotations="editAnnotations"
+    @comment="editComment"
     @change="operate"
   />
   <div v-if="inline" class="inline-back" @pointerdown.self="closeInline">
@@ -2180,6 +2438,16 @@ onMounted(() => {
   max-width: 420px;
   height: 30px;
   padding-block: 0;
+}
+.own {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0 8px;
+}
+.own small {
+  display: block;
 }
 .affected {
   max-height: 28vh;

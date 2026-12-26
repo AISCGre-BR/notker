@@ -330,6 +330,7 @@ impl From<&Score> for Page {
                                 Event::Directive(t)
                                     if t.starts_with("[cs:")
                                         || t.starts_with("[cn:")
+                                        || t.starts_with("[alt:")
                                         || t.starts_with("[oll:")
                                         || t.starts_with("[ull:") =>
                                 {

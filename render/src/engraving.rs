@@ -109,6 +109,8 @@ engraving! {
         margin "margin" = 50..=150;
         staff_weight "staffWeight" = 50..=200;
         text_size "textSize" = 70..=150;
+        title_size "titleSize" = 50..=200;
+        mode_size "modeSize" = 60..=200;
         initial_size "initialSize" = 60..=140;
         text_gap "textGap" = 60..=180;
         system_gap "systemGap" = 70..=200;
@@ -124,8 +126,11 @@ engraving! {
         staff_color "staffColor" = "#000000";
         music_color "musicColor" = "#000000";
         text_color "textColor" = "#000000";
+        title_color "titleColor" = "#000000";
         initial_color "initialColor" = "#000000";
+        mode_color "modeColor" = "#000000";
         rubric_color "rubricColor" = "#000000";
+        symbol_color "symbolColor" = "#b22222";
     }
     switches {
         title "title" = false;
@@ -196,7 +201,10 @@ pub fn required_fonts(page: &Page, style: &Engraving) -> Vec<FontFile> {
             .iter()
             .any(|run| text::needs_junicode(&run.text, style.text_font))
     });
-    if liturgical || style.title && text::needs_junicode(&page.title, style.title_font) {
+    if liturgical || style.title
+            && std::iter::once(&page.title)
+                .chain(page.headers.iter().map(|(_, value)| value))
+                .any(|text| text::needs_junicode(text, style.title_font)) {
         families.push("Junicode");
     }
     let mut fonts: Vec<FontFile> = Vec::new();

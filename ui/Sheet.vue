@@ -20,6 +20,7 @@ import {
   staffY,
   textFamily,
 } from './layout'
+import { splitSymbols, type LyricRun } from './markup'
 import { useNabcDrag } from './useNabcDrag'
 import { useSweep } from './useSweep'
 import { useNoteDrag, type PreviewStep, nearestNote } from './useNoteDrag'
@@ -59,6 +60,8 @@ const props = defineProps<{
   printLayout?: SheetLayout
   exportFont?: string
   exportTextFont?: string
+  /** Convite para dar título, só na janela principal. */
+  titleHint?: boolean
 }>()
 const emit = defineEmits<{
   select: [index: number]
@@ -70,6 +73,9 @@ const emit = defineEmits<{
   nabc: [op: Operation]
   span: [first: number, last: number]
   dropAction: [index: number, action: Action]
+  title: []
+  annotations: [group: number]
+  comment: [group: number]
   insert: [slot: Insertion]
   insertNabc: [op: NabcInsertion, index?: number]
   hover: [slot?: Insertion]
@@ -92,6 +98,12 @@ const sheet = computed(
 const draggable = computed(
   () => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !props.erasing && !insertingNabc.value && style.value.notes,
 )
+// Fora das ferramentas, um clique nos textos da folha abre o editor de cada um.
+const editable = computed(
+  () => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !props.erasing && !insertingNabc.value,
+)
+const symbolRuns = (runs: LyricRun[]) =>
+  runs.flatMap((run) => splitSymbols(run.text).map((part) => ({ ...run, ...part })))
 const ancient = useNabcDrag(
   computed(() => !!props.previewStep && !props.inspect && !clean.value && !tool.value && !insertingNabc.value),
   (op) => emit('nabc', op),
@@ -127,8 +139,10 @@ function included(index: number) {
   )
 }
 function down(event: PointerEvent) {
-  if (!draggable.value || (event.target as Element).closest('foreignObject, .syllable, .nabc'))
-    return
+  picked = false
+  // Quem captura o ponteiro recebe o clique. Os textos clicáveis precisam ficar com o deles.
+  const own = 'foreignObject, .syllable, .nabc, .heading, .title-hint, .above-annotation'
+  if (!draggable.value || (event.target as Element).closest(own)) return
   if (event.shiftKey) return sweep.down(event, props.anchor ?? props.selected)
   drag.down(event)
   if (!gesture.value) sweep.down(event)
@@ -170,6 +184,8 @@ function controlMenu(event: MouseEvent, symbol: MusicSymbol) {
   const ordinal = groupControls(props.score.groups[group]).indexOf(symbol)
   if (ordinal >= 0) context(event, group, undefined, ordinal)
 }
+let picked = false
+/** Escolhe uma barra ou uma quebra de linha. */
 function pickBar(event: PointerEvent, symbol: MusicSymbol) {
   if (event.button !== 0 || tool.value || insertingNabc.value || props.inspect) return
   const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
@@ -177,6 +193,8 @@ function pickBar(event: PointerEvent, symbol: MusicSymbol) {
   const ordinal = groupControls(props.score.groups[group]).indexOf(symbol)
   // Sem isso, o arrasto de seleção captura o ponteiro e escolhe uma nota.
   event.stopPropagation()
+  // O clique que vem depois não pode apagar também a nota mais próxima.
+  picked = !!props.erasing
   emit('bar', { group, ordinal, symbol })
 }
 function dragOver(event: DragEvent) {
@@ -280,6 +298,11 @@ function leave() {
 }
 function place(event: MouseEvent) {
   if (props.erasing) {
+    if (picked) {
+      picked = false
+      event.stopPropagation()
+      return
+    }
     const matrix = svg.value?.getScreenCTM()
     if (!matrix) return
     const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
@@ -402,16 +425,32 @@ function ledger(y: number) {
       <rect width="100%" height="100%" fill="white" />
     </template>
     <text
-      v-if="sheet.title"
+      v-for="line in sheet.headings"
+      :key="line.role"
       data-box="Cabeçalho"
+      class="heading"
       :font-family="textFamily(style.titleFont, !!printLayout)"
-      text-anchor="middle"
-      :fill="style.textColor"
-      :x="sheet.width / 2"
-      :y="sheet.margin + sheet.titleSize"
-      :font-size="sheet.titleSize"
+      :text-anchor="line.role === 'commentary' ? 'end' : 'middle'"
+      :font-style="line.role === 'commentary' ? 'italic' : undefined"
+      :fill="style.titleColor"
+      :x="line.role === 'commentary' ? sheet.width - sheet.margin : sheet.width / 2"
+      :y="sheet.margin + line.y"
+      :font-size="line.size"
+      @click="editable && emit('title')"
     >
-      {{ sheet.title }}
+      {{ line.text }}
+      <title v-if="editable">Clique para editar o título</title>
+    </text>
+    <text
+      v-if="editable && titleHint && !sheet.headings.length && sheet.systems.length"
+      class="title-hint"
+      text-anchor="middle"
+      :x="sheet.width / 2"
+      :y="sheet.margin * 0.6"
+      :font-size="lineGap * 1.1"
+      @click="emit('title')"
+    >
+      + Título
     </text>
     <CommentMarker
       v-if="!clean && sheet.comments.length"
@@ -424,8 +463,8 @@ function ledger(y: number) {
       :x="sheet.initialX"
       :y="sheet.modeY"
       text-anchor="middle"
-      :font-size="sheet.textSize"
-      :fill="style.rubricColor"
+      :font-size="sheet.modeSize"
+      :fill="style.modeColor"
       data-box="Modo"
       :font-family="textFamily(style.modeFont, !!printLayout)"
     >
@@ -479,6 +518,8 @@ function ledger(y: number) {
       <CommentMarker
         v-if="!clean && row.clefComments.length"
         :comments="row.clefComments"
+        :editable="editable && row.clefGroup !== undefined"
+        @edit="emit('comment', row.clefGroup!)"
         :x="row.left + lineGap"
         :y="-2 * lineGap"
       />
@@ -536,10 +577,12 @@ function ledger(y: number) {
         :font-size="lineGap * 1.3"
         fill="#51709b"
         class="break-marker"
+        :class="{ 'break-selected': selectedBar === row.forced }"
+        @pointerdown="pickBar($event, row.forced)"
         @contextmenu="controlMenu($event, row.forced)"
       >
         ↵
-        <title>Quebra explícita · botão direito para editar</title>
+        <title>Quebra de linha · clique para selecionar e Delete para desfazer</title>
       </text>
       <g
         v-for="col in row.columns"
@@ -605,8 +648,16 @@ function ledger(y: number) {
         <CommentMarker
           v-if="!clean && col.comments.length"
           :comments="col.comments"
+          :editable="editable"
+          @edit="emit('comment', col.index)"
           :x="0"
-          :y="Math.min(-2 * lineGap, ...col.glyphs.map((g) => g.y - 2 * lineGap))"
+          :y="
+            Math.min(
+              -2 * lineGap,
+              ...col.glyphs.map((g) => g.y - 2 * lineGap),
+              ...(col.above.length ? [col.aboveY - sheet.textSize - lineGap] : []),
+            )
+          "
         />
         <g
           v-for="(g, i) in projectedGlyphs && gesture?.group === col.index
@@ -845,14 +896,18 @@ function ledger(y: number) {
           </text>
         </g>
         <text
-          v-if="col.above"
+          v-for="(item, a) in col.above"
+          :key="'above' + a"
           class="above-annotation"
-          text-anchor="middle"
+          :x="item.x"
           :y="col.aboveY"
           :font-size="sheet.textSize * 0.85"
+          font-style="italic"
           :fill="style.rubricColor"
+          @click="editable && emit('annotations', col.index)"
         >
-          {{ col.above }}
+          {{ item.text }}
+          <title v-if="editable">Clique para editar o texto acima da pauta</title>
         </text>
         <text
           v-if="col.translation"
@@ -881,14 +936,16 @@ function ledger(y: number) {
           >
             <template v-if="col.formatted">
               <tspan
-                v-for="(part, index) in col.formatted"
+                v-for="(part, index) in symbolRuns(col.formatted)"
                 :key="index"
                 :font-weight="part.bold ? 'bold' : undefined"
                 :font-style="part.italic ? 'italic' : undefined"
                 :text-decoration="part.underline ? 'underline' : undefined"
                 :font-size="part.small ? sheet.textSize * 0.8 : undefined"
                 :fill="
-                  part.color
+                  part.symbol
+                    ? style.symbolColor
+                    : part.color
                     ? style.rubricColor === style.textColor
                       ? '#b22222'
                       : style.rubricColor
@@ -900,7 +957,12 @@ function ledger(y: number) {
             </template>
             <template v-else>
               <tspan v-if="col.rubric" :fill="style.rubricColor">{{ col.rubric }}</tspan>
-              {{ col.lyric.slice(col.rubric.length) }}
+              <template
+                v-for="(part, index) in splitSymbols(col.lyric.slice(col.rubric.length))"
+                :key="index"
+                ><tspan v-if="part.symbol" :fill="style.symbolColor">{{ part.text }}</tspan
+                ><template v-else>{{ part.text }}</template></template
+              >
             </template>
           </text>
           <text v-if="col.hyphen !== undefined" :x="col.hyphen" text-anchor="middle">-</text>
@@ -973,7 +1035,7 @@ function ledger(y: number) {
           flat: preview.slot.shape === 'cb',
         }"
       />
-      <g v-else-if="preview.slot.shape === 'break'">
+      <g v-else-if="preview.slot.shape === 'break' || preview.slot.shape === 'ragged'">
         <path
           :d="'M0 ' + -lineGap + 'V' + (bottom + lineGap)"
           stroke="currentColor"
@@ -1115,8 +1177,32 @@ function ledger(y: number) {
 .ranged .hit:not(:hover) {
   stroke-dasharray: 3 1;
 }
-.break-marker,
 .clef-hit {
   cursor: context-menu;
+}
+.break-marker,
+.heading,
+.title-hint,
+.above-annotation {
+  cursor: pointer;
+}
+.break-marker:hover,
+.break-selected,
+.heading:hover,
+.title-hint:hover,
+.above-annotation:hover {
+  fill: var(--sheet-hover);
+}
+.break-selected {
+  font-weight: bold;
+  text-decoration: underline;
+}
+.title-hint {
+  fill: #8a8178;
+}
+.inserting .heading,
+.inserting .title-hint,
+.inserting .above-annotation {
+  pointer-events: none;
 }
 </style>

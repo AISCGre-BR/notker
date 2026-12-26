@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { nextTick } from 'vue'
-import { formats, formatLyric, lyricSymbols } from './markup'
+import { inject, nextTick, ref } from 'vue'
+import { dotted, formats, formatLyric, lyricSymbols } from './markup'
+import { symbolDot } from './preferences'
 const props = defineProps<{ field: () => HTMLInputElement | null | undefined; disabled: boolean }>()
 const value = defineModel<string>({ required: true })
+const dot = inject(symbolDot, ref(true))
 async function insert(key: string) {
   const input = props.field()
   if (!input) return
-  const result = formatLyric(value.value, input.selectionStart ?? 0, input.selectionEnd ?? 0, key)
+  const result = formatLyric(value.value, input.selectionStart ?? 0, input.selectionEnd ?? 0, key, dot.value)
   value.value = result.value
   await nextTick()
   input.focus()
@@ -35,7 +37,7 @@ async function insert(key: string) {
       :title="'Inserir ' + symbol"
       @click="insert(String(key))"
     >
-      {{ symbol }}
+      {{ symbol }}{{ dot && dotted.includes(String(key)) ? '.' : '' }}
     </button>
   </div>
 </template>

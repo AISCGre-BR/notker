@@ -208,6 +208,29 @@ fn replace_specials(source: &str) -> String {
     result + rest
 }
 
+/// Separa ℣, ℟ e Ⱥ, com o ponto que os acompanha, do restante da letra.
+pub fn split_symbols(text: &str) -> impl Iterator<Item = (&str, bool)> {
+    const SYMBOLS: [char; 3] = ['℣', '℟', 'Ⱥ'];
+    let mut rest = text;
+    std::iter::from_fn(move || {
+        let first = rest.chars().next()?;
+        let symbol = SYMBOLS.contains(&first);
+        let end = if symbol {
+            let tail = &rest[first.len_utf8()..];
+            let tail = tail.strip_prefix('.').unwrap_or(tail);
+            // O espaço seguinte vai com o texto. Sozinho, alguns leitores de SVG o ignoram.
+            let next = tail.trim_start_matches(' ');
+            let alone = next.is_empty() || next.starts_with(SYMBOLS);
+            rest.len() - if alone { next.len() } else { tail.len() }
+        } else {
+            rest.find(SYMBOLS).unwrap_or(rest.len())
+        };
+        let (part, tail) = rest.split_at(end);
+        rest = tail;
+        Some((part, symbol))
+    })
+}
+
 /// As marcas de texto podem começar em uma sílaba e terminar em outra.
 pub fn lyric_runs(raw: &str, active: &mut Format) -> Vec<Run> {
     let text = replace_specials(&annotations(raw).lyric)

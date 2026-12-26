@@ -91,7 +91,8 @@ pub struct Column<'a> {
     pub formatted: Option<Vec<Run>>,
     /// Tamanho em bytes da rubrica no início da letra.
     pub rubric: usize,
-    pub above: String,
+    /// Textos acima da pauta e onde começam, como no GregorioTeX.
+    pub above: Vec<(String, f64)>,
     pub above_y: f64,
     pub translation: String,
     pub translation_x: f64,
@@ -142,14 +143,74 @@ pub struct System<'a> {
     forced: Option<&'a Symbol>,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Role {
+    Title,
+    Subtitle,
+    Commentary,
+}
+
+pub struct Heading {
+    pub role: Role,
+    pub text: String,
+    /// Linha de base, a partir da margem superior.
+    pub y: f64,
+    pub size: f64,
+}
+
+/// Título ao centro, parte litúrgica e ocasião abaixo dele e a referência à
+/// direita. Cada linha encolhe se não couber na largura.
+fn headings(page: &Page, style: &Engraving, width: f64) -> (Vec<Heading>, f64) {
+    let mut lines: Vec<Heading> = Vec::new();
+    if !style.title {
+        return (lines, 0.0);
+    }
+    let header = |name: &str| {
+        let found = page.headers.iter().rev().find(|(key, _)| key == name);
+        found.map_or("", |(_, value)| value.as_str())
+    };
+    let subtitle = [page.office.as_str(), header("occasion")]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ");
+    // O nome provisório de uma peça nova não é um título.
+    let title = if page.title == "Sem título" {
+        String::new()
+    } else {
+        plain_text(&page.title)
+    };
+    let unit = LINE_GAP * style.title_size / 100.0;
+    let mut y = 0.0;
+    for (role, text, nominal, lead) in [
+        (Role::Title, title, 2.0, 1.0),
+        (Role::Subtitle, subtitle, 1.2, 1.5),
+        (Role::Commentary, header("commentary").into(), 1.0, 1.5),
+    ] {
+        if text.is_empty() {
+            continue;
+        }
+        let size = (unit * nominal).min(width / text_width(&text, 1.0, style.title_font).max(1.0));
+        y += size * if lines.is_empty() { 1.0 } else { lead };
+        lines.push(Heading {
+            role,
+            text,
+            y,
+            size,
+        });
+    }
+    let height = if lines.is_empty() { 0.0 } else { y + LINE_GAP };
+    (lines, height)
+}
+
 pub struct Layout<'a> {
     pub systems: Vec<System<'a>>,
     pub initial: String,
     pub initial_size: f64,
     pub initial_x: f64,
     pub initial_y: f64,
-    pub title: String,
-    pub title_size: f64,
+    pub headings: Vec<Heading>,
+    pub mode_size: f64,
     pub mode: String,
     pub mode_y: f64,
     pub margin: f64,
@@ -500,8 +561,6 @@ fn rubric_length(lyric: &str) -> usize {
     let marks = lyric.len() - lyric.trim_start_matches(['*', '∗', '†']).len();
     if marks > 0 {
         marks
-    } else if let Some(rest) = lyric.strip_prefix(['℣', '℟', 'Ⱥ']) {
-        lyric.len() - rest.strip_prefix('.').unwrap_or(rest).len()
     } else if lyric.starts_with("Ps.") {
         3
     } else {
@@ -601,18 +660,28 @@ impl<'a> Builder<'a, '_> {
         let (runs, extra) = align_nabc(group, &mut glyphs, style, self.placement);
         place_signs(&mut glyphs);
         let notes = annotations(&group.lyric);
-        let above = annotation_text(&notes.above);
+        let mut above = Vec::new();
+        if !notes.above.is_empty() {
+            above.push((annotation_text(&notes.above), -left));
+        }
+        for g in &glyphs {
+            let extras = g.note().map_or(&[][..], |note| &note.extras);
+            for text in extras.iter().filter_map(|e| e.strip_prefix("[alt:")) {
+                let text = annotation_text(text.strip_suffix(']').unwrap_or(text));
+                above.push((text, g.x - NOTE_WIDTH / 2.0));
+            }
+        }
         let translation = annotation_text(&notes.translation);
-        let half = self
-            .text_width(&above, 0.85)
-            .max(self.text_width(&translation, 0.8))
-            / 2.0;
+        let half = self.text_width(&translation, 0.8) / 2.0;
         let mut music_left = left.max(half);
         let mut music_right = (right + extra).max(half);
         let mut reserve = |from: f64, to: f64| {
             music_left = music_left.max(-from);
             music_right = music_right.max(to);
         };
+        for (text, x) in &above {
+            reserve(*x, x + self.text_width(text, 0.85));
+        }
         for r in &runs {
             reserve(r.x + r.run.left, r.x + r.run.right);
         }
@@ -995,21 +1064,8 @@ pub fn layout<'a>(page: &'a Page, style: &Engraving) -> Layout<'a> {
         "lower" => mode.to_lowercase(),
         _ => mode.into(),
     };
-    let title = if style.title {
-        [plain_text(&page.title), page.office.clone()]
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join(" · ")
-    } else {
-        String::new()
-    };
-    let title_width = text_width(&title, 1.0, style.title_font);
-    let header = if title.is_empty() {
-        0.0
-    } else {
-        3.0 * LINE_GAP
-    };
+    let mode_size = LINE_GAP * 5.0 / 4.0 * style.mode_size / 100.0;
+    let (headings, header) = headings(page, style, right - margin);
     let clef = Clef {
         key: 'c',
         line: page.lines,
@@ -1058,7 +1114,7 @@ pub fn layout<'a>(page: &'a Page, style: &Engraving) -> Layout<'a> {
             }
             let block = text_width(&initial, initial_size, style.initial_font).max(text_width(
                 &mode,
-                text_size,
+                mode_size,
                 style.mode_font,
             ));
             if block > 0.0 {
@@ -1143,7 +1199,7 @@ pub fn layout<'a>(page: &'a Page, style: &Engraving) -> Layout<'a> {
     let top = if mode.is_empty() {
         cap_top
     } else {
-        mode_y - text_size * 2.0 / 3.0
+        mode_y - mode_size * 2.0 / 3.0
     };
     let offset = if initial.is_empty() {
         0.0
@@ -1166,8 +1222,8 @@ pub fn layout<'a>(page: &'a Page, style: &Engraving) -> Layout<'a> {
         initial_size: visible_size,
         initial_x: margin + b.initial_width / 2.0,
         initial_y: initial_y + offset,
-        title,
-        title_size: (2.0 * LINE_GAP).min((right - margin) / title_width.max(1.0)),
+        headings,
+        mode_size,
         mode,
         mode_y: mode_y + offset,
         margin,

@@ -1,16 +1,35 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import PresetManager from './PresetManager.vue'
 import ShortcutEditor from './ShortcutEditor.vue'
+import type { Engraving } from './engraving'
+import type { Preset } from './presets'
 import { clampTempo, startScreens, startViews, type Preferences } from './preferences'
 import type { Shortcuts } from './shortcuts'
 import { themes, type Theme } from './theme'
 
-export type SettingsSection = 'general' | 'shortcuts'
-const props = defineProps<{ section: SettingsSection; theme: Theme; score: boolean }>()
-const emit = defineEmits<{ close: []; theme: [value: Theme]; appearance: [] }>()
+export type SettingsSection = 'general' | 'styles' | 'shortcuts'
+const props = defineProps<{
+  section: SettingsSection
+  theme: Theme
+  score: boolean
+  presets: Preset[]
+  /** A partitura aberta guarda o próprio estilo. */
+  own: boolean
+}>()
+const emit = defineEmits<{
+  close: []
+  theme: [value: Theme]
+  appearance: []
+  choosePreset: [preset: Preset]
+  savePreset: [name: string]
+  renamePreset: [old: string, name: string]
+  removePreset: [name: string]
+}>()
+const style = defineModel<Engraving>('style', { required: true })
 const preferences = defineModel<Preferences>('preferences', { required: true })
 const shortcuts = defineModel<Shortcuts>('shortcuts', { required: true })
-const sections = { general: 'Geral', shortcuts: 'Atalhos' } as const
+const sections = { general: 'Geral', styles: 'Estilos', shortcuts: 'Atalhos' } as const
 const section = ref(props.section)
 const dialog = ref<HTMLElement>()
 onMounted(() => dialog.value?.focus())
@@ -71,6 +90,23 @@ function setTempo(event: Event) {
             @click="emit('appearance')"
           >Abrir painel</button>
         </div>
+        <h3>Escrita</h3>
+        <label class="row">
+          <span
+            >Ponto depois de ℣, ℟ e Ⱥ<small
+              >Ao inserir o símbolo na letra. O ponto recebe a mesma cor.</small
+            ></span
+          >
+          <input
+            type="checkbox"
+            :checked="preferences.symbolDot"
+            @change="set({ symbolDot: ($event.target as HTMLInputElement).checked })"
+          />
+        </label>
+        <label class="row">
+          <span>Cor de ℣, ℟ e Ⱥ<small>No estilo geral das partituras.</small></span>
+          <input v-model="style.symbolColor" type="color" aria-label="Cor de ℣, ℟ e Ⱥ" />
+        </label>
         <h3>Ao abrir o Notker</h3>
         <label class="row">
           <span>Vista inicial</span>
@@ -112,6 +148,17 @@ function setTempo(event: Event) {
             @change="setTempo"
           />
         </label>
+      </div>
+      <div v-else-if="section === 'styles'" class="dialog-body">
+        <PresetManager
+          v-model="style"
+          :presets="presets"
+          :own="own"
+          @choose="emit('choosePreset', $event)"
+          @save="emit('savePreset', $event)"
+          @rename="(old, name) => emit('renamePreset', old, name)"
+          @remove="emit('removePreset', $event)"
+        />
       </div>
       <div v-else class="dialog-body">
         <ShortcutEditor v-model="shortcuts" />

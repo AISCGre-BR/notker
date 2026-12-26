@@ -60,7 +60,7 @@ assert.equal(
 async function check(key, paper, engraving, pieces) {
   const { pages } = all(pieces, paper, engraving)
   const parts = pages.flatMap((p) => p.fragments)
-  assert.equal(parts.filter((f) => f.sheet.title).length, pieces.length)
+  assert.equal(parts.filter((f) => f.sheet.headings.length).length, pieces.length)
   assert.equal(parts.filter((f) => f.sheet.initial).length, pieces.length)
   assert.deepEqual(
     parts.flatMap((f) => f.sheet.systems.flatMap((row) => row.columns.map((c) => c.index))),

@@ -1,117 +1,239 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
-import type { Score } from './model'
-const props = defineProps<{ score: Score; busy: boolean; notice: string }>()
-const dialog = ref<HTMLFormElement>()
-onMounted(() => dialog.value?.focus())
-const emit = defineEmits<{ close: []; save: [changes: { name: string; value: string }[]] }>()
+import { computed, onMounted, ref } from 'vue'
+import { untitled, type Score } from './model'
+import { styleHeader } from './presets'
+const props = defineProps<{
+  score: Score
+  /** O título já aparece na partitura. */
+  shown: boolean
+  /** Aberto a partir da pauta, para dar ou corrigir o título. */
+  title?: boolean
+  busy: boolean
+  notice: string
+}>()
+const emit = defineEmits<{
+  close: []
+  save: [changes: { name: string; value: string }[], show: boolean]
+}>()
+const main = {
+  name: ['Título', 'Ex.: Kyrie eleison'],
+  'office-part': ['Parte litúrgica', 'Ex.: Introitus'],
+  occasion: ['Ocasião', 'Ex.: Dominica Resurrectionis'],
+  commentary: ['Referência', 'Ex.: Ps. 138, 18'],
+  mode: ['Modo', 'De 1 a 8'],
+} as const
 const labels: Record<string, string> = {
-  name: 'Título',
-  'office-part': 'Parte litúrgica',
-  mode: 'Modo',
   'mode-modifier': 'Modificador de modo',
   'mode-differentia': 'Differentia',
   annotation: 'Anotação',
-  occasion: 'Ocasião',
   author: 'Autor',
   book: 'Livro',
   manuscript: 'Manuscrito',
   'manuscript-reference': 'Referência do manuscrito',
   transcriber: 'Transcritor',
   language: 'Idioma',
-  commentary: 'Comentário',
   'score-copyright': 'Direitos da partitura',
   'gabc-copyright': 'Direitos do GABC',
 }
+const parts = [
+  'Introitus', 'Graduale', 'Alleluia', 'Tractus', 'Sequentia', 'Offertorium', 'Communio',
+  'Kyriale', 'Antiphona', 'Responsorium', 'Responsorium breve', 'Hymnus', 'Psalmus', 'Canticum',
+  'Invitatorium', 'Toni communes', 'Varia',
+]
 const original = Object.fromEntries(props.score.headers ?? [])
+// O nome provisório de uma peça nova não precisa ser apagado antes de escrever.
+const initial = (name: string, value: string) => (name === 'name' && value === untitled ? '' : value)
 const fields = ref(
   Object.entries({
-    ...Object.fromEntries(Object.keys(labels).map((k) => [k, ''])),
+    ...Object.fromEntries([...Object.keys(main), ...Object.keys(labels)].map((k) => [k, ''])),
     ...original,
-  }).map(([name, value]) => ({ name, value })),
+  })
+    .filter(([name]) => name !== styleHeader)
+    .map(([name, value]) => ({ name, value: initial(name, value), initial: initial(name, value) })),
 )
+const field = (name: string) => fields.value.find((f) => f.name === name)!
+const others = computed(() => fields.value.filter((f) => !(f.name in main)))
+const filled = computed(() => others.value.filter((f) => f.value).length)
+const show = ref(props.shown || !!props.title)
 const custom = ref('')
 const error = ref('')
 const structural = (name: string) => ['staff-lines', 'nabc-lines'].includes(name)
-const changes = computed(() => fields.value.filter((f) => f.value !== (original[f.name] ?? '')))
+const changes = computed(() => fields.value.filter((f) => f.value !== f.initial))
+const subtitle = computed(() =>
+  [field('office-part').value, field('occasion').value].filter(Boolean).join(' · '),
+)
+let first: HTMLInputElement | null = null
+const setFirst = (el: unknown) => (first = el as HTMLInputElement | null)
+onMounted(() => first?.focus())
 function add() {
   const name = custom.value.trim()
   if (
     !/^[a-zA-Z0-9_]+(?:-[a-zA-Z0-9_]+)*$/.test(name) ||
+    name === styleHeader ||
     fields.value.some((f) => f.name === name)
   ) {
     error.value = 'Informe um nome de campo novo e válido.'
     return
   }
-  fields.value.push({ name, value: '' })
+  fields.value.push({ name, value: '', initial: '' })
   custom.value = ''
   error.value = ''
 }
 function save() {
-  if (changes.value.some((f) => f.value.trim() !== f.value || /[;\r\n%]/.test(f.value))) {
-    error.value =
-      'Campos alterados devem estar em uma linha, sem ; ou % e sem espaços nas extremidades.'
+  for (const f of changes.value) f.value = f.value.trim()
+  if (changes.value.some((f) => /[;\r\n%]/.test(f.value))) {
+    error.value = 'Escreva cada campo em uma linha, sem os sinais ; e %.'
     return
   }
-  emit('save', changes.value)
+  emit(
+    'save',
+    changes.value.map(({ name, value }) => ({ name, value })),
+    show.value,
+  )
 }
 </script>
 <template>
   <div class="overlay sc-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
     <form
-      ref="dialog"
-      tabindex="-1"
       class="sc-dialog wide-dialog"
       role="dialog"
       aria-modal="true"
       aria-label="Metadados GABC"
       @submit.prevent="save"
     >
-      <h2 class="sc-dialog__title">Metadados da peça</h2>
+      <h2 class="sc-dialog__title">Título e dados da peça</h2>
       <div class="dialog-body">
-        <label v-for="field in fields" :key="field.name" class="sc-field">
-          <span
-            >{{ labels[field.name] ?? field.name }} <small>{{ field.name }}</small></span
-          >
-          <textarea class="sc-textarea" v-if="field.value.includes('\n')" v-model="field.value" readonly rows="2" />
-          <input v-else class="sc-input" v-model="field.value" :readonly="structural(field.name)" :disabled="busy" />
-        </label>
-        <div class="add">
-          <input
-            v-model="custom"
-            class="sc-input"
-            placeholder="Nome de outro campo GABC"
-            aria-label="Nome do campo"
-            @keydown.enter.prevent="add"
-          /><button class="sc-btn sc-btn--elevated" type="button" @click="add">Adicionar</button>
+        <div class="preview" aria-hidden="true" :class="{ off: !show }">
+          <span class="preview-mode">{{ field('mode').value }}</span>
+          <strong>{{ field('name').value || 'Título' }}</strong>
+          <span>{{ subtitle }}</span>
+          <em>{{ field('commentary').value }}</em>
         </div>
-        <small
-          >Campos repetidos: altera-se apenas a última ocorrência. Edite campos estruturais e
-          multilinha em Código.</small
-        >
+        <label class="check">
+          <input v-model="show" type="checkbox" /> Mostrar título, ocasião e referência na partitura
+        </label>
+        <div class="main">
+          <label v-for="([label, example], name) in main" :key="name" class="sc-field" :class="{ wide: name === 'name' }">
+            <span>{{ label }}</span>
+            <input
+              :ref="name === 'name' ? setFirst : undefined"
+              v-model="field(name).value"
+              class="sc-input sc-serif"
+              :placeholder="example"
+              :list="name === 'office-part' ? 'office-parts' : undefined"
+              :disabled="busy"
+            />
+          </label>
+          <datalist id="office-parts">
+            <option v-for="part in parts" :key="part" :value="part" />
+          </datalist>
+        </div>
+        <details>
+          <summary>Outros dados<small v-if="filled"> · {{ filled }} preenchido(s)</small></summary>
+          <div class="main">
+            <label v-for="item in others" :key="item.name" class="sc-field">
+              <span>{{ labels[item.name] ?? item.name }} <small>{{ item.name }}</small></span>
+              <textarea
+                v-if="item.value.includes('\n')"
+                v-model="item.value"
+                class="sc-textarea"
+                readonly
+                rows="2"
+              />
+              <input
+                v-else
+                v-model="item.value"
+                class="sc-input"
+                :readonly="structural(item.name)"
+                :disabled="busy"
+              />
+            </label>
+          </div>
+          <div class="add">
+            <input
+              v-model="custom"
+              class="sc-input"
+              placeholder="Nome de outro campo GABC"
+              aria-label="Nome do campo"
+              @keydown.enter.prevent="add"
+            /><button class="sc-btn sc-btn--elevated" type="button" @click="add">Adicionar</button>
+          </div>
+          <small
+            >Se um campo se repete, só a última ocorrência muda. Os que têm várias linhas e os
+            estruturais são editados em Código.</small
+          >
+        </details>
       </div>
       <p v-if="error || notice" class="alert" role="alert">{{ error || notice }}</p>
       <div class="sc-dialog__actions">
+        <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">Cancelar</button>
         <button
-          class="sc-btn sc-btn--elevated"
-          type="button"
-          @click="emit('close')"
-        >
-          Cancelar</button
-        ><button
           class="sc-btn sc-btn--filled"
-          :disabled="busy || !changes.length"
+          :disabled="busy || (!changes.length && show === shown)"
           type="submit"
-        >Aplicar</button>
+        >
+          Aplicar
+        </button>
       </div>
     </form>
   </div>
 </template>
 
 <style scoped>
+.preview {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  min-height: 92px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: white;
+  box-shadow: 0 0 0 1px var(--rule-soft);
+  color: black;
+  font-family: 'Latin Modern Roman', var(--font-serif);
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.preview.off > :not(.preview-mode) {
+  opacity: 0.3;
+}
+.preview strong {
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 28px;
+}
+.preview em {
+  justify-self: end;
+  font-size: 11px;
+}
+.preview-mode {
+  position: absolute;
+  bottom: 12px;
+  left: 16px;
+}
+.main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+.wide {
+  grid-column: 1 / -1;
+}
+.wide .sc-input {
+  font-size: 18px;
+}
+summary {
+  cursor: pointer;
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
 .add {
   display: flex;
   gap: 8px;
+  margin: 12px 0 6px;
 }
 .add .sc-input {
   flex: 1;

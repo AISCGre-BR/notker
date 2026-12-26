@@ -1,20 +1,30 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
+import type { Clean } from './clean'
 
-const props = defineProps<{ id: number }>()
+const props = defineProps<{ id: number; clean: Clean }>()
 const box = ref<HTMLElement>()
 const svg = ref('')
 const failed = ref(false)
 let observer: IntersectionObserver | undefined
 
+let visible = false
+let generation = 0
 async function load() {
+  const mine = ++generation
+  visible = true
   try {
-    svg.value = await invoke<string>('gregobase_preview', { id: props.id })
+    const drawing = await invoke<string>('gregobase_preview', { id: props.id, clean: props.clean })
+    if (mine === generation) svg.value = drawing
   } catch {
-    failed.value = true
+    if (mine === generation) failed.value = true
   }
 }
+watch(
+  () => props.clean,
+  () => visible && void load(),
+)
 // Uma busca traz até cem cantos. Desenhe só os que chegam perto da tela.
 onMounted(() => {
   observer = new IntersectionObserver(

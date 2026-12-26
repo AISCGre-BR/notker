@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import ChantPreview from './ChantPreview.vue'
+import CleanOptions from './CleanOptions.vue'
+import { cleanKeys, readClean, writeClean, type Clean } from './clean'
 import { character } from './nabc'
 
 defineProps<{ busy: boolean; notice: string }>()
-const emit = defineEmits<{ open: [id: number]; close: [] }>()
+const emit = defineEmits<{ open: [id: number, clean: Clean]; close: [] }>()
 
 type Hit = {
   id: number
@@ -19,6 +21,9 @@ type Hit = {
 type Found = { date: string; warning: string | null; total: number; hits: Hit[] }
 
 const neume = character('gregall', 'to')
+const clean = ref(readClean())
+watch(clean, writeClean)
+const chosen = computed(() => cleanKeys.filter((key) => clean.value[key]).length)
 const query = ref('')
 const found = ref<Found>()
 const loading = ref(false)
@@ -76,9 +81,15 @@ onBeforeUnmount(() => {
       </p>
       <p v-if="error || notice" class="alert" role="alert">{{ error || notice }}</p>
       <p v-else-if="found?.warning" class="sc-note" role="alert">{{ found.warning }}</p>
+      <details class="clean">
+        <summary>
+          Retirar sinais ao abrir<span v-if="chosen" class="sc-badge sc-badge--rubric">{{ chosen }}</span>
+        </summary>
+        <CleanOptions v-model="clean" />
+      </details>
       <ul class="sc-list">
         <li v-for="hit in found?.hits" :key="hit.id">
-          <button class="sc-list__row" :disabled="busy" @click="emit('open', hit.id)">
+          <button class="sc-list__row" :disabled="busy" @click="emit('open', hit.id, clean)">
             <span class="heading">
               <b class="sc-list__name">{{ hit.incipit }}</b>
               <span v-if="hit.nabc" class="sc-badge sc-badge--rubric" title="Tem notação NABC">
@@ -92,7 +103,7 @@ onBeforeUnmount(() => {
                   .join(' · ')
               }}
             </span>
-            <ChantPreview :id="hit.id" />
+            <ChantPreview :id="hit.id" :clean="clean" />
           </button>
         </li>
       </ul>
@@ -143,6 +154,18 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.clean {
+  flex: none;
+}
+.clean summary {
+  cursor: pointer;
+  padding: 4px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.clean summary .sc-badge {
+  margin-left: 8px;
 }
 .sc-badge {
   gap: 5px;

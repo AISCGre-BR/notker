@@ -65,7 +65,7 @@ export function snap(row: System, slots: Slot[], lines: number, x: number, y: nu
   const position = positions[step]
   const edge = (a: Slot) =>
     !slots.some((other) => other.group === a.group && (a.after ? other.x > a.x : other.x < a.x))
-  const choices = shape === 'break' ? slots.filter(edge) : slots
+  const choices = shape === 'break' || shape === 'ragged' ? slots.filter(edge) : slots
   if (!choices.length) return
   const nearest = choices.reduce((a, b) => (Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a))
   const { group, anchor, after, bar } = nearest

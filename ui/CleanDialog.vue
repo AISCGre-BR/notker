@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import CleanOptions from './CleanOptions.vue'
+import { cleanNothing, cleans, type Clean } from './clean'
+defineProps<{ busy: boolean; notice: string }>()
+const emit = defineEmits<{ close: []; apply: [options: Clean] }>()
+const options = ref(cleanNothing())
+const dialog = ref<HTMLFormElement>()
+onMounted(() => dialog.value?.focus())
+</script>
+
+<template>
+  <div class="overlay sc-backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
+    <form
+      ref="dialog"
+      tabindex="-1"
+      class="sc-dialog wide-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="clean-title"
+      @submit.prevent="emit('apply', options)"
+    >
+      <h2 id="clean-title" class="sc-dialog__title">Retirar sinais da partitura</h2>
+      <div class="dialog-body">
+        <p class="hint">Vale para a peça inteira. As notas e as barras ficam, e Ctrl+Z desfaz.</p>
+        <CleanOptions v-model="options" />
+      </div>
+      <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
+      <div class="sc-dialog__actions">
+        <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">Cancelar</button>
+        <button class="sc-btn sc-btn--filled" type="submit" :disabled="busy || !cleans(options)">
+          Retirar
+        </button>
+      </div>
+    </form>
+  </div>
+</template>
+
+<style scoped>
+.sc-dialog {
+  outline: none;
+}
+</style>

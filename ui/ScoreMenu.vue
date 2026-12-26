@@ -16,7 +16,7 @@ import {
   barLabels,
   extraBars,
 } from './summary'
-import { positions, staffIndex } from './model'
+import { groupControls, positions, staffIndex } from './model'
 import { computed, nextTick, ref, watchEffect, onMounted } from 'vue'
 import {
   simpleShapes,
@@ -40,11 +40,15 @@ const emit = defineEmits<{
   edit: [index: number, action: Action]
   lyric: [group: number]
   annotations: [group: number]
+  comment: [group: number]
   span: [first: number, last: number]
   highlight: [range?: Range]
 }>()
 const box = ref<HTMLElement>()
 const group = props.score.groups[props.target.group]
+const removed = props.target.ordinal === undefined ? undefined : groupControls(group)[props.target.ordinal]
+const controlName =
+  removed?.kind === 'break' ? 'Desfazer a quebra de linha' : 'Remover sinal da pauta'
 const notes = group.symbols.filter((s) => s.kind === 'note')
 const index = props.target.index ?? notes[0]?.index
 const note = notes.find((n) => n.index === index)
@@ -129,7 +133,6 @@ function insertControl() {
 }
 const choice = ref<keyof typeof figures>('pes')
 const size = computed(() => (['pes', 'clivis'].includes(choice.value) ? 2 : 3))
-const comment = ref(group.comments.join('\n'))
 const split = ref(
   Math.max(
     1,
@@ -138,7 +141,7 @@ const split = ref(
 )
 const left = ref(group.lyric)
 const right = ref('')
-const section = ref<'main' | 'comments' | 'split'>('main')
+const section = ref<'main' | 'split'>('main')
 const pos = ref({ left: props.target.x, top: props.target.y })
 const marked = computed(() => {
   if (props.target.ordinal !== undefined || !note || !first || !last) return
@@ -220,7 +223,7 @@ onMounted(() => {
               emit('change', { type: 'removeSign', group: target.group, ordinal: target.ordinal })
             "
           >
-            Remover sinal da pauta
+            {{ controlName }}
           </button>
         </template>
         <template v-else>
@@ -351,12 +354,12 @@ onMounted(() => {
                   >
                     {{ pitchedLabels[key] }} · {{ note.position + sign }}
                   </option>
-                  <option value="z">Quebra justificada</option>
-                  <option value="z+">Justificada com custos</option>
-                  <option value="z-">Justificada sem custos</option>
-                  <option value="Z">Quebra irregular à direita</option>
-                  <option value="Z+">Irregular com custos</option>
-                  <option value="Z-">Irregular sem custos</option>
+                  <option value="z">Quebra esticada</option>
+                  <option value="z+">Esticada com custos</option>
+                  <option value="z-">Esticada sem custos</option>
+                  <option value="Z">Quebra sem esticar</option>
+                  <option value="Z+">Sem esticar, com custos</option>
+                  <option value="Z-">Sem esticar, sem custos</option>
                   <template v-for="line in score.lines" :key="line"
                     ><option :value="'c' + line">Dó · {{ line }}</option>
                     <option :value="'f' + line">Fá · {{ line }}</option>
@@ -365,7 +368,7 @@ onMounted(() => {
                 </select>
                 <button @click="insertControl">Inserir</button>
               </div>
-              <small v-if="control === 'z'">A quebra só pode ficar entre sílabas.</small>
+              <small v-if="/^z/i.test(control)">A quebra só pode ficar entre sílabas.</small>
               <small v-if="control.startsWith('c') || control.startsWith('f')"
                 >As notas mantêm a posição na pauta e passam a soar na nova clave.</small
               >
@@ -533,22 +536,6 @@ onMounted(() => {
               </button>
             </details>
           </template>
-          <template v-else-if="section === 'comments'">
-            <h4>Comentários desta sílaba</h4>
-            <textarea aria-label="Comentários" v-model="comment" rows="5"></textarea>
-            <small>Um por linha. Apague o texto para remover.</small>
-            <button
-              @click="
-                emit('change', {
-                  type: 'comment',
-                  group: target.group,
-                  comments: comment.split('\n'),
-                })
-              "
-            >
-              Aplicar comentários
-            </button>
-          </template>
           <template v-else-if="section === 'split'">
             <h4>Início da segunda sílaba</h4>
             <select v-model.number="split" aria-label="Dividir antes da nota">
@@ -580,8 +567,10 @@ onMounted(() => {
             <h4>{{ notes.length }} nota(s) associadas</h4>
             <button v-if="note" @click="select">Selecionar sílaba</button>
             <button @click="emit('lyric', target.group)">Editar letra na pauta</button>
-            <button @click="emit('annotations', target.group)">Tradução e texto auxiliar…</button>
-            <button @click="section = 'comments'">Comentários ({{ group.comments.length }})</button>
+            <button @click="emit('annotations', target.group)">Tradução e texto acima da pauta…</button>
+            <button @click="emit('comment', target.group)">
+              Comentários ({{ group.comments.length }})…
+            </button>
             <button :disabled="group.nabc || notes.length < 2" @click="section = 'split'">
               Dividir sílaba…
             </button>

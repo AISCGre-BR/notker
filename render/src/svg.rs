@@ -3,9 +3,11 @@ use crate::greciliae::{
     BASELINE, CUSTOS_DOWN, CUSTOS_UP, FONT_SIZE, HOLLOW_LINE, LINE_GAP, NOTE_WIDTH, REPEAT_STEP,
     accidental, clef_sign, clef_width, single_sign,
 };
-use crate::layout::{Clef, Column, Figure, Glyph, Layout, PAPER_WIDTH, System, repetitions};
+use crate::layout::{
+    Clef, Column, Figure, Glyph, Layout, PAPER_WIDTH, Role, System, repetitions,
+};
 use crate::signs::{Bracket, choral_sign, fixed_ledgers, nabc_choral};
-use crate::text::Format;
+use crate::text::{Format, split_symbols};
 use crate::{Engraving, NoteView, Page, Symbol};
 use std::fmt::{self, Display, Formatter, Write};
 
@@ -114,13 +116,22 @@ impl Drawing<'_> {
             Family(style.text_font),
             style.music_color,
         );
-        if !sheet.title.is_empty() {
-            self.heading(
-                &sheet.title,
-                style.title_font,
-                &style.text_color,
-                (sheet.width / 2.0, sheet.margin + sheet.title_size),
-                sheet.title_size,
+        for line in &sheet.headings {
+            let at = (sheet.width / 2.0, sheet.margin + line.y);
+            if line.role != Role::Commentary {
+                let (font, color) = (style.title_font, &style.title_color);
+                self.heading(&line.text, font, color, at, line.size);
+                continue;
+            }
+            put!(
+                self,
+                r#"<text x="{}" y="{}" text-anchor="end" font-style="italic" font-family="{}" font-size="{}" fill="{}">{}</text>"#,
+                N(sheet.width - sheet.margin),
+                N(at.1),
+                Family(style.title_font),
+                N(line.size),
+                style.title_color,
+                Escaped(&line.text),
             );
         }
         if sheet.systems.is_empty() {
@@ -135,9 +146,9 @@ impl Drawing<'_> {
             self.heading(
                 &sheet.mode,
                 style.mode_font,
-                &style.rubric_color,
+                &style.mode_color,
                 (sheet.initial_x, sheet.mode_y),
-                sheet.text_size,
+                sheet.mode_size,
             );
             self.heading(
                 &sheet.initial,
@@ -336,14 +347,15 @@ impl Drawing<'_> {
                 self.glyph(g);
             }
         }
-        if !col.above.is_empty() {
+        for (text, x) in &col.above {
             put!(
                 self,
-                r#"<text{MIDDLE} y="{}" font-size="{}" fill="{}">{}</text>"#,
+                r#"<text x="{}" y="{}" font-size="{}" font-style="italic" fill="{}">{}</text>"#,
+                N(*x),
                 N(col.above_y),
                 N(size * 0.85),
                 style.rubric_color,
-                Escaped(&col.above),
+                Escaped(text),
             );
         }
         if !col.translation.is_empty() {
@@ -403,10 +415,23 @@ impl Drawing<'_> {
                     style.rubric_color
                 );
             }
-            put!(self, "{}", Escaped(rest));
+            for (part, symbol) in split_symbols(rest) {
+                if symbol {
+                    put!(
+                        self,
+                        r#"<tspan fill="{}">{part}</tspan>"#,
+                        style.symbol_color
+                    );
+                } else {
+                    put!(self, "{}", Escaped(part));
+                }
+            }
             return;
         };
-        for run in runs {
+        for (run, (text, symbol)) in runs
+            .iter()
+            .flat_map(|run| split_symbols(&run.text).map(move |part| (run, part)))
+        {
             let Format {
                 bold,
                 italic,
@@ -428,7 +453,9 @@ impl Drawing<'_> {
             if small {
                 put!(self, r#" font-size="{}""#, N(self.sheet.text_size * 0.8));
             }
-            if color {
+            if symbol {
+                put!(self, r#" fill="{}""#, style.symbol_color);
+            } else if color {
                 // A marca de cor precisa se destacar mesmo sem cor de rubrica.
                 let color = if style.rubric_color == style.text_color {
                     "#b22222"
@@ -437,7 +464,7 @@ impl Drawing<'_> {
                 };
                 put!(self, r#" fill="{color}""#);
             }
-            put!(self, ">{}</tspan>", Escaped(&run.text));
+            put!(self, ">{}</tspan>", Escaped(text));
         }
     }
 

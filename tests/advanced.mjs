@@ -48,7 +48,10 @@ const ky = sys.columns.find((c) => c.lyric === 'Ky')
 const e = sys.columns.find((c) => c.lyric === 'e')
 assert(ky && e)
 assert.equal(ky.translation, 'Senhor')
-assert.equal(ky.above, 'Solo')
+assert.deepEqual(
+  ky.above.map((item) => item.text),
+  ['Solo'],
+)
 assert(ky.aboveY < 0 && ky.translationY > sys.lyricY)
 assert(Math.abs(ky.translationX - (e.x - ky.x) / (2 * sys.stretch)) < 1e-6)
 assert.equal(sys.forced.ragged, true)

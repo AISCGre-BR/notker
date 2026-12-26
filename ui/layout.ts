@@ -21,6 +21,7 @@ import { defaults, type Engraving } from './engraving'
 import {
   plainText,
   staffIndex,
+  untitled,
   type Clef,
   type Group,
   type MusicSymbol,
@@ -62,7 +63,8 @@ type Column = {
   lyric: string
   translation: string
   translationX: number
-  above: string
+  /** Textos acima da pauta, alinhados pela esquerda como no GregorioTeX. */
+  above: { text: string; x: number }[]
   aboveY: number
   translationY: number
   formatted?: LyricRun[]
@@ -368,17 +370,22 @@ function column(
   } = arrangeMusic(group.symbols, lines, style)
   const { runs, extra } = alignNabc(group, glyphs, style, placement)
   const annotations = lyricAnnotations(group.lyric)
-  const above = annotationText(annotations.above)
+  const above = annotations.above
+    ? [{ text: annotationText(annotations.above), x: -originalLeft }]
+    : []
+  for (const g of glyphs)
+    if (g.symbol.kind === 'note')
+      for (const extra of g.symbol.extras ?? [])
+        if (extra.startsWith('[alt:'))
+          above.push({ text: annotationText(extra.slice(5, -1)), x: g.x - noteWidth / 2 })
   const translation = annotationText(annotations.translation)
   const annotationWidth =
-    Math.max(
-      textWidth(above, size * 0.85, style.textFont),
-      textWidth(translation, size * 0.8, style.textFont),
-    ) / 2
+    textWidth(translation, size * 0.8, style.textFont) / 2
   let musicLeft = Math.max(originalLeft, annotationWidth, ...runs.map((r) => -r.x - r.run.left))
   let musicRight = Math.max(
     originalRight + extra,
     annotationWidth,
+    ...above.map((a) => a.x + textWidth(a.text, size * 0.85, style.textFont)),
     ...runs.map((r) => r.x + r.run.right),
   )
   for (const g of glyphs) {
@@ -415,7 +422,7 @@ function column(
     aboveY: 0,
     translationY: 0,
     translationX: 0,
-    rubric: lyric.match(/^(?:[*∗†]+|[℣℟Ⱥ]\.?|Ps\.)/)?.[0] ?? '',
+    rubric: lyric.match(/^(?:[*∗†]+|Ps\.)/)?.[0] ?? '',
     joined: group.joined,
     clear: /<clear\/?>/.test(group.lyric),
     x: 0,
@@ -472,6 +479,35 @@ function advance(columns: Column[], col: Column, style: Engraving) {
 
 export type SheetLayout = ReturnType<typeof layout>
 
+export type Heading = {
+  role: 'title' | 'subtitle' | 'commentary'
+  text: string
+  /** Linha de base, a partir da margem superior. */
+  y: number
+  size: number
+}
+
+// Título ao centro, parte litúrgica e ocasião abaixo dele e a referência à
+// direita. Cada linha encolhe se não couber na largura.
+function heading(score: Score, style: Engraving, width: number) {
+  const headings: Heading[] = []
+  if (!style.title) return { headings, height: 0 }
+  const headers = new Map(score.headers)
+  const unit = (lineGap * style.titleSize) / 100
+  let y = 0
+  for (const [role, text, nominal, lead] of [
+    ['title', score.title === untitled ? '' : plainText(score.title), 2, 1],
+    ['subtitle', [score.office, headers.get('occasion')].filter(Boolean).join(' · '), 1.2, 1.5],
+    ['commentary', headers.get('commentary') ?? '', 1, 1.5],
+  ] as const) {
+    if (!text) continue
+    const size = Math.min(unit * nominal, width / Math.max(1, textWidth(text, 1, style.titleFont)))
+    y += size * (headings.length ? lead : 1)
+    headings.push({ role, text, y, size })
+  }
+  return { headings, height: headings.length ? y + lineGap : 0 }
+}
+
 export function layout(
   score: Score,
   style: Engraving = defaults,
@@ -503,14 +539,9 @@ export function layout(
     ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][Number(score.mode)] || score.mode
   const annotation =
     style.mode === 'hidden' ? '' : style.mode === 'lower' ? mode.toLowerCase() : mode
-  const title = style.title
-    ? [plainText(score.title), score.office].filter(Boolean).join(' · ')
-    : ''
-  const titleSize = Math.min(
-    2 * lineGap,
-    (right - margin) / Math.max(1, textWidth(title, 1, style.titleFont)),
-  )
-  let y = margin + (title ? 3 * lineGap : 0)
+  const modeSize = (((lineGap * 5) / 4) * style.modeSize) / 100
+  const { headings, height: header } = heading(score, style, right - margin)
+  let y = margin + header
   let initial = ''
   let initialWidth = 0
   let initialIndex = -1
@@ -614,7 +645,7 @@ export function layout(
       tool?.font === placement.above ? sample : undefined,
     )
     let ascent = clearance + upper.height
-    if (columns.some((c) => c.above)) {
+    if (columns.some((c) => c.above.length)) {
       for (const col of columns) col.aboveY = -ascent - textSize * 0.3
       ascent += textSize * 1.2
     }
@@ -705,7 +736,7 @@ export function layout(
       }
       const block = Math.max(
         textWidth(initial, initialSize, style.initialFont),
-        textWidth(annotation, textSize, style.modeFont),
+        textWidth(annotation, modeSize, style.modeFont),
       )
       if (block) initialWidth = block + lineGap
     }
@@ -733,7 +764,7 @@ export function layout(
     if (
       col.glyphs.length ||
       col.runs.length ||
-      col.above ||
+      col.above.length ||
       col.translation ||
       lyric ||
       (tool && group.lyric) ||
@@ -859,8 +890,8 @@ export function layout(
   const visibleSize = systems.length < initialLines ? initialSize / initialLines : initialSize
   const capTop = initialY - (visibleSize * 4) / 5
   const modeY = first ? Math.min(first.y + lineGap / 2, capTop) : 0
-  const top = annotation ? modeY - (textSize * 2) / 3 : capTop
-  const offset = initial ? Math.max(0, margin + (title ? 3 * lineGap : 0) - top) : 0
+  const top = annotation ? modeY - (modeSize * 2) / 3 : capTop
+  const offset = initial ? Math.max(0, margin + header - top) : 0
   for (const row of systems) row.y += offset
   const height = Math.ceil(paperWidth * Math.max(297 / 210, (y + offset + margin) / width))
   return {
@@ -875,8 +906,8 @@ export function layout(
     bottom,
     textSize,
     initialSize: visibleSize,
-    title,
-    titleSize,
+    headings,
+    modeSize,
     annotation,
     initialX: margin + initialWidth / 2,
     initialY: initialY + offset,
@@ -954,6 +985,8 @@ export function pixelBases(style: Engraving, lines: number) {
     staffWeight: unit / 13,
     textSize: unit * 1.25,
     initialSize: unit * (lines + 1) * Math.max(1, Number(style.initialLines)),
+    titleSize: 2 * unit,
+    modeSize: unit * 1.25,
     textGap: text * 1.5,
     systemGap: unit * 0.75 + text / 4,
     syllableGap: unit * 0.8,

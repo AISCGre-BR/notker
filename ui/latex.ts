@@ -151,10 +151,15 @@ export function latexSource(score: Score, style: Engraving) {
     style.mode === 'hidden'
       ? tex`\renewcommand{\GreMode}[3]{}`
       : tex`\gresetmodenumbersystem{roman-${style.mode === 'upper' ? 'majuscule' : 'minuscule'}}`
-  const title = sheet.title
-    ? tex`{\centering\NotkerTitle${size(sheet.titleSize)}\color{nkText}
-${escapeTitle(sheet.title)}\par}
-\vspace{${pt(lineGap / 2)}pt}
+  const align = { title: tex`\centering`, subtitle: tex`\centering`, commentary: tex`\raggedleft\itshape` }
+  const title = sheet.headings.length
+    ? sheet.headings
+        .map(
+          (line) => tex`{${align[line.role]}\NotkerTitle${size(line.size)}\color{nkTitle}
+${escapeTitle(line.text)}\par}
+`,
+        )
+        .join('') + tex`\vspace{${pt(lineGap / 2)}pt}
 `
     : ''
   return tex`% Na pasta exportada, execute após cada edição de partitura.gabc:
@@ -174,6 +179,9 @@ ${escapeTitle(sheet.title)}\par}
 \definecolor{nkStaff}{HTML}{${style.staffColor.slice(1)}}
 \definecolor{nkMusic}{HTML}{${style.musicColor.slice(1)}}
 \definecolor{nkText}{HTML}{${style.textColor.slice(1)}}
+\definecolor{nkTitle}{HTML}{${style.titleColor.slice(1)}}
+\definecolor{nkMode}{HTML}{${style.modeColor.slice(1)}}
+\definecolor{nkSymbol}{HTML}{${style.symbolColor.slice(1)}}
 \definecolor{nkInitial}{HTML}{${style.initialColor.slice(1)}}
 \definecolor{gregoriocolor}{HTML}{${style.rubricColor.slice(1)}}
 
@@ -189,11 +197,35 @@ ${size(sheet.textSize)}
 \gresetinitiallines{${style.initialLines}}
 \gresetlyriccentering{${style.centering}}
 \grechangestyle{initial}{\NotkerInitial${size(sheet.initialSize)}\color{nkInitial}}
-\grechangestyle{annotation}{\NotkerMode\color{gregoriocolor}}
-\grechangestyle{modeline}{\NotkerMode\color{gregoriocolor}}
+\grechangestyle{annotation}{\NotkerMode${size(sheet.modeSize)}\color{nkMode}}
+\grechangestyle{modeline}{\NotkerMode${size(sheet.modeSize)}\color{nkMode}}
+\grechangestyle{abovelinestext}{\itshape${size(sheet.textSize * 0.85)}\color{gregoriocolor}}
 \renewcommand{\GreStar}{\GreColored{\gresixstar}}
-\gresetspecial{V/}{\GreColored{\Vbar{}}}
-\gresetspecial{R/}{\GreColored{\Rbar{}}}
+% ℣, ℟ e Ⱥ levam o ponto seguinte na mesma cor. O Gregorio o envolve em
+% \GreProtrusion, e \futurelet conserva o espaço que \@ifnextchar perderia.
+\makeatletter
+\def\NotkerPeriod{.}
+\newcommand{\NotkerSymbol}[1]{\def\NotkerSign{#1}\futurelet\NotkerNext\NotkerCheck}
+\newcommand{\NotkerCheck}{%
+  \ifx\NotkerNext\relax \expandafter\NotkerSkip
+  \else\ifx\NotkerNext\GreProtrusion \expandafter\expandafter\expandafter\NotkerStop
+  \else\ifx\NotkerNext.\expandafter\expandafter\expandafter\expandafter
+      \expandafter\expandafter\expandafter\NotkerDot
+  \else \textcolor{nkSymbol}{\NotkerSign}%
+  \fi\fi\fi}
+% O próprio \GreSpecial termina em \relax.
+\newcommand{\NotkerSkip}[1]{\futurelet\NotkerNext\NotkerCheck}
+\newcommand{\NotkerDot}[1]{\textcolor{nkSymbol}{\NotkerSign.}}
+\newcommand{\NotkerStop}[3]{\def\NotkerText{#3}%
+  \ifx\NotkerText\NotkerPeriod
+    \textcolor{nkSymbol}{\NotkerSign#1{#2}{#3}}%
+  \else
+    \textcolor{nkSymbol}{\NotkerSign}#1{#2}{#3}%
+  \fi}
+\makeatother
+\gresetspecial{V/}{\NotkerSymbol{\Vbar{}}}
+\gresetspecial{R/}{\NotkerSymbol{\Rbar{}}}
+\gresetspecial{A/}{\NotkerSymbol{\Abar{}}}
 ${mode}
 
 \makeatletter

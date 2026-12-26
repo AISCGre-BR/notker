@@ -1,5 +1,6 @@
 //! Edições de sinais, figuras e sílabas iniciadas na pauta.
 use crate::{
+    clean::{Clean, clean},
     edit::{Edit, apply},
     editor::{SharedEditor, View},
     lyrics::{LyricChange, change_lyrics},
@@ -83,6 +84,9 @@ pub enum Operation {
     Mark {
         index: usize,
         sign: String,
+    },
+    Clean {
+        options: Clean,
     },
 }
 
@@ -312,6 +316,21 @@ pub fn control(event: &Event) -> bool {
     )
 }
 
+/// A quebra entre a última nota antes do grupo `cut` e a primeira nota a partir dele.
+fn break_between_notes(score: &mut Score, cut: usize) -> Option<&mut Event> {
+    let (before, after) = score.groups.split_at_mut(cut);
+    fn events(groups: &mut [Group]) -> impl DoubleEndedIterator<Item = &mut Event> {
+        groups
+            .iter_mut()
+            .flat_map(|g| &mut g.segments)
+            .flat_map(|s| &mut s.events)
+    }
+    let left = events(before).rev().take_while(|e| e.note().is_none());
+    let right = events(after).take_while(|e| e.note().is_none());
+    left.chain(right)
+        .find(|e| matches!(e, Event::Break { .. }))
+}
+
 fn sign_at(
     score: &mut Score,
     group: usize,
@@ -354,7 +373,11 @@ fn sign_at(
     };
     let target = score.groups.get(group).ok_or("Grupo inexistente.")?;
     let before = s == 0 && n == 0;
-    let end = target.segments.len() == s + 1 && n == target.segments[s].events.len();
+    // Uma quebra já escrita depois da última nota não impede a troca.
+    let end = target.segments.len() == s + 1
+        && target.segments[s].events[n..]
+            .iter()
+            .all(|e| matches!(e, Event::Break { .. }));
     if matches!(event, Event::Break { .. }) {
         if !before && !end {
             return Err("Insira a quebra entre duas sílabas.".into());
@@ -370,14 +393,20 @@ fn sign_at(
         if !has_notes(&score.groups[..cut]) || !has_notes(&score.groups[cut..]) {
             return Err("A quebra precisa ter música dos dois lados.".into());
         }
+        // A quebra existente pode estar em um grupo próprio, como em "son.(g) (z)".
+        // Entre as duas notas vizinhas cabe só uma: o outro tipo toma o lugar dela.
+        if let Some(existing) = break_between_notes(score, cut) {
+            if *existing == event {
+                return Err("Já existe uma quebra neste ponto.".into());
+            }
+            *existing = event;
+            return Ok(());
+        }
         let previous = &mut score.groups[cut - 1];
         if previous.segments.is_empty() {
             previous.segments.push(Segment::default())
         }
         let events = &mut previous.segments.last_mut().unwrap().events;
-        if matches!(events.last(), Some(Event::Break { .. })) {
-            return Err("Já existe uma quebra neste ponto.".into());
-        }
         events.push(event);
         return Ok(());
     }
@@ -1103,6 +1132,11 @@ fn change(score: &mut Score, op: Operation) -> Result<(), String> {
                 .events
                 .extend(next.segments.into_iter().next().unwrap().events);
         }
+        Operation::Clean { options } => {
+            if clean(score, options) == 0 {
+                return Err("A partitura não tem os sinais escolhidos.".into());
+            }
+        }
         Operation::Mark { index, sign } => mark(
             score.notes_mut().nth(index).ok_or("Nota inexistente.")?,
             &sign,
@@ -1677,6 +1711,17 @@ mod tests {
                 s,
                 json!({"type":"sign","group":1,"anchor":1,"after":true,"sign":"z"}),
             );
+            // O outro tipo de quebra toma o lugar da que existe. O mesmo é recusado.
+            invoke(
+                s,
+                json!({"type":"sign","group":1,"anchor":1,"after":true,"sign":"Z"}),
+            );
+            assert_eq!(s.groups[1].notation(), "g;hZ");
+            assert!(sign_at(s, 1, Some(1), true, "Z".into()).is_err());
+            invoke(
+                s,
+                json!({"type":"sign","group":1,"anchor":1,"after":true,"sign":"z"}),
+            );
             assert_eq!(s.groups[1].notation(), "g;hz");
             assert_eq!(s.groups[2].notation(), "f3j");
             assert!(sign_at(s, 2, Some(2), false, "f5".into()).is_err());
@@ -1691,6 +1736,26 @@ mod tests {
             assert_eq!(score.groups[1].notation(), "g;h");
         }
     }
+    #[test]
+    fn only_one_break_fits_between_two_notes() {
+        let mut doc = Format::Gabc
+            .parse("%%\n(c4) son.(g) (;) (z) Chri(h)ste(i) (::)")
+            .unwrap();
+        let s = doc.scores_mut().next().unwrap();
+        let before = s.groups.len();
+        for (group, anchor, after) in [(1, 0, true), (4, 1, false)] {
+            assert!(sign_at(s, group, Some(anchor), after, "z".into()).is_err());
+            sign_at(s, group, Some(anchor), after, "Z".into()).unwrap();
+            let written: Vec<_> = s.groups.iter().map(|g| g.notation()).collect();
+            assert_eq!(written, ["c4", "g", ";", "Z", "h", "i", "::"]);
+            sign_at(s, group, Some(anchor), after, "z".into()).unwrap();
+        }
+        assert_eq!(s.groups.len(), before);
+        // Depois de outra nota ainda cabe uma quebra nova.
+        sign_at(s, 4, Some(1), true, "z".into()).unwrap();
+        assert_eq!(s.groups[4].notation(), "hz");
+    }
+
     #[test]
     fn shape_and_extremity_marks_survive_replacement() {
         let mut doc = Format::Gabc.parse("%%\n(c4) Ky(g_h)ri(i) (::)").unwrap();

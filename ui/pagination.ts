@@ -95,7 +95,7 @@ export function paginate(
           modeY: sheet.modeY + offset,
           initial: i ? '' : sheet.initial,
           annotation: i ? '' : sheet.annotation,
-          title: i ? '' : sheet.title,
+          headings: i ? [] : sheet.headings,
         }
         page.fragments.push({ score, sheet: fragment })
       }

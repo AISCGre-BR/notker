@@ -52,6 +52,8 @@ const emit = defineEmits<{
   bar: [bar: Bar]
   context: [target: ContextTarget]
   lyric: [group: number]
+  comment: [group: number]
+  annotations: [group: number]
   span: [first: number, last: number]
   dropAction: [index: number, action: Action]
   hover: [slot?: Insertion]
@@ -180,6 +182,8 @@ defineExpose({ lyricPoint: () => sheet.value?.lyricPoint(0) })
               @bar="bar"
               @context="context"
               @lyric="emit('lyric', group)"
+              @comment="emit('comment', group)"
+              @annotations="emit('annotations', group)"
               @span="(first, last) => emit('span', first, last)"
               @drop-action="(index, action) => emit('dropAction', index, action)"
               @hover="emit('hover', $event && { ...$event, group })"

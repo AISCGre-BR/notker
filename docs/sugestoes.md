@@ -19,6 +19,16 @@
 - [x] Ouvir a nova altura ao subir ou descer uma nota (o arrasto já tocava; faltavam as setas).
 - [x] Abrir com uma partitura nova e abrir .gabc, .nabc e .gly com dois cliques (Linux).
 
+- [x] Retirar episemas, moras, ij., iij. e asteriscos, no editor e na busca do GregoBase.
+- [x] Boas-vindas com um tour básico.
+- [x] Quebra de linha fácil de pôr e de desfazer, também com a borracha.
+- [x] Comentários e texto acima da pauta acessíveis pela interface.
+- [x] Edição mais completa do título, com prévia.
+- [x] Estilos com nome, globais ou guardados na partitura.
+- [x] Painel lateral com ícones, recolhido por padrão e sempre visível.
+- [x] Fontes com busca, junto do tamanho e da cor.
+- [x] ℣ e ℟ com ponto opcional e cor própria.
+
 ## Ainda pouco intuitivo (ver nos próximos testes)
 
 - [ ] Com uma nota selecionada, clicar numa forma da paleta insere; trocar a forma exige Shift.
