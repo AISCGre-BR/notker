@@ -110,8 +110,8 @@ também com aviso.
 existente, depois de confirmar o descarte de alterações não salvas.
 
 <!-- só no repositório -->
-**Instalação.** Use o pacote `.deb`, `.rpm` ou AppImage no Linux e o instalador
-`.exe` no Windows. A partir do código, `./tools/instalar-linux.sh` instala o app
+**Instalação.** No Windows, abra o `.exe` baixado; ele não precisa ser instalado. Para abrir partituras com
+dois cliques, use “Abrir com”, do Windows, em um arquivo `.gabc` e escolha o Notker. No Linux, use o AppImage. A partir do código, `./tools/instalar-linux.sh` instala o app
 e associa os arquivos `.gabc` e `.nabc`.
 <!-- fim -->
 

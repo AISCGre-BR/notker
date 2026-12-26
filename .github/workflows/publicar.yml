@@ -1,5 +1,5 @@
 name: Publicar
-# Publica o release da tag quando os instaladores ficam prontos. Se houver um rascunho
+# Publica o release da tag quando os arquivos para baixar ficam prontos. Se houver um rascunho
 # com o nome da tag, o texto dele é mantido.
 on:
   workflow_run:
@@ -24,7 +24,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RUN: ${{ github.event.workflow_run.id || inputs.run }}
     steps:
-      - name: Baixar e renomear os instaladores
+      - name: Baixar e renomear os arquivos
         run: |
           tag=$(gh run view "$RUN" --json headBranch,conclusion,workflowName \
             -q 'select(.conclusion == "success" and .workflowName == "Instaladores") | .headBranch')
@@ -32,7 +32,7 @@ jobs:
           echo "TAG=$tag" >> "$GITHUB_ENV"
           gh run download "$RUN"
           cp notker-Linux/appimage/*.AppImage Notker-Linux.AppImage
-          cp notker-Windows/nsis/*.exe Notker-Windows.exe
+          cp notker-Windows/Notker-Windows.exe .
       - name: Publicar
         run: |
           gh release view "$TAG" > /dev/null 2>&1 ||

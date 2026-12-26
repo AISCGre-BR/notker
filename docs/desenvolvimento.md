@@ -26,13 +26,14 @@ Para desenvolver com recarga automática, use `npm ci` e `npm run tauri dev`.
 Esse modo inicia o Vite e a janela nativa. A página do Vite sozinha não tem
 acesso aos comandos Rust.
 
-## Gerar instaladores
+## Gerar os arquivos para baixar
 
 `npx tauri build` gera os pacotes do sistema em uso, em `target/release/bundle`:
 `.deb`, `.rpm` e AppImage no Linux ou o instalador NSIS no Windows. Em parte das
 distribuições, o AppImage exige `NO_STRIP=true`. No GitHub, o fluxo
-[instaladores](../.github/workflows/instaladores.yml) faz o mesmo ao receber uma tag `v*`
-ou quando iniciado manualmente. O [fluxo de testes](../.github/workflows/testes.yml) roda a cada envio.
+[instaladores](../.github/workflows/instaladores.yml) roda ao receber uma tag `v*` ou quando iniciado
+manualmente. Ele gera os pacotes do Linux e, no Windows, um executável avulso, sem instalador
+(`npx tauri build --no-bundle`). O [fluxo de testes](../.github/workflows/testes.yml) roda a cada envio.
 macOS ainda não é gerado nem testado.
 
 ## Manter a documentação em dia

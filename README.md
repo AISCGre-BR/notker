@@ -33,8 +33,9 @@ com Laon acima da pauta e São Galo abaixo da letra.*
 
 ## Instalar
 
-Baixe o instalador para Windows ou Linux na
-[página de versões](https://github.com/gigiodelchiaro/notker/releases/latest).
+Baixe o arquivo para Windows ou Linux na
+[página de versões](https://github.com/gigiodelchiaro/notker/releases/latest) e abra-o. Ele não precisa
+ser instalado.
 
 Para compilar o código, instale o Rust 1.91 ou superior, o
 Node.js 22.12 ou superior e os [pré-requisitos do Tauri 2](https://v2.tauri.app/start/prerequisites/).
