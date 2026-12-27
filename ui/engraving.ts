@@ -58,6 +58,13 @@ export const defaults = {
   custos: true,
 }
 export type Engraving = typeof defaults
+// O controle deslizante cobre a faixa usual. Um valor digitado pode ir além dela, até `limits`,
+// que é o mesmo intervalo aceito pelo Rust em render/src/engraving.rs.
+export const limits = (key: string) => (key === 'margin' ? [0, 300] : [25, 400])
+export const clampSize = (key: string, percent: number) => {
+  const [min, max] = limits(key)
+  return Math.min(max, Math.max(min, Math.round(percent * 100) / 100))
+}
 export const sliders = [
   ['nabcSize', 'Neumas NABC', 60, 180],
   ['scale', 'Tamanho da partitura', 65, 160],
@@ -150,8 +157,8 @@ export function parseEngraving(source: unknown): Engraving {
   const style = { ...defaults }
   if (!source || typeof source !== 'object' || Array.isArray(source)) return style
   const saved = source as Record<string, any>
-  for (const [key, , min, max] of sliders)
-    if (Number.isFinite(saved[key]) && saved[key] >= min && saved[key] <= max)
+  for (const [key] of sliders)
+    if (Number.isFinite(saved[key]) && clampSize(key, saved[key]) === Math.round(saved[key] * 100) / 100)
       style[key] = saved[key]
   for (const [key] of colors) if (/^#[0-9a-f]{6}$/i.test(saved[key])) style[key] = saved[key]
   for (const key of Object.keys(choices) as (keyof typeof choices)[])

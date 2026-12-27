@@ -38,6 +38,7 @@ const emit = defineEmits<{
       | 'break'
       | 'nabc'
       | 'options'
+      | 'appearance'
       | 'remove'
       | 'removeSign',
   ]
@@ -122,6 +123,7 @@ function arrows(event: KeyboardEvent) {
               @change="emit('ink', $event)"
             />
           </div>
+          <button @click="emit('run', 'appearance')">Aparência…</button>
           <hr />
           <button @click="emit('run', 'remove')">Apagar <kbd>Delete</kbd></button>
         </template>

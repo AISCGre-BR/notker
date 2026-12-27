@@ -71,6 +71,8 @@ type Column = {
   translationX: number
   /** Textos acima da pauta, alinhados pela esquerda como no GregorioTeX. */
   above: { text: string; x: number; size: number; color?: string; note?: number }[]
+  /** Onde termina o mais longo deles. */
+  aboveRight: number
   aboveY: number
   translationY: number
   formatted?: LyricRun[]
@@ -409,7 +411,6 @@ function column(
   let musicRight = Math.max(
     originalRight + extra,
     annotationWidth,
-    ...above.map((a) => a.x + textWidth(a.text, a.size, style.aboveFont)),
     ...runs.map((r) => r.x + r.run.right),
   )
   for (const g of glyphs) {
@@ -443,6 +444,8 @@ function column(
     lyric,
     ...ink,
     above,
+    // Como no GregorioTeX, o texto acima da pauta não afasta as notas.
+    aboveRight: Math.max(...above.map((a) => a.x + textWidth(a.text, a.size, style.aboveFont))),
     translation,
     translationSize: translated.size,
     translationColor: translated.color,
@@ -494,11 +497,15 @@ function advance(columns: Column[], col: Column, style: Engraving) {
   const lyrics = !col.lyric || !anchor ? 0 : anchor.x + anchor.textRight + col.textLeft
   const blank = col.joined ? 0 : (word * 3) / 5
   const cleared = col.clear ? prev.x + prev.musicRight + col.textLeft + spacing : 0
-  col.x = Math.max(notes + spacing, lyrics + blank, cleared)
+  // Só dois textos acima da pauta que se cobririam afastam as sílabas.
+  const said = col.above.length ? columns.filter((c) => c.above.length).at(-1) : undefined
+  const texts = said ? said.x + said.aboveRight + (word * 3) / 5 - col.above[0].x : 0
+  col.x = Math.max(notes + spacing, lyrics + blank, cleared, texts)
   // A justificação pode ceder parte do branco, preservando os glifos e as letras.
   const tight = Math.max(
     notes + (spacing * 5) / 6,
     cleared,
+    texts + prev.shrink - (said?.shrink ?? prev.shrink),
     lyrics + (blank * 4) / 5 + prev.shrink - (anchor?.shrink ?? prev.shrink),
   )
   col.shrink = prev.shrink + Math.max(0, col.x - tight)
@@ -609,7 +616,9 @@ export function layout(
     // Só comprima se um grupo indivisível sozinho ultrapassar a largura disponível.
     const shrink = end.shrink ? Math.min(1, Math.max(0, -slack) / end.shrink) : 0
     const origin = start()
-    const stretch = Math.min(1, (limit - origin) / Math.max(1, extent(shrink) - origin))
+    // Uma capitular ou margem exagerada pode não deixar lugar para a música.
+    const room = Math.max(lineGap, limit - origin)
+    const stretch = Math.min(1, room / Math.max(1, extent(shrink) - origin))
     let high = 0
     let low = bottom
     for (const [i, col] of columns.entries()) {
@@ -636,6 +645,15 @@ export function layout(
         low = Math.max(low, g.y + (g.symbol.vertical ? lineGap : lineGap / 2))
       }
     }
+    // Um texto que passaria da margem recua até caber ou até encostar no anterior.
+    let edge = left()
+    for (const col of columns)
+      for (const a of col.above) {
+        const width = textWidth(a.text, a.size, style.aboveFont) * stretch
+        const over = col.x + a.x * stretch + width - right
+        if (over > 0) a.x -= Math.max(0, Math.min(over, col.x + a.x * stretch - edge)) / stretch
+        edge = col.x + a.x * stretch + width
+      }
     // O hífen fica junto do texto, mesmo quando um melisma continua sem letra.
     let prev: Column | undefined
     for (const col of columns) {

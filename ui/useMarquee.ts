@@ -1,4 +1,5 @@
 import { onBeforeUnmount, shallowRef, watch, type Ref } from 'vue'
+import { scrollSheet } from './viewTools'
 import { frames, withoutAttached, type Box, type Frame } from './selection'
 
 /** Arrastar desenha um retângulo e seleciona tudo o que ele tocar. Sem arrasto, é um clique. */
@@ -67,7 +68,7 @@ export function useMarquee(
   }
   function scroll() {
     frame = 0
-    const host = svg.value?.closest('.workspace, .paper')
+    const host = svg.value?.closest<HTMLElement>('.workspace, .paper')
     if (!host || !latest || !area.value) return
     const box = host.getBoundingClientRect()
     const speed = (v: number, min: number, max: number) =>
@@ -75,7 +76,7 @@ export function useMarquee(
     const dx = speed(latest.clientX, box.left, box.right)
     const dy = speed(latest.clientY, box.top, box.bottom)
     if (!dx && !dy) return
-    host.scrollBy(dx, dy)
+    scrollSheet(host, dx, dy)
     draw(latest)
     frame = requestAnimationFrame(scroll)
   }

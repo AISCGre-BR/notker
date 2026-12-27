@@ -5,11 +5,40 @@ export type Preset = { name: string; style: Partial<Engraving> }
 /** Cabeçalho GABC com o estilo próprio da partitura. */
 export const styleHeader = 'notker-style'
 const red = '#e5352c'
+const magenta = '#ec008c'
+const crimson = 'Crimson Pro'
 export const builtins: Preset[] = [
   { name: 'Padrão do Notker', style: {} },
   {
     name: 'Vermelho do Gregorio',
     style: { staffColor: red, initialColor: red, modeColor: red, rubricColor: red, symbolColor: red },
+  },
+  {
+    // Medidas tiradas dos libretos das celebrações papais. Eles usam a Minion Pro, que não é livre.
+    name: 'Livretos do Vaticano',
+    style: {
+      textFont: crimson,
+      titleFont: crimson,
+      subtitleFont: crimson,
+      commentaryFont: crimson,
+      aboveFont: crimson,
+      initialFont: crimson,
+      modeFont: crimson,
+      subtitleColor: magenta,
+      commentaryColor: magenta,
+      initialColor: magenta,
+      modeColor: magenta,
+      rubricColor: magenta,
+      symbolColor: magenta,
+      aboveColor: magenta,
+      titleSize: 65,
+      subtitleSize: 105,
+      commentarySize: 125,
+      aboveSize: 120,
+      initialLines: '0',
+      mode: 'upper',
+      title: true,
+    },
   },
   { name: 'Leitura ampliada', style: { scale: 135, textSize: 110, systemGap: 115, staffWeight: 110 } },
 ]

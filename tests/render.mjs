@@ -15,13 +15,15 @@ const dir = 'target/render'
 mkdirSync(dir, { recursive: true })
 const folders = ['tests/visual/scores/', 'tests/dominus-dixit/', 'examples/']
 const files = process.argv.slice(2)
-if (!files.length)
+if (!files.length) {
+  files.push('tests/textos-longos.gabc')
   for (const folder of folders)
     files.push(
       ...readdirSync(folder)
         .filter((f) => f.endsWith('.gabc'))
         .map((f) => folder + f),
     )
+}
 
 const run = promisify(execFile)
 async function prepare() {
@@ -263,6 +265,17 @@ const styles = {
     mode: 'hidden',
     nabcMode: 'hidden',
     initialSize: 140,
+  },
+  // Valores que só se alcançam digitando.
+  extremo: { scale: 210, margin: 20, initialSize: 300, textSize: 60, aboveSize: 250, titleSize: 30, title: true },
+  apertado: { scale: 400, margin: 300, initialSize: 400 },
+  vaticano: {
+    ...Object.fromEntries(
+      ['text', 'title', 'subtitle', 'commentary', 'above', 'initial', 'mode'].map((k) => [k + 'Font', 'Crimson Pro']),
+    ),
+    aboveColor: '#ec008c',
+    mode: 'upper',
+    title: true,
   },
 }
 

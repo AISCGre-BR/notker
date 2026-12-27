@@ -102,6 +102,12 @@ export function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, m
           face = font('Junicode')
           glyph = face.glyph(c)
         }
+        // A Crimson Pro não tem o asterisco litúrgico ∗. A Termes tem as larguras da
+        // Liberation Serif, que o mostra na tela.
+        if (!glyph) {
+          face = font('TeX Gyre Termes')
+          glyph = face.glyph(c)
+        }
         if (!glyph)
           throw new Error(
             `O PDF não encontrou o caractere “${c}” na fonte ${style.family}. Tente Imprimir.`,

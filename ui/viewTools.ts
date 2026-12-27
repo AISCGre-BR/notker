@@ -5,11 +5,20 @@ import { listen } from '@tauri-apps/api/event'
 export type ViewTool = 'hand' | 'zoom'
 type Point = { x: number; y: number }
 
+/**
+ * Rola em pixels inteiros. Com frações, o WebKitGTK desenha a folha acima de onde recebe os
+ * cliques, e o desvio se soma a cada passo do zoom.
+ */
+export function scrollSheet(el: HTMLElement, dx: number, dy: number) {
+  el.scrollTo(Math.round(el.scrollLeft + dx), Math.round(el.scrollTop + dy))
+}
+
 /** Arrasta a folha dentro da área rolável. */
 function pan(event: PointerEvent, el: HTMLElement) {
   const x = el.scrollLeft + event.clientX
   const y = el.scrollTop + event.clientY
-  const move = (p: PointerEvent) => el.scrollTo(x - p.clientX, y - p.clientY)
+  const move = (p: PointerEvent) =>
+    scrollSheet(el, x - p.clientX - el.scrollLeft, y - p.clientY - el.scrollTop)
   function end() {
     el.style.cursor = ''
     el.removeEventListener('pointermove', move)
@@ -31,7 +40,7 @@ export async function zoomAround(el: HTMLElement, change: () => void, from: Poin
   change()
   await nextTick()
   const next = page.getBoundingClientRect()
-  el.scrollBy(next.left + rx * next.width - to.x, next.top + ry * next.height - to.y)
+  scrollSheet(el, next.left + rx * next.width - to.x, next.top + ry * next.height - to.y)
 }
 
 /** Amplia a partir do centro do que está à vista. */
@@ -97,7 +106,7 @@ export function useTrackpad(surface: () => Surface) {
     gesture.zoom = surface().zoom()
     await nextTick()
     const box = page.getBoundingClientRect()
-    el.scrollBy(box.left + rx * box.width - at.x, box.top + ry * box.height - at.y)
+    scrollSheet(el, box.left + rx * box.width - at.x, box.top + ry * box.height - at.y)
   }
   function change(zoom: number) {
     if (!gesture) return

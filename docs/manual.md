@@ -87,8 +87,8 @@ Cada resultado mostra a primeira pauta do canto. O selo vermelho com um neuma
 indica que ele tem notação NABC.
 
 **Retirar sinais.** Na busca, **Retirar sinais ao abrir** tira do canto os episemas, os pontos
-mora, *ij.* e *iij.* ou os asteriscos. As prévias já mostram o resultado, e a escolha vale para
-as próximas buscas. **Como na edição Vaticana** marca os sinais rítmicos de uma vez.
+mora, *ij.* e *iij.* ou os asteriscos. As prévias já mostram o resultado. A escolha fica
+guardada e é a mesma de **Editar → Retirar sinais (episemas, ij., asteriscos)…**. **Como na edição Vaticana** marca os sinais rítmicos de uma vez.
 
 **Barras duplas.** Entre as mesmas opções, **Depois das barras duplas** pode começar outra linha em
 cada uma: **Quebrar a linha sem esticar** ou **Quebrar a linha e esticar**. Quebras que o canto já
@@ -155,8 +155,8 @@ selecionada. Digite qualquer GABC: notas, formas, sinais, barras e letra. A paut
   letra, tradução, texto acima da pauta, comentário, neuma NABC, arco, título ou modo. O que será
   apagado fica destacado sob o ponteiro, e `Ctrl+Z` desfaz.
 - **Retirar sinais da peça inteira:** **Editar → Retirar sinais (episemas, ij., asteriscos)…**.
-  As notas e as barras ficam, e `Ctrl+Z` desfaz. A janela tem as mesmas opções da busca no
-  GregoBase, com a quebra de linha depois das barras duplas.
+  As notas e as barras ficam, e `Ctrl+Z` desfaz. A janela abre com as últimas opções usadas, aqui ou
+  na busca no GregoBase. Se a peça já não tem aqueles sinais, um aviso diz que nada mudou.
 
 ### Botão direito
 
@@ -241,6 +241,17 @@ Para *Schola*, *Todos* e outras indicações:
 
 Um clique em um texto que já existe o abre para mudar ou apagar. O texto é separado da letra: fonte,
 tamanho e cor de todos ficam em **Aparência**, seção **Textos**.
+
+Como no Gregorio, um texto longo passa por cima das notas seguintes sem afastá-las. Só há mais espaço
+quando dois textos se cobririam. Perto da margem, o texto recua para caber.
+
+### Capitular
+
+A capitular é um elemento separado, embora no GABC continue a ser a primeira letra da sílaba. Clique
+nela para mudar a letra, a fonte, o tamanho, a cor e quantas pautas ela ocupa. **Tirar a capitular**
+(`Delete`) devolve a letra à sílaba, sem mudar o texto.
+
+O botão direito abre o mesmo tipo de menu no título, no subtítulo, na referência e no modo.
 
 ### Tradução
 
@@ -335,12 +346,18 @@ Exemplos: [duas camadas](../examples/edicao-06-nabc.gabc),
 **Exibir → Aparência…**, ou o ícone da paleta no painel lateral. Vale também para a exportação.
 
 **Estilos.** No alto do painel, escolha um estilo pronto (**Padrão do Notker**, **Vermelho do
-Gregorio** ou **Leitura ampliada**) ou use **Salvar como novo…** para dar nome aos ajustes atuais.
+Gregorio**, **Livretos do Vaticano** ou **Leitura ampliada**) ou use **Salvar como novo…** para dar nome aos ajustes atuais.
 
 | Onde o estilo fica | Efeito |
 | --- | --- |
 | Estilo geral | Vale para todas as peças e fica neste computador. Não altera o GABC. |
 | **Guardar este estilo nesta partitura** | Os ajustes valem só para ela e vão no arquivo, no cabeçalho `notker-style`. Outros programas o ignoram. |
+
+**Livretos do Vaticano** segue os libretos das celebrações papais: rubricas em magenta, modo em
+maiúsculas e nenhuma capitular. A Crimson Pro substitui a Minion Pro, que não é livre.
+
+**Tamanhos.** Os controles deslizantes cobrem a faixa usual. No campo ao lado, digite um valor menor ou
+maior, de 25% a 400% do padrão (as margens vão de 0 a 300%).
 
 Ao imprimir várias peças juntas, todas usam o estilo da peça aberta.
 

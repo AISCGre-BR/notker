@@ -14,3 +14,7 @@ export const textStyles = {
   above: { label: 'Texto acima da pauta', font: 'aboveFont', size: 'aboveSize', color: 'aboveColor' },
 } as const
 export type TextRole = keyof typeof textStyles
+/** Os que aparecem uma vez na folha e têm um menu só deles. */
+export const sheetTexts = ['title', 'subtitle', 'commentary', 'mode', 'initial'] as const
+export type SheetText = (typeof sheetTexts)[number]
+export type SheetTextTarget = { role: SheetText; x: number; y: number }

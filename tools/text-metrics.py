@@ -18,6 +18,7 @@ FONTS = {
     'Latin Modern Caps': 'lmromancaps10-regular',
     'TeX Gyre Pagella': 'texgyrepagella-regular',
     'TeX Gyre Termes': 'texgyretermes-regular',
+    'Crimson Pro': 'CrimsonPro-Regular',
 }
 CODES = [*range(0x20, 0x7F), *range(0xA0, 0x180), 0x1FC, 0x1FD, *range(0x218, 0x21C), 0x23A,
          *range(0x2010, 0x2027), 0x2030, 0x2039, 0x203A, 0x211F, 0x2123, 0x2217, 0x2720]
@@ -70,7 +71,7 @@ if __name__ == '__main__':
     liberation = subprocess.check_output(
         ['fc-match', '--format=%{file}', 'Liberation Serif:style=Regular'], text=True)
     assert 'LiberationSerif-Regular' in liberation, 'Instale a fonte Liberation Serif.'
-    jobs = [(name, Path('ui/fonts') / (file + '.otf')) for name, file in FONTS.items()]
+    jobs = [(name, next(Path('ui/fonts').glob(file + '.[ot]tf'))) for name, file in FONTS.items()]
     with ProcessPoolExecutor(len(jobs)) as pool:
         lines = [line for part in pool.map(measure, jobs) for line in part]
     lines += section('*', liberation, kerning=False)

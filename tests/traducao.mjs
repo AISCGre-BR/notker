@@ -7,7 +7,7 @@ await build({
   build: {
     outDir,
     lib: {
-      entry: { translation: 'ui/translation.ts', eraser: 'ui/eraser.ts', engraving: 'ui/engraving.ts', selection: 'ui/selection.ts', textInk: 'ui/textInk.ts', ink: 'ui/ink.ts', colors: 'ui/colors.ts' },
+      entry: { translation: 'ui/translation.ts', eraser: 'ui/eraser.ts', engraving: 'ui/engraving.ts', selection: 'ui/selection.ts', textInk: 'ui/textInk.ts', ink: 'ui/ink.ts', initial: 'ui/initial.ts', presets: 'ui/presets.ts', colors: 'ui/colors.ts' },
       formats: ['es'],
     },
   },
@@ -62,6 +62,18 @@ long[3] = group('e[/]', true)
 assert.equal(written(long), 'Senhor,~piedade')
 assert.deepEqual(translationChanges(written(long), long), [])
 assert.deepEqual(translationChanges('Se-nhor', long).map((c) => c.lyric), ['Ky[Se-]', 'ri[nhor]', 'e'])
+
+// Um valor digitado vai além do controle deslizante, até um limite largo. Os presets são válidos.
+assert.equal(parseEngraving({ initialSize: 300 }).initialSize, 300)
+assert.equal(parseEngraving({ initialSize: 401 }).initialSize, 100)
+const { builtins } = await load('presets')
+for (const { name, style } of builtins)
+  assert.deepEqual(engravingDiff(parseEngraving(style)), engravingDiff(completeEngraving(style)), name)
+// Trocar a letra da capitular conserva as marcas e as anotações da sílaba.
+const { initialLetter, withInitialLetter } = await load('initial')
+assert.equal(initialLetter('<b>Ky</b><alt>Solo</alt>[Se-]'), 'K')
+assert.equal(withInitialLetter('<b>Ky</b><alt>Solo</alt>[Se-]', 'C'), '<b>Cy</b><alt>Solo</alt>[Se-]')
+assert.equal(initialLetter("<sp>'ae</sp>ter"), undefined)
 
 // Cor e tamanho: vão e voltam no GABC, e a letra escrita de novo os conserva.
 const { inkOf, inkOperations, bareLyric, withLyric } = await load('textInk')

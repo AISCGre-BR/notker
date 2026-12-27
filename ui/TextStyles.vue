@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Fonte, tamanho em pontos e cor de cada texto, no painel Aparência e nos diálogos.
 import { computed, onMounted, ref } from 'vue'
-import { sliders, type Engraving } from './engraving'
+import { clampSize, limits, type Engraving } from './engraving'
 import { textFonts } from './fonts'
 import { paperWidth, pixelBases } from './layout'
 import ColorField from './ColorField.vue'
@@ -39,13 +39,11 @@ async function pickFont(name: string, key: Text['font']) {
 const pointsPerPixel = (210 / 25.4) * (72 / paperWidth)
 const points = (key: Text['size'], percent = style.value[key]) =>
   Number((((percent * bases.value[key]) / 100) * pointsPerPixel).toFixed(1))
-const range = (key: Text['size']) => sliders.find((slider) => slider[0] === key)!
 function resize(event: Event, key: Text['size']) {
   const field = event.target as HTMLInputElement
-  const [, , min, max] = range(key)
   if (Number.isFinite(field.valueAsNumber)) {
     const percent = (field.valueAsNumber / pointsPerPixel / bases.value[key]) * 100
-    style.value[key] = Math.min(max, Math.max(min, Math.round(percent * 100) / 100))
+    style.value[key] = clampSize(key, percent)
   }
   field.value = String(points(key))
 }
@@ -73,8 +71,8 @@ function resize(event: Event, key: Text['size']) {
         <input
           type="number"
           step="0.5"
-          :min="points(text.size, range(text.size)[2])"
-          :max="points(text.size, range(text.size)[3])"
+          :min="points(text.size, limits(text.size)[0])"
+          :max="points(text.size, limits(text.size)[1])"
           :value="points(text.size)"
           :aria-label="'Tamanho: ' + text.label + ', em pontos'"
           @change="resize($event, text.size)"

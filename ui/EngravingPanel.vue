@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { LayoutTemplate, RotateCcw, Ruler } from '@lucide/vue'
 import { LyricIcon, PorrectusIcon, ScoreIcon, TitleIcon } from './scoreIcons'
-import { colors, defaults, sliders, type Engraving } from './engraving'
+import { clampSize, colors, defaults, limits, sliders, type Engraving } from './engraving'
 import { computed } from 'vue'
 import { musicFonts } from './fonts'
 import { pixelBases } from './layout'
@@ -49,12 +49,17 @@ function pixels(key: Dimension) {
 }
 function update(event: Event, key: Dimension) {
   const field = event.target as HTMLInputElement
-  const [, , min, max] = range(key)
   if (Number.isFinite(field.valueAsNumber)) {
     const percent = (field.valueAsNumber / bases.value[key]) * 100
-    style.value[key] = Math.min(max, Math.max(min, Math.round(percent * 100) / 100))
+    style.value[key] = clampSize(key, percent)
   }
   field.value = String(pixels(key))
+}
+function resizeNabc(event: Event) {
+  const field = event.target as HTMLInputElement
+  if (Number.isFinite(field.valueAsNumber))
+    style.value.nabcSize = clampSize('nabcSize', field.valueAsNumber)
+  field.value = String(style.value.nabcSize)
 }
 </script>
 
@@ -140,7 +145,10 @@ function update(event: Event, key: Dimension) {
     </details>
     <details v-bind="section('Dimensões e espaços')">
       <summary><Ruler />Dimensões e espaços</summary>
-      <p>Pixels a 100% de zoom. A escala usa a distância entre linhas da pauta.</p>
+      <p>
+        Pixels a 100% de zoom. A escala usa a distância entre linhas da pauta. O controle cobre a
+        faixa usual; no campo, vale também um número maior ou menor.
+      </p>
       <div class="slider" v-for="[key, label, min, max] in dimensions" :key="key">
         <label :for="'range-' + key">{{ label }}</label>
         <span>{{ +style[key].toFixed(1) }}%</span>
@@ -236,7 +244,15 @@ function update(event: Event, key: Dimension) {
       </label>
       <div class="slider">
         <label for="range-nabcSize">Tamanho dos neumas</label>
-        <span>{{ +style.nabcSize.toFixed(1) }}%</span>
+        <input
+          type="number"
+          :min="limits('nabcSize')[0]"
+          :max="limits('nabcSize')[1]"
+          :value="style.nabcSize"
+          aria-label="Tamanho dos neumas, em porcentagem"
+          @change="resizeNabc"
+        />
+        %
         <input
           id="range-nabcSize"
           v-model.number="style.nabcSize"

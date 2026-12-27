@@ -42,6 +42,7 @@ import {
 import { breakSlot, slotsFor, snap } from './insertion'
 import { breakSide } from './preferences'
 import { eraseKey, readEraseKey, type EraseTarget } from './eraser'
+import type { SheetText, SheetTextTarget } from './textStyles'
 import { between, frames, groupOf, noteKey, pickedNotes, type Box, type PickMode } from './selection'
 
 const props = defineProps<{
@@ -84,6 +85,8 @@ const emit = defineEmits<{
   pick: [keys: string[], how: PickMode]
   dropAction: [index: number, action: Action]
   title: []
+  /** Capitular, modo ou cabeçalho: abre o menu dele. */
+  text: [target: SheetTextTarget]
   above: [group: number, note?: number]
   translation: [group: number]
   comment: [group: number]
@@ -226,6 +229,7 @@ function clicked(event: PointerEvent) {
   } else if (!combined(event)) {
     pivot = key
     emit('pick', key ? [key] : [], 'set')
+    if (key === 'initial') openText(event, key)
   } else if (key) {
     pivot = key
     emit('pick', [key], 'toggle')
@@ -265,6 +269,7 @@ function open(event: MouseEvent) {
     case 'title':
     case 'subtitle':
     case 'commentary':
+    case 'mode':
       return emit('title')
   }
 }
@@ -302,6 +307,29 @@ function lost(event: PointerEvent) {
   drag.lost(event)
   marquee.cancel()
 }
+const menuless = () =>
+  tool.value ||
+  insertingNabc.value ||
+  props.writing ||
+  props.viewing ||
+  gesture.value ||
+  area.value ||
+  props.inspect ||
+  !props.previewStep ||
+  clean.value
+function textMenu(event: MouseEvent, role: SheetText) {
+  if (menuless()) return
+  event.stopPropagation()
+  event.preventDefault()
+  emit('pick', [role], 'set')
+  openText(event, role)
+}
+/** O menu fica abaixo do texto, para que se veja o que muda nele. */
+function openText(event: MouseEvent, role: SheetText) {
+  const box = svg.value?.querySelector?.(`rect[data-erase="${role}"], text[data-erase="${role}"]`)
+  const bottom = box?.getBoundingClientRect().bottom
+  emit('text', { role, x: event.clientX, y: bottom === undefined ? event.clientY : bottom + 20 })
+}
 function context(
   event: MouseEvent,
   group: number,
@@ -309,18 +337,7 @@ function context(
   ordinal?: number,
   nabc?: ContextTarget['nabc'],
 ) {
-  if (
-    tool.value ||
-    insertingNabc.value ||
-    props.writing ||
-    props.viewing ||
-    gesture.value ||
-    area.value ||
-    props.inspect ||
-    !props.previewStep ||
-    clean.value
-  )
-    return
+  if (menuless()) return
   event.stopPropagation()
   event.preventDefault()
   const key = (event.target as Element | undefined)
@@ -673,6 +690,7 @@ function ledger(y: number) {
       data-box="Cabeçalho"
       class="heading"
       :data-erase="erasable(line.role)"
+      @contextmenu="textMenu($event, line.role)"
       :font-family="textFamily(style[`${line.role}Font`], !!printLayout)"
       :text-anchor="line.role === 'commentary' ? 'end' : 'middle'"
       :font-style="line.role === 'commentary' ? 'italic' : undefined"
@@ -723,18 +741,30 @@ function ledger(y: number) {
       :y="sheet.initialY"
       class="syllable"
       :class="{ target: preview?.slot.group === sheet.initialIndex }"
-      @contextmenu="context($event, sheet.initialIndex)"
-      :data-erase="erasable('lyric', sheet.initialIndex)"
+      @contextmenu="textMenu($event, 'initial')"
+      :data-erase="erasable('initial')"
       :fill="style.initialColor"
       :font-size="sheet.initialSize"
     >
       {{ sheet.initial }}
     </text>
+    <rect
+      v-if="marking && sheet.initial && sheet.systems.length"
+      class="erase-hit"
+      :data-erase="erasable('initial')"
+      @contextmenu="textMenu($event, 'initial')"
+      :x="sheet.initialX - sheet.initialSize * 0.4"
+      :width="sheet.initialSize * 0.8"
+      :y="sheet.initialY - sheet.initialSize * 0.74"
+      :height="sheet.initialSize * 0.8"
+      cursor="pointer"
+    />
     <!-- A caixa da capitular cobre o modo, logo acima dela. -->
     <rect
       v-if="marking && sheet.annotation && sheet.initialIndex >= 0 && sheet.systems.length"
       class="erase-hit"
       :data-erase="erasable('mode')"
+      @contextmenu="textMenu($event, 'mode')"
       :x="sheet.initialX - sheet.modeSize"
       :width="2 * sheet.modeSize"
       :y="sheet.modeY - sheet.modeSize * 0.85"

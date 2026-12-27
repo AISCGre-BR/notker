@@ -18,7 +18,7 @@ export const cleanNothing = (): Clean =>
 export const cleans = (options: Clean) =>
   cleanKeys.filter((key) => options[key]).length + (options.breaks ? 1 : 0)
 
-/** As escolhas da busca no GregoBase valem para os próximos cantos. */
+/** As escolhas valem para a busca no GregoBase e para Editar → Retirar sinais. */
 export function readClean(): Clean {
   const options = cleanNothing()
   try {

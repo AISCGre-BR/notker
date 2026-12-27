@@ -12,6 +12,7 @@ export const textFiles: Record<string, string> = {
   'Latin Modern Caps': 'lmromancaps10-regular',
   'TeX Gyre Pagella': 'texgyrepagella-regular',
   'TeX Gyre Termes': 'texgyretermes-regular',
+  'Crimson Pro': 'CrimsonPro-Regular',
 }
 export const textFonts = Object.keys(textFiles)
 /** Fontes do sistema já carregadas nesta sessão. */
@@ -26,5 +27,7 @@ export const fontRoles = [
   ['modeFont', 'Modo'],
 ] as const
 export function fontPath(name: string) {
-  return './fonts/' + (textFiles[name] ? textFiles[name] + '.otf' : name + '.ttf')
+  const file = textFiles[name] ?? name
+  // A Crimson Pro só é distribuída em TrueType, como as fontes musicais.
+  return './fonts/' + file + (textFiles[name] && name !== 'Crimson Pro' ? '.otf' : '.ttf')
 }

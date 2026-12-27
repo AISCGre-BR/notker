@@ -11,7 +11,7 @@ export type EraseTarget =
   | { kind: 'lyric' | 'above' | 'translation' | 'comment'; group: number }
   | { kind: 'control'; group: number; ordinal: number }
   | { kind: 'nabc'; group: number; segment: number; layer: number; unit: number }
-  | { kind: 'title' | 'subtitle' | 'commentary' | 'mode' }
+  | { kind: 'title' | 'subtitle' | 'commentary' | 'mode' | 'initial' }
 
 const fields = {
   lyric: ['group'],
@@ -24,6 +24,7 @@ const fields = {
   subtitle: [],
   commentary: [],
   mode: [],
+  initial: [],
 } as Record<string, string[]>
 
 export const eraseKey = (kind: EraseTarget['kind'], ...values: number[]) => [kind, ...values].join(':')
@@ -93,6 +94,9 @@ export function erasure(target: EraseTarget, groups: Group[]): Erasure {
     case 'commentary':
     case 'mode':
       return { headers: [target.kind] }
+    // A capitular é um estilo da primeira letra. Quem a tira é o App.
+    case 'initial':
+      return
   }
   const group = groups[target.group]
   if (!group) return

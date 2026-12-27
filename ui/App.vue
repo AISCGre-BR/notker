@@ -71,7 +71,10 @@ import type { LyricChange } from './lyrics'
 import { setSection } from './panelSections'
 import CommentEditor from './CommentEditor.vue'
 import CleanDialog from './CleanDialog.vue'
-import type { Clean } from './clean'
+import { cleans, type Clean } from './clean'
+import TextMenu from './TextMenu.vue'
+import { initialLetter, withInitialLetter } from './initial'
+import type { SheetTextTarget } from './textStyles'
 import type { Engraving } from './engraving'
 import PresetPicker from './PresetPicker.vue'
 import TourGuide from './TourGuide.vue'
@@ -601,7 +604,12 @@ async function saveComment(group: number, comments: string[]) {
 }
 async function cleanScore(options: Clean) {
   stop()
-  if (await change({ type: 'clean', options })) cleaning.value = false
+  if (!cleans(options)) return notify('Escolha acima o que retirar.')
+  const before = JSON.stringify(score.value.groups)
+  if (!(await change({ type: 'clean', options }))) return
+  cleaning.value = false
+  if (JSON.stringify(score.value.groups) === before)
+    notify('A partitura já não tem os sinais escolhidos. Nada mudou.')
 }
 // O tour mostra a janela com a peça aberta, ou com o exemplo a partir da tela inicial.
 async function startTour() {
@@ -804,8 +812,34 @@ const affected = computed(() => {
   )
 })
 const count = computed(() => (range.value ? range.value.last - range.value.first + 1 : 1))
+const textTarget = ref<SheetTextTarget>()
+/** A sílaba de onde sai a capitular: a primeira que tem letra. */
+const initialGroup = computed(() => score.value?.groups.findIndex((g) => plainText(g.lyric)) ?? -1)
+function openText(target: SheetTextTarget) {
+  if (editable.value) textTarget.value = target
+}
+async function changeInitial(letter: string) {
+  const group = initialGroup.value
+  const { lyric, joined } = score.value.groups[group]
+  await setLyrics([{ group, lyric: withInitialLetter(lyric, letter), joined }])
+}
+/** A letra volta para a sílaba. O texto não muda. */
+function dropInitial() {
+  engraving.value.initialLines = '0'
+  picked.value = undefined
+  notify('A capitular voltou para a letra. Para tê-la de novo, use Aparência → Composição → Capitular.')
+}
+function runText(command: 'text' | 'appearance' | 'remove') {
+  const role = textTarget.value!.role
+  closeMenu()
+  if (command === 'appearance') return openAppearance()
+  if (command === 'remove') return void erase(readEraseKey(role))
+  if (role === 'initial') void editInline(initialGroup.value)
+  else metadata.value = 'title'
+}
 function closeMenu() {
   context.value = undefined
+  textTarget.value = undefined
   highlight.value = undefined
 }
 function openMenu(t: ContextTarget) {
@@ -862,6 +896,8 @@ function runMenu(command: string) {
       return toggleBreak()
     case 'nabc':
       return openDetails('nabc', t)
+    case 'appearance':
+      return openAppearance()
     case 'options':
       return openDetails(index === undefined ? 'group' : undefined, t)
     case 'remove':
@@ -1002,6 +1038,7 @@ function toggleEraser() {
 }
 async function erase(target: EraseTarget) {
   if (!editable.value || !score.value) return
+  if (target.kind === 'initial') return dropInitial()
   const found = erasure(target, score.value.groups)
   if (!found) return
   stop()
@@ -1167,7 +1204,12 @@ function selectionAction(type: Passage, delta = 0) {
 function removeElements() {
   if (!editable.value) return
   if (elementNotes.value.length) removing.value = 'delete'
-  else void eraseElements(elements.value)
+  else dropElements()
+}
+function dropElements() {
+  const rest = elements.value.filter((key) => key !== 'initial')
+  if (rest.length < elements.value.length) dropInitial()
+  if (rest.length) void eraseElements(rest)
 }
 const cancelRemove = ref<HTMLButtonElement>()
 const approveRemove = ref<HTMLButtonElement>()
@@ -1183,7 +1225,7 @@ function cycleConfirm() {
 }
 function confirmRemove() {
   if (!removing.value) return
-  if (removing.value === 'delete' && elements.value.length) void eraseElements(elements.value)
+  if (removing.value === 'delete' && elements.value.length) dropElements()
   else void passage(removing.value)
   removing.value = undefined
 }
@@ -1386,6 +1428,7 @@ watch(
     !translating.value &&
     !aboveTarget.value &&
     !context.value &&
+    !textTarget.value &&
     lyricStart.value === undefined,
   (ready) => ready && void openIncoming(),
 )
@@ -1423,7 +1466,7 @@ function trackFocus(event: Event) {
 }
 function keydown(event: KeyboardEvent) {
   if (printing.value || dialog.value) return
-  if (lyricStart.value !== undefined || inline.value || context.value || aboveTarget.value) return
+  if (lyricStart.value !== undefined || inline.value || context.value || textTarget.value || aboveTarget.value) return
   if (removing.value) {
     if (event.key === 'Escape') removing.value = undefined
     return
@@ -1999,6 +2042,7 @@ onMounted(() => {
       (await confirmDiscard(
         !!inline.value ||
           !!context.value ||
+          !!textTarget.value ||
           lyricMenu.value?.changed ||
           !!metadata.value ||
           commentGroup.value !== undefined ||
@@ -2754,7 +2798,7 @@ onMounted(() => {
               :nabc-tool="nabcTool"
               @insert-nabc="insertNabc"
               :preview-step="
-                editable && !translating && !inline && !context && lyricStart === undefined ? previewStep : undefined
+                editable && !translating && !inline && !context && !textTarget && lyricStart === undefined ? previewStep : undefined
               "
               @shift="shiftNote"
               @hint="noteHint = $event"
@@ -2777,6 +2821,7 @@ onMounted(() => {
               @lyric="editInline"
               title-hint
               @title="metadata = 'title'"
+              @text="openText"
               @above="editAbove"
               @translation="translate"
               @comment="editComment"
@@ -2855,7 +2900,7 @@ onMounted(() => {
         <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
       </div>
       <NoticeToast
-        v-if="notice && !context"
+        v-if="notice && !context && !textTarget && !cleaning"
         :message="notice"
         :error="failed"
         @close="dismiss"
@@ -2952,6 +2997,22 @@ onMounted(() => {
     @edit="context.index !== undefined && onNote(context.index, $event)"
     @ink="changeInk"
     @run="runMenu"
+  />
+  <TextMenu
+    v-if="textTarget && score"
+    :key="textTarget.role + textTarget.x + ':' + textTarget.y"
+    v-model="engraving"
+    :role="textTarget.role"
+    :x="textTarget.x"
+    :y="textTarget.y"
+    :letter="initialGroup < 0 ? undefined : initialLetter(score.groups[initialGroup].lyric)"
+    :lines="score.lines"
+    :own="own"
+    :busy="busy"
+    :notice="failed ? notice : ''"
+    @close="closeMenu"
+    @letter="changeInitial"
+    @run="runText"
   />
   <div v-if="inline" class="inline-back" @pointerdown.self="closeInline">
     <InlineLyric

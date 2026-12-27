@@ -16,6 +16,7 @@ pub const TEXT_FONTS: &[&str] = &[
     "Latin Modern Caps",
     "TeX Gyre Pagella",
     "TeX Gyre Termes",
+    "Crimson Pro",
 ];
 
 macro_rules! engraving {
@@ -106,25 +107,26 @@ engraving! {
         last_line "lastLine" = ["full", "short", "justify"];
         mode "mode" = ["lower", "upper", "hidden"];
     }
+    // Os mesmos limites de `limits`, em ui/engraving.ts. Os controles do editor cobrem menos.
     numbers {
-        nabc_size "nabcSize" = 60..=180;
-        scale "scale" = 65..=160;
-        margin "margin" = 50..=150;
-        staff_weight "staffWeight" = 50..=200;
-        text_size "textSize" = 70..=150;
-        title_size "titleSize" = 50..=200;
-        subtitle_size "subtitleSize" = 50..=200;
-        commentary_size "commentarySize" = 50..=200;
-        above_size "aboveSize" = 60..=200;
-        mode_size "modeSize" = 60..=200;
-        initial_size "initialSize" = 60..=140;
-        text_gap "textGap" = 60..=180;
-        system_gap "systemGap" = 70..=200;
-        syllable_gap "syllableGap" = 50..=200;
-        word_gap "wordGap" = 50..=200;
-        neume_gap "neumeGap" = 50..=200;
-        bar_gap "barGap" = 50..=200;
-        hyphen_threshold "hyphenThreshold" = 80..=200;
+        nabc_size "nabcSize" = 25..=400;
+        scale "scale" = 25..=400;
+        margin "margin" = 0..=300;
+        staff_weight "staffWeight" = 25..=400;
+        text_size "textSize" = 25..=400;
+        title_size "titleSize" = 25..=400;
+        subtitle_size "subtitleSize" = 25..=400;
+        commentary_size "commentarySize" = 25..=400;
+        above_size "aboveSize" = 25..=400;
+        mode_size "modeSize" = 25..=400;
+        initial_size "initialSize" = 25..=400;
+        text_gap "textGap" = 25..=400;
+        system_gap "systemGap" = 25..=400;
+        syllable_gap "syllableGap" = 25..=400;
+        word_gap "wordGap" = 25..=400;
+        neume_gap "neumeGap" = 25..=400;
+        bar_gap "barGap" = 25..=400;
+        hyphen_threshold "hyphenThreshold" = 25..=400;
     }
     colors {
         gall_color "gallColor" = "#982e28";
@@ -165,6 +167,7 @@ impl FontFile {
             "Latin Modern Caps" => "lmromancaps10-regular.otf",
             "TeX Gyre Pagella" => "texgyrepagella-regular.otf",
             "TeX Gyre Termes" => "texgyretermes-regular.otf",
+            "Crimson Pro" => "CrimsonPro-Regular.ttf",
             "Junicode" => "Junicode-Regular.otf",
             "gregorio" => "gregorio.ttf",
             "granapadano" => "granapadano.ttf",
@@ -250,6 +253,7 @@ mod tests {
         assert_eq!((style.scale, style.title), (120.0, true));
         for (key, value) in [
             ("scale", "500"),
+            ("margin", "301"),
             ("scale", "NaN"),
             ("staffColor", "red\" onload=\"x"),
             ("musicFont", "Arial"),

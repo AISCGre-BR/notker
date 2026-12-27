@@ -1515,6 +1515,25 @@ for (const [key, check] of [
 }
 assert(find((a) => a['data-erase'] === 'lyric:1'))
 await key('Escape')
+// A capitular é um elemento só dela: o clique abre o menu, e tirá-la não muda o texto.
+await openLines()
+const initialMenu = () => find((a) => a.role === 'dialog' && a['aria-label'] === 'Capitular')
+const capital = () => find((a) => a['data-erase'] === 'initial')
+assert(capital() && !initialMenu())
+await clickKey('initial')
+assert(initialMenu())
+const letterField = find((a) => a['aria-label'] === 'Letra da capitular', initialMenu())
+letterField.attrs.onChange({ target: { value: 'E' } })
+await tick()
+assert.match(commands.at(-1).changes[0].lyric, /^E/)
+const withoutText = commands.length
+assert(initialMenu())
+const dump = (n) => n.type + (n.text ?? '') + n.children.map(dump).join('')
+find((a, n) => n.type === 'button' && dump(n).includes('Tirar a capitular'), initialMenu()).attrs.onClick()
+await tick()
+assert(!capital() && !initialMenu())
+assert.equal(commands.length, withoutText)
+await openLines()
 // O título novo é gravado e passa a aparecer. O estilo pode ficar na partitura.
 await openLines()
 byClass('title-hint').attrs.onClick()

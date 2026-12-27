@@ -103,6 +103,8 @@ pub struct Column<'a> {
     pub rubric: usize,
     /// Textos acima da pauta e onde começam, como no GregorioTeX.
     pub above: Vec<Above>,
+    /// Onde termina o mais longo deles.
+    above_right: f64,
     pub above_y: f64,
     pub translation: String,
     pub translation_size: f64,
@@ -593,6 +595,7 @@ fn advance<'c, 'a: 'c>(
     style: &Engraving,
 ) {
     let anchor = before.clone().find(|c| !c.lyric.is_empty());
+    let mut spoken = before.clone();
     let Some(prev) = before.next() else {
         return;
     };
@@ -618,10 +621,23 @@ fn advance<'c, 'a: 'c>(
     } else {
         0.0
     };
-    col.x = (notes + spacing).max(lyrics + blank).max(cleared);
+    // Só dois textos acima da pauta que se cobririam afastam as sílabas.
+    let said = col.above.first().and_then(|first| {
+        let said = spoken.find(|c| !c.above.is_empty())?;
+        Some((
+            said.x + said.above_right + word * 3.0 / 5.0 - first.x,
+            said.shrink,
+        ))
+    });
+    let (texts, said_shrink) = said.unwrap_or((0.0, prev.shrink));
+    col.x = (notes + spacing)
+        .max(lyrics + blank)
+        .max(cleared)
+        .max(texts);
     // A justificação pode ceder parte do branco, preservando os glifos e as letras.
     let tight = (notes + spacing * 5.0 / 6.0)
         .max(cleared)
+        .max(texts + prev.shrink - said_shrink)
         .max(lyrics + blank * 4.0 / 5.0 + prev.shrink - anchor.map_or(prev.shrink, |a| a.shrink));
     col.shrink = prev.shrink + (col.x - tight).max(0.0);
 }
@@ -714,9 +730,6 @@ impl<'a> Builder<'a, '_> {
             music_left = music_left.max(-from);
             music_right = music_right.max(to);
         };
-        for a in &above {
-            reserve(a.x, a.x + text_width(&a.text, a.size, style.above_font));
-        }
         for r in &runs {
             reserve(r.x + r.run.left, r.x + r.run.right);
         }
@@ -765,6 +778,11 @@ impl<'a> Builder<'a, '_> {
             size,
             color,
             formatted: None,
+            // Como no GregorioTeX, o texto acima da pauta não afasta as notas.
+            above_right: above
+                .iter()
+                .map(|a| a.x + text_width(&a.text, a.size, style.above_font))
+                .fold(f64::NEG_INFINITY, f64::max),
             above,
             above_y: 0.0,
             translation,
@@ -900,7 +918,9 @@ impl<'a> Builder<'a, '_> {
             0.0
         };
         let origin = self.start();
-        let stretch = ((limit - origin) / (extent(shrink) - origin).max(1.0)).min(1.0);
+        // Uma capitular ou margem exagerada pode não deixar lugar para a música.
+        let room = (limit - origin).max(LINE_GAP);
+        let stretch = (room / (extent(shrink) - origin).max(1.0)).min(1.0);
         let (mut high, mut low) = (0.0f64, self.bottom);
         for (i, col) in columns.iter_mut().enumerate() {
             col.x = (col.x - origin + i as f64 * extra - col.shrink * shrink) * stretch + origin;
@@ -960,6 +980,7 @@ impl<'a> Builder<'a, '_> {
             for col in &mut columns {
                 col.above_y = -ascent - self.text_size * 0.3;
             }
+            self.fit_above(&mut columns, stretch);
             let sizes = columns.iter().flat_map(|c| &c.above).map(|a| a.size);
             ascent += sizes.fold(0.0, f64::max) * 1.2 / 0.85;
         }
@@ -1004,6 +1025,23 @@ impl<'a> Builder<'a, '_> {
             + below
             + (LINE_GAP * 3.0 / 4.0 + self.text_size / 4.0) * style.system_gap / 100.0;
         self.start_clef = self.clef;
+    }
+
+    /// Um texto que passaria da margem recua até caber ou até encostar no anterior.
+    fn fit_above(&self, columns: &mut [Column], stretch: f64) {
+        let mut edge = self.left();
+        for col in columns {
+            let origin = col.x;
+            for a in &mut col.above {
+                let width = text_width(&a.text, a.size, self.style.above_font) * stretch;
+                let start = origin + a.x * stretch;
+                let over = start + width - self.right;
+                if over > 0.0 {
+                    a.x -= over.min(start - edge).max(0.0) / stretch;
+                }
+                edge = origin + a.x * stretch + width;
+            }
+        }
     }
 
     /// O hífen fica junto do texto, mesmo quando um melisma continua sem letra.

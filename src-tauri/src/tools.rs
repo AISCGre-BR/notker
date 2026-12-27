@@ -1229,9 +1229,8 @@ fn change(score: &mut Score, op: Operation) -> Result<(), String> {
                 .extend(next.segments.into_iter().next().unwrap().events);
         }
         Operation::Clean { options } => {
-            if clean(score, options) == 0 {
-                return Err("A partitura não tem os sinais escolhidos.".into());
-            }
+            // Sem nada a retirar, a peça fica igual e a janela avisa.
+            clean(score, options);
         }
         Operation::EraseMark { index, kind } => erase_mark(score, index, &kind)?,
         Operation::EraseText { group, lyric } => {

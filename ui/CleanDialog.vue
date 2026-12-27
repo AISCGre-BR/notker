@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import CleanOptions from './CleanOptions.vue'
-import { cleanNothing, cleans, type Clean } from './clean'
+import { readClean, writeClean, type Clean } from './clean'
 defineProps<{ busy: boolean; notice: string }>()
 const emit = defineEmits<{ close: []; apply: [options: Clean] }>()
-const options = ref(cleanNothing())
+// As mesmas escolhas da busca no GregoBase, guardadas neste computador.
+const options = ref(readClean())
+watch(options, writeClean, { deep: true })
 const dialog = ref<HTMLFormElement>()
 onMounted(() => dialog.value?.focus())
 </script>
@@ -28,7 +30,7 @@ onMounted(() => dialog.value?.focus())
       <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
       <div class="sc-dialog__actions">
         <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">Cancelar</button>
-        <button class="sc-btn sc-btn--filled" type="submit" :disabled="busy || !cleans(options)">
+        <button class="sc-btn sc-btn--filled" type="submit" :disabled="busy">
           Aplicar
         </button>
       </div>

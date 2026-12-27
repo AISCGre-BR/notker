@@ -120,8 +120,8 @@ export function frames(svg: SVGSVGElement, only?: Set<string>): Frame[] {
     if (!key || (only && !only.has(key))) continue
     // O neuma tem um retângulo próprio. A caixa da letra de cada sinal é bem maior que a tinta.
     if (key.startsWith('nabc:') && node.tagName !== 'rect') continue
-    // O modo também tem uma área de clique própria, por cima do texto.
-    if (key === 'mode' && node.tagName === 'text') continue
+    // O modo e a capitular também têm uma área de clique própria, por cima do texto.
+    if ((key === 'mode' || key === 'initial') && node.tagName === 'text') continue
     const shape = node.querySelector('.hit, .bar-hit, .sign-hit') ?? node
     const { left, top, right, bottom } = shape.getBoundingClientRect()
     if (right <= left && bottom <= top) continue
