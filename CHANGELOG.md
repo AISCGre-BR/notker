@@ -2,7 +2,7 @@
 
 O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
 
-## Ainda não lançado
+## 0.2.4 (26/12/2026)
 
 ### Novidades
 

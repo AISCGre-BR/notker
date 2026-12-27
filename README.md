@@ -13,7 +13,7 @@ com Laon acima da pauta e São Galo abaixo da letra.*
 
 **[Tutorial](docs/tutorial.md)** · **[Manual](docs/manual.md)** · **[Desenvolvimento](docs/desenvolvimento.md)**
 
-> **Versão 0.2.3**, para testes com usuários. Neumas complexos e sinais especiais
+> **Versão 0.2.4**, para testes com usuários. Neumas complexos e sinais especiais
 > podem sair simplificados em relação ao GregorioTeX. Veja os [limites](docs/manual.md#limites).
 
 ## O que ele faz
