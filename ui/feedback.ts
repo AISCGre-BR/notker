@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 
 /** Destino dos relatos. Vazio, a janela oferece só a cópia do texto. */
-export const feedbackEmail: string = ''
+export const feedbackEmail: string = 'giovanni.delchiaro@aiscgre.org.br'
 
 export const feedbackKinds = { problem: 'Problema', suggestion: 'Sugestão' } as const
 export type FeedbackKind = keyof typeof feedbackKinds

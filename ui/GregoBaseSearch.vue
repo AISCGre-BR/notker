@@ -25,6 +25,7 @@ const clean = ref(readClean())
 watch(clean, writeClean)
 const chosen = computed(() => cleans(clean.value))
 const query = ref('')
+const mode = ref('')
 const found = ref<Found>()
 const loading = ref(false)
 const error = ref('')
@@ -36,7 +37,11 @@ async function search(refresh = false) {
   const mine = ++generation
   loading.value = true
   try {
-    const result = await invoke<Found>('gregobase_search', { query: query.value, refresh })
+    const result = await invoke<Found>('gregobase_search', {
+      query: query.value,
+      mode: mode.value,
+      refresh,
+    })
     if (mine !== generation) return
     found.value = result
     error.value = ''
@@ -48,6 +53,10 @@ async function search(refresh = false) {
 watch(query, () => {
   clearTimeout(timer)
   timer = setTimeout(search, 250)
+})
+watch(mode, () => {
+  clearTimeout(timer)
+  void search()
 })
 function key(event: KeyboardEvent) {
   if (event.key === 'Escape') emit('close')
@@ -67,12 +76,25 @@ onBeforeUnmount(() => {
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
     <section class="sc-dialog" role="dialog" aria-modal="true" aria-label="Buscar no GregoBase">
       <h2 class="sc-dialog__title">Buscar no GregoBase</h2>
-      <input ref="input" class="sc-input" v-model="query" placeholder="Ex.: puer natus introit" />
+      <div class="terms">
+        <input
+          ref="input"
+          v-model="query"
+          class="sc-input"
+          aria-label="Título, tipo, versão ou livro"
+          placeholder="Título, tipo ou livro. Ex.: puer natus graduale romanum"
+        />
+        <select v-model="mode" class="sc-select" aria-label="Modo">
+          <option value="">Todos os modos</option>
+          <option v-for="n in 8" :key="n" :value="String(n)">Modo {{ n }}</option>
+          <option value="outro">Outro ou sem modo</option>
+        </select>
+      </div>
       <p class="status" role="status">
         <span v-if="loading">Buscando… (o primeiro download do dia pode demorar)</span>
         <span v-else-if="found">
           Base de {{ found.date.split('-').reverse().join('/') }}
-          <template v-if="query.trim()"> · {{ found.total }} resultado(s)</template>
+          <template v-if="query.trim() || mode"> · {{ found.total }} resultado(s)</template>
           <template v-if="found.total > found.hits.length">
             · mostrando {{ found.hits.length }}, refine a busca
           </template>
@@ -121,6 +143,14 @@ onBeforeUnmount(() => {
 .sc-dialog {
   width: min(720px, 100%);
   height: calc(100vh - 80px);
+}
+.terms {
+  display: flex;
+  gap: 8px;
+}
+.terms .sc-input {
+  flex: 1;
+  min-width: 0;
 }
 .status {
   display: flex;

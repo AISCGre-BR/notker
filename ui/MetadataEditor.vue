@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { untitled, type Score } from './model'
-import { headingFields, officeParts } from './headings'
+import { headingFields, modeField, officeParts, type HeaderChange } from './headings'
 import { styleHeader } from './presets'
 import type { Engraving } from './engraving'
 import { textFamily } from './layout'
@@ -19,11 +19,11 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   close: []
-  save: [changes: { name: string; value: string }[], style: Engraving]
+  save: [changes: HeaderChange[], style: Engraving]
 }>()
 const main = {
   ...headingFields,
-  mode: ['Modo', 'De 1 a 8'],
+  ...modeField,
 } as const
 const labels: Record<string, string> = {
   'mode-modifier': 'Modificador de modo',
@@ -68,12 +68,28 @@ const look = (role: TextRole, size: number) => {
   }
 }
 const custom = ref('')
+const openingStyle = JSON.stringify(style.value)
+/** Um clique fora só fecha a janela se nada foi mudado nela. */
+function leave() {
+  if (changes.value.length || custom.value || JSON.stringify(style.value) !== openingStyle)
+    error.value = 'Há mudanças não aplicadas. Use Aplicar ou Cancelar.'
+  else emit('close')
+}
 const error = ref('')
 const structural = (name: string) => ['staff-lines', 'nabc-lines'].includes(name)
 const changes = computed(() => fields.value.filter((f) => f.value !== f.initial))
 const subtitle = computed(() =>
   [field('office-part').value, field('occasion').value].filter(Boolean).join(' · '),
 )
+// Escrever um título ou subtítulo já o mostra, como no painel. A escolha feita na caixa prevalece.
+const chosen = ref(false)
+for (const name of Object.keys(headingFields))
+  watch(
+    () => field(name).value,
+    (value) => {
+      if (value.trim() && !chosen.value) style.value.title = true
+    },
+  )
 let first: HTMLInputElement | null = null
 const setFirst = (el: unknown) => (first = el as HTMLInputElement | null)
 onMounted(() => first?.focus())
@@ -99,13 +115,17 @@ function save() {
   }
   emit(
     'save',
-    changes.value.map(({ name, value }) => ({ name, value })),
+    // Um campo vazio sai do arquivo. A peça sempre tem um nome.
+    changes.value.map(({ name, value }) => ({
+      name,
+      value: value || (name === 'name' ? untitled : null),
+    })),
     { ...style.value },
   )
 }
 </script>
 <template>
-  <div class="overlay sc-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
+  <div class="overlay sc-backdrop" @pointerdown.self="leave" @keydown.esc.stop="emit('close')">
     <form
       class="sc-dialog wide-dialog"
       role="dialog"
@@ -123,7 +143,7 @@ function save() {
           <em :style="look('commentary', 10.5)">{{ field('commentary').value }}</em>
         </div>
         <label class="check">
-          <input v-model="style.title" type="checkbox" /> Mostrar título, ocasião e referência na partitura
+          <input v-model="style.title" type="checkbox" @change="chosen = true" /> Mostrar título, ocasião e referência na partitura
         </label>
         <div class="main">
           <label v-for="([label, example], name) in main" :key="name" class="sc-field" :class="{ wide: name === 'name' }">

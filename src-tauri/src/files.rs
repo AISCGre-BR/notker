@@ -13,7 +13,7 @@ use std::{
     time::SystemTime,
 };
 use tauri::{AppHandle, State};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogResult};
 
 #[derive(Serialize)]
 pub struct Opened {
@@ -230,16 +230,50 @@ pub async fn print_files(app: AppHandle) -> Result<Vec<Page>, String> {
     Ok(pages)
 }
 
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Leaving {
+    Save,
+    Discard,
+    Cancel,
+}
+
+const SAVE: &str = "Salvar";
+const DISCARD: &str = "Descartar";
+
+/// Fechar o diálogo sem escolher nunca descarta nada.
+fn leaving(answer: MessageDialogResult) -> Leaving {
+    match answer {
+        MessageDialogResult::Custom(label) if label == SAVE => Leaving::Save,
+        MessageDialogResult::Custom(label) if label == DISCARD => Leaving::Discard,
+        _ => Leaving::Cancel,
+    }
+}
+
+/// `save` é falso quando o texto ainda está em uma janela aberta, que salvar não alcança.
 #[tauri::command]
-pub async fn confirm_discard(app: AppHandle) -> bool {
-    app.dialog()
-        .message("As alterações não salvas serão perdidas.")
-        .title("Descartar alterações?")
-        .buttons(MessageDialogButtons::OkCancelCustom(
-            "Descartar".into(),
-            "Cancelar".into(),
-        ))
-        .blocking_show()
+pub async fn confirm_discard(app: AppHandle, save: bool) -> Leaving {
+    let cancel = "Cancelar".to_owned();
+    let (title, message, buttons) = if save {
+        (
+            "Salvar as alterações?",
+            "Sem salvar, as alterações serão perdidas.",
+            MessageDialogButtons::YesNoCancelCustom(SAVE.into(), DISCARD.into(), cancel),
+        )
+    } else {
+        (
+            "Descartar alterações?",
+            "Há uma janela ou um menu de edição aberto. O que não foi aplicado nem salvo será perdido.",
+            MessageDialogButtons::OkCancelCustom(DISCARD.into(), cancel),
+        )
+    };
+    leaving(
+        app.dialog()
+            .message(message)
+            .title(title)
+            .buttons(buttons)
+            .blocking_show_with_result(),
+    )
 }
 
 fn choose_destination(
@@ -266,25 +300,31 @@ fn choose_destination(
     let Some(file) = dialog.blocking_save_file() else {
         return Ok(None);
     };
-    let mut path = file.into_path().map_err(|e| e.to_string())?;
-    if count == 1 {
-        if path.extension().is_none() {
-            path.set_extension(extension);
-            if path.exists() {
-                return Err(format!(
-                    "{} já existe. Selecione o arquivo com a extensão para confirmar a substituição.",
-                    filename(&path)
-                ));
-            }
-        }
-        if !path
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
-        {
-            return Err(format!("O nome deve terminar em .{extension}."));
-        }
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    if count > 1 {
+        return Ok(Some(path));
     }
-    Ok(Some(path))
+    with_extension(path, extension).map(Some)
+}
+
+/// Acrescenta a extensão que falta. O que vem depois de um ponto pode ser parte do nome, como em
+/// "Kyrie VIII. De Angelis". O diálogo não perguntou sobre o nome completo, então ele não pode existir.
+fn with_extension(path: PathBuf, extension: &str) -> Result<PathBuf, String> {
+    let complete = path.extension().is_some_and(|ext| {
+        ext.eq_ignore_ascii_case(extension)
+            || (extension == "gabc" && ext.eq_ignore_ascii_case("nabc"))
+    });
+    if complete {
+        return Ok(path);
+    }
+    let path = path.with_added_extension(extension);
+    if path.exists() {
+        return Err(format!(
+            "{} já existe. Selecione o arquivo com a extensão para confirmar a substituição.",
+            filename(&path)
+        ));
+    }
+    Ok(path)
 }
 
 #[tauri::command]
@@ -488,6 +528,32 @@ fn resolve(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_an_explicit_choice_discards_work() {
+        let custom = |label: &str| leaving(MessageDialogResult::Custom(label.into()));
+        assert_eq!(custom("Salvar"), Leaving::Save);
+        assert_eq!(custom("Descartar"), Leaving::Discard);
+        assert_eq!(custom("Cancelar"), Leaving::Cancel);
+        assert_eq!(leaving(MessageDialogResult::Cancel), Leaving::Cancel);
+        assert_eq!(serde_json::to_string(&Leaving::Save).unwrap(), "\"save\"");
+    }
+
+    #[test]
+    fn a_dot_in_the_name_is_not_an_extension() {
+        let dir = std::env::temp_dir().join(format!("notker-extensao-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let named = |name: &str| with_extension(dir.join(name), "gabc").map(|p| filename(&p));
+        assert_eq!(named("Kyrie VIII. De Angelis").unwrap(), "Kyrie VIII. De Angelis.gabc");
+        assert_eq!(named("Kyrie").unwrap(), "Kyrie.gabc");
+        assert_eq!(named("Kyrie.GABC").unwrap(), "Kyrie.GABC");
+        assert_eq!(named("Kyrie.nabc").unwrap(), "Kyrie.nabc");
+        // Escolher o nome completo já passou pela pergunta do diálogo. O nome incompleto, não.
+        fs::write(dir.join("Gloria.gabc"), "").unwrap();
+        assert!(named("Gloria").is_err());
+        assert_eq!(named("Gloria.gabc").unwrap(), "Gloria.gabc");
+        fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn old_encodings_are_converted_and_reported() {

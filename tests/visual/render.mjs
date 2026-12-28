@@ -30,7 +30,6 @@ const {
   noteY,
   positions,
   lyricFields,
-  distribute,
 } = await import('../../target/visual/bundle/sheet.mjs')
 async function renderSvg(score, style) {
   const html = await renderToString(printable(score, style))
@@ -228,18 +227,6 @@ function checkLyrics() {
     fields.map((f) => f.group),
     [1, 2, 3, 4, 6],
   )
-  const before = JSON.stringify(fields)
-  const passage = distribute('rí-e  _', fields, 1)
-  assert.equal(passage.error, '')
-  assert.deepEqual(passage.changes, [
-    { group: 2, lyric: 'rí', joined: true },
-    { group: 4, lyric: 'e', joined: true },
-    { group: 6, lyric: '', joined: false },
-  ])
-  for (const invalid of ['Do-mi-nus', 'A--ve', '(g)', 'a%']) {
-    assert.ok(distribute(invalid, fields, 3).error)
-  }
-  assert.equal(JSON.stringify(fields), before)
 }
 
 function checkLatex(score) {

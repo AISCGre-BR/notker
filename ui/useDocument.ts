@@ -33,9 +33,11 @@ type View = {
 
 type Opened = { name: string; format: Format; view: View }
 export type Recent = { path: string; name: string; folder: string }
+/** Texto que a interface ainda não entregou ao documento, e como salvar tudo. */
+export type Drafts = { unsaved: () => boolean; save: () => Promise<boolean> }
 type Saved = { name: string; count: number }
 
-export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
+export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, drafts: Drafts) {
   const name = ref('Sem título.gabc')
   const format = ref<Format>('gabc')
   const changed = ref(false)
@@ -306,7 +308,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
   }
 
   /** Apaga elementos de vários tipos em uma só revisão. */
-  function eraseElements(keys: string[]) {
+  function eraseElements(keys: string[], extra: { name: string; value: string }[] = []) {
     return run(async () => {
       const { operations, notes, headers } = eraseAll(keys, score.value.groups)
       show(
@@ -314,7 +316,10 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
           piece: piece.value,
           operations,
           notes,
-          headers: headers.map((name) => ({ name, value: name === 'name' ? untitled : null })),
+          headers: [
+            ...headers.map((name) => ({ name, value: name === 'name' ? untitled : null })),
+            ...extra,
+          ],
         }),
       )
       select(notes[0] ?? selected.value)
@@ -343,8 +348,26 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
     return run(async () => show(await invoke<View>('history', { redo })))
   }
 
-  const confirmDiscard = async (draft = false) =>
-    (!dirty.value && !draft) || (await invoke<boolean>('confirm_discard'))
+  /** Diz se dá para sair do documento. `draft`: há texto em uma janela aberta, que Salvar não alcança. */
+  async function confirmDiscard(draft = false) {
+    if (!dirty.value && !draft && !drafts.unsaved()) return true
+    let answer: 'save' | 'discard' | 'cancel'
+    busy.value = true
+    try {
+      answer = await invoke('confirm_discard', { save: !draft })
+    } catch (error) {
+      fail(String(error))
+      return false
+    } finally {
+      busy.value = false
+    }
+    return answer === 'save' ? drafts.save() : answer === 'discard'
+  }
+  /** Troca de documento, depois de oferecer salvar o atual. */
+  async function replace<T>(task: () => Promise<T>) {
+    if (busy.value || !(await confirmDiscard())) return
+    return run(task, true)
+  }
 
   const recent = ref<Recent[]>([])
   async function refreshRecent() {
@@ -371,14 +394,13 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
   }
 
   function openRecent(path: string) {
-    return run(async () => {
-      if (!(await confirmDiscard())) return
+    return replace(async () => {
       try {
         adopt(await invoke<Opened>('open_recent', { path }))
       } finally {
         void refreshRecent()
       }
-    }, true)
+    })
   }
 
   // Um arquivo aberto pelo sistema enquanto o app já está em uso.
@@ -392,17 +414,16 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
     })
     .catch(() => {})
   function openIncoming() {
-    return run(async () => {
-      incoming.value = false
-      if (!(await confirmDiscard())) return
+    if (busy.value) return
+    incoming.value = false
+    return replace(async () => {
       const file = await invoke<Opened | null>('incoming_file')
       if (file) adopt(file)
-    }, true)
+    })
   }
 
   function load(create = false, example = false) {
-    return run(async () => {
-      if (!(await confirmDiscard())) return
+    return replace(async () => {
       const file: Opened | null = create
         ? {
             name: example ? 'Omnes qui in Christo.gabc' : 'Sem título.gabc',
@@ -411,15 +432,14 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
           }
         : await invoke<Opened | null>('open_file')
       if (file) adopt(file)
-    }, true)
+    })
   }
 
   function openGregobase(id: number, clean: Clean) {
-    return run(async () => {
-      if (!(await confirmDiscard())) return
+    return replace(async () => {
       adopt(await invoke<Opened>('gregobase_open', { id, clean }))
       return true
-    }, true)
+    })
   }
 
   // Uma nota em cada sílaba da letra digitada; a melodia é ajustada depois.
@@ -491,6 +511,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart = false) {
           ? 'Salvo em ' + result.name
           : result.count + ' peças salvas na pasta ' + result.name,
       )
+      return true
     })
   }
 

@@ -5,23 +5,27 @@ import { readInk, withInk } from './ink'
 import type { LyricChange } from './lyrics'
 import { plainText, type Group } from './model'
 
-export type Slot = { group: number; phrase: number; lyric: string; joined: boolean }
+export type Slot = { group: number; phrase: number }
 const current = (group: Group) => annotationText(lyricAnnotations(group.lyric).translation).trim()
 
-/** As sílabas cantadas. As frases terminam nas barras menor, maior e final. */
-export function slots(groups: Group[]): Slot[] {
+/** Os grupos que recebem texto. As frases terminam nas barras menor, maior e final. */
+export function phrases(groups: Group[], takes: (group: Group) => boolean): Slot[] {
   const found: Slot[] = []
   let phrase = 0
   for (const [index, group] of groups.entries()) {
-    const lyric = plainText(group.lyric).trim()
-    // Um melisma que continua sem letra e os asteriscos sob as barras não recebem tradução.
-    const sung = group.symbols.some((s) => s.kind === 'note') && lyric
-    if (sung || current(group)) found.push({ group: index, phrase, lyric, joined: group.joined })
+    if (takes(group)) found.push({ group: index, phrase })
     const ends = group.symbols.some((s) => s.kind === 'division' && /^[;:]/.test(s.sign))
     if (ends && found.at(-1)?.phrase === phrase) phrase++
   }
   return found
 }
+/** As sílabas cantadas. Um melisma sem letra e os asteriscos sob as barras não recebem tradução. */
+export const slots = (groups: Group[]) =>
+  phrases(
+    groups,
+    (group) =>
+      (group.symbols.some((s) => s.kind === 'note') && !!plainText(group.lyric).trim()) || !!current(group),
+  )
 
 /** O texto que descreve a tradução atual, com uma linha para cada frase. */
 export function written(groups: Group[]) {
@@ -35,6 +39,9 @@ export function written(groups: Group[]) {
     .join('\n')
     .trimEnd()
 }
+
+/** O primeiro sinal que o GABC usa com outro sentido e que a tradução não pode ter. */
+export const invalidSign = (text: string) => /[()[\]{}\\<>%$]/.exec(text)?.[0]
 
 export type Placed = { group: number; text: string; start: number; end: number }
 /**

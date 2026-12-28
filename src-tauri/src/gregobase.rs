@@ -276,9 +276,10 @@ fn has_nabc(body: &str) -> bool {
 }
 
 fn source(chant: &Chant) -> String {
-    let Some(s) = chant.sources.first() else {
-        return String::new();
-    };
+    chant.sources.first().map_or(String::new(), book)
+}
+
+fn book(s: &Source) -> String {
     let mut text = s.title.clone().unwrap_or_default();
     if let Some(year) = s.year {
         text += &format!(" ({year})");
@@ -289,15 +290,26 @@ fn source(chant: &Chant) -> String {
     text
 }
 
-fn search(chants: &[Chant], query: &str) -> (usize, Vec<Hit>) {
+/// `mode` vai de "1" a "8". "outro" reúne os tons especiais e os cantos sem modo; vazio aceita todos.
+fn in_mode(chant: &Chant, mode: &str) -> bool {
+    let own = chant.mode.as_deref().unwrap_or_default().trim();
+    let numbered = matches!(own.as_bytes(), [b'1'..=b'8']);
+    match mode {
+        "" => true,
+        "outro" => !numbered,
+        _ => own == mode,
+    }
+}
+
+fn search(chants: &[Chant], query: &str, mode: &str) -> (usize, Vec<Hit>) {
     let query = fold(query.trim());
     let words: Vec<_> = query.split_whitespace().collect();
-    if words.is_empty() {
+    if words.is_empty() && mode.is_empty() {
         return (0, Vec::new());
     }
     let mut found: Vec<_> = chants
         .iter()
-        .filter(|c| c.duplicate_of.is_none() && c.gabc.is_some())
+        .filter(|c| c.duplicate_of.is_none() && c.gabc.is_some() && in_mode(c, mode))
         .filter_map(|c| {
             let title = fold(c.incipit.as_deref().unwrap_or_default());
             let all = fold(&format!(
@@ -306,24 +318,32 @@ fn search(chants: &[Chant], query: &str) -> (usize, Vec<Hit>) {
                 c.version.as_deref().unwrap_or_default(),
                 c.id
             ));
-            words
-                .iter()
-                .all(|w| all.contains(w))
-                .then(|| (!title.starts_with(&query), title, c))
+            // O que não está no canto precisa estar em um dos livros, e o resultado mostra esse livro.
+            let rest: Vec<_> = words.iter().filter(|w| !all.contains(**w)).collect();
+            let place = if rest.is_empty() {
+                source(c)
+            } else {
+                book(c.sources.iter().find(|s| {
+                    let year = s.year.map(|y| y.to_string()).unwrap_or_default();
+                    let text = fold(&format!("{} {year}", s.title.as_deref().unwrap_or_default()));
+                    rest.iter().all(|w| text.contains(**w))
+                })?)
+            };
+            Some((!title.starts_with(&query), !rest.is_empty(), title, c, place))
         })
         .collect();
-    found.sort_by(|a, b| (a.0, &a.1, a.2.id).cmp(&(b.0, &b.1, b.2.id)));
+    found.sort_by(|a, b| (a.0, a.1, &a.2, a.3.id).cmp(&(b.0, b.1, &b.2, b.3.id)));
     let total = found.len();
     let hits = found
         .into_iter()
         .take(100)
-        .map(|(_, _, c)| Hit {
+        .map(|(_, _, _, c, source)| Hit {
             id: c.id,
             incipit: c.incipit.clone().unwrap_or_default(),
             usage: c.usage_label.clone().unwrap_or_default(),
             mode: c.mode.clone().unwrap_or_default(),
             version: c.version.clone().unwrap_or_default(),
-            source: source(c),
+            source,
             nabc: music(c).is_some_and(|m| has_nabc(&m)),
         })
         .collect();
@@ -358,11 +378,12 @@ fn score(chant: &Chant) -> Result<String, String> {
 pub async fn gregobase_search(
     app: AppHandle,
     query: String,
+    mode: String,
     refresh: bool,
 ) -> Result<Found, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let base = base(&app, refresh)?;
-        let (total, hits) = search(&base.chants, &query);
+        let (total, hits) = search(&base.chants, &query, &mode);
         Ok(Found {
             date: base.date.clone(),
             warning: base.warning.clone(),
@@ -481,10 +502,38 @@ mod tests {
         let base = load(&dir, offline).unwrap();
         assert_eq!(base.date, "2026-01-04");
         assert!(base.warning.is_some());
-        let (total, hits) = search(&base.chants, "caeli");
+        let (total, hits) = search(&base.chants, "caeli", "");
         assert_eq!((total, hits[0].id), (1, 1));
         assert!(Revision::parse(Format::Gabc, &score(&base.chants[0]).unwrap()).is_ok());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn finds_by_book_and_mode() {
+        let chants: Vec<Chant> = serde_json::from_str(
+            r#"[
+            {"id":1,"incipit":"Kyrie XI","mode":"1","gabc":{"elements":[]},
+             "sources":[{"title":"Graduale Romanum","year":1961,"page":"46"},{"title":"The Liber Usualis","year":1961}]},
+            {"id":2,"incipit":"Kyrie VIII","mode":"5","gabc":{"elements":[]},
+             "sources":[{"title":"Graduale simplex","year":1975}]},
+            {"id":3,"incipit":"Kyrie ad libitum","gabc":{"elements":[]}},
+            {"id":4,"incipit":"Liber generationis","mode":"p","gabc":{"elements":[]}}]"#,
+        )
+        .unwrap();
+        let ids = |query: &str, mode: &str| -> Vec<u64> {
+            search(&chants, query, mode).1.iter().map(|h| h.id).collect()
+        };
+        assert_eq!(ids("kyrie", ""), [3, 2, 1]);
+        assert_eq!(ids("kyrie", "5"), [2]);
+        assert_eq!(ids("kyrie", "outro"), [3]);
+        assert_eq!(ids("", "1"), [1]);
+        assert!(ids("", "").is_empty());
+        // O que está no canto vem antes do que só está no livro, e o livro achado é o que aparece.
+        assert_eq!(ids("liber", ""), [4, 1]);
+        assert_eq!(search(&chants, "kyrie usualis", "").1[0].source, "The Liber Usualis (1961)");
+        assert_eq!(search(&chants, "kyrie xi", "").1[0].source, "Graduale Romanum (1961), p. 46");
+        // Os termos do livro precisam estar no mesmo livro.
+        assert!(ids("kyrie usualis simplex", "").is_empty());
     }
 
     #[test]
@@ -501,8 +550,8 @@ mod tests {
         };
         let plain = chant("(c4) A<v>|</v>(g) (::)");
         let marked = chant("(c4) A(g|vi|h|ta) (::)");
-        assert!(!search(std::slice::from_ref(&plain), "teste").1[0].nabc);
-        assert!(search(std::slice::from_ref(&marked), "teste").1[0].nabc);
+        assert!(!search(std::slice::from_ref(&plain), "teste", "").1[0].nabc);
+        assert!(search(std::slice::from_ref(&marked), "teste", "").1[0].nabc);
         assert!(!score(&plain).unwrap().contains("nabc-lines"));
         let document = Format::Gabc.parse(&score(&marked).unwrap()).unwrap();
         assert_eq!(document.scores().next().unwrap().notes().count(), 2);
@@ -566,6 +615,31 @@ mod tests {
         }
         println!("{} de {total} não abriram: {:?}", failed.len(), &failed[..failed.len().min(8)]);
         println!("{drawn} prévias; maior: {largest} bytes; mais lenta: {slowest:?}");
-        println!("Puer natus: {}", search(&chants, "puer natus").0);
+    }
+
+    /// Como o anterior, mas só da busca, em segundos.
+    #[test]
+    #[ignore]
+    fn searches_the_real_dump() {
+        let chants = parse(&fs::read(std::env::var("GREGOBASE").unwrap()).unwrap()).unwrap();
+        for (query, mode) in [
+            ("puer natus", ""),
+            ("puer natus", "7"),
+            ("puer natus graduale romanum", ""),
+            ("", "8"),
+            ("kyrie", "outro"),
+        ] {
+            let start = std::time::Instant::now();
+            let (total, hits) = search(&chants, query, mode);
+            assert!(total > 0, "{query} {mode}");
+            let first = &hits[0];
+            println!(
+                "{query:?} modo {mode:?}: {total} em {:?}; {} · {} · {}",
+                start.elapsed(), first.incipit, first.mode, first.source
+            );
+        }
+        let all = search(&chants, "puer natus", "").0;
+        assert!(search(&chants, "puer natus", "7").0 < all);
+        assert!(search(&chants, "puer natus graduale romanum", "").0 < all);
     }
 }

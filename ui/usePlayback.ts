@@ -1,7 +1,31 @@
-import { ref, watch, type Ref } from 'vue'
-import type { Note, Range } from './model'
+import { computed, ref, watch, type Ref } from 'vue'
+import type { Group, Note, Range } from './model'
 
-export function usePlayback(notes: Ref<Note[]>, selected: Ref<number>, initialTempo = 90) {
+/** Respiração de cada barra, em tempos. As outras, como a mínima e a vírgula, não param o canto. */
+function rest(sign: string) {
+  if (sign === '::') return 2
+  if (sign.startsWith(':')) return 1
+  return sign.startsWith(';') ? 0.5 : 0
+}
+/** A pausa depois de cada nota. Entre duas notas vale a maior barra, e não a soma. */
+export function breaths(groups: Group[]) {
+  const found = new Map<number, number>()
+  let last: number | undefined
+  for (const symbol of groups.flatMap((group) => group.symbols)) {
+    if (symbol.kind === 'note') last = symbol.index
+    else if (symbol.kind === 'division' && last !== undefined)
+      found.set(last, Math.max(found.get(last) ?? 0, rest(symbol.sign)))
+  }
+  return found
+}
+
+export function usePlayback(
+  notes: Ref<Note[]>,
+  groups: () => Group[],
+  selected: Ref<number>,
+  initialTempo = 90,
+) {
+  const pauses = computed(() => breaths(groups()))
   const playing = ref(false)
   const tempo = ref(initialTempo)
   let audio: AudioContext | undefined
@@ -38,12 +62,16 @@ export function usePlayback(notes: Ref<Note[]>, selected: Ref<number>, initialTe
     const note = notes.value[index]
     if (!note) return stop()
     if (!range) selected.value = index
-    const duration = ((note.mora ? 2 : 1) * 60) / tempo.value
+    const beat = 60 / tempo.value
+    const duration = (note.mora ? 2 : 1) * beat
     sound(note, duration)
     while (notes.value[index].overlay && notes.value[index + 1] && (!range || index < range.last)) {
       sound(notes.value[++index], duration)
     }
-    timer = setTimeout(() => play(index + 1, range), duration * 1000)
+    // Depois da última nota não há o que esperar.
+    const more = index + 1 < notes.value.length && (!range || index < range.last)
+    const pause = more ? (pauses.value.get(index) ?? 0) * beat : 0
+    timer = setTimeout(() => play(index + 1, range), (duration + pause) * 1000)
   }
   // O WebKit precisa da ativação do clique antes da resposta do Rust.
   async function enableAudio() {

@@ -13,7 +13,7 @@ export const tourSteps: TourStep[] = [
   {
     target: '[data-tour="insert"]',
     title: 'Inserir é um modo',
-    text: 'Ao escolher um item da paleta, cada clique na pauta insere, e a mesa ganha uma moldura verde. Para voltar a selecionar, use Esc, o botão direito ou a ferramenta Selecionar.',
+    text: 'Com uma nota selecionada, clicar em uma forma da paleta muda a nota. Sem nenhuma, a forma escolhida entra a cada clique na pauta, e a mesa ganha uma moldura verde. Para voltar a selecionar, use Esc, o botão direito ou a ferramenta Selecionar.',
   },
   {
     target: '.workspace .sheet .note',
@@ -41,14 +41,14 @@ export const tourSteps: TourStep[] = [
     text: 'Ctrl+K abre uma faixa com o código GABC, já no ponto da nota escolhida. Digite notas, sinais e letra: a pauta acompanha. Esc sai.',
   },
   {
-    target: '[data-tour="title"]',
-    title: 'Título, comentários e textos',
-    text: 'Estes botões abrem o título, o comentário da sílaba, o texto acima da pauta (clique no lugar e escreva Schola, Todos…) e a tradução em sílabas.',
+    target: '[data-tour="notes"]',
+    title: 'Comentários e textos acima',
+    text: 'Estes botões abrem o comentário da sílaba e o texto acima da pauta: clique no lugar e escreva Schola, Todos…',
   },
   {
     target: '[data-tour="views"]',
     title: 'As vistas',
-    text: 'Partitura mostra a pauta. Dividido põe o código GABC ao lado dela, e um acompanha o outro.',
+    text: 'Partitura mostra a pauta. Dividido põe o código GABC ao lado dela, e um acompanha o outro. Texto reúne a letra, a tradução em sílabas e o título.',
   },
   {
     target: '[data-tour="play"]',

@@ -17,6 +17,13 @@ onMounted(() => {
   input.value?.focus()
   input.value?.select()
 })
+/** Um clique fora guarda o que foi escrito. */
+function leave() {
+  if (props.busy) return
+  if (text.value === props.lyric) emit('close')
+  else emit('save', text.value)
+}
+defineExpose({ leave })
 function key(e: KeyboardEvent) {
   if (e.isComposing || (e.target !== input.value && e.key !== 'Escape')) return
   if (e.key === 'Escape') emit('close')

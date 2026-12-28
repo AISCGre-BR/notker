@@ -17,6 +17,12 @@ const others = computed(() =>
       : [],
   ),
 )
+const error = ref('')
+/** Um clique fora só fecha a janela se nada foi mudado nela. */
+function leave() {
+  if (changed.value) error.value = 'Há mudanças não aplicadas. Use Aplicar ou Cancelar.'
+  else emit('close')
+}
 async function open(index: number) {
   current.value = index
   text.value = original()
@@ -32,7 +38,7 @@ onMounted(() => field.value?.focus())
 </script>
 
 <template>
-  <div class="overlay sc-backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
+  <div class="overlay sc-backdrop" @pointerdown.self="leave" @keydown.esc.stop="emit('close')">
     <form
       class="sc-dialog"
       role="dialog"
@@ -73,7 +79,7 @@ onMounted(() => field.value?.focus())
           </ul>
         </section>
       </div>
-      <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
+      <p v-if="error || notice" class="alert" role="alert">{{ error || notice }}</p>
       <div class="sc-dialog__actions">
         <button
           v-if="original()"

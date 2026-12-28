@@ -17,6 +17,14 @@ export const lyricSymbols: Record<string, string> = {
   '+': '†',
   '*': '∗',
 }
+/** Troca `<sp>V/</sp>` por ℣, para ler e escrever a letra como texto. */
+export const symbolsShown = (source: string) =>
+  source.replace(/<sp>([^<]+)<\/sp>/g, (code, key) => lyricSymbols[key] ?? code)
+export const symbolsTyped = (text: string) =>
+  Object.entries(lyricSymbols).reduce(
+    (now, [key, symbol]) => now.replaceAll(symbol, /[+*]/.test(key) ? key : '<sp>' + key + '</sp>'),
+    text,
+  )
 export type Tag = keyof typeof formats
 export type LyricRun = {
   text: string

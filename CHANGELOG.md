@@ -2,6 +2,52 @@
 
 O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
 
+## 0.2.5 (28/12/2026)
+
+### Melhorias
+
+- **Salvar ao sair:** ao fechar ou trocar de peça, o aviso agora oferece **Salvar**, além de
+  **Descartar** e **Cancelar**.
+- **Descartar a cópia de recuperação** pede confirmação.
+- **Clique fora:** guarda a letra escrita na pauta. As janelas de título, anotações e comentário não
+  fecham mais com mudanças por aplicar.
+- **Relatos por e-mail:** **Ajuda → Enviar sugestão ou problema** abre a mensagem pronta no seu
+  programa de e-mail.
+- **Busca no GregoBase:** filtra por modo e procura também pelo nome do livro.
+- **Reprodução com respiração:** meio tempo na barra menor e nas dominicanas, um na maior e dois na
+  final.
+- **Vista Texto:** a letra, a tradução e o título ficam juntos, ao lado da pauta, e são gravados ao sair
+  do campo. A letra inteira é um texto só, em sílabas, como a tradução. Substitui a janela da letra, a
+  faixa da tradução e os três botões da barra.
+- **Barra mais curta:** saíram Código e Inspecionar, que ficam no menu **Exibir**, e os botões de adicionar,
+  subir, descer e excluir notas, que estão nos menus, no teclado e no botão direito. As ferramentas
+  passaram para o fim da barra.
+- **Zoom:** o valor escolhido fica ao abrir ou recolher o painel e ao trocar de vista.
+- **Mudar a forma da nota:** clique na nota e depois em outra forma da paleta. Antes era preciso `Shift`,
+  que agora serve para inserir com uma nota selecionada. `Esc` antes do clique também insere.
+- **`Shift` + clique em uma divisão da paleta** a põe depois da nota atual.
+- **Título e dados da peça:** abrir a janela não marca mais **Mostrar título**. A caixa
+  se marca quando você escreve um título.
+
+### Correções
+
+- `Ctrl+S` e os outros atalhos de arquivo não funcionavam com o foco em um campo, uma lista ou um
+  controle deslizante. `Ctrl+Z` agora vale também nas listas, caixas e controles deslizantes.
+- Salvar com um erro no GABC não fazia nada nem avisava. Agora o aviso mostra o erro.
+- A tradução em andamento se perdia ao salvar uma peça nova ou abrir outra.
+- Tirar a capitular mudava todas as partituras. Agora muda só a que está aberta, e `Ctrl+Z` desfaz.
+- A confirmação para excluir notas separadas mostrava só a sílaba da última.
+- **Quebra de linha aqui**, no botão direito, podia agir sobre outra sílaba e não dizia quando ia
+  desfazer a quebra.
+- Salvar com um ponto no nome, como em "Kyrie VIII. De Angelis", dava erro.
+- Um campo apagado em **Título e dados da peça** ficava vazio no arquivo. Agora sai dele.
+
+### O que muda para quem já usa
+
+- Na paleta, clicar em uma forma com uma nota selecionada muda a nota, em vez de começar a inserir.
+- `Ctrl+L` abre a vista **Texto**, e não mais uma janela.
+- **Código** e **Inspecionar** saíram da barra: abra-os pelo menu **Exibir**.
+
 ## 0.2.4 (26/12/2026)
 
 ### Novidades

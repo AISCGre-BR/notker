@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { build } from 'vite'
-import { createRenderer, markRaw, nextTick } from 'vue'
+import { createRenderer, markRaw, nextTick, ref, shallowRef } from 'vue'
 
 const dir = 'target/drag'
 await build({
@@ -12,6 +12,15 @@ await build({
   build: {
     outDir: dir,
     lib: { entry: 'ui/App.vue', formats: ['es'], fileName: () => 'app.mjs' },
+    rollupOptions: { external: ['vue'] },
+  },
+})
+await build({
+  logLevel: 'error',
+  build: {
+    outDir: dir,
+    emptyOutDir: false,
+    lib: { entry: 'ui/usePlayback.ts', formats: ['es'], fileName: () => 'playback.mjs' },
     rollupOptions: { external: ['vue'] },
   },
 })
@@ -63,10 +72,13 @@ let delayCode
 const codeEdits = []
 let late
 let saveError
-globalThis.HTMLSelectElement =
-  globalThis.HTMLInputElement =
-  globalThis.HTMLTextAreaElement =
-    class {}
+let savedName = 'salvo.gabc'
+// O que a pessoa responde quando sai de uma peça com mudanças.
+let answer = 'discard'
+const asked = []
+globalThis.HTMLSelectElement = class {}
+globalThis.HTMLInputElement = class {}
+globalThis.HTMLTextAreaElement = class {}
 globalThis.requestAnimationFrame = () => 1
 globalThis.cancelAnimationFrame = () => {}
 globalThis.HTMLElement = class {}
@@ -121,17 +133,27 @@ window.__TAURI_INTERNALS__ = {
       case 'change_score':
       case 'erase_elements':
       case 'set_lyrics':
-      case 'set_metadata':
+      case 'set_metadata': {
         commands.push(args)
-        return view(study)
+        // A tradução gravada volta na partitura, como no Rust.
+        if (args.changes?.some((c) => c.lyric?.endsWith(']'))) {
+          const page = structuredClone(study)
+          for (const { group, lyric } of args.changes) page.groups[group].lyric = lyric
+          return view(page)
+        }
+        // Só o estilo guardado na partitura muda o que a folha mostra aqui.
+        const style = (args.changes ?? args.headers)?.find((h) => h.name === 'notker-style' && h.value)
+        return view(style ? { ...study, headers: [...(study.headers ?? []), ['notker-style', style.value]] } : study)
+      }
       case 'open_file':
         return { name: opened.title + '.gabc', format: 'gabc', view: view(opened) }
       case 'save_score':
         if (saveError) throw saveError
         commands.push(args)
-        return { name: 'salvo.gabc', count: 1 }
+        return savedName && { name: savedName, count: 1 }
       case 'confirm_discard':
-        return true
+        asked.push(args)
+        return answer
     }
   },
 }
@@ -313,6 +335,29 @@ function fire(type, p, steps = 0, extra = {}) {
     ...extra,
   })
 }
+// A barra não repete o que o teclado e os menus já fazem. O código sozinho fica no menu Exibir.
+for (const gone of [
+  'Código', 'Inspecionar', 'Adicionar nota', 'Subir nota', 'Descer nota', 'Excluir seleção',
+  'Título e dados da peça', 'Tradução da peça', 'Editar texto',
+])
+  assert(!find((a) => a['aria-label'] === gone), gone)
+const order = []
+find((a, n) => {
+  if (n.type === 'button' && a['aria-label']) order.push(a['aria-label'])
+})
+assert.deepEqual(order.filter((name) => ['Partitura', 'Dividido', 'Texto'].includes(name)), ['Partitura', 'Dividido', 'Texto'])
+assert(order.indexOf('Entrada por teclado') < order.indexOf('Selecionar'))
+assert(order.indexOf('Selecionar') < order.indexOf('Voltar ao início'))
+async function menuItem(menu, item) {
+  const text = (n) => (n.text ?? '') + n.children.map((c) => c.type + text(c)).join('')
+  const button = (label) => find((a, n) => n.type === 'button' && text(n).includes(label), byClass('menubar'))
+  button(menu).attrs.onClick({ detail: 1 })
+  await tick()
+  button(item).attrs.onClick()
+  await tick()
+}
+const viewCode = () => menuItem('Exibir', 'Código')
+const openTitle = () => menuItem('Arquivo', 'Título e dados')
 const p = point(1)
 // O painel lateral começa recolhido, com um ícone para cada grupo, e nunca some.
 assert(byClass('rail'))
@@ -510,7 +555,7 @@ for (const [name, sign] of [
   ['Quebra esticada', 'z'],
   ['Quebra sem esticar', 'Z'],
 ]) {
-  find((a) => a.title?.startsWith('Inserir ' + name)).attrs.onClick({})
+  find((a) => a.title?.startsWith('Inserir ' + name)).attrs.onClick({ shiftKey: false })
   await tick()
   const loc = point(0)
   const extra = { clientX: loc.clientX + (name.startsWith('Quebra') ? 12 : -10), stopPropagation() {} }
@@ -614,7 +659,7 @@ assert(!byClass('preview'))
 opened = lab
 action('Abrir (')
 await tick()
-find((a) => a.title?.startsWith('Inserir Virga')).attrs.onClick({})
+find((a) => a.title?.startsWith('Inserir Virga')).attrs.onClick({ shiftKey: false })
 await tick()
 const ky = point(0)
 const beforeInsert = tones.length
@@ -666,7 +711,7 @@ await cursor(kyStart - 3, kyStart - 1)
 assert(ranged(0) && ranged(1) && ranged(2) && !ranged(3))
 await cursor(kyStart + 1, source.indexOf('ri(i)') + 4)
 assert(!ranged(0) && ranged(1) && ranged(3) && !ranged(4))
-action('Código')
+await viewCode()
 await tick()
 action('Dividido')
 await tick()
@@ -693,7 +738,7 @@ assert(byClass('problem'))
 assert(byClass('workspace').attrs.inert)
 assert(find((a) => a['data-note'] === 39))
 assert(find((a) => a.title === 'Partitura').attrs.disabled)
-action('Código')
+await viewCode()
 await tick()
 assert.equal(field().attrs.value, broken)
 action('Restaurar a última')
@@ -729,7 +774,7 @@ assert.equal(field().selectionEnd, typed)
 document.activeElement = null
 assert(!find((a) => a['data-note'] === 39))
 assert(find((a) => a['data-note'] === 38))
-action('Subir nota')
+await key('ArrowUp')
 await tick()
 assert.equal(field().attrs.value, readFileSync(files[1], 'utf8'))
 action('Desfazer')
@@ -1081,8 +1126,7 @@ action('Abrir (Ctrl+O)')
 await tick()
 action('Dividido')
 await tick()
-action('Título e dados')
-await tick()
+await openTitle()
 const titleForm = () => find((a) => a['aria-label'] === 'Metadados GABC')
 assert(titleForm())
 byText('Cancelar').attrs.onClick()
@@ -1124,8 +1168,8 @@ assert(!byClass('above-box') && labelled('Texto acima da pauta').attrs['aria-pre
 await key('Escape')
 assert(!labelled('Texto acima da pauta').attrs['aria-pressed'])
 // Tradução: a folha mostra o encaixe enquanto se escreve, e nada é gravado antes de aplicar.
-labelled('Tradução da peça').attrs.onClick()
-await tick()
+await menuItem('Inserir', 'Tradução da peça')
+assert(byClass('text-panel') && !byClass('rail'))
 const beforeTranslation = commands.length
 labelled('Tradução em sílabas').attrs['onUpdate:modelValue']('Es-tre-la')
 await tick()
@@ -1133,11 +1177,13 @@ const shownTranslation = () =>
   descend(root, (n) => n.type === 'text' && n.attrs.class === 'translation').map((n) => descend(n, (c) => c.type === 'tspan')[0].text)
 assert.deepEqual(shownTranslation().slice(0, 2), ['Es-', 'tre-'])
 assert.equal(commands.length, beforeTranslation)
-byClass('translation-strip').attrs.onSubmit({ preventDefault() {} })
+labelled('Tradução em sílabas').attrs.onBlur()
 await tick()
 assert.equal(commands.length, beforeTranslation + 1)
 assert(commands.at(-1).changes[0].lyric.endsWith('[Es-]'))
-assert(!byClass('translation-strip'))
+action('Dividido')
+await tick()
+assert(!byClass('text-panel'))
 // Cor de um texto só, pela faixa da seleção.
 await clickKey('lyric:2')
 labelled('Tamanho deste texto, em pontos').attrs.onChange({ target: { valueAsNumber: 14, value: '14' } })
@@ -1194,7 +1240,8 @@ find((a, n) => n.type === 'button' && a.title?.startsWith('Episema H')).attrs.on
 await tick()
 wholeRange({ type: 'edit', edit: { type: 'horizontal' } })
 assert(ranged(0) && ranged(2) && !ranged(3))
-find((a) => a.title?.startsWith('Inserir Virga')).attrs.onClick({ shiftKey: true })
+const shapeButton = (label) => find((a) => new RegExp('^(Inserir|Mudar .* para) ' + label).test(a.title ?? ''))
+shapeButton('Virga').attrs.onClick({ shiftKey: false })
 await tick()
 wholeRange({ type: 'edit', edit: { type: 'shape', value: { shape: 'virga' } } })
 await options(1, 'Nota')
@@ -1288,7 +1335,7 @@ assert.deepEqual(commands.at(-1).operation, undone)
 // Clicar antes, em cima ou depois da barra põe a quebra depois dela: A(g) (,) B(hz) C(g).
 const breakAt = async (index, side = 0) => {
   await openLines()
-  find((a) => a.title?.startsWith('Inserir Quebra esticada')).attrs.onClick({})
+  find((a) => a.title?.startsWith('Inserir Quebra esticada')).attrs.onClick({ shiftKey: false })
   await tick()
   const near = point(index)
   near.clientX += side * 20 * scale
@@ -1310,7 +1357,7 @@ opened = lab
 action('Abrir (Ctrl+O)')
 await tick()
 for (const side of [-1, 1]) {
-  find((a) => a.title?.startsWith('Inserir Quebra esticada')).attrs.onClick({})
+  find((a) => a.title?.startsWith('Inserir Quebra esticada')).attrs.onClick({ shiftKey: false })
   await tick()
   const near = point(2)
   near.clientX += side * 20 * scale
@@ -1532,7 +1579,22 @@ const dump = (n) => n.type + (n.text ?? '') + n.children.map(dump).join('')
 find((a, n) => n.type === 'button' && dump(n).includes('Tirar a capitular'), initialMenu()).attrs.onClick()
 await tick()
 assert(!capital() && !initialMenu())
-assert.equal(commands.length, withoutText)
+// Muda só esta partitura, em uma revisão que Ctrl+Z desfaz. O estilo geral fica como estava.
+assert.equal(commands.length, withoutText + 1)
+assert.equal(commands.at(-1).changes.length, 1)
+assert.equal(JSON.parse(commands.at(-1).changes[0].value).initialLines, '0')
+await key('z', { ctrlKey: true })
+assert(capital())
+await openLines()
+assert(capital())
+// Com outros elementos selecionados, tudo sai em uma revisão só.
+await clickKey('lyric:1')
+await clickKey('initial', ctrl)
+const together = commands.length
+await key('Delete')
+assert.equal(commands.length, together + 1)
+assert.equal(commands.at(-1).operations.length, 1)
+assert.equal(commands.at(-1).headers[0].name, 'notker-style')
 await openLines()
 // O título novo é gravado e passa a aparecer. O estilo pode ficar na partitura.
 await openLines()
@@ -1564,6 +1626,371 @@ assert.deepEqual(commands.at(-1), { format: 'gabc', name: lines.title + '.gabc',
 await key('S', { ctrlKey: true, shiftKey: true })
 await tick()
 assert.deepEqual(commands.at(-1), { format: 'gabc', name: 'salvo.gabc', choose: true })
+// Os atalhos de arquivo valem também com o foco em um campo, que antes entrega o que tem.
+const pressIn = async (name, target, extra = { ctrlKey: true }) => {
+  const event = Object.assign(new Event('keydown', { cancelable: true }), { key: name, ...extra })
+  Object.defineProperty(event, 'target', { value: target })
+  window.dispatchEvent(event)
+  for (let i = 0; i < 4; i++) await tick()
+  return event.defaultPrevented
+}
+const control = (kind, type) => {
+  const log = []
+  return Object.assign(new kind(), {
+    type,
+    log,
+    isConnected: true,
+    blur: () => log.push('blur'),
+    focus: () => log.push('focus'),
+  })
+}
+for (const field of [
+  control(HTMLInputElement, 'range'),
+  control(HTMLInputElement, 'checkbox'),
+  control(HTMLInputElement, 'text'),
+  control(HTMLSelectElement, 'select-one'),
+]) {
+  const before = commands.length
+  assert(await pressIn('s', field))
+  assert.equal(commands.length, before + 1, field.type)
+  assert.equal(commands.at(-1).choose, false)
+  assert.deepEqual(field.log, ['blur', 'focus'])
+}
+// Ctrl+Z desfaz na peça a partir de um controle, mas em um campo de texto é do próprio campo.
+assert(await pressIn('z', control(HTMLInputElement, 'range')))
+assert(!(await pressIn('z', control(HTMLInputElement, 'text'))))
+// Um GABC com erro não é salvo, e o aviso diz por quê.
+await openLines()
+action('Dividido')
+await tick()
+await tick()
+const codeField = () => find((a, n) => n.type === 'textarea' && a['aria-label']?.includes('GABC'))
+const typeCode = async (value) => {
+  const field = codeField()
+  field.value = value
+  field.attrs.onInput({ target: field, currentTarget: field })
+  await tick()
+}
+const toast = () => find((a) => a.role === 'alert' && a.class?.includes('sc-toast'))
+await typeCode('%%\n(c4) A(')
+let unsaved = commands.length
+await key('s', { ctrlKey: true })
+await tick()
+assert.equal(commands.length, unsaved)
+assert(toast() && find((a, n) => n.text?.includes?.('Não foi salvo: corrija o GABC')))
+await typeCode(readFileSync(brokenPath, 'utf8'))
+await new Promise((resolve) => setTimeout(resolve, 500))
+await tick()
+assert(!toast())
+await key('s', { ctrlKey: true })
+await tick()
+assert.equal(commands.length, unsaved + 1)
+action('Partitura')
+await tick()
+// Salvar leva a tradução para a peça e não fecha a faixa, mesmo com nome novo.
+const translateAs = async (text) => {
+  if (!byClass('text-panel')) action('Texto')
+  await tick()
+  labelled('Tradução em sílabas').attrs['onUpdate:modelValue'](text)
+  await tick()
+}
+document.body = {}
+opened = structuredClone(study)
+await key('Escape')
+action('Abrir (Ctrl+O)')
+await tick()
+await translateAs('Es-tre-la')
+savedName = 'outro.gabc'
+unsaved = commands.length
+labelled('Tradução em sílabas').parent.attrs.onKeydown(
+  Object.assign(new Event('keydown', { cancelable: true }), { key: 's', ctrlKey: true }),
+)
+for (let i = 0; i < 4; i++) await tick()
+assert.equal(commands.length, unsaved + 2)
+assert(commands.at(-2).changes[0].lyric.endsWith('[Es-]'))
+assert.equal(commands.at(-1).choose, false)
+assert(byClass('text-panel'))
+// Um sinal que o GABC não aceita impede de salvar, com aviso.
+await translateAs('Es(tre')
+unsaved = commands.length
+await key('s', { ctrlKey: true })
+await tick()
+assert.equal(commands.length, unsaved)
+assert(find((a, n) => n.text?.includes?.('retire o sinal (')))
+// Abrir outra peça pergunta: cancelar mantém o texto, salvar grava antes, descartar segue.
+await translateAs('As-tro-s')
+const leave = async (reply) => {
+  answer = reply
+  const before = [asked.length, commands.length]
+  action('Abrir (Ctrl+O)')
+  for (let i = 0; i < 6; i++) await tick()
+  return [asked.length - before[0], commands.length - before[1]]
+}
+assert.deepEqual(await leave('cancel'), [1, 0])
+assert.deepEqual(asked.at(-1), { save: true })
+assert(byClass('text-panel'))
+// Se a escolha do arquivo for cancelada, nada é aberto.
+savedName = undefined
+await leave('save')
+assert(byClass('text-panel'))
+await translateAs('Es-tre-las')
+savedName = 'salvo.gabc'
+assert.deepEqual(await leave('save'), [1, 2])
+// A peça nova não herda o texto da anterior.
+const translationText = () => labelled('Tradução em sílabas').value
+assert.notEqual(translationText(), 'Es-tre-las')
+await translateAs('Es-tre-la')
+assert.deepEqual(await leave('discard'), [1, 0])
+assert.notEqual(translationText(), 'Es-tre-la')
+// Com uma nota escolhida, a paleta muda a forma dela. Sem escolha, com Shift ou já inserindo, insere.
+opened = structuredClone(lab)
+answer = 'discard'
+action('Abrir (Ctrl+O)')
+for (let i = 0; i < 4; i++) await tick()
+action('Partitura')
+await tick()
+if (byClass('rail')) action('Neumas simples')
+else byText('Paletas').attrs.onClick()
+await tick()
+if (!shapeButton('Virga')) {
+  find((a, n) => a.class === 'heading' && descend(n, (c) => c.text?.includes?.('Neumas simples')).length).attrs.onClick()
+  await tick()
+}
+const chooseShape = async (label, shiftKey = false) => {
+  shapeButton(label).attrs.onClick({ shiftKey })
+  await tick()
+}
+const inserting = () => find((a) => a.class?.includes?.('context-strip')).attrs.class.includes('insert')
+assert(shapeButton('Virga').attrs.title.startsWith('Inserir'))
+fire('Pointerdown', point(1))
+fire('Pointerup', point(1))
+await tick()
+assert.equal(byClass('selected').attrs['data-note'], 1)
+assert(shapeButton('Virga').attrs.title.startsWith('Mudar a nota selecionada para'))
+let shapes = edits.length
+const now = Object.keys({ Punctum: 1, Virga: 1 }).find((label) => shapeButton(label).attrs['aria-pressed'])
+if (now) await chooseShape(now)
+assert.equal(edits.length, shapes)
+await chooseShape(now === 'Virga' ? 'Punctum' : 'Virga')
+assert.equal(edits.length, shapes + 1)
+assert.deepEqual(
+  { index: edits.at(-1).index, edit: edits.at(-1).edit },
+  { index: 1, edit: { type: 'shape', value: { shape: now === 'Virga' ? 'punctum' : 'virga' } } },
+)
+assert(!inserting())
+await chooseShape('Quilisma', true)
+assert(inserting())
+await chooseShape('Virga')
+assert(inserting())
+assert.equal(edits.length, shapes + 1)
+await key('Escape')
+assert(!inserting())
+await chooseShape('Virga')
+assert(inserting())
+assert.equal(edits.length, shapes + 1)
+await key('Escape')
+action('Texto')
+await tick()
+// A letra é um texto só: a folha a mostra ao escrever, e sair do campo grava.
+const lyricText = () => labelled('Letra em sílabas')
+const writeLyrics = async (value) => {
+  lyricText().attrs['onUpdate:modelValue'](value)
+  await tick()
+}
+const reopen = async () => {
+  opened = structuredClone(lab)
+  answer = 'discard'
+  action('Abrir (Ctrl+O)')
+  for (let i = 0; i < 4; i++) await tick()
+}
+const leaveLyrics = async () => {
+  lyricText().attrs.onBlur()
+  for (let i = 0; i < 4; i++) await tick()
+}
+await reopen()
+const wholeLyric = lyricText().value
+assert(wholeLyric.includes('-'), wholeLyric)
+let lyricsBefore = commands.length
+await leaveLyrics()
+assert.equal(commands.length, lyricsBefore)
+await writeLyrics(wholeLyric.replace(/^[^\s-]+/, 'Lux'))
+assert.equal(commands.length, lyricsBefore)
+await leaveLyrics()
+assert.equal(commands.length, lyricsBefore + 1)
+assert.equal(commands.at(-1).changes.length, 1)
+assert.equal(commands.at(-1).changes[0].lyric, 'Lux')
+// Um sinal inválido ou sílabas a mais impedem de salvar, com aviso, e o texto continua no campo.
+for (const [text, warning] of [['K(y', 'retire o sinal ( da letra'], ['a '.repeat(400), 'a mais que a pauta']]) {
+  await reopen()
+  await writeLyrics(text)
+  lyricsBefore = commands.length
+  await key('s', ctrl)
+  await tick()
+  assert.equal(commands.length, lyricsBefore)
+  assert(find((a, n) => n.text?.includes?.(warning)), warning)
+  assert.equal(lyricText().value, text)
+}
+await reopen()
+await writeLyrics(wholeLyric.replace(/^[^\s-]+/, 'Pax'))
+lyricsBefore = commands.length
+await key('s', ctrl)
+for (let i = 0; i < 4; i++) await tick()
+assert.equal(commands.length, lyricsBefore + 2)
+assert.equal(commands.at(-2).changes[0].lyric, 'Pax')
+// Ctrl+L leva à vista Texto, e abrir uma aba do painel volta à Partitura.
+action('Partitura')
+await tick()
+assert(!byClass('text-panel'))
+await key('l', ctrl)
+await tick()
+assert(byClass('text-panel'))
+await menuItem('Exibir', 'Aparência')
+assert(!byClass('text-panel') && byText('Paletas'))
+// Clicar fora guarda a sílaba escrita na pauta.
+await openLines()
+await key('F2')
+await tick()
+assert(byClass('inline-lyric'))
+labelled('Sílaba na pauta').attrs['onUpdate:modelValue']('Nova')
+await tick()
+byClass('inline-back').attrs.onPointerdown({ target: 1, currentTarget: 1 })
+await tick()
+assert.equal(commands.at(-1).changes[0].lyric, 'Nova')
+assert(!byClass('inline-lyric'))
+// Nas janelas, clicar fora só fecha se nada mudou.
+await openLines()
+const clickOutside = async () => {
+  find((a) => a.class === 'overlay sc-backdrop').attrs.onPointerdown({ target: 1, currentTarget: 1 })
+  await tick()
+}
+await openTitle()
+await clickOutside()
+assert(!titleForm())
+await openTitle()
+find((a, n) => n.type === 'input' && a.placeholder?.includes('Kyrie'), titleForm()).attrs['onUpdate:modelValue']('Outro')
+await tick()
+await clickOutside()
+assert(titleForm() && find((a, n) => n.text?.includes?.('Há mudanças não aplicadas')))
+byText('Cancelar').attrs.onClick()
+await tick()
+await key('T', { ctrlKey: true, shiftKey: true })
+const annotationForm = () => labelled('Anotações GABC')
+assert(annotationForm())
+find((a, n) => n.type === 'input' && a.placeholder === 'Ex.: Senhor', annotationForm()).attrs['onUpdate:modelValue']('Pai')
+await tick()
+await clickOutside()
+assert(annotationForm())
+byText('Cancelar').attrs.onClick()
+await tick()
+assert(!annotationForm())
+savedName = 'salvo.gabc'
+// Limpar um campo o retira do arquivo, e um nome vazio volta ao provisório. Só escrever um
+// título marca a caixa que o mostra.
+opened = { ...structuredClone(lines), headers: [['name', 'Kyrie'], ['mode', '8']] }
+action('Abrir (Ctrl+O)')
+await tick()
+const modelOf = (test) => find((a, n) => n.type === 'input' && test(a), titleForm()).attrs
+const writeField = async (example, value) => {
+  modelOf((a) => a.placeholder?.includes(example))['onUpdate:modelValue'](value)
+  await tick()
+}
+const previewOff = () => find((a) => a.class?.split(' ')[0] === 'preview', titleForm()).attrs.class.includes('off')
+const submitTitle = async () => {
+  titleForm().attrs.onSubmit({ preventDefault() {} })
+  await tick()
+}
+await openTitle()
+const startedOff = previewOff()
+await key('Escape')
+byText('Cancelar').attrs.onClick()
+await tick()
+await key('M', { ctrlKey: true, shiftKey: true })
+assert.equal(previewOff(), startedOff)
+await writeField('De 1 a 8', '')
+await writeField('Kyrie', '')
+assert.equal(previewOff(), startedOff)
+await submitTitle()
+assert.deepEqual(commands.at(-1).changes, [
+  { name: 'name', value: 'Sem título' },
+  { name: 'mode', value: null },
+])
+opened = { ...structuredClone(lines), headers: [['name', 'Kyrie']] }
+action('Abrir (Ctrl+O)')
+await tick()
+await openTitle()
+await writeField('Kyrie', 'Gloria')
+assert(!previewOff())
+byText('Cancelar').attrs.onClick()
+await tick()
+// O zoom escolhido fica ao trocar de vista. Outra peça volta à largura da janela.
+await openLines()
+const fitZoom = shownZoom()
+await key('=', { ctrlKey: true })
+const picked = shownZoom()
+assert(picked > fitZoom)
+for (const name of ['Dividido', 'Partitura']) {
+  action(name)
+  for (let i = 0; i < 4; i++) await tick()
+  assert.equal(shownZoom(), picked, name)
+}
+await openLines()
+assert.equal(shownZoom(), fitZoom)
+// O menu diz se a quebra será posta ou desfeita, e vale para a sílaba clicada: A(g) (,) B(hz) C(g).
+const breakItem = () => find((a, n) => n.type === 'button' && /uebra de linha/.test(dump(n)), byClass('popup'))
+context(0)
+await tick()
+assert.match(dump(breakItem()), /Quebra de linha aqui/)
+await key('Escape')
+breakItem().attrs.onClick()
+await tick()
+assert.equal(commands.at(-1).operation.sign, 'z')
+await openLines()
+context(1)
+await tick()
+assert.match(dump(breakItem()), /Desfazer a quebra de linha/)
+breakItem().attrs.onClick()
+await tick()
+assert.deepEqual(commands.at(-1).operation, undone)
+// Em uma área vazia da sílaba B, com A ainda selecionada, o menu é o de B.
+await openLines()
+await clickNote(0)
+find((a) => a['data-group'] === 3).attrs.onContextmenu({ preventDefault() {}, stopPropagation() {}, ...point(1) })
+await tick()
+assert.equal(byClass('selected').attrs['data-note'], 0)
+assert.match(dump(breakItem()), /Desfazer a quebra de linha/)
+breakItem().attrs.onClick()
+await tick()
+assert.deepEqual(commands.at(-1).operation, undone)
+// Shift + clique em uma divisão a põe depois da nota atual. Sem Shift, só escolhe a ferramenta.
+await openLines()
+if (byClass('rail')) action('Divisões')
+else byText('Paletas').attrs.onClick()
+await tick()
+const division = (label) => find((a) => a.title?.startsWith('Inserir ' + label))
+if (!division('Menor')) byText('Divisões').attrs.onClick()
+if (!division('Vírgula')) byText('Divisões complementares').attrs.onClick()
+await tick()
+for (const [label, sign] of [['Menor', ';'], ['Vírgula', '`']]) {
+  await openLines()
+  const shift = commands.length
+  division(label).attrs.onClick({ shiftKey: true })
+  await tick()
+  assert.equal(commands.length, shift + 1)
+  assert.deepEqual(commands.at(-1).operation, { type: 'sign', group: 1, anchor: 0, after: true, sign })
+  division(label).attrs.onClick({ shiftKey: false })
+  await tick()
+  assert.equal(commands.length, shift + 1)
+}
+await key('Escape')
+// A confirmação lista as sílabas de todas as notas que saem, mesmo separadas.
+await openLines()
+await clickNote(0)
+await clickNote(2, ctrl)
+await key('Delete')
+assert.equal(byClass('affected').text.trim(), 'A · C')
+byText('Cancelar').attrs.onClick()
+await tick()
+await openLines()
 // Espaço aciona o botão alcançado com Tab. Depois de um clique, toca a peça.
 for (const tab of [true, false]) {
   if (tab) await key('Tab')
@@ -1617,6 +2044,7 @@ await tick()
 assert(find((a) => a['aria-labelledby'] === 'feedback-title'))
 assert(!alert())
 assert(find((a, n) => n.type === 'pre' && n.text?.includes('Último erro: disco cheio')))
+assert(byText('Abrir no e-mail'))
 saveError = undefined
 app.unmount()
 // Sem arquivo, a tela inicial vem antes do editor e só libera o que faz sentido nela.
@@ -1638,6 +2066,55 @@ await tick()
 await tick()
 assert(!newCard() && sheetShown())
 fresh.unmount()
+// Descartar a cópia de recuperação pede um segundo clique.
+let kept = JSON.stringify({ format: 'gabc', name: 'a.gabc', text: 'x', piece: 0, draft: null, time: 1 })
+globalThis.localStorage = {
+  getItem: (name) => (name === 'notker.recovery.v1' ? kept : null),
+  setItem() {},
+  removeItem: (name) => name === 'notker.recovery.v1' && (kept = null),
+}
+const recoveryRoot = node('root')
+const crashed = renderer.createApp(App)
+crashed.mount(recoveryRoot)
+await tick()
+const choice = (text) =>
+  find((a, n) => n.type === 'button' && dump(n).includes(text), recoveryRoot)
+choice('Descartar cópia').attrs.onClick()
+await tick()
+assert(kept && !choice('Recuperar'))
+choice('Voltar').attrs.onClick()
+await tick()
+assert(choice('Recuperar'))
+choice('Descartar cópia').attrs.onClick()
+await tick()
+choice('Descartar de vez').attrs.onClick()
+await tick()
+assert.equal(kept, null)
+assert(!choice('Descartar'))
+crashed.unmount()
+// Nas barras a reprodução respira. A mínima não para, e depois da última nota não há espera.
+const breathing = await import('../target/drag/playback.mjs')
+const sung = (...signs) => [
+  { symbols: [{ kind: 'note', index: 0 }, ...signs.map((sign) => ({ kind: 'division', sign }))] },
+  { symbols: [{ kind: 'note', index: 1 }, { kind: 'division', sign: '::' }] },
+]
+for (const [signs, beats] of [
+  [[], undefined], [[','], 0], [['`'], 0], [[';'], 0.5], [[';3'], 0.5], [[':'], 1], [[':?'], 1],
+  [['::'], 2], [[';', ':'], 1],
+])
+  assert.equal(breathing.breaths(sung(...signs)).get(0), beats, signs.join())
+const waits = []
+const realTimeout = globalThis.setTimeout
+globalThis.setTimeout = (run, ms) => (waits.push([run, ms]), 0)
+const sungNotes = shallowRef([{ index: 0, semitones: 0 }, { index: 1, semitones: 2, mora: 'a' }])
+const player = breathing.usePlayback(sungNotes, () => sung(':'), ref(0), 60)
+await player.toggle()
+waits[0][0]()
+waits[1][0]()
+globalThis.setTimeout = realTimeout
+// Uma nota e a pausa da maior; depois, a nota com mora, sem a pausa da final.
+assert.deepEqual(waits.map(([, ms]) => ms), [2000, 2000])
+assert(!player.playing.value)
 
 console.log('Também verificados: entrada em GABC, quebras, sinais em trechos, modos, metadados, anotações e busca regex.')
 console.log(

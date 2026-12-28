@@ -7,7 +7,7 @@ await build({
   build: {
     outDir,
     lib: {
-      entry: { translation: 'ui/translation.ts', eraser: 'ui/eraser.ts', engraving: 'ui/engraving.ts', selection: 'ui/selection.ts', textInk: 'ui/textInk.ts', ink: 'ui/ink.ts', initial: 'ui/initial.ts', presets: 'ui/presets.ts', colors: 'ui/colors.ts' },
+      entry: { lyrics: 'ui/lyrics.ts', translation: 'ui/translation.ts', eraser: 'ui/eraser.ts', engraving: 'ui/engraving.ts', selection: 'ui/selection.ts', textInk: 'ui/textInk.ts', ink: 'ui/ink.ts', initial: 'ui/initial.ts', presets: 'ui/presets.ts', colors: 'ui/colors.ts' },
       formats: ['es'],
     },
   },
@@ -153,3 +153,39 @@ assert.deepEqual(
 for (const style of [partial, { ...partial, commentaryColor: '#000000', aboveFont: defaults.aboveFont }])
   assert.deepEqual(completeEngraving(engravingDiff(style)), { ...style })
 console.log('Tradução em sílabas, cores, borracha e herança de estilos verificadas.')
+
+// A letra inteira em um texto só.
+{
+  const { lyricDraft, withChanges, writtenLyrics } = await load('lyrics')
+  const text = writtenLyrics(groups)
+  assert.equal(text, 'Ky-ri-e e-lé-i-son.\nChri-ste e-lé-i-son.')
+  assert.deepEqual(lyricDraft(text, groups), { changes: [], excess: 0, invalid: undefined })
+  const edit = (next, from = groups) => {
+    const { changes } = lyricDraft(next, from)
+    const result = withChanges(from, changes)
+    assert.equal(writtenLyrics(result), next)
+    return { changes, result }
+  }
+  // Uma sílaba corrigida muda só ela, e o texto acima e a tradução ficam.
+  assert.deepEqual(edit(text.replace('e-lé', 'E-lé')).changes, [{ group: 5, lyric: 'E<alt>Solo</alt>', joined: false }])
+  // Tirar o hífen separa a palavra, e a linha de baixo não se move quando a de cima encurta.
+  assert.deepEqual(edit(text.replace('Ky-ri', 'Ky ri')).changes, [{ group: 2, lyric: 'ri', joined: false }])
+  assert.deepEqual(edit(text.replace('i-son.\n', 'i\n')).changes, [{ group: 8, lyric: '', joined: false }])
+  // A formatação acompanha a sílaba que muda de nota e resiste a uma correção.
+  const styled = [
+    group('<sp>V/</sp>.'), group('<i>ij.</i>'), group('{A}l'), group('le', true), group('', true),
+    group('*', true, [bar(',')]), group('a b', true), group('x<v>-</v>y'), group(''),
+  ]
+  assert.equal(writtenLyrics(styled), '℣. ij. Al-le-_-a~b x‑y')
+  assert.deepEqual(lyricDraft(writtenLyrics(styled), styled).changes, [])
+  assert.equal(edit('℣. iij. Al-le-_-a~b x‑y', styled).result[1].lyric, '<i>iij.</i>')
+  const shifted = edit('No ℣. ij. Al-le-a~b x‑y', styled).result
+  assert.deepEqual(shifted.map((g) => g.lyric), ['No', '<sp>V/</sp>.', '<i>ij.</i>', '{A}l', 'le', '*', 'a b', 'x<v>-</v>y', ''])
+  assert.equal(edit('℟. ij. Al-le-_-a~b x‑y', styled).result[0].lyric, '<sp>R/</sp>.')
+  // Um hífen novo une a palavra por cima da barra.
+  const split = [group('Do'), group('', false, [bar(',')]), group('mi')]
+  assert.equal(writtenLyrics(split), 'Do mi')
+  assert.deepEqual(edit('Do-mi', split).changes.map((c) => [c.group, c.joined]), [[1, true], [2, true]])
+  assert.equal(lyricDraft('a b c', split).excess, 1)
+  assert.equal(lyricDraft('a(', split).invalid, '(')
+}

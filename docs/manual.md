@@ -31,8 +31,9 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 | Busca de ações (`Ctrl+Shift+P`) | Encontra qualquer comando disponível pelo nome, com ou sem acentos. |
 | Partitura | Edição direta na pauta. |
 | Dividido | Pauta e código GABC lado a lado. |
-| Código | Só o GABC. |
-| Inspecionar | Mostra as caixas e medidas de cada elemento do desenho. |
+| Código | Só o GABC, em **Exibir → Código**. |
+| Texto | Pauta com a letra, a tradução e o título ao lado, no lugar do painel lateral. |
+| Inspecionar | Mostra as caixas e medidas de cada elemento do desenho, em **Exibir → Inspecionar**. |
 | Painel lateral | **Paletas**, **NABC** e **Aparência**. Começa recolhido em uma faixa de ícones; cada ícone abre o seu grupo. **Recolher painel** volta à faixa, que nunca some. |
 | Canto inferior da mesa | Avisos de NABC, nota sob o ponteiro e zoom. O estado de gravação fica ao lado do título. |
 
@@ -42,6 +43,7 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 tela inicial também oferece **Fazer o tour**.
 
 **Zoom:** `Ctrl++`, `Ctrl+-`, `Ctrl+0`, `Ctrl` + roda, ou o controle no canto inferior direito.
+O zoom escolhido fica até você abrir outra peça. **Exibir → Ajustar à largura** volta a seguir a janela.
 No trackpad, a pinça amplia a partitura no ponto em que estão os dedos, e arrastar com dois dedos
 move a folha em qualquer direção. Os painéis e os botões não mudam de tamanho.
 Arraste com o botão central para mover a página.
@@ -83,6 +85,8 @@ Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
 **GregoBase.** O Notker baixa a base de
 [gregobase.net/downloads](https://gregobase.net/downloads/) e guarda as três
 últimas cópias, usadas quando não há conexão. A primeira busca precisa de rede.
+Escreva partes do título, do tipo (como *introitus*) ou do livro (como *liber usualis*) e, se quiser,
+escolha o modo ao lado. Só com o modo, a lista traz todos os cantos dele.
 Cada resultado mostra a primeira pauta do canto. O selo vermelho com um neuma
 indica que ele tem notação NABC.
 
@@ -121,9 +125,9 @@ e associa os arquivos `.gabc` e `.nabc`.
 
 | Como | O que faz |
 | --- | --- |
-| Clicar numa forma da paleta e depois na pauta | Insere onde a prévia indicar. `Esc` termina. |
+| Clicar numa forma da paleta e depois na pauta | Insere onde a prévia indicar. `Esc` termina. Com uma nota selecionada, o clique muda a forma dela: tecle `Esc` antes, ou use `Shift` + clique. |
 | Arrastar um item da paleta até a pauta | Aplica no ponto em que soltar. |
-| **Adicionar nota** ou `Insert` | Acrescenta uma nota após a selecionada. |
+| `Insert` ou **Inserir → Nota depois da selecionada** | Acrescenta uma nota após a selecionada. |
 | **Abrir sílaba** | Janela ampliada para compor um melisma, com as mesmas ferramentas da janela principal: paletas, NABC, aparência, borracha, teclado, atalhos e botão direito. Os comandos valem só para a sílaba aberta. |
 | **Entrada por teclado** (`Ctrl+K`) | Escrever em GABC com a pauta à vista. |
 
@@ -146,7 +150,7 @@ selecionada. Digite qualquer GABC: notas, formas, sinais, barras e letra. A paut
 ### Alterar
 
 - **Altura:** arraste, ou `↑` e `↓`. `Esc` cancela o arrasto.
-- **Forma:** `Shift` + clique em uma forma da paleta.
+- **Forma:** clique na nota e depois em outra forma da paleta. A forma atual fica marcada.
 - **Várias notas:** com um trecho selecionado, a forma, a mora, os episemas e as marcas valem para
   todas. Se alguma já tem o sinal, o primeiro clique o tira de todas; o seguinte o põe em todas. O
   botão direito sobre o trecho faz o mesmo.
@@ -198,7 +202,7 @@ Escolha na paleta (ou pela busca de ações, `Ctrl+Shift+P`) e clique na posiç�
 - **Acidentes:** bemol, bequadro e sustenido;
 - **Custos** manual e duas quebras de linha, entre sílabas: **Quebra esticada** e **Quebra sem esticar**.
 
-`Shift` + clique numa divisão a insere após a nota atual. Para remover um sinal,
+`Shift` + clique numa divisão da paleta a insere após a nota atual. Para remover um sinal,
 use o botão direito sobre ele ou a Borracha.
 
 ### Quebra de linha
@@ -220,12 +224,11 @@ No GABC, são o `z` e o `Z` do Gregorio. `Ctrl+Enter` usa a esticada.
 | --- | --- |
 | Criar as sílabas de uma peça nova | Campo **Comece pela letra**. |
 | Editar uma sílaba na pauta | Clique duplo nela, ou `F2`. |
-| Editar várias | **Editar texto** (`Ctrl+L`). `Ctrl+←/→` navega entre os campos. |
-| Colar um trecho | Em **Editar texto**, **Colar trecho**: `Om-nes qui in Chri-sto`. `_` deixa um grupo sem letra. |
+| Editar várias | Vista **Texto** (`Ctrl+L`): a letra inteira em um texto só, em sílabas. A folha acompanha o que você escreve. Veja [Letra inteira](#letra-inteira). |
 | Formatar | Negrito, itálico, elisão, cor, sublinhado e versalete. |
 | Símbolos | ℣, ℟, Ⱥ, œ́, ǽ, † e ∗. Os três primeiros entram com ponto e têm cor própria; mude isso em **Configurações**. |
 | Texto acima da pauta | Clique em **Texto acima da pauta** na barra, aponte para o lugar e clique: o campo abre ali. Veja [Marcações acima da pauta](#marcações-acima-da-pauta). |
-| Tradução | **Inserir → Tradução da peça…**, o botão da barra, ou clique duplo em uma tradução que já existe. Veja [Tradução](#tradução). |
+| Tradução | Vista **Texto**, **Inserir → Tradução da peça…**, ou clique duplo em uma tradução que já existe. Veja [Tradução](#tradução). |
 | Área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
 | Dividir ou unir sílabas | **Editar → Opções da sílaba (dividir, unir)…** ou **Editar → Unir com a próxima sílaba**. |
 | Comentários | **Inserir → Comentário na sílaba…**, ou o botão **Comentar a sílaba**. Aparecem como balões amarelos; dê um clique duplo em um para editar. A janela lista os outros comentários da peça. Não são impressos. |
@@ -249,14 +252,26 @@ quando dois textos se cobririam. Perto da margem, o texto recua para caber.
 
 A capitular é um elemento separado, embora no GABC continue a ser a primeira letra da sílaba. Clique
 nela para mudar a letra, a fonte, o tamanho, a cor e quantas pautas ela ocupa. **Tirar a capitular**
-(`Delete`) devolve a letra à sílaba, sem mudar o texto.
+(`Delete`) devolve a letra à sílaba, sem mudar o texto. Vale só para a partitura aberta, que passa a
+guardar o próprio estilo, e `Ctrl+Z` desfaz.
 
 O botão direito abre o mesmo tipo de menu no título, no subtítulo, na referência e no modo.
 
+### Letra inteira
+
+Na vista **Texto**, a letra usa os mesmos sinais da tradução, logo abaixo: hífen dentro da palavra,
+espaço entre palavras, `_` para uma nota sem letra e uma linha para cada frase. Escreva, corrija ou cole
+o texto todo. Ele é gravado ao sair do campo, com `Ctrl+Enter` ou ao salvar o arquivo. Se houver mais
+sílabas que lugares na pauta, nada é gravado, e um aviso diz quantas sobram.
+
+A cor, o itálico e as outras formatações continuam nas sílabas, mas não aparecem no campo. Para mudá-las,
+dê um clique duplo na sílaba, na pauta. Também é lá que se editam os textos sob as barras, como `*`.
+
 ### Tradução
 
-O campo se abre acima da folha, com a peça inteira em sílabas. Cada sílaba fica sob uma sílaba
-cantada, e a folha mostra o resultado enquanto você escreve. **Aplicar tradução** (`Ctrl+Enter`) grava.
+Na vista **Texto**, o campo traz a peça inteira em sílabas. Cada sílaba fica sob uma sílaba cantada, e
+a folha mostra o resultado enquanto você escreve. O texto é gravado na peça ao sair do campo, com
+`Ctrl+Enter` ou ao salvar o arquivo.
 
 | Escreva | Para |
 | --- | --- |
@@ -404,9 +419,16 @@ lualatex main.tex
 vai de 30 a 240 BPM. O som é sintetizado, serve para conferir a melodia e não
 interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
 
+Nas barras, o canto respira: meio tempo na menor e nas dominicanas, um na maior e dois na final.
+A mínima e a vírgula não têm pausa.
+
 ## Proteção do trabalho
 
-- Fechar, abrir ou criar uma peça com alterações pede confirmação.
+- Fechar, abrir ou criar uma peça com alterações pergunta se você quer salvar, descartar ou cancelar.
+  Uma tradução ainda não aplicada também conta.
+- Um GABC com erro não é salvo. O Notker avisa e mostra o erro.
+- Clicar fora guarda a letra ou o texto escrito na pauta. Nas janelas de título,
+  anotações e comentário, só fecha a janela se nada foi mudado.
 - Há uma cópia de recuperação local; se o app for encerrado de forma
   inesperada, ele oferece recuperá-la. O arquivo original não é alterado.
 - A recuperação não guarda o histórico de desfazer.
@@ -474,8 +496,9 @@ app registra cliques, teclas e a partitura, e avisa na barra de menus.
 
 **Ajuda → Enviar sugestão ou problema** abre uma janela para escrever o relato. Você
 escolhe se inclui os dados técnicos e o GABC da partitura, confere em **Ver o que será
-enviado** e usa **Copiar relato** para colar em uma mensagem. O Notker não envia nada
-sozinho. Quando uma operação falha, o aviso fica na tela até ser fechado, e **Relatar**
+enviado** e usa **Abrir no e-mail**, que prepara a mensagem no seu programa de e-mail. Sem um
+programa de e-mail, use **Copiar relato** e envie para giovanni.delchiaro@aiscgre.org.br. O Notker
+não envia nada sozinho. Quando uma operação falha, o aviso fica na tela até ser fechado, e **Relatar**
 abre a mesma janela.
 
 ## Limites

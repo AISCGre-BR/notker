@@ -14,7 +14,7 @@ No app, este texto está em **Ajuda → Tutorial**, ao lado da pauta.
 ![Janela do Notker](tutorial/tela.png)
 
 A janela tem, de cima para baixo: os menus e botões principais; as vistas
-**Partitura**, **Dividido**, **Código** e **Inspecionar**; o painel lateral à
+**Partitura**, **Dividido** e **Texto**; o painel lateral à
 esquerda, recolhido em uma faixa de ícones; a pauta ao centro; e o canto inferior, que diz o que está selecionado.
 
 > Prefere ver em vez de ler? **Ajuda → Tour pela janela** mostra cada parte em doze passos.
@@ -46,19 +46,21 @@ Para mudar depois, dê um clique duplo no próprio título.
 
 ## 3. Ajustar a melodia
 
-Há três maneiras de mudar a altura de uma nota:
+Há duas maneiras de mudar a altura de uma nota:
 
 - arraste a nota para cima ou para baixo;
-- clique nela e use `↑` ou `↓`;
-- use os botões de seta na barra acima da pauta.
+- clique nela e use `↑` ou `↓`.
 
 Ao passar o ponteiro, o canto inferior mostra a altura e a sílaba. Errou? `Ctrl+Z`.
 
 ## 4. Acrescentar notas
 
-1. No painel lateral, clique no ícone da virga, **Neumas simples**, e escolha **Punctum**.
+1. Tecle `Esc`, para nenhuma nota ficar selecionada. No painel lateral, clique no ícone da virga,
+   **Neumas simples**, e escolha **Punctum**.
 2. Aponte para a pauta. A prévia verde mostra onde a nota vai entrar.
 3. Clique. A ferramenta continua ativa; `Esc` termina.
+
+Para trocar a forma de uma nota, clique nela e depois na forma desejada, como **Virga**.
 
 Para formar um neuma, clique várias notas na mesma sílaba. Elas se juntam
 sozinhas em pes, clivis, torculus, porrectus ou scandicus, conforme as alturas.
@@ -84,10 +86,10 @@ acompanha, e `Esc` sai.
 Dê um clique duplo em uma sílaba (ou pressione `F2`) e escreva na própria pauta. `Enter`
 confirma, hífen passa à próxima sílaba da mesma palavra e espaço começa outra.
 
-Para revisar a letra inteira de uma vez, use o botão **Editar texto** (`Ctrl+L`).
+Para revisar a letra inteira de uma vez, abra a vista **Texto** (`Ctrl+L`). Ela reúne a letra, a tradução e o título.
 
 Para marcar quem canta (*Schola*, *Todos*), clique em **Texto acima da pauta**, na barra, e depois no
-lugar. Para traduzir, clique em **Tradução da peça** e escreva em sílabas: `Se-nhor, ten-de`. Cada uma
+lugar. Para traduzir, abra a vista **Texto** e escreva em sílabas: `Se-nhor, ten-de`. Cada uma
 aparece sob a sua sílaba cantada.
 
 ## 7. Ouvir

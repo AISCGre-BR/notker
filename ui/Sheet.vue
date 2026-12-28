@@ -84,7 +84,7 @@ const emit = defineEmits<{
   span: [first: number, last: number]
   pick: [keys: string[], how: PickMode]
   dropAction: [index: number, action: Action]
-  title: []
+  title: [role?: SheetTextTarget['role']]
   /** Capitular, modo ou cabeçalho: abre o menu dele. */
   text: [target: SheetTextTarget]
   above: [group: number, note?: number]
@@ -270,7 +270,7 @@ function open(event: MouseEvent) {
     case 'subtitle':
     case 'commentary':
     case 'mode':
-      return emit('title')
+      return emit('title', target.kind)
   }
 }
 function down(event: PointerEvent) {

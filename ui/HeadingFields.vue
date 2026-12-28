@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Título e subtítulo no próprio painel. Cada campo é gravado ao sair dele ou com Enter.
 import { computed, ref } from 'vue'
-import { headingFields, officeParts, type HeaderChange } from './headings'
+import { headingFields, modeField, officeParts, type HeaderChange } from './headings'
 import { untitled, type Score } from './model'
-const props = defineProps<{ score: Score; disabled: boolean }>()
+const props = defineProps<{ score: Score; disabled: boolean; withMode?: boolean }>()
 const emit = defineEmits<{ change: [changes: HeaderChange[]]; more: [] }>()
+const shown = props.withMode ? { ...headingFields, ...modeField } : headingFields
 const error = ref('')
 const values = computed(() => {
   const headers = Object.fromEntries(props.score.headers ?? [])
@@ -21,7 +22,7 @@ function set(name: string, event: Event) {
 
 <template>
   <div class="heading-fields">
-    <label v-for="([label, example], name) in headingFields" :key="name">
+    <label v-for="([label, example], name) in shown" :key="name">
       <span>{{ label }}</span>
       <input
         type="text"

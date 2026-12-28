@@ -14,6 +14,14 @@ const end = ref(parts.translationEnd)
 const noBreakStart = ref(parts.lyric.includes('<nlba>'))
 const noBreakEnd = ref(parts.lyric.includes('</nlba>'))
 const error = ref('')
+const edited = () =>
+  JSON.stringify([raw.value, translation.value, end.value, noBreakStart.value, noBreakEnd.value])
+const opening = edited()
+/** Um clique fora só fecha a janela se nada foi mudado nela. */
+function leave() {
+  if (edited() === opening) emit('close')
+  else error.value = 'Há mudanças não aplicadas. Use Aplicar ou Cancelar.'
+}
 const complex =
   (props.lyric.match(/<alt>/g)?.length ?? 0) > 1 ||
   (props.lyric.match(/\[(?!\/\])/g)?.length ?? 0) > 1 ||
@@ -41,7 +49,7 @@ function save() {
 }
 </script>
 <template>
-  <div class="overlay sc-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
+  <div class="overlay sc-backdrop" @pointerdown.self="leave" @keydown.esc.stop="emit('close')">
     <form
       ref="dialog"
       tabindex="-1"

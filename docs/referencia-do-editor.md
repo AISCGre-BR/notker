@@ -33,20 +33,11 @@ Se estiver inserindo notas, pressione `Esc` antes de arrastar.
 
 Dê um clique duplo em uma sílaba ou pressione `F2` para escrever na própria pauta.
 Confirme com `Enter`, cancele com `Esc` ou avance com hífen ou espaço.
-Para editar várias sílabas em conjunto, abra **Texto**. Cada
-campo corresponde a um grupo da partitura. As notas da sílaba ativa aparecem
-acima dos campos. Digite `-` para avançar na mesma palavra ou pressione
-`Espaço` para começar outra. Na última sílaba, as duas teclas criam um campo novo sem notas.
-Use `Ctrl+←` e `Ctrl+→` para navegar sem alterar a divisão das palavras.
-A opção **Unir à sílaba anterior** define onde a palavra continua.
-
-Para preencher vários grupos, clique no primeiro campo, escolha **Colar trecho**
-e digite, por exemplo, `Om-nes qui in Chri-sto`. Separe sílabas por hífen e
-palavras por espaço. Use `_` para deixar um grupo sem letra. **Distribuir**
-preenche os campos a partir da posição escolhida e preserva a música.
-Confira os campos antes de clicar em **Aplicar** (`Ctrl+Enter`).
-`Esc` volta da colagem ou cancela o menu. Um único `Ctrl+Z` desfaz a edição
-inteira depois de aplicada.
+Para editar várias sílabas em conjunto, abra a vista **Texto** e escreva ou cole a letra
+inteira, por exemplo `Om-nes qui in Chri-sto`. Separe sílabas por hífen e palavras por
+espaço. Use `_` para deixar um grupo sem letra e uma linha nova para a frase seguinte, depois
+da barra. A música não muda. O texto é gravado ao sair do campo, e um único `Ctrl+Z` desfaz a
+edição inteira.
 
 Os balões amarelos indicam comentários. Passe o mouse sobre um ícone ou
 use Tab para ler a anotação. Comentários no mesmo ponto compartilham um
@@ -166,8 +157,8 @@ vertical, aponte para o centro da coluna para inserir entre as duas notas.
 
 Clique para inserir e ouvir a nota. A ferramenta continua ativa para os
 próximos cliques. Use `Esc`, o botão direito na pauta ou clique novamente
-na forma para voltar à seleção. Para mudar a forma da nota selecionada,
-use `Shift` + clique na paleta.
+na forma para voltar à seleção. Para mudar a forma de uma nota, clique nela e depois
+na forma desejada, na paleta. Com uma nota selecionada, `Shift` + clique na paleta insere.
 
 Várias notas inseridas na mesma sílaba se juntam em pes, clivis, torculus e
 outros neumas. Para um climacus, use virga e depois inclinatum. Os sinais rítmicos são alternados com um clique. Também é

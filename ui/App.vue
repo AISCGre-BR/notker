@@ -21,7 +21,6 @@ import {
   PanelLeftOpen,
   Eraser,
   Hand,
-  Languages,
   Maximize2,
   FolderOpen,
   Keyboard,
@@ -44,22 +43,25 @@ import {
 } from '@lucide/vue'
 import {
   AboveIcon,
-  AddNoteIcon,
   InsertIcon,
   LyricIcon,
   NoteDownIcon,
   NoteUpIcon,
   PorrectusIcon,
   ScoreIcon,
-  TitleIcon,
 } from './scoreIcons'
 import { useTrackpad, viewGesture, zoomCentre, type ViewTool } from './viewTools'
 import GabcEditor from './GabcEditor.vue'
 import MetadataEditor from './MetadataEditor.vue'
 import AnnotationEditor from './AnnotationEditor.vue'
 import AbovePopover from './AbovePopover.vue'
-import TranslationStrip from './TranslationStrip.vue'
-import { translationChanges, written as writtenTranslation } from './translation'
+import {
+  invalidSign,
+  placeSyllables,
+  slots,
+  translationChanges,
+  written as writtenTranslation,
+} from './translation'
 import { aboveOfNote, complexAbove, withAbove } from './above'
 import { annotationText, lyricAnnotations } from './annotations'
 import InkFields from './InkFields.vue'
@@ -85,6 +87,7 @@ import SettingsDialog, { type SettingsSection } from './SettingsDialog.vue'
 import { clampTempo, readPreferences, startViews, symbolDot, breakSide } from './preferences'
 import { readShortcuts, shortcutChord, type ShortcutAction, type Shortcuts } from './shortcuts'
 import InlineLyric from './InlineLyric.vue'
+import { styleHeader, styleText } from './presets'
 import ScoreMenu from './ScoreMenu.vue'
 import NoteOptions, { askScope, type Scope } from './NoteOptions.vue'
 import { pixelBases } from './layout'
@@ -103,10 +106,11 @@ import { nabcIssues, type NabcTool } from './nabc'
 import NabcTools from './NabcTools.vue'
 import type { NabcInsertion } from './nabcInsertion'
 import Palette from './Palette.vue'
-import LyricsMenu from './LyricsMenu.vue'
-import { lyricFields } from './lyrics'
+import TextPanel from './TextPanel.vue'
+import { lyricDraft, lyricFields, withChanges, writtenLyrics } from './lyrics'
 import EngravingPanel from './EngravingPanel.vue'
 import {
+  type Group,
   pitchNames,
   untitled,
   plainText,
@@ -205,13 +209,22 @@ const {
   notify,
   fail,
   dismiss,
-} = useDocument(codeLoaded, preferences.value.start === 'welcome')
+} = useDocument(codeLoaded, preferences.value.start === 'welcome', {
+  unsaved: () => lyricsChanged.value || translationChanged.value,
+  save: async () => {
+    if (!(await save())) return false
+    if (translationChanged.value)
+      fail('A partitura foi salva, mas sobraram sílabas da tradução que não couberam na letra.')
+    return !translationChanged.value
+  },
+})
 const { pending, applying } = code
 const sourceEditor = ref<InstanceType<typeof GabcEditor>>()
 const entryEditor = ref<InstanceType<typeof GabcEditor>>()
 const codeEditor = computed(() => sourceEditor.value ?? entryEditor.value)
 const { playing, tempo, toggle, stop, audition } = usePlayback(
   notes,
+  () => score.value?.groups ?? [],
   selected,
   preferences.value.tempo,
 )
@@ -221,8 +234,15 @@ const views = [
   { label: 'Dividido', icon: Columns2 },
   { label: 'Código', icon: CodeXml },
   { label: 'Inspecionar', icon: ScanSearch },
+  { label: 'Texto', icon: LyricIcon },
 ]
+/** A barra leva as vistas de todo dia. O código sozinho e a inspeção ficam só no menu Exibir. */
+const viewTabs = [0, 1, 4].map((i) => [i, views[i]] as const)
+const viewMenu = [0, 1, 4, 2, 3].map((i) => [i, views[i]] as const)
 const inspecting = computed(() => view.value === 3)
+/** A letra, a tradução e o título ao lado da pauta, no lugar do painel lateral. */
+const texting = computed(() => view.value === 4)
+const textPanel = ref<InstanceType<typeof TextPanel>>()
 // Recolhido, o painel lateral continua visível como uma faixa de ícones.
 const sidebar = computed({
   get: () => preferences.value.sidebar,
@@ -345,15 +365,45 @@ const destination = computed(() => {
   return target + (slot.after ? ' · depois da nota ' : ' · antes da nota ') + (slot.anchor + 1)
 })
 // Salvar grava no arquivo aberto; "Salvar como" escolhe outro destino ou formato.
+// Devolve true só quando o arquivo foi gravado. Quando não dá, sempre diz por quê.
+let saving = false
 async function save(target = format.value, choose = false) {
-  if (pending.value) await code.apply()
-  await styles.flush()
-  await write(target, choose)
+  if (saving || (busy.value && !applying.value)) return false
+  saving = true
+  try {
+    if (!(await applyCode('Não foi salvo')) || !(await applyTexts())) return false
+    await styles.flush()
+    return !!(await write(target, choose))
+  } finally {
+    saving = false
+  }
 }
+function idle() {
+  if (!busy.value) return
+  return new Promise<void>((resolve) => watch(busy, () => resolve(), { once: true }))
+}
+const blocked = ref('')
+/** Aplica o rascunho GABC. Se ele tem um erro, avisa. */
+async function applyCode(consequence: string) {
+  await idle()
+  while (pending.value && code.ready.value && !code.error.value) {
+    await code.apply()
+    await idle()
+  }
+  if (!pending.value) return true
+  blocked.value =
+    consequence + ': corrija o GABC ou use Reverter. ' + (code.error.value || 'O código não foi lido.')
+  fail(blocked.value)
+  return false
+}
+watch(pending, (draft) => {
+  if (!draft && blocked.value && notice.value === blocked.value) dismiss()
+})
 function chooseNabc(chosen?: NabcTool) {
   chooseTool()
   if (chosen) {
     leaveKeyboard()
+    noteChosen.value = false
     nabcTool.value = chosen
   }
 }
@@ -365,12 +415,18 @@ async function insertNabc(op: NabcInsertion, index?: number) {
 watch([panel,sidebar], () => {
   if (panel.value === 'nabc' || nabcTool.value) chooseTool()
 })
+/**
+ * Alguém escolheu a nota selecionada. Ao abrir a peça, inserir ou usar Esc há sempre uma nota em
+ * vista, mas ninguém a escolheu: aí a paleta insere em vez de mudar a forma dela.
+ */
+const noteChosen = ref(false)
 function chooseTool(shape?: Tool, keepRange = false) {
   nabcTool.value = undefined
   viewTool.value = undefined
   erasing.value = writing.value = false
   if (shape) {
     leaveKeyboard()
+    noteChosen.value = false
     lastTool.value = shape
   }
   stop()
@@ -404,6 +460,7 @@ const modeIcons = {
   zoom: ZoomIn,
 }
 function chooseMode(next: keyof typeof modeIcons) {
+  noteChosen.value = false
   if (next === 'erase') return toggleEraser()
   chooseTool(next === 'insert' ? lastTool.value : undefined)
   leaveKeyboard()
@@ -425,10 +482,13 @@ const searching = ref(false)
 const printing = ref(false)
 /** 'title' abre para dar ou corrigir o título; 'data', para os demais dados. */
 const metadata = ref<'title' | 'data'>()
+/** Quem parte do título na folha quer vê-lo nela. O modo não depende disso. */
+function editHeading(role?: SheetTextTarget['role']) {
+  metadata.value = role === 'mode' ? 'data' : 'title'
+}
 const annotationGroup = ref<number>()
 const aboveTarget = ref<{ group: number; note?: number; x: number; y: number }>()
 const lastAbove = ref<Ink>({})
-const translating = ref(false)
 const commentGroup = ref<number>()
 const cleaning = ref(false)
 const tour = ref(false)
@@ -536,17 +596,93 @@ async function saveAbove(text: string) {
   if (text) lastAbove.value = readInk(text)
   aboveTarget.value = undefined
 }
-// A tradução é escrita na faixa acima da folha, e a folha já a mostra.
-const translation = ref('')
-const translationStrip = ref<InstanceType<typeof TranslationStrip>>()
+// A letra e a tradução são escritas na vista Texto, e a folha já as mostra antes de gravadas.
+/** Um texto que descreve a peça e o que foi escrito nele, até ser gravado. */
+function pieceText(write: (groups: Group[]) => string) {
+  const text = ref('')
+  /** O texto que corresponde ao que está na peça. */
+  const base = ref('')
+  watch([score, opened, piece], ([now], [, ...last]) => {
+    const same = opened.value === last[0] && piece.value === last[1]
+    // O que está sendo escrito não se perde quando a peça muda por outro caminho.
+    if (same && text.value !== base.value) return
+    text.value = base.value = now ? write(now.groups) : ''
+  })
+  return { text, base, changed: computed(() => !!score.value && text.value !== base.value) }
+}
+const { text: lyrics, base: lyricsBase, changed: lyricsChanged } = pieceText(writtenLyrics)
+const {
+  text: translation,
+  base: translationBase,
+  changed: translationChanged,
+} = pieceText(writtenTranslation)
+const lyricsDraft = computed(() =>
+  lyricsChanged.value ? lyricDraft(lyrics.value, score.value.groups) : undefined,
+)
+/** A peça com a letra escrita. A tradução se encaixa nesta letra. */
+const lyricGroups = computed(() => {
+  const draft = lyricsDraft.value
+  if (!draft?.changes.length || draft.invalid) return score.value?.groups
+  return withChanges(score.value.groups, draft.changes)
+})
 const translationDraft = computed(() =>
-  translating.value && score.value ? translationChanges(translation.value, score.value.groups) : [],
+  translationChanged.value ? translationChanges(translation.value, lyricGroups.value) : [],
 )
 const shownScore = computed(() => {
-  if (!translationDraft.value.length) return score.value
-  const groups = [...score.value.groups]
-  for (const { group, lyric } of translationDraft.value) groups[group] = { ...groups[group], lyric }
-  return { ...score.value, groups }
+  if (lyricGroups.value === score.value?.groups && !translationDraft.value.length) return score.value
+  return { ...score.value, groups: withChanges(lyricGroups.value, translationDraft.value) }
+})
+const translationExcess = computed(() =>
+  translationChanged.value ? placeSyllables(translation.value, slots(lyricGroups.value)).excess : 0,
+)
+/** Leva a letra para a peça. Com sílabas a mais nada é gravado: a última sairia da pauta. */
+async function saveLyricText() {
+  await idle()
+  const text = lyrics.value
+  const draft = lyricsDraft.value
+  if (!draft) return true
+  if (draft.invalid || draft.excess) return false
+  if (draft.changes.length && !(await setLyrics(draft.changes))) return false
+  if (lyrics.value === text) lyricsBase.value = text
+  return true
+}
+/** Leva a tradução para a peça. O que não coube continua no campo. */
+async function saveTranslation() {
+  await idle()
+  const text = translation.value
+  if (!translationChanged.value) return true
+  if (invalidSign(text)) return false
+  // Com a letra ainda por corrigir, a tradução espera: os lugares dela podem mudar.
+  if (lyricGroups.value !== score.value.groups) return false
+  const changes = translationDraft.value
+  if (changes.length && !(await setLyrics(changes))) return false
+  if (!translationExcess.value && translation.value === text) translationBase.value = text
+  return true
+}
+async function saveTexts() {
+  if (await saveLyricText()) await saveTranslation()
+}
+async function applyTexts() {
+  if (!(await saveLyricText())) {
+    const draft = lyricsDraft.value
+    if (!draft?.invalid && !draft?.excess) return false
+    view.value = 4
+    fail(
+      draft.invalid
+        ? 'Não foi salvo: retire o sinal ' + draft.invalid + ' da letra.'
+        : 'Não foi salvo: a letra tem ' + draft.excess + ' sílaba(s) a mais que a pauta.',
+    )
+    return false
+  }
+  const sign = translationChanged.value ? invalidSign(translation.value) : undefined
+  if (!sign) return saveTranslation()
+  view.value = 4
+  fail('Não foi salvo: retire o sinal ' + sign + ' da tradução.')
+  return false
+}
+// Sair da vista Texto pelo teclado também grava.
+watch(view, (_, old) => {
+  if (old === 4) void saveTexts()
 })
 async function translate(group = currentGroup.value) {
   if (!editable.value || !score.value) return
@@ -555,19 +691,13 @@ async function translate(group = currentGroup.value) {
   leaveKeyboard()
   chooseTool()
   annotationGroup.value = undefined
-  if (view.value > 1) view.value = 1
-  if (!translating.value) translation.value = writtenTranslation(score.value.groups)
-  translating.value = true
+  view.value = 4
   await nextTick()
-  if (group >= 0) translationStrip.value?.focusGroup(group)
+  textPanel.value?.focusTranslation(group)
 }
-function followTranslation(group: number) {
+function followSyllable(group: number) {
   const first = score.value.groups[group]?.symbols.find((s) => s.kind === 'note')
   if (first?.kind === 'note' && first.index !== selected.value) select(first.index)
-}
-async function saveTranslation() {
-  const changes = translationDraft.value
-  if (!changes.length || (await setLyrics(changes))) translating.value = false
 }
 /** Grava a letra sem perder a cor dela, o texto acima e a tradução. */
 function saveLyrics(changes: LyricChange[]) {
@@ -578,9 +708,15 @@ function saveLyrics(changes: LyricChange[]) {
     }),
   )
 }
-// Pelo painel, escrever um campo já o mostra na partitura.
+/** Passar de um campo a outro pode gravar os dois quase juntos: espere a vez. */
+async function savePanelHeading(changes: HeaderChange[]) {
+  await idle()
+  await changeHeading(changes)
+}
+// Pelo painel, escrever um campo já o mostra na partitura. O modo não depende do título.
 async function changeHeading(changes: HeaderChange[]) {
-  if ((await setMetadata(changes)) && changes.some((c) => c.value && c.value !== untitled))
+  const titled = changes.some((c) => c.name !== 'mode' && c.value && c.value !== untitled)
+  if ((await setMetadata(changes)) && titled)
     engraving.value.title = true
 }
 async function saveAnnotations(lyric: string) {
@@ -589,7 +725,7 @@ async function saveAnnotations(lyric: string) {
   if (await setLyrics([{ group, lyric, joined: score.value.groups[group].joined }]))
     annotationGroup.value = undefined
 }
-async function saveMetadata(changes: { name: string; value: string }[], style: Engraving) {
+async function saveMetadata(changes: HeaderChange[], style: Engraving) {
   if (changes.length && !(await setMetadata(changes))) return
   engraving.value = style
   metadata.value = undefined
@@ -629,18 +765,16 @@ function endTour() {
   markTour()
 }
 async function openPrint() {
-  if (pending.value) await code.apply()
+  if (pending.value && !(await applyCode('A impressão não foi aberta'))) return
   if (!editable.value || !score.value) return
   stop()
   printing.value = true
 }
 const workspace = ref<HTMLElement>()
 const zoom = ref(100)
-const lyricMenu = ref<InstanceType<typeof LyricsMenu>>()
-const lyricStart = ref<number>()
 // As janelas mostram os próprios avisos: um erro antigo não deve reaparecer nelas.
 watch(
-  () => dialog.value || printing.value || lyricStart.value !== undefined,
+  () => dialog.value || printing.value,
   (open) => open && failed.value && dismiss(),
 )
 const fields = computed(() => lyricFields(score.value?.groups ?? []))
@@ -686,6 +820,7 @@ function pick(keys: string[], how: PickMode) {
 function setElements(keys: string[]) {
   selectedBar.value = picked.value = undefined
   const chosen = pickedNotes(keys)
+  noteChosen.value = chosen.length > 0
   // Um trecho de notas continua a ser o trecho de sempre.
   if (consecutive(chosen)) {
     select(chosen[0])
@@ -788,6 +923,7 @@ const context = ref<ContextTarget>()
 const paletteDrag = ref<Action>()
 const highlight = ref<Range>()
 const inlineTarget = ref<number>()
+const inlineLyric = ref<InstanceType<typeof InlineLyric>>()
 const inline = ref<{ group: number; x: number; y: number }>()
 const pasteTitle = computed(() => {
   const last = range.value?.last ?? selected.value
@@ -805,9 +941,11 @@ const pasteTitle = computed(() => {
 const removing = ref<'cut' | 'delete'>()
 const affected = computed(() => {
   const { first, last } = range.value ?? { first: selected.value, last: selected.value }
+  const chosen = (index: number) =>
+    scattered.value ? scattered.value.includes(index) : index >= first && index <= last
   return (
     score.value?.groups.filter((g) =>
-      g.symbols.some((s) => s.kind === 'note' && s.index >= first && s.index <= last),
+      g.symbols.some((s) => s.kind === 'note' && chosen(s.index)),
     ) ?? []
   )
 })
@@ -823,11 +961,19 @@ async function changeInitial(letter: string) {
   const { lyric, joined } = score.value.groups[group]
   await setLyrics([{ group, lyric: withInitialLetter(lyric, letter), joined }])
 }
-/** A letra volta para a sílaba. O texto não muda. */
-function dropInitial() {
-  engraving.value.initialLines = '0'
+/** O estilo desta partitura sem a capitular. Fica no arquivo, para não mudar as outras. */
+const withoutInitial = () => ({
+  name: styleHeader,
+  value: styleText({ ...engraving.value, initialLines: '0' }),
+})
+function initialDropped() {
   picked.value = undefined
-  notify('A capitular voltou para a letra. Para tê-la de novo, use Aparência → Composição → Capitular.')
+  notify('A capitular voltou para a letra, só nesta partitura. O estilo dela fica no arquivo. Ctrl+Z desfaz.')
+}
+/** A letra volta para a sílaba. O texto não muda. */
+async function dropInitial() {
+  await styles.flush()
+  if (await setMetadata([withoutInitial()])) initialDropped()
 }
 function runText(command: 'text' | 'appearance' | 'remove') {
   const role = textTarget.value!.role
@@ -835,7 +981,7 @@ function runText(command: 'text' | 'appearance' | 'remove') {
   if (command === 'appearance') return openAppearance()
   if (command === 'remove') return void erase(readEraseKey(role))
   if (role === 'initial') void editInline(initialGroup.value)
-  else metadata.value = 'title'
+  else editHeading(role)
 }
 function closeMenu() {
   context.value = undefined
@@ -893,7 +1039,7 @@ function runMenu(command: string) {
     case 'comment':
       return editComment(group)
     case 'break':
-      return toggleBreak()
+      return toggleBreak(group)
     case 'nabc':
       return openDetails('nabc', t)
     case 'appearance':
@@ -936,7 +1082,7 @@ function reviewNabc() {
   if (!problem || !editable.value) return
   issueIndex.value = (issueIndex.value + 1) % issues.value.length
   const { group, index, segment, layer } = problem
-  if (view.value > 1) view.value = 1
+  leaveForPanel()
   chooseTool()
   if (index !== undefined) move(index)
   openDetails('nabc', { group, index, nabc: { segment, layer }, x: 0, y: 0 })
@@ -962,13 +1108,13 @@ function selectBar(bar: NonNullable<typeof selectedBar.value>) {
   closeMenu()
   stop()
   anchor.value = picked.value = undefined
+  noteChosen.value = false
   selectedBar.value = bar
   if (erasing.value) apply('remove')
 }
-/** A quebra que já existe entre a sílaba atual e a seguinte, ou o lugar para uma nova. */
-const lineBreak = computed(() => {
+/** A quebra que já existe entre uma sílaba e a seguinte, ou o lugar para uma nova. */
+function breakAfter(from: number) {
   const groups = score.value?.groups ?? []
-  const from = selectedBar.value?.group ?? currentGroup.value
   if (from < 0) return
   const next = groups.findIndex(
     (g, i) => i > from && g.symbols.some((s) => s.kind === 'note' || s.kind === 'clef'),
@@ -977,10 +1123,17 @@ const lineBreak = computed(() => {
     const ordinal = groupControls(groups[group]).findIndex((s) => s.kind === 'break')
     if (ordinal >= 0) return { group, ordinal }
   }
-  return next < 0 ? undefined : { group: next }
+  return next < 0 ? undefined : { group: next, ordinal: undefined }
+}
+const lineBreak = computed(() => breakAfter(selectedBar.value?.group ?? currentGroup.value))
+/** O que o menu oferece vale para a sílaba clicada, e não para a selecionada. */
+const menuBreak = computed(() => {
+  if (!context.value || lockedGroup.value !== undefined) return
+  const place = breakAfter(context.value.group)
+  return place && (place.ordinal === undefined ? 'add' : 'undo')
 })
-function toggleBreak() {
-  const place = lineBreak.value
+function toggleBreak(group?: number) {
+  const place = group === undefined ? lineBreak.value : breakAfter(group)
   if (!editable.value || lockedGroup.value !== undefined) return
   if (!place) return notify('Não há música depois desta sílaba para começar outra linha.')
   // A barra e o asterisco que seguem a sílaba ficam na mesma linha que ela.
@@ -1006,6 +1159,8 @@ const blank = computed(
     fields.value.length === 1 &&
     fields.value[0].lyric === 'A',
 )
+/** Descartar a cópia não tem volta: o primeiro clique só pergunta. */
+const discarding = ref(false)
 function declineRecovery() {
   discardRecovery()
   if (blank.value && !dirty.value && preferences.value.start === 'welcome') welcome.value = true
@@ -1099,6 +1254,16 @@ function editFromPalette(action: Action) {
   chooseTool(undefined, true)
   apply(action)
 }
+/** Põe uma divisão depois da nota atual, ou do trecho, como um clique logo depois dela na pauta. */
+function placeAfter(shape: Tool) {
+  const anchor = Math.max(range.value?.last ?? selected.value, ...elementNotes.value)
+  const group = score.value.groups.findIndex((g) =>
+    g.symbols.some((s) => s.kind === 'note' && s.index === anchor),
+  )
+  if (!activeNote.value || group < 0) return
+  chooseTool(undefined, true)
+  place({ group, anchor, after: true, position: 'g', shape })
+}
 function navigateCode({ first, last }: Range, typed: boolean) {
   if (!editable.value || last >= notes.value.length) return
   // Na janela da sílaba, o cursor pode passar para outra.
@@ -1121,6 +1286,7 @@ function span(first: number, last: number) {
   chooseTool()
   select(first)
   select(last, true)
+  noteChosen.value = true
 }
 function dragFromPalette(action: Action) {
   paletteDrag.value = action
@@ -1206,10 +1372,12 @@ function removeElements() {
   if (elementNotes.value.length) removing.value = 'delete'
   else dropElements()
 }
-function dropElements() {
+async function dropElements() {
   const rest = elements.value.filter((key) => key !== 'initial')
-  if (rest.length < elements.value.length) dropInitial()
-  if (rest.length) void eraseElements(rest)
+  if (rest.length === elements.value.length) return void eraseElements(rest)
+  if (!rest.length) return dropInitial()
+  await styles.flush()
+  if (await eraseElements(rest, [withoutInitial()])) initialDropped()
 }
 const cancelRemove = ref<HTMLButtonElement>()
 const approveRemove = ref<HTMLButtonElement>()
@@ -1235,24 +1403,19 @@ watch([view, piece], () => {
   removing.value = undefined
   if (inspecting.value) anchor.value = undefined
 })
-function editLyric(group: number) {
+async function editLyric(group: number) {
   if (!editable.value || !fields.value.length) return
   chooseTool()
-  lyricStart.value = Math.max(
-    0,
-    fields.value.findIndex((field) => field.group === group),
-  )
+  leaveKeyboard()
+  view.value = 4
+  await nextTick()
+  textPanel.value?.focusLyric(group)
 }
 
 // Na janela da sílaba, a letra é escrita ali mesmo.
 function openLyrics() {
-  if (lockedGroup.value === undefined) editLyric(currentGroup.value)
+  if (lockedGroup.value === undefined) void editLyric(currentGroup.value)
   else void editInline(lockedGroup.value)
-}
-
-function closeLyrics(index?: number) {
-  lyricStart.value = undefined
-  if (index !== undefined) move(index)
 }
 
 function updateTempo(event: Event) {
@@ -1261,7 +1424,10 @@ function updateTempo(event: Event) {
   input.value = String(tempo.value)
 }
 
+/** A folha segue a largura da janela até alguém escolher um zoom. */
+let fitted = true
 function magnify(value: number) {
+  fitted = false
   zoom.value = Math.max(30, Math.min(400, Math.round(value * 10) / 10))
 }
 const zoomTo = (value: number) => zoomCentre(workspace.value, () => magnify(value))
@@ -1321,11 +1487,17 @@ function step(delta: number, extend: boolean) {
 }
 function fit() {
   if (workspace.value) magnify(Math.floor(((workspace.value.clientWidth - 64) / paperWidth) * 100))
+  fitted = true
 }
 function move(index: number, extend = false) {
   stop()
   selectedBar.value = picked.value = undefined
   select(index, extend)
+  noteChosen.value = true
+}
+function goToStart() {
+  move(0)
+  noteChosen.value = false
 }
 function shiftNote(index: number, delta: number) {
   if (!editable.value) return
@@ -1410,9 +1582,10 @@ watch([view, sidebar, () => !!guide.value], async () => {
   if (guide.value) await import('./GuidePanel.vue')
   await nextTick()
   await nextTick()
-  if (view.value !== 2) fit()
+  if (view.value !== 2 && fitted) fit()
 })
 watch(opened, async () => {
+  fitted = true
   await nextTick()
   if (view.value !== 2) fit()
 })
@@ -1425,11 +1598,9 @@ watch(
     !modal.value &&
     !removing.value &&
     !inline.value &&
-    !translating.value &&
     !aboveTarget.value &&
     !context.value &&
-    !textTarget.value &&
-    lyricStart.value === undefined,
+    !textTarget.value,
   (ready) => ready && void openIncoming(),
 )
 watch(incoming, async (value) => {
@@ -1438,12 +1609,13 @@ watch(incoming, async (value) => {
   await nextTick()
   if (incoming.value) notify('Um arquivo espera para ser aberto. Conclua ou feche a janela atual.')
 })
-watch([piece, name], () => {
-  translating.value = false
+// Salvar com outro nome não troca de peça.
+watch([piece, opened], () => {
   aboveTarget.value = undefined
+  noteChosen.value = false
 })
 watch(piece, () => {
-  move(0)
+  goToStart()
   workspace.value?.scrollTo(0, 0)
 })
 watch([selected, selectedBar, score, view], async () => {
@@ -1464,9 +1636,27 @@ function trackFocus(event: Event) {
   if (event.type === 'pointerdown') tabbed = false
   else if ((event as KeyboardEvent).key === 'Tab') tabbed = true
 }
+/** Muitos campos só entregam o valor ao perder o foco. */
+async function commitField(field: HTMLElement) {
+  field.blur()
+  await nextTick()
+  await idle()
+  await nextTick()
+  if (field.isConnected) field.focus({ preventScroll: true })
+}
+/** Atalhos de arquivo que valem enquanto se escreve a tradução. */
+function stripShortcut(event: KeyboardEvent): Promise<unknown> | undefined {
+  const chord = shortcutChord(event)
+  const keys = shortcuts.value
+  if (!chord) return
+  if (chord === keys.save) return save()
+  if (chord === keys.saveAs) return save(format.value, true)
+  if (chord === keys.new) return load(true)
+  if (chord === keys.open) return load()
+}
 function keydown(event: KeyboardEvent) {
   if (printing.value || dialog.value) return
-  if (lyricStart.value !== undefined || inline.value || context.value || textTarget.value || aboveTarget.value) return
+  if (inline.value || context.value || textTarget.value || aboveTarget.value) return
   if (removing.value) {
     if (event.key === 'Escape') removing.value = undefined
     return
@@ -1488,16 +1678,17 @@ function keydown(event: KeyboardEvent) {
     openSettings()
     return
   }
-  const textInput =
-    event.target instanceof HTMLInputElement ||
-    event.target instanceof HTMLTextAreaElement ||
-    event.target instanceof HTMLSelectElement
+  const inCode = event.target instanceof HTMLTextAreaElement
+  const field =
+    event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement
+      ? event.target
+      : undefined
+  const textInput = inCode || !!field
   if (
     command &&
     (!textInput ||
-      (event.target instanceof HTMLTextAreaElement &&
-        codeLoaded.value &&
-        ['new', 'open', 'save', 'saveAs', 'print', 'metadata', 'keyboard'].includes(command)))
+      ['new', 'open', 'save', 'saveAs', 'print', 'metadata'].includes(command) ||
+      (inCode && codeLoaded.value && command === 'keyboard'))
   ) {
     const editing = !inspecting.value && view.value !== 2 && editable.value
     const commands: Record<ShortcutAction, () => void> = {
@@ -1530,8 +1721,10 @@ function keydown(event: KeyboardEvent) {
       },
     }
     event.preventDefault()
-    if (welcome.value ? ['new', 'open'].includes(command) : !locked || !['new', 'open', 'print'].includes(command))
-      commands[command]()
+    if (welcome.value ? ['new', 'open'].includes(command) : !locked || !['new', 'open', 'print'].includes(command)) {
+      if (!field) commands[command]()
+      else if (!busy.value) void commitField(field).then(commands[command])
+    }
     return
   }
   if (welcome.value) return
@@ -1543,6 +1736,7 @@ function keydown(event: KeyboardEvent) {
     selectedBar.value = undefined
     leaveKeyboard()
     chooseTool()
+    noteChosen.value = false
     return
   }
   if (
@@ -1558,13 +1752,14 @@ function keydown(event: KeyboardEvent) {
     event.preventDefault()
     return
   }
-  const typing = event.target instanceof HTMLInputElement
-  if (
-    typing ||
-    event.target instanceof HTMLSelectElement ||
-    event.target instanceof HTMLTextAreaElement
-  )
-    return
+  // Em uma caixa, uma lista ou um controle deslizante não há texto para o próprio campo desfazer.
+  const undoing =
+    field &&
+    (field instanceof HTMLSelectElement ||
+      ['checkbox', 'radio', 'range', 'color'].includes(field.type)) &&
+    (event.ctrlKey || event.metaKey) &&
+    ['z', 'y'].includes(event.key.toLowerCase())
+  if (textInput && !undoing) return
   // Quem chega a um botão com Tab espera que Espaço o acione. Depois de um clique com o
   // mouse, Espaço continua a tocar a peça.
   if (
@@ -1619,7 +1814,7 @@ function keydown(event: KeyboardEvent) {
             if (note.value) selectionAction('duplicate')
           },
           v: () => selectionAction('paste'),
-          enter: toggleBreak,
+          enter: () => toggleBreak(),
         }
       : {}),
 
@@ -1661,8 +1856,13 @@ function openSearch() {
   closeInline()
   searching.value = true
 }
+/** O painel lateral só existe em Partitura e Dividido. */
+function leaveForPanel() {
+  if (texting.value) view.value = 0
+  else if (view.value > 1) view.value = 1
+}
 function showPanel(value: typeof panel.value) {
-  if (view.value > 1) view.value = 1
+  leaveForPanel()
   panel.value = value
   sidebar.value = true
 }
@@ -1745,7 +1945,7 @@ const menus = computed<Menu[]>(() => {
           shortcut: keys.metadata,
           disabled: !ready,
           separator: true,
-          run: () => (metadata.value = 'title'),
+          run: () => (metadata.value = 'data'),
         },
         ...recent.value.map((file, i) => ({
           label: file.name + (file.folder ? ' — ' + file.folder : ''),
@@ -1876,7 +2076,7 @@ const menus = computed<Menu[]>(() => {
           disabled: noGroup || !lineBreak.value,
           checked: lineBreak.value?.ordinal !== undefined,
           separator: true,
-          run: toggleBreak,
+          run: () => toggleBreak(),
         },
         {
           label: 'Texto acima da pauta…',
@@ -1916,7 +2116,7 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Exibir',
       actions: [
-        ...views.map((item, i) => ({
+        ...viewMenu.map(([i, item]) => ({
           label: item.label,
           checked: view.value === i,
           disabled: locked && i !== 1 && i !== 2,
@@ -1925,7 +2125,7 @@ const menus = computed<Menu[]>(() => {
         {
           label: 'Painel lateral',
           checked: sidebar.value,
-          disabled: inspecting.value || view.value === 2,
+          disabled: inspecting.value || texting.value || view.value === 2,
           separator: true,
           run: () => (sidebar.value = !sidebar.value),
         },
@@ -1995,7 +2195,7 @@ const menus = computed<Menu[]>(() => {
           disabled: !notes.value.length,
           run: togglePlayback,
         },
-        { label: 'Voltar ao início', disabled: !notes.value.length, run: () => move(0) },
+        { label: 'Voltar ao início', disabled: !notes.value.length, run: goToStart },
       ],
     },
     {
@@ -2043,11 +2243,9 @@ onMounted(() => {
         !!inline.value ||
           !!context.value ||
           !!textTarget.value ||
-          lyricMenu.value?.changed ||
           !!metadata.value ||
           commentGroup.value !== undefined ||
           !!aboveTarget.value ||
-          translating.value ||
           annotationGroup.value !== undefined,
       ))
     ) {
@@ -2072,16 +2270,30 @@ onMounted(() => {
         {{ new Date(recovery.time).toLocaleString('pt-BR') }}
       </p>
       <p class="sc-dialog__body">
+        {{ discarding ? 'A cópia será apagada e não poderá ser recuperada.' : '' }}
         O arquivo original não foi alterado.
         {{ recovery.draft !== null ? 'A cópia também contém um rascunho GABC.' : '' }}
       </p>
       <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
       <div class="sc-dialog__actions">
-        <button class="sc-btn sc-btn--danger" :disabled="busy" @click="declineRecovery">
-          Descartar cópia
+        <button
+          v-if="discarding"
+          class="sc-btn sc-btn--danger"
+          :disabled="busy"
+          @click="declineRecovery"
+        >
+          Descartar de vez
+        </button>
+        <button v-else class="sc-btn sc-btn--danger" :disabled="busy" @click="discarding = true">
+          Descartar cópia…
         </button>
         <span class="sc-spacer" />
-        <button class="sc-btn sc-btn--filled" :disabled="busy" @click="recover">Recuperar</button>
+        <button v-if="discarding" class="sc-btn sc-btn--elevated" @click="discarding = false">
+          Voltar
+        </button>
+        <button v-else class="sc-btn sc-btn--filled" :disabled="busy" @click="recover">
+          Recuperar
+        </button>
       </div>
     </section>
   </div>
@@ -2176,7 +2388,7 @@ onMounted(() => {
     <div v-if="editorOpen" class="sc-toolbar">
       <div class="sc-seg views" data-tour="views" role="tablist" aria-label="Vista">
         <button
-          v-for="(item, i) in views"
+          v-for="[i, item] in viewTabs"
           :key="item.label"
           role="tab"
           :aria-selected="view === i"
@@ -2192,7 +2404,8 @@ onMounted(() => {
         v-if="pages.length > 1"
         v-model.number="piece"
         class="sc-select piece"
-        :disabled="!editable"
+        :disabled="!editable || lyricsChanged || translationChanged"
+        :title="lyricsChanged || translationChanged ? 'Corrija antes a letra ou a tradução: há texto com erro ou que não coube' : undefined"
         aria-label="Peça"
       >
         <option v-for="(p, i) in pages" :key="i" :value="i">{{ i + 1 }} · {{ p.title }}</option>
@@ -2242,16 +2455,7 @@ onMounted(() => {
       >
         <Search />
       </button>
-      <span class="tool-group" data-tour="title">
-        <button
-          class="sc-btn sc-btn--icon"
-          aria-label="Título e dados da peça"
-          :title="'Título e dados da peça (' + shortcuts.metadata + ')'"
-          :disabled="!editable || !score"
-          @click="metadata = 'title'"
-        >
-          <TitleIcon />
-        </button>
+      <span class="tool-group" data-tour="notes">
         <template v-if="view !== 2 && !inspecting">
           <button
             class="sc-btn sc-btn--icon"
@@ -2272,21 +2476,43 @@ onMounted(() => {
           >
             <AboveIcon />
           </button>
-          <button
-            class="sc-btn sc-btn--icon"
-            aria-label="Tradução da peça"
-            title="Tradução da peça"
-            :aria-pressed="translating"
-            :disabled="!editable || !notes.length"
-            @click="translating ? (translating = false) : translate()"
-          >
-            <Languages />
-          </button>
         </template>
       </span>
       <template v-if="view !== 2 && !inspecting">
         <span class="sc-toolbar__sep" />
         <Teleport :to="docked ? '#syllable-actions' : 'body'" :disabled="!docked">
+          <button
+            class="sc-btn sc-btn--icon"
+            aria-label="Entrada por teclado"
+            data-tour="keyboard"
+            :aria-pressed="keyboardEntry"
+            :disabled="!editable && !keyboardEntry"
+            :title="'Escrever em GABC pelo teclado (' + shortcuts.keyboard + ')'"
+            @click="toggleKeyboard"
+          >
+            <Keyboard />
+          </button>
+          <button
+            class="sc-btn sc-btn--icon"
+            v-if="!docked"
+            aria-label="Abrir sílaba"
+            :disabled="!editable || currentGroup < 0"
+            title="Abrir a sílaba selecionada em uma janela"
+            @click="lockSyllable"
+          >
+            <Maximize2 />
+          </button>
+          <button
+            v-if="docked"
+            class="sc-btn sc-btn--icon"
+            aria-label="Editar texto"
+            :title="'Editar texto (' + shortcuts.lyrics + ')'"
+            aria-haspopup="dialog"
+            @click="openLyrics"
+            :disabled="!editable || !fields.length"
+          >
+            <LyricIcon />
+          </button>
           <div class="sc-seg" role="group" aria-label="Ferramentas" data-tour="tools">
             <button
               class="is-icon"
@@ -2338,73 +2564,6 @@ onMounted(() => {
               <Eraser />
             </button>
           </div>
-          <button
-            class="sc-btn sc-btn--icon"
-            aria-label="Entrada por teclado"
-            data-tour="keyboard"
-            :aria-pressed="keyboardEntry"
-            :disabled="!editable && !keyboardEntry"
-            :title="'Escrever em GABC pelo teclado (' + shortcuts.keyboard + ')'"
-            @click="toggleKeyboard"
-          >
-            <Keyboard />
-          </button>
-          <button
-            class="sc-btn sc-btn--icon"
-            v-if="!docked"
-            aria-label="Abrir sílaba"
-            :disabled="!editable || currentGroup < 0"
-            title="Abrir a sílaba selecionada em uma janela"
-            @click="lockSyllable"
-          >
-            <Maximize2 />
-          </button>
-          <button
-            class="sc-btn sc-btn--icon"
-            aria-label="Editar texto"
-            :title="'Editar texto (' + shortcuts.lyrics + ')'"
-            aria-haspopup="dialog"
-            @click="openLyrics"
-            :disabled="!editable || !fields.length"
-          >
-            <LyricIcon />
-          </button>
-          <button
-            class="sc-btn sc-btn--icon"
-            aria-label="Adicionar nota"
-            title="Adicionar nota (Insert)"
-            @click="apply('insert')"
-            :disabled="!editable || !activeNote"
-          >
-            <AddNoteIcon />
-          </button>
-          <button
-            class="sc-btn sc-btn--icon"
-            aria-label="Subir nota"
-            title="Subir nota (↑)"
-            @click="apply('step', 1)"
-            :disabled="!editable || !activeNote"
-          >
-            <NoteUpIcon />
-          </button>
-          <button
-            class="sc-btn sc-btn--icon"
-            aria-label="Descer nota"
-            title="Descer nota (↓)"
-            @click="apply('step', -1)"
-            :disabled="!editable || !activeNote"
-          >
-            <NoteDownIcon />
-          </button>
-          <button
-            class="sc-btn sc-btn--icon"
-            aria-label="Excluir seleção"
-            title="Excluir o que está selecionado (Delete)"
-            @click="apply('remove')"
-            :disabled="!editable || (!activeNote && !elements.length)"
-          >
-            <Trash2 />
-          </button>
         </Teleport>
       </template>
       <span class="sc-toolbar__spacer" />
@@ -2423,7 +2582,7 @@ onMounted(() => {
         class="sc-btn sc-btn--icon"
         aria-label="Voltar ao início"
         title="Voltar ao início"
-        @click="move(0)"
+        @click="goToStart"
         :disabled="!notes.length"
       >
         <SkipBack />
@@ -2460,8 +2619,24 @@ onMounted(() => {
     <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
   </main>
   <main v-else-if="editorOpen" class="sc-workspace" :inert="printing || modal">
+    <TextPanel
+      v-if="texting && score"
+      :key="opened + ':' + piece"
+      ref="textPanel"
+      v-model:lyrics="lyrics"
+      v-model:translation="translation"
+      v-model:show-title="engraving.title"
+      :score="shownScore"
+      :invalid-lyric="lyricsDraft?.invalid"
+      :disabled="pending"
+      :shortcut="stripShortcut"
+      @caret="followSyllable"
+      @save="saveTexts"
+      @heading="savePanelHeading"
+      @data="metadata = 'data'"
+    />
     <aside v-if="inspecting" id="inspector" class="sc-panel"></aside>
-    <Teleport v-else-if="view !== 2" :to="docked ? '#syllable-panel' : 'body'" :disabled="!docked">
+    <Teleport v-else-if="view !== 2 && (!texting || docked)" :to="docked ? '#syllable-panel' : 'body'" :disabled="!docked">
       <aside v-if="!sidebar" class="sc-panel rail" aria-label="Painel lateral" data-tour="panel">
         <button
           class="sc-btn sc-btn--icon"
@@ -2544,12 +2719,14 @@ onMounted(() => {
             v-model:open="paletteOpen"
             :note="editable ? activeNote : undefined"
             :notes="editable ? chosenNotes : []"
+            :changing="noteChosen && !selectedBar && mode === 'select'"
             :tool="tool"
             :can-insert="editable && !!score && engraving.notes"
             @drag="dragFromPalette"
             @drop-end="finishDrop"
             @tool="chooseTool"
             @edit="editFromPalette"
+            @after="placeAfter"
           />
         </div>
         <NabcTools v-if="panel==='nabc' && score" :score="score" :engraving="engraving" :tool="nabcTool"
@@ -2609,19 +2786,7 @@ onMounted(() => {
     <div class="editor">
       <Teleport v-if="view !== 2 && !inspecting" :to="docked ? '#syllable-strip' : 'body'" :disabled="!docked">
         <div class="context-strip" :class="keyboardEntry ? 'keyboard' : mode">
-          <TranslationStrip
-            v-if="translating && score"
-            ref="translationStrip"
-            v-model="translation"
-            :groups="score.groups"
-            :changed="!!translationDraft.length"
-            :busy="busy"
-            :notice="failed ? notice : ''"
-            @caret="followTranslation"
-            @close="translating = false"
-            @save="saveTranslation"
-          />
-          <template v-else-if="keyboardEntry">
+          <template v-if="keyboardEntry">
             <strong class="mode"><Keyboard />Teclado GABC</strong>
             <span class="guidance"
               >Digite notas, sinais e letra: g h_ i. ou ) ri( · a pauta acompanha</span
@@ -2798,7 +2963,7 @@ onMounted(() => {
               :nabc-tool="nabcTool"
               @insert-nabc="insertNabc"
               :preview-step="
-                editable && !translating && !inline && !context && !textTarget && lyricStart === undefined ? previewStep : undefined
+                editable && !lyricsChanged && !translationDraft.length && !inline && !context && !textTarget ? previewStep : undefined
               "
               @shift="shiftNote"
               @hint="noteHint = $event"
@@ -2820,7 +2985,7 @@ onMounted(() => {
               @drop-action="onNote"
               @lyric="editInline"
               title-hint
-              @title="metadata = 'title'"
+              @title="editHeading"
               @text="openText"
               @above="editAbove"
               @translation="translate"
@@ -2990,7 +3155,7 @@ onMounted(() => {
     :group="score.groups[context.group]"
     :notes="menuNotes"
     :text="menuText"
-    :breaks="!!lineBreak && lockedGroup === undefined"
+    :line-break="menuBreak"
     :busy="busy"
     :notice="failed ? notice : ''"
     @close="closeMenu"
@@ -3014,8 +3179,9 @@ onMounted(() => {
     @letter="changeInitial"
     @run="runText"
   />
-  <div v-if="inline" class="inline-back" @pointerdown.self="closeInline">
+  <div v-if="inline" class="inline-back" @pointerdown.self="inlineLyric?.leave()">
     <InlineLyric
+      ref="inlineLyric"
       :key="inline.group"
       :lyric="bareLyric(score.groups[inline.group].lyric)"
       :x="inline.x"
@@ -3072,16 +3238,6 @@ onMounted(() => {
       </div>
     </section>
   </div>
-  <LyricsMenu
-    v-if="lyricStart !== undefined"
-    ref="lyricMenu"
-    :fields="fields"
-    :start="lyricStart"
-    :busy="busy"
-    :save="saveLyrics"
-    :notice="notice"
-    @close="closeLyrics"
-  />
   <PrintPreview
     v-if="printing"
     :scores="pages"

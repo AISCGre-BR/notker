@@ -13,6 +13,8 @@ const props = defineProps<{
   note?: Note
   /** Todas as notas selecionadas. Os sinais valem para elas em conjunto. */
   notes: Note[]
+  /** Há notas escolhidas: um clique numa forma muda a delas, em vez de inserir. */
+  changing: boolean
   tool?: InsertionTool
   canInsert: boolean
 }>()
@@ -23,6 +25,8 @@ const emit = defineEmits<{
   drag: [action: Action]
   dropEnd: []
   tool: [shape?: InsertionTool]
+  /** Põe a divisão logo depois da nota atual. */
+  after: [division: InsertionTool]
 }>()
 function begin(event: DragEvent, action: Action) {
   if (!event.dataTransfer) return
@@ -33,12 +37,34 @@ function begin(event: DragEvent, action: Action) {
 function simple(action: Action): action is InsertionTool {
   return action in tools
 }
-function choose(action: Action, replace: boolean) {
-  if (simple(action) && !(replace && props.note && action in simpleShapes)) {
-    emit('tool', props.tool === action ? undefined : action)
-  } else {
-    emit('edit', action)
+const isDivision = (action: Action) =>
+  action in barLabels || ['minima', 'minor', 'maior', 'finalis'].includes(action)
+const isShape = (action: Action): action is keyof typeof simpleShapes => action in simpleShapes
+const changes = (action: Action) => props.changing && !!props.note && isShape(action)
+/** A forma que todas as notas escolhidas já têm. */
+const current = (action: Action) =>
+  changes(action) &&
+  isShape(action) &&
+  props.notes.every((note) => note.shape === simpleShapes[action])
+const chosenLabel = computed(() =>
+  props.notes.length > 1 ? 'as notas selecionadas' : 'a nota selecionada',
+)
+/** O que o clique faz, e o que ele faz com `Shift`. */
+function insertTitle(action: Action, label: string) {
+  if (changes(action)) return `Mudar ${chosenLabel.value} para ${label} · Shift + clique para inserir`
+  const insert = 'Inserir ' + label
+  if (!props.note) return insert
+  if (isDivision(action)) return insert + ' · Shift + clique para pôr depois da nota atual'
+  return isShape(action) ? insert + ' · Shift + clique para mudar ' + chosenLabel.value : insert
+}
+function choose(action: Action, shift: boolean) {
+  if (!simple(action)) return emit('edit', action)
+  if (shift && props.note && isDivision(action)) return emit('after', action)
+  if (props.note && isShape(action) && changes(action) !== shift) {
+    if (!current(action)) emit('edit', action)
+    return
   }
+  emit('tool', props.tool === action ? undefined : action)
 }
 const marks: Partial<Record<Action, (note: Note) => boolean>> = {
   mora: (note) => !!note.mora,
@@ -188,16 +214,11 @@ function toggle(name: string) {
         v-for="[action, label, path] in section.tools"
         :key="action"
         :disabled="simple(action) ? !canInsert : !note"
-        :aria-pressed="simple(action) ? tool === action : held(action)"
-        :class="{ active: tool === action || held(action) }"
+        :aria-pressed="simple(action) ? tool === action || current(action) : held(action)"
+        :class="{ active: tool === action || current(action) || held(action) }"
         :title="
           simple(action)
-            ? 'Inserir ' +
-              label +
-              (note && action in simpleShapes
-                ? ' · Shift + clique para alterar ' +
-                  (notes.length > 1 ? 'as notas selecionadas' : 'a nota selecionada')
-                : '')
+            ? insertTitle(action, label)
             : markTitle(action, label)
         "
         :draggable="true"
@@ -254,7 +275,10 @@ function toggle(name: string) {
         {{ label }}
       </button>
     </div>
-    <p v-if="hint && section.name === 'Neumas simples'" class="hint">{{ joinHint }}</p>
+    <p v-if="changing && note && section.name === 'Neumas simples' && (query || open.includes(section.name))" class="hint">
+      Clique em uma forma para mudar {{ chosenLabel }}. Para inserir, tecle Esc antes ou use Shift + clique.
+    </p>
+    <p v-else-if="hint && section.name === 'Neumas simples'" class="hint">{{ joinHint }}</p>
   </section>
   <p v-if="hint && !filtered.some((s) => s.name === 'Neumas simples')" class="hint">
     {{ joinHint }}

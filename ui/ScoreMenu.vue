@@ -20,7 +20,8 @@ const props = defineProps<{
   notes: Note[]
   /** Preenchido quando o clique foi em um texto. */
   text?: { kind: InkKind; ink: Ink; base: Required<Ink>; count: number }
-  breaks: boolean
+  /** Ausente quando não há música depois da sílaba. */
+  lineBreak?: 'add' | 'undo'
   busy: boolean
   notice: string
 }>()
@@ -150,8 +151,9 @@ function arrows(event: KeyboardEvent) {
               <button v-if="notes.length" @click="emit('edit', 'insert')">
                 Acrescentar nota <kbd>Insert</kbd>
               </button>
-              <button v-if="breaks" @click="emit('run', 'break')">
-                Quebra de linha aqui <kbd>Ctrl+Enter</kbd>
+              <button v-if="lineBreak" @click="emit('run', 'break')">
+                {{ lineBreak === 'undo' ? 'Desfazer a quebra de linha' : 'Quebra de linha aqui' }}
+                <kbd>Ctrl+Enter</kbd>
               </button>
             </template>
           </template>
