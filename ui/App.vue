@@ -9,9 +9,11 @@ import {
   ref,
   shallowRef,
   watch,
+  type Component,
 } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import {
+  BookImage,
   ClipboardPaste,
   CodeXml,
   Columns2,
@@ -29,6 +31,7 @@ import {
   Pause,
   Play,
   Plus,
+  Printer,
   Redo2,
   Save,
   Scan,
@@ -38,7 +41,6 @@ import {
   Undo2,
   X,
   Search,
-  SlidersHorizontal,
   ZoomIn,
 } from '@lucide/vue'
 import {
@@ -49,6 +51,7 @@ import {
   NoteUpIcon,
   PorrectusIcon,
   ScoreIcon,
+  TextIcon,
 } from './scoreIcons'
 import { useTrackpad, viewGesture, zoomCentre, type ViewTool } from './viewTools'
 import GabcEditor from './GabcEditor.vue'
@@ -89,7 +92,11 @@ import { readShortcuts, shortcutChord, type ShortcutAction, type Shortcuts } fro
 import InlineLyric from './InlineLyric.vue'
 import { styleHeader, styleText } from './presets'
 import ScoreMenu from './ScoreMenu.vue'
-import NoteOptions, { askScope, type Scope } from './NoteOptions.vue'
+import NabcEdit from './NabcEdit.vue'
+import NoteDialog from './NoteDialog.vue'
+import SplitDialog from './SplitDialog.vue'
+import { attachments, liquescences } from './summary'
+import { resetMemory } from './memory'
 import { pixelBases } from './layout'
 import PrintPreview from './PrintPreview.vue'
 import Sheet from './Sheet.vue'
@@ -229,12 +236,12 @@ const { playing, tempo, toggle, stop, audition } = usePlayback(
   preferences.value.tempo,
 )
 const recording = useSession(score, notice)
-const views = [
+const views: { label: string; icon: Component; hint?: string }[] = [
   { label: 'Partitura', icon: ScoreIcon },
   { label: 'Dividido', icon: Columns2 },
   { label: 'Código', icon: CodeXml },
   { label: 'Inspecionar', icon: ScanSearch },
-  { label: 'Texto', icon: LyricIcon },
+  { label: 'Texto', icon: TextIcon, hint: 'Texto: a letra, a tradução e o título' },
 ]
 /** A barra leva as vistas de todo dia. O código sozinho e a inspeção ficam só no menu Exibir. */
 const viewTabs = [0, 1, 4].map((i) => [i, views[i]] as const)
@@ -286,9 +293,11 @@ async function undo(redo = false) {
   await styles.flush()
   await history(redo)
 }
-const panel = ref<'notes' | 'nabc' | 'options' | 'style'>('notes')
+const panel = ref<'notes' | 'nabc' | 'style'>('notes')
+/** Na aba NABC: a transcrição do neuma escolhido, no lugar do catálogo para inserir. */
+const nabcEditing = ref(false)
 const nabcTool = ref<NabcTool>()
-const paletteOpen = ref(Object.keys(sectionIcons))
+const paletteOpen = ref(Object.keys(sectionIcons).filter((name) => name !== 'Marcas da nota'))
 const paletteScroll = ref<HTMLElement>()
 async function showSection(name: string) {
   showPanel('notes')
@@ -306,6 +315,28 @@ const erasing = ref(false)
 /** Cada clique na folha escolhe onde escrever acima da pauta. */
 const writing = ref(false)
 const reference = ref(false)
+/** Depois de aberta, a referência só se esconde: o arquivo escolhido e o lugar nele continuam. */
+const referenceUsed = ref(false)
+watch(reference, (shown) => shown && (referenceUsed.value = true))
+/** Deixa a peça, depois de oferecer salvar, e mostra a tela inicial. */
+async function goHome() {
+  if (welcome.value || busy.value) return
+  const before = opened.value
+  // Uma partitura vazia toma o lugar da peça, para nada dela ficar pendente.
+  await load(true)
+  if (opened.value === before) return
+  chooseTool()
+  leaveKeyboard()
+  closeMenu()
+  reference.value = false
+  guide.value = undefined
+  welcome.value = true
+}
+/** Uma partitura nova com o livro ao lado. */
+async function copyFromReference() {
+  await load(true)
+  if (!welcome.value) reference.value = true
+}
 const lockedGroup = ref<number>()
 const syllable = ref<InstanceType<typeof SyllableWindow>>()
 const syllableZoom = ref(300)
@@ -491,6 +522,9 @@ const aboveTarget = ref<{ group: number; note?: number; x: number; y: number }>(
 const lastAbove = ref<Ink>({})
 const commentGroup = ref<number>()
 const cleaning = ref(false)
+/** Janela dos ajustes raros da nota atual. */
+const adjusting = ref(false)
+const splitGroup = ref<number>()
 const tour = ref(false)
 const invite = ref(!tourSeen())
 const settings = ref<SettingsSection>()
@@ -500,6 +534,8 @@ const dialog = computed(
     !!metadata.value ||
     commentGroup.value !== undefined ||
     cleaning.value ||
+    (adjusting.value && !!activeNote.value) ||
+    splitGroup.value !== undefined ||
     tour.value ||
     gregobase.value ||
     help.value ||
@@ -517,6 +553,15 @@ function saveShortcuts(value: Shortcuts) {
     localStorage.setItem('notker.shortcuts', JSON.stringify(value))
   } catch {
     notify('Os atalhos serão mantidos só nesta sessão.')
+  }
+}
+/** Depois de oferecer salvar a partitura aberta, volta ao estado de fábrica. */
+async function resetAll(chants: boolean) {
+  if (!(await confirmDiscard())) return
+  try {
+    await resetMemory(chants)
+  } catch (error) {
+    fail('Não foi possível apagar a memória: ' + String(error))
   }
 }
 function openSettings(section: SettingsSection = 'general') {
@@ -999,7 +1044,7 @@ function openMenu(t: ContextTarget) {
   } else if (t.key && inkKind(t.key)) {
     if (!elements.value.includes(t.key)) setElements([t.key])
   } else if (t.index !== undefined && !inRange(t.index)) move(t.index)
-  if (t.nabc && t.direct) return openDetails('nabc', t)
+  if (t.nabc && t.direct) return editNabc(t)
   context.value = t
 }
 const menuNotes = computed(() => {
@@ -1041,16 +1086,18 @@ function runMenu(command: string) {
     case 'break':
       return toggleBreak(group)
     case 'nabc':
-      return openDetails('nabc', t)
+      return editNabc(t)
     case 'appearance':
       return openAppearance()
     case 'options':
-      return openDetails(index === undefined ? 'group' : undefined, t)
+      return openAdjust(index)
+    case 'split':
+      return openSplit(group)
     case 'remove':
       return apply('remove')
   }
 }
-// A aba Seleção segue a nota atual. Um neuma antigo pedido por clique duplo vale até ela mudar.
+// A edição NABC segue a nota atual. Um neuma antigo pedido por clique duplo vale até ela mudar.
 const detail = shallowRef<{ target: ContextTarget; selected: number; score: Score }>()
 const optionsTarget = computed<ContextTarget | undefined>(() => {
   const asked = detail.value
@@ -1066,13 +1113,47 @@ const optionsKey = computed(() => {
   const t = optionsTarget.value
   return [++revision, t?.group, t?.index, range.value?.first, range.value?.last].join()
 })
-function openDetails(scope?: Scope, target?: ContextTarget) {
+function editNabc(target?: ContextTarget) {
   if (!editable.value || !score.value) return
   closeMenu()
   if (target?.index !== undefined && !inRange(target.index)) move(target.index)
   detail.value = target && { target, selected: selected.value, score: score.value }
-  if (scope) askScope(scope)
-  showPanel('options')
+  nabcEditing.value = true
+  showPanel('nabc')
+}
+/** Com a aba NABC aberta, um clique em um neuma antigo já mostra a transcrição dele. */
+watch(
+  () => elements.value.join(),
+  () => {
+    if (panel.value !== 'nabc' || !sidebar.value || nabcTool.value || elements.value.length !== 1)
+      return
+    const picked = readEraseKey(elements.value[0])
+    if (picked.kind !== 'nabc' || !score.value) return
+    const { group, segment, layer, unit } = picked
+    detail.value = {
+      target: { group, nabc: { segment, layer, unit }, x: 0, y: 0 },
+      selected: selected.value,
+      score: score.value,
+    }
+    nabcEditing.value = true
+  },
+)
+function openAdjust(index?: number) {
+  if (!editable.value || !activeNote.value) return
+  closeMenu()
+  dismiss()
+  if (index !== undefined) move(index)
+  adjusting.value = true
+}
+function openSplit(group: number) {
+  if (!editable.value || group < 0) return
+  closeMenu()
+  dismiss()
+  splitGroup.value = group
+}
+async function splitSyllable(op: Operation) {
+  stop()
+  if (await change(op)) splitGroup.value = undefined
 }
 const issues = computed(() => (score.value ? nabcIssues(score.value, engraving.value) : []))
 const issueIndex = ref(0)
@@ -1085,7 +1166,7 @@ function reviewNabc() {
   leaveForPanel()
   chooseTool()
   if (index !== undefined) move(index)
-  openDetails('nabc', { group, index, nabc: { segment, layer }, x: 0, y: 0 })
+  editNabc({ group, index, nabc: { segment, layer }, x: 0, y: 0 })
 }
 async function operate(op: Operation) {
   stop()
@@ -1248,6 +1329,35 @@ function onMark(index: number, sign: string) {
   if (!inRange(index)) return void operate({ type: 'mark', index, sign })
   closeMenu()
   void changeChosen('mark', 0, { sign })
+}
+/** O neuma da nota atual: o ataque vale para a primeira nota dele, e a liquescência, para a última. */
+const activeNeume = computed(() => {
+  const note = activeNote.value
+  const symbols = score.value?.groups[currentGroup.value]?.symbols
+  if (!note || !symbols) return
+  const own = symbols.filter((s) => s.kind === 'note')
+  const first =
+    own.find((n) => n.glyph && n.index <= note.index && n.index + n.glyph.count > note.index) ?? note
+  const end = first.index + (first.glyph?.count ?? 1) - 1
+  return { first, last: own.find((n) => n.index === end) ?? note }
+})
+const endings: Record<string, string> = {
+  '~': 'Deminutus',
+  '<': 'AuctusAscending',
+  '>': 'AuctusDescending',
+}
+function markFromPalette(sign: string) {
+  const neume = activeNeume.value
+  if (!neume || !editable.value) return
+  chooseTool(undefined, true)
+  if (sign === '-') void operate({ type: 'mark', index: neume.first.index, sign })
+  else if (endings[sign])
+    void operate({
+      type: 'mark',
+      index: neume.last.index,
+      sign: neume.last.liquescence === endings[sign] ? 'normal' : sign,
+    })
+  else onMark(selected.value, sign)
 }
 // Aplicar um sinal da paleta encerra a ferramenta em uso, mas mantém o trecho selecionado.
 function editFromPalette(action: Action) {
@@ -1870,6 +1980,23 @@ function openAppearance() {
   settings.value = undefined
   showPanel('style')
 }
+const rhythmActions: [Action, string, string][] = [
+  ['mora', 'Mora', 'ponto sinal rítmico'],
+  ['horizontal', 'Episema H', 'horizontal traço sinal rítmico'],
+  ['vertical', 'Episema V', 'vertical ictus sinal rítmico'],
+]
+const splittable = computed(() => {
+  const group = score.value?.groups[currentGroup.value]
+  return !!group && !group.nabc && group.symbols.filter((s) => s.kind === 'note').length > 1
+})
+function selectSyllable() {
+  const own = score.value.groups[currentGroup.value].symbols.filter((s) => s.kind === 'note')
+  if (own.length) span(own[0].index, own.at(-1)!.index)
+}
+function openNabcCatalog() {
+  nabcEditing.value = false
+  showPanel('nabc')
+}
 const menus = computed<Menu[]>(() => {
   const ready = editable.value && !!score.value
   const onSheet = view.value !== 2 && !inspecting.value
@@ -1886,9 +2013,16 @@ const menus = computed<Menu[]>(() => {
         { label: 'Abrir…', shortcut: keys.open, anytime: true, run: () => load() },
         {
           label: 'Buscar no GregoBase…',
+          keywords: 'baixar canto antífona introito gradual kyrie internet',
           anytime: true,
           disabled: !editable.value,
           run: () => (gregobase.value = true),
+        },
+        {
+          label: 'Tela inicial',
+          keywords: 'voltar início menu inicial fechar partitura recentes boas-vindas',
+          disabled: busy.value,
+          run: goHome,
         },
         {
           label: 'Salvar',
@@ -1915,6 +2049,7 @@ const menus = computed<Menu[]>(() => {
           : []),
         {
           label: 'Imprimir ou PDF vetorial…',
+          keywords: 'exportar várias peças juntas livreto caderno papel A4 A5',
           shortcut: keys.print,
           disabled: !ready,
           separator: true,
@@ -1942,6 +2077,7 @@ const menus = computed<Menu[]>(() => {
         },
         {
           label: 'Título e dados da peça…',
+          keywords: 'nome autor modo subtítulo metadados cabeçalho',
           shortcut: keys.metadata,
           disabled: !ready,
           separator: true,
@@ -1996,12 +2132,37 @@ const menus = computed<Menu[]>(() => {
           disabled: noNote,
           run: () => selectionAction('duplicate'),
         },
-        { label: 'Excluir', shortcut: 'Delete', disabled: noNote, run: () => apply('remove') },
+        {
+          label: 'Excluir',
+          keywords: 'apagar deletar remover nota',
+          shortcut: 'Delete',
+          disabled: noNote,
+          run: () => apply('remove'),
+        },
+        {
+          label: 'Borracha',
+          keywords: 'apagar remover limpar elemento',
+          checked: erasing.value,
+          disabled: !editing,
+          run: toggleEraser,
+        },
         {
           label: 'Selecionar tudo',
           shortcut: 'Ctrl+A',
           disabled: noNote,
           run: () => span(0, notes.value.length - 1),
+        },
+        {
+          label: 'Selecionar o neuma',
+          disabled: noNote || !activeNeume.value,
+          searchOnly: true,
+          run: () => span(activeNeume.value!.first.index, activeNeume.value!.last.index),
+        },
+        {
+          label: 'Selecionar a sílaba',
+          disabled: noNote,
+          searchOnly: true,
+          run: selectSyllable,
         },
         {
           label: 'Subir a altura',
@@ -2025,22 +2186,49 @@ const menus = computed<Menu[]>(() => {
           run: () => editAnnotations(currentGroup.value),
         },
         {
+          label: 'Abrir sílaba em uma janela',
+          keywords: 'melisma ampliar muitas notas',
+          disabled: noGroup || lockedGroup.value !== undefined,
+          run: lockSyllable,
+        },
+        {
+          label: 'Dividir sílaba…',
+          keywords: 'separar',
+          disabled: noGroup || !splittable.value,
+          run: () => openSplit(currentGroup.value),
+        },
+        {
           label: 'Unir com a próxima sílaba',
+          keywords: 'juntar',
           disabled: noGroup || currentGroup.value + 1 >= (score.value?.groups.length ?? 0),
           run: () => operate({ type: 'join', group: currentGroup.value }),
         },
         {
-          label: 'Opções da nota e do neuma…',
+          label: 'Ajustes avançados da nota…',
+          keywords:
+            'fusão fundir espaço arco chave polifonia segunda voz sinal coral linha suplementar custos orientação modelo trocar neuma pes clivis torculus porrectus scandicus climacus',
           disabled: noNote,
-          run: () => openDetails('note'),
+          run: () => openAdjust(),
         },
-        {
-          label: 'Opções da sílaba (dividir, unir)…',
-          disabled: noGroup,
-          run: () => openDetails('group'),
-        },
+        ...rhythmActions.map(([action, label, keywords]) => ({
+          label,
+          keywords,
+          disabled: noNote,
+          searchOnly: true,
+          run: () => editFromPalette(action),
+        })),
+        ...[...liquescences, ...attachments].map(([sign, label]) => ({
+          label,
+          keywords: liquescences.some(([s]) => s === sign)
+            ? 'liquescência liquescente cephalicus epiphonus'
+            : 'marca da nota',
+          disabled: noNote,
+          searchOnly: true,
+          run: () => markFromPalette(sign),
+        })),
         {
           label: 'Retirar sinais (episemas, ij., asteriscos)…',
+          keywords: 'tirar limpar mora vaticana',
           disabled: !editing,
           separator: true,
           run: () => (cleaning.value = true),
@@ -2072,6 +2260,7 @@ const menus = computed<Menu[]>(() => {
         },
         {
           label: 'Quebra de linha depois da sílaba',
+          keywords: 'nova pauta sistema',
           shortcut: 'Ctrl+Enter',
           disabled: noGroup || !lineBreak.value,
           checked: lineBreak.value?.ordinal !== undefined,
@@ -2080,6 +2269,7 @@ const menus = computed<Menu[]>(() => {
         },
         {
           label: 'Texto acima da pauta…',
+          keywords: 'schola todos solo rubrica',
           disabled: noGroup,
           run: () => editAbove(currentGroup.value),
         },
@@ -2091,6 +2281,7 @@ const menus = computed<Menu[]>(() => {
         },
         {
           label: 'Tradução da peça…',
+          keywords: 'traduzir português',
           disabled: !editing || !notes.value.length,
           run: () => translate(),
         },
@@ -2102,7 +2293,15 @@ const menus = computed<Menu[]>(() => {
         {
           label: 'Neumas NABC…',
           disabled: !ready || inspecting.value,
-          run: () => showPanel('nabc'),
+          keywords: 'são galo laon notação antiga adiastemática',
+          run: openNabcCatalog,
+        },
+        {
+          label: 'Editar neuma NABC…',
+          keywords: 'transcrição são galo laon letras significativas alinhamento',
+          disabled: noGroup || !score.value?.groups[currentGroup.value]?.nabc,
+          searchOnly: true,
+          run: () => editNabc(),
         },
         ...(Object.keys(tools) as Tool[]).map((id) => ({
           label: { ...tools, ...shapeLabels }[id],
@@ -2130,10 +2329,10 @@ const menus = computed<Menu[]>(() => {
           run: () => (sidebar.value = !sidebar.value),
         },
         { label: 'Paletas', disabled: inspecting.value, run: () => showPanel('notes') },
-        { label: 'Opções da seleção', disabled: noGroup, run: () => openDetails() },
-        { label: 'Aparência…', disabled: inspecting.value, run: () => showPanel('style') },
+        { label: 'Aparência…', keywords: 'estilo fonte cor tamanho margem capitular livretos do vaticano', disabled: inspecting.value, run: () => showPanel('style') },
         {
           label: 'Referência (PDF ou imagem)',
+          keywords: 'copiar de um livro foto escaneado ao lado',
           checked: reference.value,
           run: () => (reference.value = !reference.value),
         },
@@ -2208,6 +2407,13 @@ const menus = computed<Menu[]>(() => {
         { label: 'Tour pela janela', anytime: true, run: startTour },
         { label: 'Como fazer', anytime: true, run: () => (help.value = true) },
         { label: 'Configurar atalhos…', searchOnly: true, anytime: true, run: () => openSettings('shortcuts') },
+        {
+          label: 'Apagar a memória do Notker…',
+          keywords: 'resetar restaurar padrão fábrica configurações zerar',
+          searchOnly: true,
+          anytime: true,
+          run: () => openSettings(),
+        },
         { label: 'Configurar estilos…', searchOnly: true, anytime: true, run: () => openSettings('styles') },
         {
           label: 'Enviar sugestão ou problema…',
@@ -2314,6 +2520,7 @@ onMounted(() => {
     @update:shortcuts="saveShortcuts"
     @theme="chooseTheme"
     @appearance="openAppearance"
+    @reset="resetAll"
     @close="settings = undefined"
   />
   <MetadataEditor
@@ -2372,7 +2579,15 @@ onMounted(() => {
   <CommandPalette v-if="searching" :menus="menus" @close="searching = false" />
   <header class="app-head" :inert="printing || modal">
     <div class="sc-menubar">
-      <img class="sc-menubar__brand" src="./logo.svg" alt="Notker" />
+      <button
+        class="home"
+        aria-label="Tela inicial"
+        :title="welcome ? 'Notker' : 'Voltar à tela inicial'"
+        :disabled="welcome || busy"
+        @click="goHome"
+      >
+        <img class="sc-menubar__brand" src="./logo.svg" alt="" />
+      </button>
       <MenuBar :menus="menus" />
       <div v-if="editorOpen" class="sc-menubar__title" :title="name + ' · ' + format.toUpperCase()">
         <span class="sc-serif">{{ name }}</span>
@@ -2395,11 +2610,21 @@ onMounted(() => {
           :aria-label="item.label"
           :disabled="(pending || applying) && i !== 1 && i !== 2"
           @click="view = i"
-          :title="item.label"
+          :title="item.hint ?? item.label"
         >
           <component :is="item.icon" /><span>{{ item.label }}</span>
         </button>
       </div>
+      <button
+        class="sc-btn sc-btn--icon"
+        aria-label="Referência"
+        title="Referência: copiar de um PDF ou imagem ao lado da pauta"
+        data-tour="reference"
+        :aria-pressed="reference"
+        @click="reference = !reference"
+      >
+        <BookImage />
+      </button>
       <select
         v-if="pages.length > 1"
         v-model.number="piece"
@@ -2427,6 +2652,15 @@ onMounted(() => {
         @click="save()"
       >
         <Save />
+      </button>
+      <button
+        class="sc-btn sc-btn--icon"
+        aria-label="Imprimir ou gerar PDF"
+        :title="'Imprimir ou gerar PDF (' + shortcuts.print + ')'"
+        :disabled="!editable || !score"
+        @click="openPrint"
+      >
+        <Printer />
       </button>
       <button
         class="sc-btn sc-btn--icon"
@@ -2579,7 +2813,7 @@ onMounted(() => {
         />BPM</label
       >
       <button
-        class="sc-btn sc-btn--icon"
+        class="sc-btn sc-btn--icon to-start"
         aria-label="Voltar ao início"
         title="Voltar ao início"
         @click="goToStart"
@@ -2590,11 +2824,12 @@ onMounted(() => {
       <button
         class="sc-btn sc-btn--filled"
         data-tour="play"
+        :aria-label="playing ? 'Pausar' : 'Reproduzir'"
         :title="playing ? 'Pausar (Espaço)' : 'Reproduzir (Espaço)'"
         @click="togglePlayback"
         :disabled="!notes.length"
       >
-        <component :is="playing ? Pause : Play" />{{ playing ? 'Pausar' : 'Reproduzir' }}
+        <component :is="playing ? Pause : Play" /><span class="play-label">{{ playing ? 'Pausar' : 'Reproduzir' }}</span>
       </button>
     </div>
   </header>
@@ -2613,6 +2848,7 @@ onMounted(() => {
       @create="load(true)"
       @open="load()"
       @search="gregobase = true"
+      @reference="copyFromReference"
       @example="load(true, true)"
       @recent="openRecent"
     />
@@ -2669,14 +2905,6 @@ onMounted(() => {
         </button>
         <button
           class="sc-btn sc-btn--icon"
-          aria-label="Opções da seleção"
-          title="Opções da nota, do neuma e da sílaba"
-          @click="showPanel('options')"
-        >
-          <SlidersHorizontal />
-        </button>
-        <button
-          class="sc-btn sc-btn--icon"
           aria-label="Aparência"
           title="Aparência"
           @click="showPanel('style')"
@@ -2690,17 +2918,10 @@ onMounted(() => {
             <button :aria-pressed="panel === 'notes'" @click="panel = 'notes'">Paletas</button>
             <button
               :aria-pressed="panel === 'nabc'"
-              title="Inserir neumas NABC"
+              title="Inserir e editar neumas NABC"
               @click="panel = 'nabc'"
             >
               <span>NABC</span>
-            </button>
-            <button
-              :aria-pressed="panel === 'options'"
-              title="Todas as opções da nota, do neuma e da sílaba selecionados"
-              @click="panel = 'options'"
-            >
-              Seleção
             </button>
             <button :aria-pressed="panel === 'style'" @click="panel = 'style'">Aparência</button>
           </div>
@@ -2726,13 +2947,19 @@ onMounted(() => {
             @drop-end="finishDrop"
             @tool="chooseTool"
             @edit="editFromPalette"
+            :neume="editable ? activeNeume : undefined"
             @after="placeAfter"
+            @mark="markFromPalette"
           />
         </div>
-        <NabcTools v-if="panel==='nabc' && score" :score="score" :engraving="engraving" :tool="nabcTool"
+        <div v-if="panel === 'nabc' && score" class="nabc-mode sc-seg" role="group" aria-label="Neumas NABC">
+          <button :aria-pressed="!nabcEditing" @click="nabcEditing = false">Inserir</button>
+          <button :aria-pressed="nabcEditing" @click="editNabc()">Editar</button>
+        </div>
+        <NabcTools v-if="panel==='nabc' && score && !nabcEditing" :score="score" :engraving="engraving" :tool="nabcTool"
           :group="lockedGroup ?? currentGroup" :selected="selected" :disabled="!editable" @choose="chooseNabc" @insert="insertNabc"/>
-        <div class="scroll" v-if="panel === 'options'">
-          <NoteOptions
+        <div class="scroll" v-if="panel === 'nabc' && nabcEditing">
+          <NabcEdit
             v-if="optionsTarget && score && editable"
             :key="optionsKey"
             :target="optionsTarget"
@@ -2740,14 +2967,10 @@ onMounted(() => {
             :score="score"
             :range="range"
             :busy="busy"
-            @edit="onNote"
-            @mark="onMark"
             @highlight="highlight = $event"
-            @span="span"
-            @annotations="editAnnotations"
             @change="operate"
           />
-          <p v-else class="empty">Selecione uma nota na pauta para ver as opções dela.</p>
+          <p v-else class="empty">Selecione um neuma antigo na pauta para editar.</p>
         </div>
         <div class="scroll" v-if="panel==='style'">
           <EngravingPanel
@@ -3061,11 +3284,11 @@ onMounted(() => {
           @reset="code.reset"
         />
         <p v-else-if="view === 2" class="muted">Abra um arquivo com uma peça.</p>
-        <ReferencePanel v-if="reference" @close="reference = false" />
+        <ReferencePanel v-if="referenceUsed" v-show="reference" @close="reference = false" />
         <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
       </div>
       <NoticeToast
-        v-if="notice && !context && !textTarget && !cleaning"
+        v-if="notice && !context && !textTarget && !cleaning && !adjusting && splitGroup === undefined"
         :message="notice"
         :error="failed"
         @close="dismiss"
@@ -3163,6 +3386,28 @@ onMounted(() => {
     @ink="changeInk"
     @run="runMenu"
   />
+  <NoteDialog
+    v-if="adjusting && score && activeNote && currentGroup >= 0"
+    :key="optionsKey"
+    :score="score"
+    :group="currentGroup"
+    :note="activeNote"
+    :busy="busy"
+    :notice="failed ? notice : ''"
+    @close="adjusting = false"
+    @change="operate"
+    @edit="onNote"
+  />
+  <SplitDialog
+    v-if="splitGroup !== undefined && score?.groups[splitGroup]"
+    :group="score.groups[splitGroup]"
+    :group-index="splitGroup"
+    :selected="selected"
+    :busy="busy"
+    :notice="failed ? notice : ''"
+    @close="splitGroup = undefined"
+    @apply="splitSyllable"
+  />
   <TextMenu
     v-if="textTarget && score"
     :key="textTarget.role + textTarget.x + ':' + textTarget.y"
@@ -3249,6 +3494,21 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.home {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.home:disabled {
+  opacity: 1;
+}
+.nabc-mode {
+  margin: 4px 14px 8px;
+}
+.nabc-mode > button {
+  flex: 1;
+  justify-content: center;
+}
 .starter {
   display: flex;
   align-items: center;

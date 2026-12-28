@@ -5,14 +5,23 @@ import Clef from './Clef.vue'
 import Glyph from './Glyph.vue'
 import { fold } from './actions'
 import { sectionIcons } from './paletteSections'
-import { barLabels, pitchedLabels, pitchedSigns, shapeLabels } from './summary'
+import {
+  attachments,
+  barLabels,
+  liquescences,
+  pitchedLabels,
+  pitchedSigns,
+  shapeLabels,
+} from './summary'
 import { accidentals, custos, fontSize } from './greciliae'
-import { simpleShapes, type Action, type Note, tools, type Tool as InsertionTool } from './model'
+import { simpleShapes, type Action, type Liquescence, type Note, tools, type Tool as InsertionTool } from './model'
 
 const props = defineProps<{
   note?: Note
   /** Todas as notas selecionadas. Os sinais valem para elas em conjunto. */
   notes: Note[]
+  /** A primeira e a última nota do neuma atual, que recebem a liquescência. */
+  neume?: { first: Note; last: Note }
   /** Há notas escolhidas: um clique numa forma muda a delas, em vez de inserir. */
   changing: boolean
   tool?: InsertionTool
@@ -27,6 +36,8 @@ const emit = defineEmits<{
   tool: [shape?: InsertionTool]
   /** Põe a divisão logo depois da nota atual. */
   after: [division: InsertionTool]
+  /** Liga ou desliga um sinal do GABC na nota ou no neuma. */
+  mark: [sign: string]
 }>()
 function begin(event: DragEvent, action: Action) {
   if (!event.dataTransfer) return
@@ -84,7 +95,49 @@ function markTitle(action: Action, label: string) {
   return label + (held(action) ? ' · tirar das ' : ' · pôr nas ') + props.notes.length + ' notas'
 }
 type Tool = [Action, string, string?]
-const sections: { name: string; tools: Tool[] }[] = [
+type Sign = readonly [sign: string, label: string]
+const tails: Record<string, Liquescence> = {
+  '~': 'Deminutus',
+  '<': 'AuctusAscending',
+  '>': 'AuctusDescending',
+}
+/** O que cada sinal acrescenta ao desenho do punctum. */
+const strokes: Record<string, string> = {
+  '-': 'M-12 1h3v3h-3z',
+  '..': 'M8-2h1M8 4h1',
+  r0: 'M-8-9V9M8-9V9',
+  r1: 'M-3-8L3-13',
+  r2: 'M3-8L-3-13',
+  r3: 'M-3-11a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  r4: 'M-4-12a4 4 0 0 0 8 0',
+  r5: 'M-4-8a4 4 0 0 1 8 0',
+}
+function signed(sign: string) {
+  if (sign === '-') return props.neume?.first.onset === 'InitioDebilis'
+  if (tails[sign]) return props.neume?.last.liquescence === tails[sign]
+  return props.notes.some((n) => {
+    if (sign === '..') return n.mora === 2
+    if (sign === 'r') return n.cavum && !n.linea
+    if (sign === 'r0') return n.linea
+    return n.special === Number(sign.slice(1))
+  })
+}
+function unavailable(sign: string) {
+  if (!props.note || !props.neume) return true
+  const { first, last } = props.neume
+  if (sign === '-') return first.onset === 'Fused'
+  if (sign === '~') return last.shape === 'OriscusScapus'
+  return !!tails[sign] && last.shape.startsWith('Oriscus')
+}
+function signTitle(sign: string, label: string) {
+  if (!props.note) return 'Selecione uma nota'
+  if (unavailable(sign))
+    return sign === '-' ? 'Retire a fusão antes de mudar o ataque' : 'Não vale para este oriscus'
+  if (sign === '-') return label + ' · vale para a primeira nota do neuma'
+  if (tails[sign]) return label + ' · vale para a última nota do neuma'
+  return label + ' · ' + sign
+}
+const sections: { name: string; tools: Tool[]; signs?: readonly Sign[]; words?: string }[] = [
   {
     name: 'Neumas simples',
     tools: (Object.keys(simpleShapes) as (keyof typeof simpleShapes)[]).map((shape) => [
@@ -99,6 +152,12 @@ const sections: { name: string; tools: Tool[] }[] = [
       ['horizontal', 'Episema H', 'M-5-3H5V6H-5Z M-7-9H7'],
       ['vertical', 'Episema V', 'M-5-6H5V3H-5Z M0 6V12'],
     ],
+  },
+  {
+    name: 'Liquescência',
+    tools: [],
+    signs: liquescences,
+    words: 'liquescente cephalicus epiphonus ancus ataque terminação',
   },
   {
     name: 'Divisões',
@@ -149,6 +208,7 @@ const sections: { name: string; tools: Tool[] }[] = [
       ],
     ],
   },
+  { name: 'Marcas da nota', tools: [], signs: attachments, words: 'nota vazada' },
 ]
 const query = ref('')
 const filtered = computed(() => {
@@ -157,8 +217,11 @@ const filtered = computed(() => {
     .map((section) => ({
       ...section,
       tools: section.tools.filter(([, label]) => match(label) || match(section.name)),
+      signs: section.signs?.filter(
+        ([, label]) => match(label) || match(section.name + ' ' + (section.words ?? '')),
+      ),
     }))
-    .filter((section) => section.tools.length)
+    .filter((section) => section.tools.length || section.signs?.length)
 })
 // Quem procura um neuma pelo nome encontra a dica de como formá-lo.
 const joined = ['pes', 'clivis', 'torculus', 'porrectus', 'scandicus', 'climacus', 'neumas compostos']
@@ -271,6 +334,30 @@ function toggle(name: string) {
           >
             <Glyph :shape="simpleShapes[action as keyof typeof simpleShapes]" />
           </g>
+        </svg>
+        {{ label }}
+      </button>
+      <button
+        v-for="[sign, label] in section.signs"
+        :key="sign"
+        :disabled="unavailable(sign)"
+        :aria-pressed="signed(sign)"
+        :class="{ active: signed(sign) }"
+        :title="signTitle(sign, label)"
+        @click="emit('mark', sign)"
+      >
+        <svg viewBox="-20 -16 40 32" width="36" height="28">
+          <g :transform="'scale(' + 50 / fontSize + ')'">
+            <Glyph shape="Punctum" :tail="tails[sign]" :hollow="sign === 'r' || sign === 'r0'" />
+          </g>
+          <path
+            v-if="strokes[sign]"
+            :d="strokes[sign]"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
         </svg>
         {{ label }}
       </button>

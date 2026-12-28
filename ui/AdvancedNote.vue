@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import type { Note, Operation } from './model'
 import { choralSign } from './noteExtras'
-const props = defineProps<{ note: Note; open: boolean }>()
+const props = defineProps<{ note: Note; group: number; open: boolean }>()
 const emit = defineEmits<{ change: [op: Operation]; toggle: [] }>()
 const choral = ref(choralSign(props.note))
 const nabc = ref(props.note.extras?.find((t) => t.startsWith('[cn:'))?.slice(4, -1) ?? '')
@@ -11,25 +11,25 @@ const parsed = /^\[(oll|ull):([^;]+);([^\]]+)\]$/.exec(currentLedger)
 const side = ref(parsed?.[1] ?? 'oll')
 const left = ref(parsed?.[2] === '1' ? 1 : parseFloat(parsed?.[2] ?? '0'))
 const right = ref(parseFloat(parsed?.[3] ?? '2'))
-const rawSpace = props.note.extras?.find((t) => /^[!\/ ]/.test(t)) ?? ''
-const factorMatch = /^!?\/\[(.+)\]$/.exec(rawSpace)
-const space = ref(
-  factorMatch ? 'factor' : rawSpace.startsWith('!') ? rawSpace.slice(1) || '!' : rawSpace,
-)
-const nonbreaking = ref(rawSpace.startsWith('!') && rawSpace !== '!')
-const factor = ref(factorMatch ? Number(factorMatch[1]) : 1)
-function update(kind: 'choral' | 'nabcChoral' | 'ledger' | 'space', value: string) {
+const lineBreak = ref('z+')
+const used = !!(choral.value || nabc.value || currentLedger)
+function update(kind: 'choral' | 'nabcChoral' | 'ledger', value: string) {
   emit('change', { type: 'noteExtra', index: props.note.index, kind, value })
 }
-function applySpace() {
-  const raw = space.value === 'factor' ? '/[' + factor.value + ']' : space.value
-  update('space', raw && raw !== '!' && nonbreaking.value ? '!' + raw : raw)
+function insertBreak() {
+  emit('change', {
+    type: 'sign',
+    group: props.group,
+    anchor: props.note.index,
+    after: true,
+    sign: lineBreak.value,
+  })
 }
 </script>
 <template>
   <details :open="open">
     <summary @click.prevent="emit('toggle')">
-      Gravura avançada<small v-if="note.extras?.length">em uso</small>
+      Gravura avançada<small v-if="used">em uso</small>
     </summary>
     <h4>Sinal coral</h4>
     <div class="line">
@@ -63,22 +63,16 @@ function applySpace() {
         Aplicar</button
       ><button :disabled="!currentLedger" @click="update('ledger', '')">Remover</button>
     </div>
-    <h4>Espaço após a nota</h4>
-    <select v-model="space" aria-label="Tipo de espaço">
-      <option value="">Sem espaço explícito</option>
-      <option value="!">Zero (!)</option>
-      <option value="/0">Meio (/0)</option>
-      <option value="/!">Pequeno interno (/!)</option>
-      <option value="/">Pequeno (/)</option>
-      <option value="//">Médio (//)</option>
-      <option value=" ">Grande</option>
-      <option value="factor">Fator personalizado</option>
-    </select>
-    <label v-if="space === 'factor'"
-      >Fator <input v-model.number="factor" type="number" min="-10" max="10" step=".1"
-    /></label>
-    <label><input v-model="nonbreaking" type="checkbox" />Sem quebra</label>
-    <button @click="applySpace">Aplicar espaço</button>
+    <h4>Custos na quebra de linha</h4>
+    <div class="line">
+      <select v-model="lineBreak" aria-label="Quebra e custos">
+        <option value="z+">Esticada, com custos</option>
+        <option value="z-">Esticada, sem custos</option>
+        <option value="Z+">Sem esticar, com custos</option>
+        <option value="Z-">Sem esticar, sem custos</option></select
+      ><button @click="insertBreak">Inserir</button>
+    </div>
+    <small>A quebra só pode ficar entre sílabas.</small>
   </details>
 </template>
 <style scoped>

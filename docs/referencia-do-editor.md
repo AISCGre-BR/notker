@@ -54,9 +54,9 @@ Use o modo **Dividido** para acompanhar as alterações no código GABC.
 | Onde editar | Como usar |
 | --- | --- |
 | Paleta | Escolha uma forma, clave, divisão, acidente ou custos. Aponte para a posição desejada na pauta e clique. As divisões complementares incluem a vírgula e as barras dominicanas 1, 2, 3 e 6. |
-| Aba Seleção → Nota | Alterne mora e episemas. Em **Marcas da nota**, alterne mora dupla, *cavum*, *linea cava* e sinais de `r1` a `r5`. Para escrever `gr0r2`, use **Linea cava** e **Acento inv.** em um punctum na posição `g`. |
-| Nota → Polifonia e arcos | Para obter `{fr}hr`, selecione um punctum em `h` e escolha `f` para a segunda voz. Para um arco ou uma chave, informe o comprimento em mm ou desmarque **Comprimento fixo** e escolha a nota final. Remova o arco pela nota inicial. |
-| Aba Seleção → Neuma | Mude a terminação ou aplique um dos 19 modelos. O modelo substitui a nota clicada e transpõe os intervalos a partir dela. As demais notas e os campos NABC continuam no segmento. |
+| Paletas → Marcas da nota | Alterne mora dupla, *cavum*, *linea cava* e sinais de `r1` a `r5`. Para escrever `gr0r2`, use **Linea cava** e **Acento inv.** em um punctum na posição `g`. |
+| Ajustes avançados → Polifonia e arcos | Para obter `{fr}hr`, selecione um punctum em `h` e escolha `f` para a segunda voz. Para um arco ou uma chave, informe o comprimento em mm ou desmarque **Comprimento fixo** e escolha a nota final. Remova o arco pela nota inicial. |
+| Ajustes avançados → Trocar ou acrescentar notas | Aplique um dos 19 modelos. O modelo substitui a nota clicada e transpõe os intervalos a partir dela. As demais notas e os campos NABC continuam no segmento. |
 | Letra na pauta (`F2`) ou **Texto** | Selecione um trecho para alternar negrito, itálico, cor, sublinhado ou versalete. Sem seleção, a formatação vale para toda a sílaba. Insira ℣, ℟, Ⱥ, œ́, ǽ, † e ∗ com os botões da mesma barra. |
 
 O teste `npm run test:summary` verifica a reabertura do GABC e compara a estrutura
@@ -82,9 +82,9 @@ vão embutidas, sob licença SIL OFL 1.1
 
 ## GABC avançado (0.8)
 
-O botão **Metadados** edita o cabeçalho da peça. Na aba **Seleção**, em
-**Sílaba**, **Área sem quebra e anotações…** reúne as anotações da sílaba; em **Nota**, **Gravura avançada** dá acesso a
-sinais corais, linhas suplementares fixas e espaços personalizados.
+O botão **Metadados** edita o cabeçalho da peça. **Editar → Anotações da sílaba…** reúne as anotações da sílaba. Em **Ajustes avançados da nota…**,
+**Gravura avançada** dá acesso a sinais corais, linhas suplementares fixas e custos nas quebras de linha, e
+**Espaço até a próxima nota**, aos espaços personalizados.
 As anotações são gravadas em GABC e entram nas exportações do
 renderizador próprio.
 
@@ -175,13 +175,12 @@ direito sobre ele. No início da pauta, só as claves escritas na peça oferecem
 essa ação. As repetições automáticas acompanham a última clave escrita.
 `Shift` + clique em uma divisão a insere após a nota atual.
 
-**Aba Seleção.** O painel lateral acompanha a nota selecionada. A aba
-**Nota** altera forma, ritmo, orientação e ligação à próxima nota. A aba
-**Neuma** permite mudar o ataque e a terminação, substituir a figura ou
-acrescentar notas. Na troca, as marcas rítmicas seguem a ordem das notas
-mantidas e a terminação passa à nova cauda. Os sinais de notas excedentes
-são descartados. A aba **Sílaba** abre as anotações e permite
-dividir ou unir sílabas simples. Grupos com NABC ficam protegidos contra
+**Sinais e ajustes.** Forma, ritmo, liquescência e marcas ficam na paleta e
+valem para a nota escolhida. A janela **Ajustes avançados da nota…** muda a
+ligação à próxima nota, substitui a figura ou acrescenta notas. Na troca, as
+marcas rítmicas seguem a ordem das notas mantidas e a terminação passa à nova
+cauda. Os sinais de notas excedentes são descartados. O menu **Editar** divide e une
+sílabas simples. Grupos com NABC ficam protegidos contra
 divisão e união. Confira os vínculos após mudar o número de notas.
 
 **Passagens.** Arraste a partir de um espaço livre da pauta ou da margem. O
@@ -205,7 +204,7 @@ O disquete salva no arquivo aberto. Os avisos aparecem antes da gravação.
 
 Abra o [estudo de duas camadas](../examples/edicao-06-nabc.gabc). O Notker
 desenha Laon acima da pauta e São Galo abaixo da letra. Dê um clique duplo em um neuma
-ou abra **Seleção → Transcrição** no painel. Selecione o segmento
+ou abra **NABC → Editar** no painel. Selecione o segmento
 da sílaba e a tradição. Clique na paleta para acrescentar um sinal ou use
 **Shift + clique** para substituir o campo. Confira a prévia e pressione
 **Aplicar NABC**. O GABC da aba Código acompanha a edição.

@@ -498,7 +498,10 @@ aside > .sc-panel__head > .sc-panel__title {
   .app-head .sc-toolbar {
     gap: 4px;
   }
-  .tempo {
+  /* Em uma linha só. O começo da peça também está no menu Ouvir. */
+  .tempo,
+  .to-start,
+  .play-label {
     display: none;
   }
   .app-head .sc-menubar__title {

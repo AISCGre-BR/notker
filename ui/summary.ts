@@ -33,6 +33,14 @@ export const attachments = [
   ['r5', 'Semic. inv.'],
 ] as const
 
+/** O ataque vale para a primeira nota do neuma; as terminações, para a última. */
+export const liquescences = [
+  ['~', 'Deminutus'],
+  ['<', 'Auctus ↑'],
+  ['>', 'Auctus ↓'],
+  ['-', 'Initio debilis'],
+] as const
+
 export const pitchedSigns = { flat: 'x', natural: 'y', sharp: '#', manualCustos: '+' } as const
 export const pitchedLabels = {
   flat: 'Bemol',

@@ -3,6 +3,7 @@
 import { X } from '@lucide/vue'
 import { nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import { useTrackpad, viewGesture, zoomCentre } from './viewTools'
 
 const emit = defineEmits<{ close: [] }>()
 const name = ref('')
@@ -12,7 +13,12 @@ const pages = ref(0)
 const zoom = ref(100)
 const error = ref('')
 const canvases = ref<HTMLCanvasElement[]>([])
+const content = ref<HTMLElement>()
 let generation = 0
+
+const setZoom = (value: number) => (zoom.value = Math.max(50, Math.min(400, value)))
+// Os mesmos gestos da partitura: a pinça e Ctrl + roda ampliam sob o ponteiro.
+useTrackpad(() => ({ el: content.value, zoom: () => zoom.value, set: setZoom }))
 
 async function close() {
   generation++
@@ -74,7 +80,17 @@ onBeforeUnmount(close)
         <input type="file" accept=".pdf,image/*" @change="open" />
       </label>
       <span class="sc-serif" :title="name">{{ name }}</span>
-      <input v-model.number="zoom" type="range" min="50" max="400" aria-label="Zoom da referência" />
+      <input
+        :value="Math.round(zoom)"
+        type="range"
+        min="50"
+        max="400"
+        aria-label="Zoom da referência"
+        title="Zoom · também com Ctrl + roda do mouse ou pinça"
+        @input="
+          zoomCentre(content, () => setZoom(Number(($event.target as HTMLInputElement).value)))
+        "
+      />
       <button
         class="sc-btn sc-btn--icon"
         aria-label="Fechar referência"
@@ -84,11 +100,19 @@ onBeforeUnmount(close)
         <X />
       </button>
     </div>
-    <div class="content">
+    <!-- Sempre a ferramenta Mão: aqui não há o que selecionar nem editar. -->
+    <div
+      ref="content"
+      class="content"
+      :class="{ hand: image || pages }"
+      @pointerdown="(image || pages) && viewGesture($event, content, 'hand', zoom, setZoom)"
+    >
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
       <p class="sc-empty" v-else-if="!image && !pages">Escolha o arquivo que você quer copiar.</p>
-      <img v-if="image" :src="image" :alt="name" :style="{ width: zoom + '%' }" />
-      <canvas v-for="i in pages" :key="name + i" ref="canvases" :style="{ width: zoom + '%' }" />
+      <div v-show="image || pages" class="reference-pages" :style="{ width: zoom + '%' }">
+        <img v-if="image" :src="image" :alt="name" draggable="false" />
+        <canvas v-for="i in pages" :key="name + i" ref="canvases" />
+      </div>
     </div>
   </div>
 </template>
@@ -125,9 +149,14 @@ onBeforeUnmount(close)
   padding: 10px;
   border-top: 1px solid var(--rule-soft);
 }
+.reference-pages {
+  margin: 0 auto;
+  user-select: none;
+}
 img,
 canvas {
   display: block;
+  width: 100%;
   margin-bottom: 10px;
   background: white;
 }

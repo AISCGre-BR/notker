@@ -208,6 +208,31 @@ fn load(dir: &Path, fetch: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<B
     ))
 }
 
+fn folder(app: &AppHandle) -> Result<PathBuf, String> {
+    let data = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    Ok(data.join("gregobase"))
+}
+
+/// Apaga só as cópias da base, e nada mais que esteja na pasta.
+fn remove_backups(dir: &Path) -> Result<(), String> {
+    for (_, path) in backups(dir) {
+        fs::remove_file(path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Volta ao estado da primeira abertura: esquece os recentes e, se pedido, a base de cantos.
+#[tauri::command]
+pub async fn reset_memory(app: AppHandle, chants: bool) -> Result<(), String> {
+    if chants {
+        let cache = app.state::<Cache>();
+        let mut current = cache.0.lock().unwrap();
+        remove_backups(&folder(&app)?)?;
+        *current = None;
+    }
+    crate::recent::clear(&app).map_err(|e| e.to_string())
+}
+
 fn base(app: &AppHandle, refresh: bool) -> Result<Arc<Base>, String> {
     let cache = app.state::<Cache>();
     let mut current = cache.0.lock().unwrap();
@@ -217,11 +242,7 @@ fn base(app: &AppHandle, refresh: bool) -> Result<Arc<Base>, String> {
     {
         return Ok(base.clone());
     }
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| e.to_string())?
-        .join("gregobase");
+    let dir = folder(app)?;
     let loaded = Arc::new(load(&dir, get)?);
     *current = Some(loaded.clone());
     Ok(loaded)
@@ -485,6 +506,19 @@ mod tests {
                 data
             })
         }
+    }
+
+    #[test]
+    fn a_reset_removes_only_the_saved_dumps() {
+        let dir = std::env::temp_dir().join(format!("notker-reset-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("gregobase-2026-12-28.json.gz"), "x").unwrap();
+        fs::write(dir.join("meu-canto.gabc"), "x").unwrap();
+        remove_backups(&dir).unwrap();
+        assert!(backups(&dir).is_empty());
+        assert!(dir.join("meu-canto.gabc").exists());
+        fs::remove_dir_all(&dir).unwrap();
+        remove_backups(&dir).unwrap();
     }
 
     #[test]

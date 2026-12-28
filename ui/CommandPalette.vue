@@ -20,7 +20,7 @@ async function move(step: number) {
   list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
 }
 async function run(action?: MenuAction) {
-  if (!action) return
+  if (!action || action.disabled) return
   emit('close')
   // A ação precisa encontrar a interface já liberada pela busca.
   await nextTick()
@@ -60,6 +60,8 @@ function key(event: KeyboardEvent) {
           role="option"
           tabindex="-1"
           :aria-selected="i === active"
+          :aria-disabled="!!item.action.disabled"
+          :title="item.action.disabled ? 'Indisponível agora' : undefined"
           @pointermove="active = i"
           @click="run(item.action)"
         >
@@ -67,13 +69,16 @@ function key(event: KeyboardEvent) {
           <span>{{ item.action.label }}</span>
           <kbd class="sc-menu__kbd" v-if="item.action.shortcut">{{ item.action.shortcut }}</kbd>
         </button>
-        <p v-if="!found.length" class="sc-empty">Nenhuma ação disponível com esse nome.</p>
+        <p v-if="!found.length" class="sc-empty">Nenhuma ação com esse nome. Tente outra palavra ou veja Ajuda › Como fazer.</p>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
+[aria-disabled='true'] {
+  opacity: 0.5;
+}
 .overlay {
   z-index: 10;
   padding-top: 12vh;

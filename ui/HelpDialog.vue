@@ -19,7 +19,8 @@ const tasks = [
   ['Marcar Schola ou Todos', 'Botão “Texto acima da pauta”, na barra. Clique no lugar e escreva, ou escolha uma sugestão.'],
   ['Pôr a tradução', 'Vista Texto. Escreva em sílabas (Se-nhor, ten-de), e cada uma fica sob a sua nota.'],
   ['Mudar a cor de um texto', 'Clique nele. A cor e o tamanho aparecem acima da folha. A estrela guarda uma cor.'],
-  ['Ver todas as opções', 'Aba Seleção do painel lateral. Ela acompanha a nota escolhida.'],
+  ['Pôr uma liquescência', 'Selecione uma nota do neuma e escolha em Liquescência, na paleta. Outro clique tira.'],
+  ['Achar um ajuste raro', 'Botão direito na nota, “Ajustes avançados da nota…”: espaços, arcos, segunda voz e modelos de neuma.'],
   ['Dar um título', 'Clique em “+ Título”, no alto da folha, ou clique duplo no título que já existe.'],
   ['Retirar episemas, ij. e *', 'Editar › Retirar sinais. Na busca do GregoBase há a mesma opção.'],
   ['Apagar', 'Selecione a nota, a barra ou o ↵ e tecle Delete, ou use a Borracha, que apaga qualquer elemento.'],
@@ -27,8 +28,8 @@ const tasks = [
   ['Ouvir', 'Botão ▶ ou a tecla Espaço.'],
   ['Selecionar qualquer elemento', 'Clique nele, ou arraste um retângulo sobre vários. Ctrl + clique acrescenta ou tira; Shift + clique leva tudo até ali.'],
   ['Copiar um trecho', 'Arraste a partir de um espaço vazio da pauta, depois Ctrl+C e Ctrl+V.'],
-  ['Copiar de um livro', '“Referência” abre um PDF ou imagem ao lado.'],
-  ['Salvar e imprimir', 'Ctrl+S salva. Arquivo › Imprimir gera o PDF.'],
+  ['Copiar de um livro', 'O botão “Referência”, na barra, abre um PDF ou imagem ao lado da pauta.'],
+  ['Salvar e imprimir', 'Ctrl+S salva. O botão da impressora, na barra, imprime ou gera o PDF.'],
 ]
 function key(event: KeyboardEvent) {
   if (event.key === 'Escape') emit('close')

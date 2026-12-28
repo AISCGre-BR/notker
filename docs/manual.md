@@ -28,7 +28,7 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 | Área | Função |
 | --- | --- |
 | Menus | Arquivo, Editar, Inserir, Exibir, Ouvir e Ajuda. |
-| Busca de ações (`Ctrl+Shift+P`) | Encontra qualquer comando disponível pelo nome, com ou sem acentos. |
+| Busca de ações (`Ctrl+Shift+P`) | Encontra comandos, formas e sinais pelo nome ou por sinônimos, com ou sem acentos. Os indisponíveis no momento aparecem apagados. |
 | Partitura | Edição direta na pauta. |
 | Dividido | Pauta e código GABC lado a lado. |
 | Código | Só o GABC, em **Exibir → Código**. |
@@ -63,17 +63,20 @@ modo. Ao inserir e com a borracha, a mesa também ganha uma moldura colorida.
 
 `Esc` volta a **Selecionar**. As três primeiras também estão no menu **Exibir**.
 
-**Referência:** **Exibir → Referência (PDF ou imagem)** abre um PDF ou uma imagem ao lado da
-pauta, para copiar de um livro.
+**Referência:** o botão **Referência**, na barra, abre um PDF ou uma imagem ao lado da pauta, para
+copiar de um livro. Outro clique a esconde sem fechar o arquivo.
+Arraste para mover a página, como com a ferramenta **Mão**; a pinça ou `Ctrl` + roda ampliam sob o ponteiro. Na tela inicial, **Copiar de um PDF ou imagem** já começa
+uma partitura nova com ela aberta.
 
 ## Arquivos
 
 Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
-**Buscar no GregoBase**, **Partitura de exemplo** e os arquivos recentes. O exemplo
+**Buscar no GregoBase**, **Copiar de um PDF ou imagem**, **Partitura de exemplo** e os arquivos recentes. O exemplo
 é a comunhão *Omnes qui in Christo*, conforme o Graduale Novum, com os neumas de Laon e de São Galo.
 
 | Tarefa | Onde |
 | --- | --- |
+| Voltar à tela inicial | **Arquivo → Tela inicial**, ou um clique no logo do Notker |
 | Nova partitura | **Arquivo → Nova partitura** |
 | Abrir `.gabc` ou `.nabc` | **Arquivo → Abrir…** |
 | Buscar um canto no GregoBase | **Arquivo → Buscar no GregoBase…** |
@@ -114,7 +117,7 @@ também com aviso.
 existente, depois de confirmar o descarte de alterações não salvas.
 
 <!-- só no repositório -->
-**Instalação.** No Windows, abra o `.exe` baixado; ele não precisa ser instalado. Para abrir partituras com
+**Instalação.** No Windows, extraia o `.zip` baixado e abra o `.exe`; ele não precisa ser instalado. Para abrir partituras com
 dois cliques, use “Abrir com”, do Windows, em um arquivo `.gabc` e escolha o Notker. No Linux, use o AppImage. A partir do código, `./tools/instalar-linux.sh` instala o app
 e associa os arquivos `.gabc` e `.nabc`.
 <!-- fim -->
@@ -136,7 +139,7 @@ Virga invertida, Scapus, Quadratum, Quilisma quadratum e Linea.
 
 Os neumas maiores se formam ao inserir várias notas na mesma sílaba. O climacus
 usa uma Virga seguida de Inclinata descendentes. Para trocar um neuma pronto por
-outro, abra a aba **Seleção** do painel lateral, em **Neuma**.
+outro, use **Editar → Ajustes avançados da nota…**, em **Trocar ou acrescentar notas**.
 
 **Entrada por teclado.** Uma faixa acima da pauta mostra o código, com o cursor depois da nota
 selecionada. Digite qualquer GABC: notas, formas, sinais, barras e letra. A pauta acompanha.
@@ -168,30 +171,33 @@ O menu tem só o que se faz ali, sobre o elemento clicado. `Shift+F10` o abre pe
 
 | Sobre | O menu oferece |
 | --- | --- |
-| Nota ou trecho | **Mora**, **Episema H** e **Episema V**; letra, texto acima da pauta, tradução e comentário da sílaba; acrescentar nota, quebra de linha e excluir. |
+| Nota ou trecho | **Mora**, **Episema H** e **Episema V**; letra, texto acima da pauta, tradução e comentário da sílaba; acrescentar nota, quebra de linha, dividir a sílaba, ajustes avançados e excluir. |
 | Letra, tradução ou texto acima da pauta | Editar, cor e tamanho, apagar. |
 | Neuma antigo | Editar a transcrição, ou apagar. |
 | Barra, clave, acidente ou quebra | Remover. |
 
-**Mais opções…** abre a aba **Seleção** do painel, com tudo o que segue.
+### Liquescência e marcas
 
-### Opções da nota e do neuma
+Escolha uma nota e clique no sinal, na aba **Paletas**. Outro clique o tira.
 
-Abra o painel lateral na aba **Seleção**, ou use **Editar → Opções da nota e do neuma…**. O painel
-fica aberto e acompanha a nota selecionada. As opções menos usadas ficam em seções recolhidas.
-Cada aba reabre a última seção usada.
-
-| Aba | Opções |
+| Seção | Sinais |
 | --- | --- |
-| Nota | Forma; mora e episemas; orientação do oriscus e do inclinatum; acrescentar ou excluir nota. |
-| Nota → Marcas da nota | Mora dupla, cavum, linea cava, acentos e semicírculos (`r1`–`r5`). |
-| Nota → União com a próxima nota | Fusão e espaço até a nota seguinte da mesma sílaba. |
-| Nota → Inserir sinal de pauta | Barra, acidente, quebra ou clave, antes ou depois da nota. |
-| Nota → Gravura avançada | Sinal coral (comum e NABC), linha suplementar fixa, espaço personalizado. |
-| Nota → Polifonia e arcos | Segunda voz com puncta cava; arco, chave ou chave com acento, de comprimento fixo ou até outra nota. |
-| Neuma | Initio debilis; deminutus e auctus; 19 modelos de neuma; substituir a figura ou acrescentar notas. |
-| Sílaba | Área sem quebra e anotações, dividir e unir. |
-| Transcrição | Edição da notação antiga. |
+| **Liquescência** | Deminutus e auctus, na última nota do neuma; initio debilis, na primeira. Serve qualquer nota do neuma. |
+| **Marcas da nota** | Mora dupla, cavum, linea cava, acentos, círculo e semicírculos (`r1`–`r5`). Valem para todas as notas selecionadas. |
+
+### Ajustes avançados
+
+**Editar → Ajustes avançados da nota…**, ou o botão direito em uma nota, abre uma janela com o que se usa
+pouco. Ela mostra a nota atual, e cada mudança vale na hora.
+
+| Seção | Opções |
+| --- | --- |
+| **Trocar ou acrescentar notas** | Trocar o neuma por outro, acrescentar notas ou aplicar um dos 19 modelos. |
+| **Espaço até a próxima nota** | Fusão com a nota seguinte da mesma sílaba, ou o espaço até ela. |
+| **Polifonia e arcos** | Segunda voz com puncta cava; arco, chave ou chave com acento, de comprimento fixo ou até outra nota. |
+| **Gravura avançada** | Sinal coral (comum e NABC), linha suplementar fixa, custos na quebra de linha. |
+
+O oriscus e o inclinatum têm também a **Orientação**.
 
 ## Sinais de pauta
 
@@ -214,7 +220,7 @@ use o botão direito sobre ele ou a Borracha.
 | Quebrar junto de uma barra | Clique na barra, na nota anterior ou na seguinte. A quebra fica sempre depois da barra, para a frase terminar com a divisão. |
 | Desfazer a quebra | `Ctrl+Enter` de novo; clique no ↵ e `Delete`; ou a Borracha no ↵. |
 | Escolher o tipo | No painel lateral, em **Claves e quebras**: **Quebra esticada** leva as notas até a margem; **Quebra sem esticar** deixa o resto da pauta em branco. Inserir um tipo onde há o outro faz a troca. |
-| Forçar ou retirar o custos | Aba **Seleção** → **Nota** → **Inserir sinal de pauta**. |
+| Forçar ou retirar o custos | **Editar → Ajustes avançados da nota…**, em **Gravura avançada**, **Custos na quebra de linha**. |
 
 No GABC, são o `z` e o `Z` do Gregorio. `Ctrl+Enter` usa a esticada.
 
@@ -230,7 +236,7 @@ No GABC, são o `z` e o `Z` do Gregorio. `Ctrl+Enter` usa a esticada.
 | Texto acima da pauta | Clique em **Texto acima da pauta** na barra, aponte para o lugar e clique: o campo abre ali. Veja [Marcações acima da pauta](#marcações-acima-da-pauta). |
 | Tradução | Vista **Texto**, **Inserir → Tradução da peça…**, ou clique duplo em uma tradução que já existe. Veja [Tradução](#tradução). |
 | Área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
-| Dividir ou unir sílabas | **Editar → Opções da sílaba (dividir, unir)…** ou **Editar → Unir com a próxima sílaba**. |
+| Dividir ou unir sílabas | **Editar → Dividir sílaba…** ou **Editar → Unir com a próxima sílaba**. |
 | Comentários | **Inserir → Comentário na sílaba…**, ou o botão **Comentar a sílaba**. Aparecem como balões amarelos; dê um clique duplo em um para editar. A janela lista os outros comentários da peça. Não são impressos. |
 
 ### Marcações acima da pauta
@@ -345,7 +351,7 @@ São Galo e Laon, em até duas camadas editáveis na interface.
 2. Escolha a tradição e um neuma (há busca por nome ou código).
 3. Clique na pauta para acrescentá-lo ao segmento.
 
-Na aba **Seleção**, em **Transcrição** (ou com um clique duplo no neuma), há o catálogo completo, letras significativas,
+Para mudar um neuma, clique nele com a aba **NABC** aberta, ou dê um clique duplo. Em **Editar**, há o catálogo completo, letras significativas,
 pontos e o ajuste de alinhamento entre segmentos. Na pauta, arraste um neuma
 antigo para ajustar altura e espaço. O canto inferior avisa quando um código não tem
 desenho.
@@ -391,7 +397,7 @@ As seções começam fechadas, e o painel lembra as que você deixou abertas.
 
 ## Impressão e exportação
 
-**Impressão** (`Ctrl+P`): papel A4, A5 ou de 80 a 500 mm; margem, cabeçalho,
+**Impressão** (`Ctrl+P`, ou a impressora na barra): papel A4, A5 ou de 80 a 500 mm; margem, cabeçalho,
 rodapé e numeração; várias peças e arquivos na ordem desejada; cada peça em
 nova página; quebras de página manuais. Saída para a impressora ou **PDF
 vetorial**.
@@ -449,6 +455,7 @@ A mínima e a vírgula não têm pausa.
 | **Ouvir a nota ao editar** | Toca a nota inserida ou movida. |
 | **Andamento padrão, em BPM** | Andamento ao abrir o app. O campo ao lado do botão de tocar vale só para a sessão. |
 | **Atalhos** | Troca as combinações das nove ações principais. |
+| **Memória do Notker** | **Apagar memória…** volta ao estado da primeira abertura: configurações, atalhos, estilos, cores, recentes e cópia de recuperação. Se quiser, apaga também a base do GregoBase. As partituras não são alteradas. |
 
 ## Atalhos
 

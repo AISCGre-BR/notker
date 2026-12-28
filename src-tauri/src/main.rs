@@ -55,6 +55,7 @@ fn main() {
             gregobase::gregobase_search,
             gregobase::gregobase_preview,
             gregobase::gregobase_open,
+            gregobase::reset_memory,
             fonts::system_fonts,
             fonts::system_font,
             files::incoming_file,

@@ -1,9 +1,11 @@
-// Mão e zoom: gestos que só mudam a vista, na janela principal e na janela da sílaba.
+// Mão e zoom: gestos que só mudam a vista, na partitura, na janela da sílaba e na referência.
 import { nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { listen } from '@tauri-apps/api/event'
 
 export type ViewTool = 'hand' | 'zoom'
 type Point = { x: number; y: number }
+/** O que muda de tamanho dentro da área rolável: a folha ou as páginas da referência. */
+const paper = '.sheet, .reference-pages'
 
 /**
  * Rola em pixels inteiros. Com frações, o WebKitGTK desenha a folha acima de onde recebe os
@@ -32,7 +34,7 @@ function pan(event: PointerEvent, el: HTMLElement) {
 
 /** Muda o zoom e leva o ponto `from` da folha para o ponto `to` da janela. */
 export async function zoomAround(el: HTMLElement, change: () => void, from: Point, to = from) {
-  const page = el.querySelector('.sheet')
+  const page = el.querySelector(paper)
   if (!page) return change()
   const box = page.getBoundingClientRect()
   const rx = (from.x - box.left) / box.width
@@ -55,7 +57,7 @@ export function zoomCentre(el: HTMLElement | undefined, change: () => void) {
 
 type Surface = { el?: HTMLElement; zoom: () => number; set: (value: number) => void }
 /**
- * Pinça e Ctrl + rolagem ampliam a partitura sob o ponteiro, sem mexer no resto da janela. No
+ * Pinça e Ctrl + rolagem ampliam a partitura, ou a referência, sob o ponteiro, sem mexer no resto da janela. No
  * Windows, a pinça chega como Ctrl + rolagem.
  */
 export function useTrackpad(surface: () => Surface) {
@@ -76,7 +78,7 @@ export function useTrackpad(surface: () => Surface) {
   function begin(at: Point) {
     finish()
     const { el, zoom } = surface()
-    const page = el?.querySelector('.sheet')
+    const page = el?.querySelector(paper)
     if (!el || !page || !el.contains(document.elementFromPoint(at.x, at.y))) return
     const box = page.getBoundingClientRect()
     gesture = {

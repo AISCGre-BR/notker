@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Compass, FolderOpen, Plus, Search } from '@lucide/vue'
+import { BookImage, Compass, FolderOpen, Plus, Search } from '@lucide/vue'
 import { ScoreIcon } from './scoreIcons'
+import logo from './logo-completo.svg'
 import NoticeToast from './NoticeToast.vue'
 import type { Recent } from './useDocument'
 
@@ -16,6 +17,7 @@ const emit = defineEmits<{
   create: []
   open: []
   search: []
+  reference: []
   example: []
   recent: [path: string]
   dismiss: []
@@ -28,11 +30,11 @@ const emit = defineEmits<{
 <template>
   <div class="welcome">
     <div class="center">
-      <h1>{{ invite ? 'Bem-vindo ao Notker' : 'Notker' }}</h1>
+      <h1><img :src="logo" alt="Notker" /></h1>
       <section v-if="invite" class="sc-panel invite" aria-label="Tour">
         <Compass />
         <p>
-          <strong>É a sua primeira vez aqui?</strong>
+          <strong>Bem-vindo! É a sua primeira vez aqui?</strong>
           Conheça a janela em doze passos, com uma partitura de exemplo.
         </p>
         <button class="sc-btn" @click="emit('skipTour')">Agora não</button>
@@ -47,6 +49,14 @@ const emit = defineEmits<{
         <button class="card" :disabled="busy" @click="emit('open')"><FolderOpen />Abrir…</button>
         <button class="card" :disabled="busy" @click="emit('search')">
           <Search />Buscar no GregoBase
+        </button>
+        <button
+          class="card"
+          title="Abre uma partitura nova com o PDF ou a imagem ao lado"
+          :disabled="busy"
+          @click="emit('reference')"
+        >
+          <BookImage />Copiar de um PDF ou imagem
         </button>
         <button class="card" :disabled="busy" @click="emit('example')">
           <ScoreIcon />Partitura de exemplo
@@ -101,7 +111,11 @@ const emit = defineEmits<{
 }
 h1 {
   margin: 0;
-  font: 600 42px/48px var(--font-serif);
+}
+h1 img {
+  display: block;
+  width: min(320px, 70vw);
+  height: auto;
 }
 .invite {
   display: flex;
@@ -123,7 +137,7 @@ h1 {
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 20px;
   width: 100%;
 }

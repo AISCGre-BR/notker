@@ -39,6 +39,14 @@ pub fn remember(app: &AppHandle, path: &Path) {
     write(app, &first(list(app), path));
 }
 
+/// Esquece a lista. Os arquivos continuam onde estão.
+pub fn clear(app: &AppHandle) -> std::io::Result<()> {
+    match store(app).map(fs::remove_file) {
+        Some(Err(e)) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
 pub fn forget(app: &AppHandle, path: &Path) {
     let mut files = list(app);
     files.retain(|other| other != path);

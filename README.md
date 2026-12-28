@@ -13,7 +13,7 @@ com Laon acima da pauta e São Galo abaixo da letra.*
 
 **[Tutorial](docs/tutorial.md)** · **[Manual](docs/manual.md)** · **[Desenvolvimento](docs/desenvolvimento.md)**
 
-> **Versão 0.2.5**, para testes com usuários. Neumas complexos e sinais especiais
+> **Versão 0.2.6**, para testes com usuários. Neumas complexos e sinais especiais
 > podem sair simplificados em relação ao GregorioTeX. Veja os [limites](docs/manual.md#limites).
 
 ## O que ele faz
@@ -25,6 +25,7 @@ com Laon acima da pauta e São Galo abaixo da letra.*
   letras significativas e ajuste de posição com o mouse.
 - **Marcações e tradução:** clique acima da pauta para escrever *Schola* ou *Todos*, e ponha a tradução
   em sílabas sob a letra, com cor e tamanho próprios.
+- **Copiar de um livro:** abra um PDF ou uma imagem ao lado da pauta.
 - **GregoBase:** busque um canto e abra-o no editor. Depois da primeira busca, funciona sem conexão.
 - **Reprodução:** ouça a peça ou só o trecho selecionado para conferir a melodia.
 - **Impressão e exportação:** PDF vetorial, SVG, PNG e um projeto LaTeX para o GregorioTeX.
@@ -34,8 +35,8 @@ com Laon acima da pauta e São Galo abaixo da letra.*
 ## Instalar
 
 Baixe o arquivo para Windows ou Linux na
-[página de versões](https://github.com/gigiodelchiaro/notker/releases/latest) e abra-o. Ele não precisa
-ser instalado.
+[página de versões](https://github.com/gigiodelchiaro/notker/releases/latest). Ele não precisa ser
+instalado. No Windows, extraia o `.zip` e abra o `Notker-Windows.exe`.
 
 Para compilar o código, instale o Rust 1.91 ou superior, o
 Node.js 22.12 ou superior e os [pré-requisitos do Tauri 2](https://v2.tauri.app/start/prerequisites/).

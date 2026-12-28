@@ -26,6 +26,8 @@ const emit = defineEmits<{
   savePreset: [name: string]
   renamePreset: [old: string, name: string]
   removePreset: [name: string]
+  /** Apaga a memória do app; com `chants`, também a cópia do GregoBase. */
+  reset: [chants: boolean]
 }>()
 const style = defineModel<Engraving>('style', { required: true })
 const preferences = defineModel<Preferences>('preferences', { required: true })
@@ -35,6 +37,9 @@ const section = ref(props.section)
 const dialog = ref<HTMLElement>()
 onMounted(() => dialog.value?.focus())
 
+/** Não tem volta: o primeiro clique só mostra o que será apagado. */
+const resetting = ref(false)
+const chants = ref(false)
 function set(change: Partial<Preferences>) {
   preferences.value = { ...preferences.value, ...change }
 }
@@ -167,6 +172,33 @@ function setTempo(event: Event) {
             @change="setTempo"
           />
         </label>
+        <h3>Memória do Notker</h3>
+        <div v-if="!resetting" class="row">
+          <span
+            >Voltar ao estado de fábrica<small
+              >Como na primeira vez que o app foi aberto, com o convite para o tour.</small
+            ></span
+          >
+          <button class="sc-btn sc-btn--elevated" @click="resetting = true">Apagar memória…</button>
+        </div>
+        <div v-else class="reset" role="alertdialog" aria-label="Apagar a memória do Notker?">
+          <strong>Apagar a memória do Notker?</strong>
+          <p>
+            Saem as configurações, os atalhos, os estilos e as cores salvos, a lista de recentes e a
+            cópia de recuperação. Não há como desfazer. Os seus arquivos de partitura continuam onde
+            estão.
+          </p>
+          <label
+            ><input v-model="chants" type="checkbox" /> Apagar também a base do GregoBase, que será
+            baixada de novo na próxima busca</label
+          >
+          <div class="reset-actions">
+            <button class="sc-btn sc-btn--elevated" @click="resetting = false">Cancelar</button>
+            <button class="sc-btn sc-btn--filled" @click="emit('reset', chants)">
+              Apagar e reiniciar
+            </button>
+          </div>
+        </div>
       </div>
       <div v-else-if="section === 'styles'" class="dialog-body">
         <PresetManager
@@ -191,6 +223,21 @@ function setTempo(event: Event) {
 </template>
 
 <style scoped>
+.reset {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--rubric);
+  border-radius: var(--radius-sm);
+}
+.reset p {
+  margin: 0;
+}
+.reset-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 .sc-dialog {
   outline: none;
 }

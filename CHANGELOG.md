@@ -2,6 +2,29 @@
 
 O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
 
+## 0.2.6 (28/12/2026)
+
+### Melhorias
+
+- **Referência e impressão na barra:** um botão abre o PDF ou a imagem ao lado da pauta, e outro
+  imprime ou gera o PDF. Na tela inicial, **Copiar de um PDF ou imagem** começa uma partitura com a
+  referência aberta. Escondê-la não fecha mais o arquivo.
+- **Mão na referência:** arraste para mover o PDF ou a imagem. A pinça e `Ctrl` + roda ampliam no ponto em
+  que está o ponteiro.
+- **Liquescência na paleta:** deminutus, auctus e initio debilis, ao lado dos sinais rítmicos. As marcas
+  da nota (mora dupla, cavum, acentos) também ficam ali.
+- **Sem a aba Seleção:** o painel tem três abas. A edição dos neumas antigos fica na aba **NABC**; dividir
+  sílaba, no menu **Editar** e no botão direito; e o que se usa pouco, em **Ajustes avançados da nota…**.
+- **Busca de ações mais completa:** encontra também a borracha, a mora, os episemas, a liquescência e
+  **Abrir sílaba**, e aceita sinônimos, como "apagar" ou "livro". O que não vale no momento aparece apagado.
+- **Voltar à tela inicial:** em **Arquivo → Tela inicial**, ou com um clique no logo. Se houver mudanças, o
+  Notker oferece salvar antes.
+- **Apagar a memória do Notker:** em **Configurações → Geral**, volta ao estado da primeira abertura, com o
+  convite para o tour. As partituras não são alteradas.
+- **Tela inicial** com o logo do Notker.
+- **Vista Texto:** o ícone agora é um T.
+- **Windows:** o download agora é um `.zip`. Extraia-o e abra o `Notker-Windows.exe`.
+
 ## 0.2.5 (28/12/2026)
 
 ### Melhorias

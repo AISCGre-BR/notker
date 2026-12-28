@@ -18,7 +18,7 @@ export const tourSteps: TourStep[] = [
   {
     target: '.workspace .sheet .note',
     title: 'As notas',
-    text: 'Clique em uma nota para escolhê-la. Arraste, ou use ↑ e ↓, para mudar a altura. O botão direito mostra o mais usado, e a aba Seleção do painel, todas as opções.',
+    text: 'Clique em uma nota para escolhê-la. Arraste, ou use ↑ e ↓, para mudar a altura. O botão direito mostra o mais usado e leva aos ajustes avançados.',
   },
   {
     target: '.workspace .sheet .syllable',
@@ -28,7 +28,7 @@ export const tourSteps: TourStep[] = [
   {
     target: '[data-tour="panel"]',
     title: 'O painel lateral',
-    text: 'Aqui ficam as notas, os episemas, as barras, as claves, o NABC e a aparência. Clique em um ícone para abrir o grupo. O painel recolhe, mas nunca some.',
+    text: 'Aqui ficam as notas, os episemas, a liquescência, as barras, as claves, o NABC e a aparência. Clique em um ícone para abrir o grupo. O painel recolhe, mas nunca some.',
   },
   {
     target: '[data-tour="eraser"]',
@@ -48,7 +48,7 @@ export const tourSteps: TourStep[] = [
   {
     target: '[data-tour="views"]',
     title: 'As vistas',
-    text: 'Partitura mostra a pauta. Dividido põe o código GABC ao lado dela, e um acompanha o outro. Texto reúne a letra, a tradução em sílabas e o título.',
+    text: 'Partitura mostra a pauta. Dividido põe o código GABC ao lado dela, e um acompanha o outro. Texto reúne a letra, a tradução em sílabas e o título. O botão ao lado, Referência, abre um PDF ou uma imagem para copiar.',
   },
   {
     target: '[data-tour="play"]',

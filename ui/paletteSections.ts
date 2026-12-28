@@ -2,6 +2,8 @@ import {
   AccidentalIcon,
   BarsIcon,
   ClefIcon,
+  LiquescenceIcon,
+  MarkIcon,
   RhythmIcon,
   VirgaIcon,
   VirgulaIcon,
@@ -12,8 +14,10 @@ import type { Component } from 'vue'
 export const sectionIcons: Record<string, Component> = {
   'Neumas simples': VirgaIcon,
   'Sinais rítmicos': RhythmIcon,
+  Liquescência: LiquescenceIcon,
   Divisões: BarsIcon,
   'Divisões complementares': VirgulaIcon,
   'Acidentes e custos': AccidentalIcon,
   'Claves e quebras': ClefIcon,
+  'Marcas da nota': MarkIcon,
 }

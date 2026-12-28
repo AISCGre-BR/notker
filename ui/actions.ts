@@ -11,19 +11,33 @@ export type MenuAction = {
   searchOnly?: boolean
   /** Vale também na tela inicial, sem partitura aberta. */
   anytime?: boolean
+  /** Outros nomes pelos quais alguém procuraria a ação. */
+  keywords?: string
 }
 export type Menu = { label: string; actions: MenuAction[] }
 
 /** Ignora acentos e maiúsculas nas buscas. */
 export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
-/** Todas as palavras precisam aparecer no nome do menu ou da ação, sem acentos. */
+/**
+ * Todas as palavras precisam aparecer no menu, no nome ou nos sinônimos, sem acentos. Quem procura
+ * uma ação indisponível a encontra no fim da lista, para saber que ela existe.
+ */
 export function searchActions(menus: Menu[], query: string) {
   const words = fold(query).split(/\s+/).filter(Boolean)
-  return menus
+  const found = menus
     .flatMap((menu) => menu.actions.map((action) => ({ menu: menu.label, action })))
     .filter(({ menu, action }) => {
-      const text = fold(menu + ' ' + action.label)
-      return !action.disabled && words.every((word) => text.includes(word))
+      const text = fold([menu, action.label, action.keywords].join(' '))
+      return words.every((word) => text.includes(word))
     })
+  // O nome vale mais que o sinônimo.
+  const named = ({ action }: (typeof found)[number]) =>
+    words.every((word) => fold(action.label).includes(word))
+  const ready = found.filter(({ action }) => !action.disabled)
+  return [
+    ...ready.filter(named),
+    ...ready.filter((item) => !named(item)),
+    ...(words.length ? found.filter(({ action }) => action.disabled) : []),
+  ]
 }

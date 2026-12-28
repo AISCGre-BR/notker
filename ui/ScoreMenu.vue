@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Botão direito: só o que se faz com o que está sob o ponteiro. O resto fica na aba Seleção.
+// Botão direito: só o que se faz com o que está sob o ponteiro. O resto fica na paleta e nos ajustes avançados.
 import { computed, onMounted, ref } from 'vue'
 import InkFields from './InkFields.vue'
 import type { Ink } from './ink'
@@ -39,6 +39,7 @@ const emit = defineEmits<{
       | 'break'
       | 'nabc'
       | 'options'
+      | 'split'
       | 'appearance'
       | 'remove'
       | 'removeSign',
@@ -48,6 +49,8 @@ const box = ref<HTMLElement>()
 const sign =
   props.target.ordinal === undefined ? undefined : groupControls(props.group)[props.target.ordinal]
 const lyric = plainText(props.group.lyric)
+const canSplit =
+  !props.group.nabc && props.group.symbols.filter((s) => s.kind === 'note').length > 1
 const names = {
   lyric: 'Letra',
   above: 'Texto acima da pauta',
@@ -157,7 +160,10 @@ function arrows(event: KeyboardEvent) {
               </button>
             </template>
           </template>
-          <button v-if="!target.nabc" @click="emit('run', 'options')">Mais opções…</button>
+          <template v-if="!target.nabc && notes.length === 1">
+            <button v-if="canSplit" @click="emit('run', 'split')">Dividir sílaba…</button>
+            <button @click="emit('run', 'options')">Ajustes avançados da nota…</button>
+          </template>
           <template v-if="notes.length || target.nabc">
             <hr />
             <button @click="emit('run', 'remove')">Excluir <kbd>Delete</kbd></button>
