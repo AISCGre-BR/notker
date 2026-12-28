@@ -3,20 +3,18 @@ use crate::greciliae::{
     BASELINE, CUSTOS_DOWN, CUSTOS_UP, FONT_SIZE, HOLLOW_LINE, LINE_GAP, NOTE_WIDTH, REPEAT_STEP,
     accidental, clef_sign, clef_width, single_sign,
 };
-use crate::layout::{
-    Clef, Column, Figure, Glyph, Layout, PAPER_WIDTH, Role, System, repetitions,
-};
+use crate::layout::{Clef, Column, Figure, Glyph, Layout, PAPER_WIDTH, Role, System, repetitions};
 use crate::signs::{Bracket, choral_sign, fixed_ledgers, nabc_choral};
-use crate::text::{Format, split_symbols};
+use crate::text::{Format, Run, split_symbols};
 use crate::{Engraving, NoteView, Page, Symbol};
 use std::fmt::{self, Display, Formatter, Write};
 
 const BAR_WIDTH: f64 = LINE_GAP / 16.0;
 const MIDDLE: &str = r#" text-anchor="middle""#;
-const EMPTY: &str = "Esta peça não contém uma melodia.";
+pub const EMPTY: &str = "Esta peça não contém uma melodia.";
 
 /// Milésimos de unidade são invisíveis na página e encurtam o arquivo.
-struct N(f64);
+pub struct N(pub f64);
 
 impl Display for N {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -25,7 +23,7 @@ impl Display for N {
     }
 }
 
-struct Escaped<'a>(&'a str);
+pub struct Escaped<'a>(pub &'a str);
 
 impl Display for Escaped<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -46,7 +44,7 @@ impl Display for Escaped<'_> {
 }
 
 /// Família tipográfica com as substitutas usadas pelo editor.
-struct Family(&'static str);
+pub struct Family(pub &'static str);
 
 impl Display for Family {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -76,6 +74,48 @@ fn hollow(g: &Glyph) -> String {
 // Escrever em uma String não falha.
 macro_rules! put {
     ($self:ident, $($arg:tt)*) => { let _ = write!($self.out, $($arg)*); };
+}
+
+/// Trechos da letra com a própria formatação.
+pub fn lyric_spans(out: &mut String, runs: &[Run], size: f64, style: &Engraving) {
+    for (run, (text, symbol)) in runs
+        .iter()
+        .flat_map(|run| split_symbols(&run.text).map(move |part| (run, part)))
+    {
+        let Format {
+            bold,
+            italic,
+            elision,
+            color,
+            underline,
+            small,
+        } = run.format;
+        *out += "<tspan";
+        if bold {
+            *out += r#" font-weight="bold""#;
+        }
+        if italic || elision {
+            *out += r#" font-style="italic""#;
+        }
+        if underline {
+            *out += r#" text-decoration="underline""#;
+        }
+        if small {
+            let _ = write!(out, r#" font-size="{}""#, N(size * 0.8));
+        }
+        if symbol {
+            let _ = write!(out, r#" fill="{}""#, style.symbol_color);
+        } else if color {
+            // A marca de cor precisa se destacar mesmo sem cor de rubrica.
+            let color = if style.rubric_color == style.text_color {
+                "#b22222"
+            } else {
+                &style.rubric_color
+            };
+            let _ = write!(out, r#" fill="{color}""#);
+        }
+        let _ = write!(out, ">{}</tspan>", Escaped(text));
+    }
 }
 
 pub fn draw(page: &Page, style: &Engraving, sheet: &Layout, head: &str) -> String {
@@ -369,7 +409,9 @@ impl Drawing<'_> {
                 N(col.translation_x),
                 N(col.translation_y),
                 N(col.translation_size),
-                col.translation_color.as_deref().unwrap_or(&style.text_color),
+                col.translation_color
+                    .as_deref()
+                    .unwrap_or(&style.text_color),
                 Escaped(&col.translation),
             );
         }
@@ -432,44 +474,7 @@ impl Drawing<'_> {
             }
             return;
         };
-        for (run, (text, symbol)) in runs
-            .iter()
-            .flat_map(|run| split_symbols(&run.text).map(move |part| (run, part)))
-        {
-            let Format {
-                bold,
-                italic,
-                elision,
-                color,
-                underline,
-                small,
-            } = run.format;
-            self.out += "<tspan";
-            if bold {
-                self.out += r#" font-weight="bold""#;
-            }
-            if italic || elision {
-                self.out += r#" font-style="italic""#;
-            }
-            if underline {
-                self.out += r#" text-decoration="underline""#;
-            }
-            if small {
-                put!(self, r#" font-size="{}""#, N(col.size * 0.8));
-            }
-            if symbol {
-                put!(self, r#" fill="{}""#, style.symbol_color);
-            } else if color {
-                // A marca de cor precisa se destacar mesmo sem cor de rubrica.
-                let color = if style.rubric_color == style.text_color {
-                    "#b22222"
-                } else {
-                    &style.rubric_color
-                };
-                put!(self, r#" fill="{color}""#);
-            }
-            put!(self, ">{}</tspan>", Escaped(text));
-        }
+        lyric_spans(&mut self.out, runs, col.size, style);
     }
 
     fn glyph(&mut self, g: &Glyph) {

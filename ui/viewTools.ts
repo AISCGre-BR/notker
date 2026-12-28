@@ -5,7 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 export type ViewTool = 'hand' | 'zoom'
 type Point = { x: number; y: number }
 /** O que muda de tamanho dentro da área rolável: a folha ou as páginas da referência. */
-const paper = '.sheet, .reference-pages'
+const paper = '.sheet, .modern-pages, .reference-pages'
 
 /**
  * Rola em pixels inteiros. Com frações, o WebKitGTK desenha a folha acima de onde recebe os

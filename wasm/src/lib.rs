@@ -1,7 +1,9 @@
 //! Interface mínima para WebAssembly, sem wasm-bindgen.
 //! O arquivo `notker-render.js` cuida da memória e das conversões.
 use notker::document::{Format, Revision};
-use notker_render::{Options, Page, render_page, required_fonts};
+use notker_render::{
+    Modern, Options, Page, TEXT_FONTS, render_modern, render_page, required_fonts,
+};
 
 /// Reserva memória para o JavaScript escrever um argumento.
 #[unsafe(no_mangle)]
@@ -55,6 +57,7 @@ fn run(source: &[u8], settings: &[u8]) -> Result<String, String> {
     let mut format = Format::Gabc;
     let mut piece = 1usize;
     let mut fonts = false;
+    let mut modern: Option<Modern> = None;
     for line in utf8(settings)?.lines() {
         let (key, value) = line.split_once('=').ok_or("opção sem valor")?;
         match (key, value) {
@@ -64,6 +67,9 @@ fn run(source: &[u8], settings: &[u8]) -> Result<String, String> {
             ("piece", n) => piece = n.parse().map_err(|_| "piece: use um número")?,
             ("background", on) => options.background = on == "true",
             ("listFonts", on) => fonts = on == "true",
+            _ if Modern::KEYS.contains(&key) => {
+                modern.get_or_insert_default().set(key, value)?;
+            }
             _ => options.engraving.set(key, value)?,
         }
     }
@@ -74,12 +80,18 @@ fn run(source: &[u8], settings: &[u8]) -> Result<String, String> {
         .and_then(|i| pages.get(i))
         .ok_or_else(|| format!("a peça {piece} não existe"))?;
     if fonts {
-        let list = required_fonts(page, &options.engraving);
+        let mut list = required_fonts(page, &options.engraving);
+        if modern.is_some() {
+            list.retain(|f| TEXT_FONTS.contains(&f.family) || f.family == "Junicode");
+        }
         let lines: Vec<_> = list
             .iter()
             .map(|f| format!("{}\t{}", f.family, f.file))
             .collect();
         return Ok(lines.join("\n"));
     }
-    Ok(render_page(page, &options))
+    Ok(match modern {
+        Some(modern) => render_modern(page, &options, &modern, false).concat(),
+        None => render_page(page, &options),
+    })
 }

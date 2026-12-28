@@ -124,6 +124,12 @@ cargo run -p notker-render -- canto.gabc -o canto.svg --embed-fonts ui/fonts --b
 As opções de `--set` têm os nomes e os limites de [ui/engraving.ts](../ui/engraving.ts).
 Use `--help` para ver as demais opções.
 
+Para a pauta moderna, use `--modern treble`, `treble8` ou `bass`, com `--transpose N` e `--no-ictus`.
+Em Rust, a função é `render_modern`. No módulo web, as opções são `modern`, `transpose` e `ictus`.
+O [desenho](../render/src/modern.rs) só existe na biblioteca, e o editor o recebe pronto. Os símbolos
+são [contornos](../render/src/smufl.rs) da fonte Bravura, sob a
+[licença SIL OFL 1.1](../public/fonts/Bravura-OFL.txt), extraídos por `tools/modern-glyphs.py`.
+
 As notas são caracteres das fontes musicais. Por padrão, o SVG só cita as fontes
 e quem o exibe precisa tê-las. `--list-fonts` mostra quais são. `--embed-fonts`
 produz um arquivo independente, com mais de 1 MB.

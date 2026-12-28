@@ -7,6 +7,7 @@ const {
   scores,
   run,
   render,
+  parse,
   defaults,
   readEngraving,
   printDefaults,
@@ -251,6 +252,19 @@ async function singleWord(word) {
   return new Uint8Array(await vectorPdf([root], 100, 100, style.musicFont).arrayBuffer())
 }
 assert.deepEqual(await singleWord('  ma  '), await singleWord('ma'))
+// A partitura moderna vem pronta do Rust: contornos preenchidos, linhas e texto.
+const modernSvg = run('cargo', [
+  'run', '-q', '--locked', '--offline', '-p', 'notker-render', '--',
+  'tests/visual/scores/9492.gabc', '--modern', 'treble8', '--transpose', '2',
+])
+const modernPdf = dir + '/moderna.pdf'
+writeFileSync(
+  modernPdf,
+  new Uint8Array(await vectorPdf([parse(modernSvg)], 210, 297, '').arrayBuffer()),
+)
+assert.match(run('pdftotext', [modernPdf, '-']), /San/)
+assert.doesNotMatch(run('pdffonts', [modernPdf]), /greciliae/i)
+run('gs', ['-q', '-dBATCH', '-dNOPAUSE', '-dPDFSTOPONERROR', '-sDEVICE=nullpage', modernPdf])
 const bitmap = await imagePdf({
   width: 1,
   height: 2,

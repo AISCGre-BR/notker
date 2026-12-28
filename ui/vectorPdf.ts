@@ -1,7 +1,7 @@
 import { PdfWriter } from './pdf'
 import { hex, pdfFont } from './pdfFont'
 
-// Subconjunto gerado por PrintPage e Sheet. Não interpreta SVG de arquivos externos.
+// Subconjunto gerado por PrintPage, Sheet e render/src/modern.rs. Não interpreta SVG de arquivos externos.
 type Drawing = { tag: string; attrs: Record<string, string>; children: (string | Drawing)[] }
 export function drawing(el: Element): Drawing {
   const children: (string | Drawing)[] = []
@@ -59,6 +59,15 @@ function bars(d: string) {
     d.matchAll(/M([^ ]+) ([^Vv]+)([Vv])([^M]+)/g),
     ([, x, y, op, h]) => `${num(+x)} ${num(+y)} m ${num(+x)} ${num(op === 'v' ? +y + +h : +h)} l`,
   ).join(' ')
+}
+
+/** Contorno com M, L, C e Z absolutos e um espaço entre os números. */
+function outline(d: string) {
+  return Array.from(d.matchAll(/([MLCZ])([^MLCZ]*)/g), ([, op, params]) => {
+    if (op === 'Z') return 'h'
+    const values = params.trim().split(/[ ,]+/).map((n) => num(+n))
+    return values.join(' ') + { M: ' m', L: ' l', C: ' c' }[op]
+  }).join(' ')
 }
 
 type Style = { family: string; size: number; anchor: string; color: string; fill: string }
@@ -159,7 +168,7 @@ export function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, m
     const style = {
       family: music
         ? musicFont
-        : (a['font-family']?.split(',')[0].replaceAll('"', '') ?? parent.family),
+        : (a['font-family']?.split(',')[0].replace(/["']/g, '') ?? parent.family),
       size: Number(a['font-size'] ?? parent.size),
       anchor: a['text-anchor'] ?? parent.anchor,
       color: ink,
@@ -178,6 +187,10 @@ export function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, m
         break
       case 'line':
       case 'path': {
+        if (!a.stroke) {
+          commands.push(`${color(style.fill)} rg ${outline(a.d)} f`)
+          break
+        }
         const path =
           tag === 'line'
             ? `${coordinate('x1')} ${coordinate('y1')} m ${coordinate('x2')} ${coordinate('y2')} l`

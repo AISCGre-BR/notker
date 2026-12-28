@@ -68,13 +68,16 @@ print(json.dumps({c:font.getlength(c) for c in set(sys.stdin.read())}))
   globalThis.document = { createElement: () => ({ getContext: () => ({ measureText }) }) }
   const api = await import('../' + dir + '/bundle/print.mjs')
   const { PrintPage, drawing } = api
-  // Reconstrua a parte do DOM utilizada pelo exportador com o SVG real do Vue.
   async function render(page, engraving) {
     const svg = (await renderToString(h(PrintPage, { page, engraving }))).replace(
       / data-v-[a-f0-9]+(?=[ >])/g,
       '',
     )
     assert.doesNotMatch(svg, /NaN|Infinity|<rect|class="hit|clef-hit|break-marker/)
+    return parse(svg)
+  }
+  // Reconstrua a parte do DOM utilizada pelo exportador com o SVG real.
+  function parse(svg) {
     const dom = JSON.parse(
       run(
         'python3',
@@ -100,5 +103,5 @@ print(json.dumps(node(ET.fromstring(sys.stdin.read()))))
     return drawing(dom)
   }
 
-  return { ...api, scores, render, run }
+  return { ...api, scores, render, parse, run }
 }

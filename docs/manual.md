@@ -12,6 +12,7 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 - [Código GABC](#código-gabc)
 - [Notação antiga (NABC)](#notação-antiga-nabc)
 - [Aparência](#aparência)
+- [Notação moderna](#notação-moderna)
 - [Impressão e exportação](#impressão-e-exportação)
 - [Ouvir](#ouvir)
 - [Proteção do trabalho](#proteção-do-trabalho)
@@ -33,6 +34,7 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 | Dividido | Pauta e código GABC lado a lado. |
 | Código | Só o GABC, em **Exibir → Código**. |
 | Texto | Pauta com a letra, a tradução e o título ao lado, no lugar do painel lateral. |
+| Moderna | A peça na pauta de cinco linhas, só para ver, imprimir e salvar em PDF. Veja [Notação moderna](#notação-moderna). |
 | Inspecionar | Mostra as caixas e medidas de cada elemento do desenho, em **Exibir → Inspecionar**. |
 | Painel lateral | **Paletas**, **NABC** e **Aparência**. Começa recolhido em uma faixa de ícones; cada ícone abre o seu grupo. **Recolher painel** volta à faixa, que nunca some. |
 | Canto inferior da mesa | Avisos de NABC, nota sob o ponteiro e zoom. O estado de gravação fica ao lado do título. |
@@ -394,6 +396,37 @@ As seções começam fechadas, e o painel lembra as que você deixou abertas.
 | Notações antigas | Automática, uma linha acima ou abaixo, Triplex ou oculta; tamanho, cor e alinhamento de cada tradição. |
 | Composição | Capitular, alinhamento da letra, última pauta, modo e o que mostrar. |
 | Dimensões e espaços | Escala, margens, espessuras e espaçamentos. |
+
+## Notação moderna
+
+A vista **Moderna**, na barra ou no menu **Exibir**, transcreve a peça para a pauta de cinco linhas. Ela serve
+a quem não lê a notação quadrada, como organistas e coros. Nada se edita nela, e o arquivo não muda.
+
+| Controle | Efeito |
+| --- | --- |
+| **Clave** | Clave de sol, clave de sol com oitava abaixo (vozes masculinas) ou clave de fá. |
+| **Transpor** | Até 12 semitons acima ou abaixo. A armadura muda sozinha. Vale até você abrir outra peça e não muda o som de **Reproduzir**. |
+| **Ictus** | Mostra ou esconde o tracinho vertical sob a nota. |
+| **Imprimir…** e **Salvar PDF…** | Páginas A4. |
+
+As notas não têm haste, porque o canto não tem figuras de duração. O dó da clave é o dó 5.
+
+| Na pauta quadrada | Na moderna |
+| --- | --- |
+| Notas da mesma sílaba | Ligadura. As divisões mínimas não a interrompem; as outras, sim. |
+| Mora | Ponto |
+| Episema horizontal | Traço sobre a nota |
+| Ictus | Tracinho vertical sob a nota |
+| Cavum | Cabeça vazia |
+| Três cavum seguidos na mesma altura, como `(hrhrhr)` | Nota de recitação: uma breve entre traços, com o texto recitado a partir dela |
+| Liquescência e initio debilis | Cabeça pequena |
+| Quilisma | Sinal ondulado acima da pauta |
+| Barras | Mínima: traço no alto. Menor: meia barra. Maior: barra inteira. Final: barra dupla. |
+| Neumas NABC e quebras de linha escritas | Não aparecem |
+
+A letra, a tradução, o texto acima da pauta, a escala e as margens seguem a [Aparência](#aparência). As fontes
+instaladas no sistema dão lugar à padrão. Clique em uma nota para encontrá-la depois na vista **Partitura**.
+SVG, PNG e LaTeX, no menu **Arquivo**, continuam na notação quadrada.
 
 ## Impressão e exportação
 

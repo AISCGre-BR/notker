@@ -47,6 +47,7 @@ import {
   AboveIcon,
   InsertIcon,
   LyricIcon,
+  ModernIcon,
   NoteDownIcon,
   NoteUpIcon,
   PorrectusIcon,
@@ -99,6 +100,9 @@ import { attachments, liquescences } from './summary'
 import { resetMemory } from './memory'
 import { pixelBases } from './layout'
 import PrintPreview from './PrintPreview.vue'
+import ModernBar from './ModernBar.vue'
+import ModernPages from './ModernPages.vue'
+import { readModern, saveModern } from './modern'
 import Sheet from './Sheet.vue'
 import {
   consecutive,
@@ -236,19 +240,30 @@ const { playing, tempo, toggle, stop, audition } = usePlayback(
   preferences.value.tempo,
 )
 const recording = useSession(score, notice)
-const views: { label: string; icon: Component; hint?: string }[] = [
+const views: { label: string; icon: Component; hint?: string; keywords?: string }[] = [
   { label: 'Partitura', icon: ScoreIcon },
   { label: 'Dividido', icon: Columns2 },
   { label: 'Código', icon: CodeXml },
   { label: 'Inspecionar', icon: ScanSearch },
   { label: 'Texto', icon: TextIcon, hint: 'Texto: a letra, a tradução e o título' },
+  {
+    label: 'Moderna',
+    icon: ModernIcon,
+    hint: 'Moderna: a peça em clave de sol ou de fá, para ver e imprimir',
+    keywords: 'notação moderna pauta de cinco linhas clave de sol fá transpor tom órgão',
+  },
 ]
 /** A barra leva as vistas de todo dia. O código sozinho e a inspeção ficam só no menu Exibir. */
-const viewTabs = [0, 1, 4].map((i) => [i, views[i]] as const)
-const viewMenu = [0, 1, 4, 2, 3].map((i) => [i, views[i]] as const)
+const viewTabs = [0, 1, 4, 5].map((i) => [i, views[i]] as const)
+const viewMenu = [0, 1, 4, 5, 2, 3].map((i) => [i, views[i]] as const)
 const inspecting = computed(() => view.value === 3)
 /** A letra, a tradução e o título ao lado da pauta, no lugar do painel lateral. */
 const texting = computed(() => view.value === 4)
+/** A peça transcrita para a pauta moderna. Nela nada se edita. */
+const modern = computed(() => view.value === 5)
+const modernOptions = ref(readModern())
+watch(modernOptions, saveModern)
+const modernPages = ref<InstanceType<typeof ModernPages>>()
 const textPanel = ref<InstanceType<typeof TextPanel>>()
 // Recolhido, o painel lateral continua visível como uma faixa de ícones.
 const sidebar = computed({
@@ -813,6 +828,7 @@ async function openPrint() {
   if (pending.value && !(await applyCode('A impressão não foi aberta'))) return
   if (!editable.value || !score.value) return
   stop()
+  if (modern.value) return modernPages.value?.print()
   printing.value = true
 }
 const workspace = ref<HTMLElement>()
@@ -1721,6 +1737,8 @@ watch(incoming, async (value) => {
 })
 // Salvar com outro nome não troca de peça.
 watch([piece, opened], () => {
+  // A altura escolhida é a daquela peça.
+  if (modernOptions.value.transpose) modernOptions.value = { ...modernOptions.value, transpose: 0 }
   aboveTarget.value = undefined
   noteChosen.value = false
 })
@@ -1800,7 +1818,7 @@ function keydown(event: KeyboardEvent) {
       ['new', 'open', 'save', 'saveAs', 'print', 'metadata'].includes(command) ||
       (inCode && codeLoaded.value && command === 'keyboard'))
   ) {
-    const editing = !inspecting.value && view.value !== 2 && editable.value
+    const editing = !inspecting.value && !modern.value && view.value !== 2 && editable.value
     const commands: Record<ShortcutAction, () => void> = {
       new: () => {
         void load(true)
@@ -1880,7 +1898,7 @@ function keydown(event: KeyboardEvent) {
   )
     return
   // Com a Mão ou o Zoom, o teclado não altera a peça. Espaço continua a tocar.
-  const onSheet = !inspecting.value && view.value !== 2
+  const onSheet = !inspecting.value && !modern.value && view.value !== 2
   const editing = onSheet && !viewTool.value && editable.value
   // Focar o código aqui faz a própria tecla cair nele, já no ponto da nota escolhida.
   if (
@@ -1968,7 +1986,7 @@ function openSearch() {
 }
 /** O painel lateral só existe em Partitura e Dividido. */
 function leaveForPanel() {
-  if (texting.value) view.value = 0
+  if (texting.value || modern.value) view.value = 0
   else if (view.value > 1) view.value = 1
 }
 function showPanel(value: typeof panel.value) {
@@ -1999,7 +2017,7 @@ function openNabcCatalog() {
 }
 const menus = computed<Menu[]>(() => {
   const ready = editable.value && !!score.value
-  const onSheet = view.value !== 2 && !inspecting.value
+  const onSheet = view.value !== 2 && !inspecting.value && !modern.value
   const editing = ready && onSheet
   const noNote = !editing || !note.value
   const noGroup = !editing || currentGroup.value < 0
@@ -2317,6 +2335,7 @@ const menus = computed<Menu[]>(() => {
       actions: [
         ...viewMenu.map(([i, item]) => ({
           label: item.label,
+          keywords: item.keywords,
           checked: view.value === i,
           disabled: locked && i !== 1 && i !== 2,
           run: () => (view.value = i),
@@ -2324,7 +2343,7 @@ const menus = computed<Menu[]>(() => {
         {
           label: 'Painel lateral',
           checked: sidebar.value,
-          disabled: inspecting.value || texting.value || view.value === 2,
+          disabled: inspecting.value || texting.value || modern.value || view.value === 2,
           separator: true,
           run: () => (sidebar.value = !sidebar.value),
         },
@@ -2690,7 +2709,7 @@ onMounted(() => {
         <Search />
       </button>
       <span class="tool-group" data-tour="notes">
-        <template v-if="view !== 2 && !inspecting">
+        <template v-if="view !== 2 && !inspecting && !modern">
           <button
             class="sc-btn sc-btn--icon"
             aria-label="Comentar a sílaba"
@@ -2712,7 +2731,7 @@ onMounted(() => {
           </button>
         </template>
       </span>
-      <template v-if="view !== 2 && !inspecting">
+      <template v-if="view !== 2 && !inspecting && !modern">
         <span class="sc-toolbar__sep" />
         <Teleport :to="docked ? '#syllable-actions' : 'body'" :disabled="!docked">
           <button
@@ -2872,7 +2891,7 @@ onMounted(() => {
       @data="metadata = 'data'"
     />
     <aside v-if="inspecting" id="inspector" class="sc-panel"></aside>
-    <Teleport v-else-if="view !== 2 && (!texting || docked)" :to="docked ? '#syllable-panel' : 'body'" :disabled="!docked">
+    <Teleport v-else-if="view !== 2 && !modern && (!texting || docked)" :to="docked ? '#syllable-panel' : 'body'" :disabled="!docked">
       <aside v-if="!sidebar" class="sc-panel rail" aria-label="Painel lateral" data-tour="panel">
         <button
           class="sc-btn sc-btn--icon"
@@ -3007,7 +3026,14 @@ onMounted(() => {
       </aside>
     </Teleport>
     <div class="editor">
-      <Teleport v-if="view !== 2 && !inspecting" :to="docked ? '#syllable-strip' : 'body'" :disabled="!docked">
+      <ModernBar
+        v-if="modern"
+        v-model="modernOptions"
+        :busy="busy || !score"
+        @print="modernPages?.print()"
+        @pdf="modernPages?.pdf()"
+      />
+      <Teleport v-else-if="view !== 2 && !inspecting" :to="docked ? '#syllable-strip' : 'body'" :disabled="!docked">
         <div class="context-strip" :class="keyboardEntry ? 'keyboard' : mode">
           <template v-if="keyboardEntry">
             <strong class="mode"><Keyboard />Teclado GABC</strong>
@@ -3160,15 +3186,29 @@ onMounted(() => {
         <div v-if="view !== 2" class="canvas">
           <div
             class="workspace"
-            :class="mode"
+            :class="modern ? 'hand' : mode"
             :inert="pending || applying"
             ref="workspace"
             @pointerdown.capture="leaveForSheet"
-            @pointerdown="viewGesture($event, workspace, viewTool, zoom, magnify)"
+            @pointerdown="viewGesture($event, workspace, modern ? 'hand' : viewTool, zoom, magnify)"
             @contextmenu="viewTool && $event.preventDefault()"
           >
+            <ModernPages
+              v-if="modern && score"
+              ref="modernPages"
+              :score="score"
+              :piece="piece"
+              :name="name"
+              :engraving="engraving"
+              :options="modernOptions"
+              :zoom="zoom"
+              :selected="selected"
+              @select="move"
+              @error="fail"
+              @saved="notify('PDF salvo em ' + $event)"
+            />
             <Sheet
-              v-if="score"
+              v-else-if="score"
               :score="shownScore"
               :engraving="engraving"
               :inspect="inspecting"
@@ -3216,7 +3256,7 @@ onMounted(() => {
             />
             <p v-else-if="editable" class="muted">Nenhuma peça para exibir. Abra uma partitura.</p>
           </div>
-          <div class="readout">
+          <div v-if="!modern" class="readout">
             <button
               v-if="issues.length"
               class="nabc-issue"

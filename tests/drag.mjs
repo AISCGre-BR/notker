@@ -76,6 +76,7 @@ let savedName = 'salvo.gabc'
 // O que a pessoa responde quando sai de uma peça com mudanças.
 let answer = 'discard'
 const asked = []
+const modernCalls = []
 globalThis.HTMLSelectElement = class {}
 globalThis.HTMLInputElement = class {}
 globalThis.HTMLTextAreaElement = class {}
@@ -109,6 +110,9 @@ window.__TAURI_INTERNALS__ = {
           view({ ...lab }),
           positions.get(source) ?? positions.get(readFileSync(labPath, 'utf8')),
         ]
+      case 'modern_score':
+        modernCalls.push(args)
+        return ['<svg></svg>']
       case 'preview_step':
         previews.push(args)
         if (args.delta === 4) return ledger.groups[args.group]
@@ -345,7 +349,7 @@ const order = []
 find((a, n) => {
   if (n.type === 'button' && a['aria-label']) order.push(a['aria-label'])
 })
-assert.deepEqual(order.filter((name) => ['Partitura', 'Dividido', 'Texto'].includes(name)), ['Partitura', 'Dividido', 'Texto'])
+assert.deepEqual(order.filter((name) => ['Partitura', 'Dividido', 'Texto', 'Moderna'].includes(name)), ['Partitura', 'Dividido', 'Texto', 'Moderna'])
 assert(order.indexOf('Entrada por teclado') < order.indexOf('Selecionar'))
 assert(order.indexOf('Selecionar') < order.indexOf('Voltar ao início'))
 async function menuItem(menu, item) {
@@ -1875,6 +1879,28 @@ await chooseShape('Virga')
 assert(inserting())
 assert.equal(edits.length, shapes + 1)
 await key('Escape')
+// A vista Moderna só mostra: nada da edição fica à mão, e as opções redesenham a peça.
+action('Moderna')
+for (let i = 0; i < 4; i++) await tick()
+assert.equal(modernCalls.length, 1)
+assert.deepEqual({ ...modernCalls[0].options }, { modern: 'treble', transpose: 0, ictus: true })
+assert.equal(byClass('modern-page').attrs.innerHTML, '<svg></svg>')
+assert(!byClass('rail') && !labelled('Inserir') && !labelled('Borracha'))
+const untouched = [edits.length, commands.length]
+await key('Delete')
+await key('ArrowUp')
+assert.deepEqual([edits.length, commands.length], untouched)
+action('Transpor um semitom acima')
+await tick()
+action('Transpor um semitom acima')
+for (let i = 0; i < 4; i++) await tick()
+assert.equal(modernCalls.at(-1).options.transpose, 2)
+labelled('Clave').attrs.onChange({ target: { value: 'bass' } })
+for (let i = 0; i < 4; i++) await tick()
+assert.deepEqual({ ...modernCalls.at(-1).options }, { modern: 'bass', transpose: 2, ictus: true })
+action('Partitura')
+await tick()
+assert(!byClass('modern-page'))
 action('Texto')
 await tick()
 // A letra é um texto só: a folha a mostra ao escrever, e sair do campo grava.

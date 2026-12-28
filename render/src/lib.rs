@@ -16,13 +16,16 @@
 mod engraving;
 mod greciliae;
 mod layout;
+mod modern;
 mod nabc;
 mod projection;
 mod signs;
+mod smufl;
 mod svg;
 mod text;
 
 pub use engraving::{Engraving, FontFile, MUSIC_FONTS, TEXT_FONTS, required_fonts};
+pub use modern::{Modern, ModernClef, render_modern};
 pub use projection::*;
 
 use notker::music::Score;
@@ -37,35 +40,43 @@ pub struct Options {
     pub fonts: Vec<(FontFile, Vec<u8>)>,
 }
 
+impl Options {
+    /// Fontes embutidas e fundo, no começo de cada `<svg>`.
+    fn head(&self) -> String {
+        let mut head = String::new();
+        if !self.fonts.is_empty() {
+            head += "<style>";
+            for (font, bytes) in &self.fonts {
+                let format = if font.file.ends_with(".otf") {
+                    "opentype"
+                } else {
+                    "truetype"
+                };
+                let _ = write!(
+                    head,
+                    "@font-face{{font-family:'{}';src:url(data:font/{};base64,",
+                    font.family,
+                    &font.file[font.file.len() - 3..]
+                );
+                base64(bytes, &mut head);
+                let _ = write!(head, ") format('{format}')}}");
+            }
+            head += "</style>";
+        }
+        if self.background {
+            head += r#"<rect width="100%" height="100%" fill="white"/>"#;
+        }
+        head
+    }
+}
+
 /// Desenha uma peça como um único elemento `<svg>`.
 pub fn render(score: &Score, options: &Options) -> String {
     render_page(&Page::from(score), options)
 }
 
 pub fn render_page(page: &Page, options: &Options) -> String {
-    let mut head = String::new();
-    if !options.fonts.is_empty() {
-        head += "<style>";
-        for (font, bytes) in &options.fonts {
-            let format = if font.file.ends_with(".otf") {
-                "opentype"
-            } else {
-                "truetype"
-            };
-            let _ = write!(
-                head,
-                "@font-face{{font-family:'{}';src:url(data:font/{};base64,",
-                font.family,
-                &font.file[font.file.len() - 3..]
-            );
-            base64(bytes, &mut head);
-            let _ = write!(head, ") format('{format}')}}");
-        }
-        head += "</style>";
-    }
-    if options.background {
-        head += r#"<rect width="100%" height="100%" fill="white"/>"#;
-    }
+    let head = options.head();
     let sheet = layout::layout(page, &options.engraving);
     svg::draw(page, &options.engraving, &sheet, &head)
 }
@@ -134,7 +145,10 @@ mod tests {
             let document = Format::Gabc.parse(source).unwrap();
             render_first_line(&Page::for_document(&document)[0], &Engraving::default())
         };
-        let source = format!("%%\n(c4) Pri(g)mus(h) {}Fi(g)nis(h) (::)", "la(g) ".repeat(80));
+        let source = format!(
+            "%%\n(c4) Pri(g)mus(h) {}Fi(g)nis(h) (::)",
+            "la(g) ".repeat(80)
+        );
         let line = first(&source).unwrap();
         assert!(line.contains("mus") && !line.contains("nis"), "{line}");
         assert!(svg(&source, &Options::default()).contains("nis"));
@@ -201,7 +215,10 @@ mod tests {
             ("H", "\u{e05d}"),
             ("HH", "\u{e05d}\u{e05d}"),
             ("HG", "\u{e017}\u{e017}"),
-            ("GHivHGh", "\u{e007}\u{e007}\u{e109}\u{e017}\u{e017}\u{e046}"),
+            (
+                "GHivHGh",
+                "\u{e007}\u{e007}\u{e109}\u{e017}\u{e017}\u{e046}",
+            ),
             ("g.h.", "\u{e11e}"),
             ("i.h.", "\u{e1c8}"),
             ("ffO1e", "\u{e046}\u{e1e3}"),

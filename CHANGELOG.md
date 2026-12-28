@@ -2,6 +2,15 @@
 
 O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
 
+## Próxima versão
+
+### Novidades
+
+- **Vista Moderna:** mostra a peça na pauta de cinco linhas, em clave de sol, sol com oitava abaixo ou fá,
+  para quem não lê a notação quadrada. As notas não têm haste, e uma ligadura reúne as de cada sílaba.
+  Dá para transpor, imprimir e salvar em PDF. A partitura não muda. Três cavum seguidos, como `(hrhrhr)`,
+  viram uma nota de recitação.
+
 ## 0.2.6 (28/12/2026)
 
 ### Melhorias

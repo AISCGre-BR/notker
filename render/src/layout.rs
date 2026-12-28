@@ -174,7 +174,7 @@ pub struct Heading {
 
 /// Título ao centro, parte litúrgica e ocasião abaixo dele e a referência à
 /// direita. Cada linha encolhe se não couber na largura.
-fn headings(page: &Page, style: &Engraving, width: f64) -> (Vec<Heading>, f64) {
+pub fn headings(page: &Page, style: &Engraving, width: f64) -> (Vec<Heading>, f64) {
     let mut lines: Vec<Heading> = Vec::new();
     if !style.title {
         return (lines, 0.0);
@@ -721,8 +721,7 @@ impl<'a> Builder<'a, '_> {
             }
         }
         let translation = annotation_text(&notes.translation);
-        let (translation_size, translation_color) =
-            inked(&notes.translation, self.text_size * 0.8);
+        let (translation_size, translation_color) = inked(&notes.translation, self.text_size * 0.8);
         let half = text_width(&translation, translation_size, style.text_font) / 2.0;
         let mut music_left = left.max(half);
         let mut music_right = (right + extra).max(half);
@@ -1127,6 +1126,23 @@ fn protected_groups(page: &Page) -> HashSet<usize> {
     protected
 }
 
+/// O modo como aparece na folha, em algarismos romanos.
+pub fn mode_label(page: &Page, style: &Engraving) -> String {
+    let roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
+    let mode = page
+        .mode
+        .trim()
+        .parse::<usize>()
+        .ok()
+        .and_then(|n| roman.get(n.checked_sub(1)?))
+        .map_or(page.mode.as_str(), |s| s);
+    match style.mode {
+        "hidden" => String::new(),
+        "lower" => mode.to_lowercase(),
+        _ => mode.into(),
+    }
+}
+
 pub fn layout<'a>(page: &'a Page, style: &Engraving) -> Layout<'a> {
     // Mudar a escala redistribui a música em um papel A4 mais largo ou estreito.
     let width = 74.0 * LINE_GAP * 100.0 / style.scale;
@@ -1137,19 +1153,7 @@ pub fn layout<'a>(page: &'a Page, style: &Engraving) -> Layout<'a> {
     let initial_lines: usize = style.initial_lines.parse().unwrap_or(1);
     let initial_size =
         (bottom + 2.0 * LINE_GAP) * style.initial_size / 100.0 * initial_lines.max(1) as f64;
-    let roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
-    let mode = page
-        .mode
-        .trim()
-        .parse::<usize>()
-        .ok()
-        .and_then(|n| roman.get(n.checked_sub(1)?))
-        .map_or(page.mode.as_str(), |s| s);
-    let mode = match style.mode {
-        "hidden" => String::new(),
-        "lower" => mode.to_lowercase(),
-        _ => mode.into(),
-    };
+    let mode = mode_label(page, style);
     let mode_size = LINE_GAP * 5.0 / 4.0 * style.mode_size / 100.0;
     let (headings, header) = headings(page, style, right - margin);
     let clef = Clef {

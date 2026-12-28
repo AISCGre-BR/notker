@@ -1,5 +1,7 @@
 use notker::document::{Format, Revision};
-use notker_render::{Engraving, Options, Page, render_page, required_fonts};
+use notker_render::{
+    Engraving, Modern, Options, Page, TEXT_FONTS, render_modern, render_page, required_fonts,
+};
 use std::{
     fs,
     io::{self, Write},
@@ -14,6 +16,9 @@ Desenha uma partitura .gabc ou .gly como um elemento SVG.
   -o, --output ARQUIVO   salva em ARQUIVO (sem isso, escreve em stdout)
   --piece N              escolhe a peça de uma coleção GLY (padrão: 1)
   --set NOME=VALOR       muda a aparência, por exemplo --set scale=120
+  --modern CLAVE         desenha na pauta moderna: treble, treble8 ou bass
+  --transpose N          transpõe a partitura moderna em N semitons
+  --no-ictus             esconde o ictus na partitura moderna
   --background           pinta o fundo de branco
   --embed-fonts PASTA    embute as fontes lidas da pasta (ex.: ui/fonts)
   --list-fonts           lista as fontes necessárias e termina
@@ -29,6 +34,7 @@ struct Args {
     fonts: Option<PathBuf>,
     list_fonts: bool,
     options: Options,
+    modern: Option<Modern>,
 }
 
 fn main() -> ExitCode {
@@ -55,6 +61,12 @@ fn parse_args() -> Result<Option<Args>, String> {
             "-o" | "--output" => args.output = Some(value()?.into()),
             "--embed-fonts" => args.fonts = Some(value()?.into()),
             "--background" => args.options.background = true,
+            "--modern" | "--transpose" => {
+                let value = value()?.to_string_lossy().into_owned();
+                let modern = args.modern.get_or_insert_default();
+                modern.set(&name[2..], &value)?;
+            }
+            "--no-ictus" => args.modern.get_or_insert_default().ictus = false,
             "--list-fonts" => args.list_fonts = true,
             "--piece" => {
                 let number = value()?.to_string_lossy().parse().ok();
@@ -107,7 +119,10 @@ fn run() -> Result<(), String> {
             pages.len()
         );
     }
-    let fonts = required_fonts(page, &args.options.engraving);
+    let mut fonts = required_fonts(page, &args.options.engraving);
+    if args.modern.is_some() {
+        fonts.retain(|f| TEXT_FONTS.contains(&f.family) || f.family == "Junicode");
+    }
     if args.list_fonts {
         let lines: Vec<_> = fonts
             .iter()
@@ -122,7 +137,10 @@ fn run() -> Result<(), String> {
             args.options.fonts.push((font, bytes));
         }
     }
-    let svg = render_page(page, &args.options);
+    let svg = match &args.modern {
+        Some(modern) => render_modern(page, &args.options, modern, false).concat(),
+        None => render_page(page, &args.options),
+    };
     match &args.output {
         Some(path) => notker::save(path, &(svg + "\n"))
             .map_err(|e| format!("não foi possível salvar {}: {e}", path.display())),

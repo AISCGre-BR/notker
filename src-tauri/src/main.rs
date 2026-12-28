@@ -8,6 +8,7 @@ mod files;
 mod fonts;
 mod gregobase;
 mod lyrics;
+mod modern;
 mod passage;
 #[cfg(target_os = "linux")]
 mod pinch;
@@ -81,6 +82,7 @@ fn main() {
             tools::change_score,
             tools::erase_elements,
             lyrics::set_lyrics,
+            modern::modern_score,
         ])
         .run(tauri::generate_context!())
         .expect("Não foi possível iniciar o Notker");

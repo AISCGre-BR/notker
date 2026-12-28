@@ -83,6 +83,11 @@ export const AboveIcon = icon({
 })
 /** Vista Texto. */
 export const TextIcon = icon({ line: 'M5 4.5H19M12 4.5V20' })
+/** Vista Moderna: uma nota redonda na pauta de cinco linhas. */
+export const ModernIcon = icon({
+  staff: 'M1.5 4H22.5M1.5 8H22.5M1.5 12H22.5M1.5 16H22.5M1.5 20H22.5',
+  ink: 'M8.6 17.6C5.6 17.6 5 15.3 6.6 13C8.4 10.4 12 8.4 15.2 8.4C18.4 8.4 19 10.7 17.4 13C15.6 15.6 12 17.6 8.6 17.6Z',
+})
 /** Letra sob a pauta. */
 export const LyricIcon = icon({
   staff: 'M1.5 2.5H22.5M1.5 6.5H22.5',
