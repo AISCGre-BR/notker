@@ -64,7 +64,7 @@ function insert(){
         <button v-for="(label,key) in traditions" :key="key" :aria-pressed="key===font" @click="switchFont(key)">{{label}}</button>
       </div>
       <small v-if="show.hidden">Camada oculta em Aparência. Visível durante a inserção.</small>
-      <small v-else>{{ tradition(score,engraving,0)===font?'1º':'2º' }} campo · {{ show.placement.above===font?'acima da pauta':'abaixo da letra' }}</small>
+      <small v-else>{{ tradition(score,engraving,0)===font?'1º':'2º' }} campo · {{ show.placement.above===font?'acima da pauta':'abaixo da pauta' }}</small>
       <label class="search"><Search/><input class="sc-input" v-model="search" type="search" aria-label="Buscar neuma NABC" placeholder="Nome ou código NABC" spellcheck="false"/></label>
       <div class="sc-seg" v-if="!query">
         <button :aria-pressed="!variants" @click="variants=false">Básicos</button>

@@ -10,7 +10,7 @@ O exemplo usa `nabc-lines: 2;`. Em `ri(i|vi|un|j|ta|vi)` a sílaba
 tem dois segmentos. Cada segmento começa com as notas quadradas e
 recebe até dois campos NABC. A tabela mostra o alinhamento esperado.
 
-| Segmento de “ri” | Nota quadrada | São Galo, abaixo da letra | Laon, acima da pauta |
+| Segmento de “ri” | Nota quadrada | São Galo, entre a pauta e a letra | Laon, acima da pauta |
 | --- | --- | --- | --- |
 | 1 | `i` | `vi` | `un` |
 | 2 | `j` | `ta` | `vi` |
@@ -51,7 +51,7 @@ GABC. Uma peça com uma única camada pode usar qualquer uma das tradições.
 - Em **Aparência → Notações antigas · NABC**, use **Automática** com
   o [Aleluia Dominus dixit](../tests/dominus-dixit/aleluia.gabc).
   São Galo deve aparecer acima da pauta. Em **Uma linha abaixo**, a mesma
-  transcrição deve aparecer abaixo da letra.
+  transcrição deve aparecer entre a pauta e a letra.
 - Abra o estudo com as duas camadas. Em **Triplex**, troque a tradição
   superior e depois a inferior. Verifique que as posições se invertem,
   cada tradição mantém sua cor e o código continua igual.

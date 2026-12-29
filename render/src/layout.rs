@@ -988,10 +988,13 @@ impl<'a> Builder<'a, '_> {
         let sizes = columns.iter().filter(|c| !c.lyric.is_empty());
         let tall = sizes.map(|c| c.size).fold(self.text_size, f64::max);
         let raise = tall - self.text_size;
-        let lyric_y = (self.bottom + self.text_size * 1.5 * style.text_gap / 100.0 + raise * 0.7)
-            .max(low + tall * 2.0 / 3.0);
-        let edge = lyric_y + tall * 0.35;
-        let mut below = band(&mut columns, self.placement.below, edge, false);
+        // A faixa inferior fica entre a pauta e a letra, que desce para dar lugar a ela.
+        let lower = band(&mut columns, self.placement.below, low, false);
+        let clear = if lower > 0.0 { 0.9 } else { 2.0 / 3.0 };
+        let lyric_y = lower
+            + (self.bottom + self.text_size * 1.5 * style.text_gap / 100.0 + raise * 0.7)
+                .max(low + tall * clear);
+        let mut below = 0.0;
         if columns.iter().any(|c| !c.translation.is_empty()) {
             let usual = self.text_size * 0.8;
             let sizes = columns.iter().filter(|c| !c.translation.is_empty());

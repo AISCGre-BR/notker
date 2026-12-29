@@ -15,6 +15,8 @@ O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
 
 ### Melhorias
 
+- **NABC inferior:** os neumas de baixo ficam entre a pauta e a letra, como no *Graduale Triplex*, e não mais
+  abaixo do texto.
 - **Últimos arquivos abertos:** a lista agora tem esse título na tela inicial e no menu **Arquivo**.
 
 ## 0.2.6 (28/12/2026)

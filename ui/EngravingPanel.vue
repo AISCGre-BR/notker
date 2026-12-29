@@ -196,7 +196,7 @@ function resizeNabc(event: Event) {
         </label>
         <label
           >{{ style.nabcMode === 'auto' ? 'Triplex ↓' : 'Abaixo' }}
-          <select v-model="bottom" aria-label="Notação abaixo da letra no Triplex">
+          <select v-model="bottom" aria-label="Notação abaixo da pauta no Triplex">
             <option v-for="(name, font) in traditions" :key="font" :value="font">{{ name }}</option>
           </select>
         </label>
@@ -214,7 +214,7 @@ function resizeNabc(event: Event) {
             >Só há uma linha nesta peça.</span
           >
           <span v-if="placement.above">{{ traditions[placement.above] }} acima da pauta</span>
-          <span v-if="placement.below">{{ traditions[placement.below] }} abaixo da letra</span>
+          <span v-if="placement.below">{{ traditions[placement.below] }} abaixo da pauta</span>
         </template>
         <span v-else-if="fonts.length"
           >Esta peça só tem {{ traditions[fonts[0]] }}. Selecione “1ª disponível” para exibir essa

@@ -14,6 +14,7 @@ const {
   paginate,
   vectorPdf,
   layout,
+  lineGap,
   files,
   fontPath,
   loadedFonts,
@@ -118,7 +119,7 @@ assert.deepEqual(
 const plain = layout(nabc, { ...style, nabcMode: 'hidden' })
 assert.equal(runs(plain).length, 0)
 assert(plain.systems[0].ascent < triple.systems[0].ascent)
-assert(triple.systems[0].below > 0)
+assert(triple.systems[0].lyricY > plain.systems[0].lyricY)
 assert.equal(runs(layout(nabc, { ...style, firstNabc: 'grelaon' }))[0].font, 'grelaon')
 
 function checkPlacement(options, above, below) {
@@ -129,14 +130,14 @@ function checkPlacement(options, above, below) {
     fields(chants.filter((r) => r.font === above || r.font === below)),
   )
   for (const row of sheet.systems) {
-    if (!below) assert.equal(row.below, 0)
+    assert.equal(row.below, 0)
     for (const col of row.columns)
       for (const { run, font, x, y } of col.runs) {
         assert(x + run.left >= -col.musicLeft - 1e-6 && x + run.right <= col.musicRight + 1e-6)
         if (font === below)
           assert(
-            y + run.top > row.lyricY &&
-              y + run.bottom <= row.lyricY + row.below + sheet.textSize * 0.35 + 0.01,
+            y + run.top > (nabc.lines - 1) * lineGap &&
+              y + run.bottom <= row.lyricY - sheet.textSize * 0.9 + 0.01,
           )
         else {
           assert.equal(font, above)

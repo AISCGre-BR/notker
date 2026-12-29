@@ -698,18 +698,21 @@ export function layout(
     y += ascent
     // Uma sílaba maior que as outras afasta a letra da pauta inteira.
     const tall = Math.max(textSize, ...columns.map((c) => (c.lyric ? c.size : 0)))
-    const lyricY = Math.max(
-      bottom + (((textSize * 3) / 2) * style.textGap) / 100 + (tall - textSize) * 0.7,
-      low + (tall * 2) / 3,
-    )
+    // A faixa inferior fica entre a pauta e a letra, que desce para dar lugar a ela.
     const lower = band(
       columns,
       placement.below,
-      lyricY + tall * 0.35,
+      low,
       false,
       tool?.font === placement.below ? sample : undefined,
     )
-    let below = lower.height
+    const lyricY =
+      lower.height +
+      Math.max(
+        bottom + (((textSize * 3) / 2) * style.textGap) / 100 + (tall - textSize) * 0.7,
+        low + tall * (lower.height ? 0.9 : 2 / 3),
+      )
+    let below = 0
     if (columns.some((c) => c.translation)) {
       let translationStart: Column | undefined
       const grown =

@@ -85,7 +85,6 @@ O teste verifica essa diferença explicitamente.
 
 Em `target/test-triplex/`, cada caso gera `notker.pdf` e, na comparação,
 `main.pdf`. O teste confere os campos, a sequência de glifos e a ordem
-vertical das duas tradições nas duas pautas do estudo. O Notker coloca a
-faixa inferior abaixo da letra. No PDF de referência, ela fica entre a
-pauta e a letra. A comparação não mede fidelidade aos manuscritos nem
+vertical das duas tradições nas duas pautas do estudo. Nos dois
+programas, a faixa inferior fica entre a pauta e a letra. A comparação não mede fidelidade aos manuscritos nem
 igualdade de espaçamento entre os programas.

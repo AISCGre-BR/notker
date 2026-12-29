@@ -203,7 +203,7 @@ O disquete salva no arquivo aberto. Os avisos aparecem antes da gravação.
 ## Notações antigas em NABC
 
 Abra o [estudo de duas camadas](../examples/edicao-06-nabc.gabc). O Notker
-desenha Laon acima da pauta e São Galo abaixo da letra. Dê um clique duplo em um neuma
+desenha Laon acima da pauta e São Galo entre a pauta e a letra. Dê um clique duplo em um neuma
 ou abra **NABC → Editar** no painel. Selecione o segmento
 da sílaba e a tradição. Clique na paleta para acrescentar um sinal ou use
 **Shift + clique** para substituir o campo. Confira a prévia e pressione
@@ -237,7 +237,7 @@ Em **Aparência → Notações antigas · NABC**, escolha a **Exibição**.
 | --- | --- |
 | Automática (padrão) | Uma tradição acima da pauta ou Triplex quando há duas na peça. |
 | Uma linha acima | Exibe a tradição selecionada acima da pauta. |
-| Uma linha abaixo | Exibe a tradição selecionada abaixo da letra. |
+| Uma linha abaixo | Exibe a tradição selecionada entre a pauta e a letra. |
 | Triplex | Mantém cada tradição na posição escolhida, mesmo se a outra estiver ausente. |
 | Sem NABC | Oculta as duas linhas e libera o espaço. |
 

@@ -6,10 +6,10 @@ O Notker é um editor gráfico de canto gregoriano para Linux e Windows. Você e
 corrige a música direto na pauta, e o arquivo continua sendo GABC, o formato do
 [Gregorio](https://gregorio-project.github.io/). O app não precisa de TeX nem do Gregorio instalado.
 
-![Omnes qui in Christo aberto no Notker, com neumas de Laon acima da pauta e de São Galo abaixo da letra](docs/tutorial/tela.png)
+![Omnes qui in Christo aberto no Notker, com neumas de Laon acima da pauta e de São Galo entre a pauta e a letra](docs/tutorial/tela.png)
 
 *A partitura de exemplo do app: a comunhão [Omnes qui in Christo](examples/omnes-qui-in-christo.gabc),
-com Laon acima da pauta e São Galo abaixo da letra.*
+com Laon acima da pauta e São Galo entre a pauta e a letra.*
 
 **[Tutorial](docs/tutorial.md)** · **[Manual](docs/manual.md)** · **[Desenvolvimento](docs/desenvolvimento.md)**
 
