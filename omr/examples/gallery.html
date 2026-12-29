@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notker · Reconhecimento de partituras</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f3ee;color:#272420;font:16px system-ui,sans-serif}
+header,main,.tools{width:min(1390px,94%);margin:auto}
+header{padding:32px 0 14px}h1,h2{font:normal 2.2rem Georgia,serif;margin:8px 0}h2{font-size:1.65rem}
+small,h3{font:bold 12px system-ui;letter-spacing:.11em;text-transform:uppercase;color:#922031}
+p{font-size:15px;line-height:1.55;margin:8px 0;color:#56534f}
+nav{position:sticky;top:0;z-index:2;background:#fffdf9;border-block:1px solid #dedad0;box-shadow:0 3px 8px #31230008}
+.tools,.tabs,label,.stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tools{padding:12px 0;gap:12px 22px;font-size:14px}
+select,button{font:inherit;border:1px solid #d9d4cb;border-radius:6px;background:white;padding:7px 12px;color:inherit;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#922031;border-color:#922031}
+input{accent-color:#ae172e;margin:0}input[type=range]{width:92px}
+#hint{padding:8px 0 10px;border-top:1px solid #edeae3;font:14px system-ui;color:#534c46;min-height:36px}
+article{margin:28px 0 36px}.stats{font-size:14px;color:#625d55;gap:14px;margin-bottom:11px}.stats b{color:#282623}
+.paper{background:white;border:1px solid #ddd9d1;overflow:auto;border-radius:6px}
+.paper>div{width:var(--zoom,100%);min-width:790px}
+svg{width:100%;height:100%;display:block}.prediction{opacity:var(--ink,.84)}
+body[data-mode="original"] .prediction,body[data-mode="only"] .original,body.no-text .lyrics{display:none}
+body[data-mode="original"] .original,body[data-mode="only"] .prediction{opacity:1}
+.prediction g:has(>title):hover{fill:#2442c7;cursor:crosshair}
+details{padding:10px 0}summary{cursor:pointer;color:#685949;font-size:14px}pre{font:14px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:14px}
+em{font-style:normal;color:#c2142c;font-weight:600}
+@media(max-width:680px){.tools{gap:8px;font-size:13px}h1{font-size:1.9rem}select,button{padding:6px}.tabs{gap:4px}}
+</style>
+<header><small>Notker · OMR</small>
+<h1>Reconhecimento de partituras</h1>
+<p>O <em>vermelho</em> mostra os contornos reconhecidos sobre a imagem original. A contagem de correções considera apenas a sequência de posições na pauta. Não avalia a letra, a clave nem os sinais.</p>
+<strong id="total"></strong></header>
+<nav><div class="tools">
+<label>Imagem <select id="source" aria-label="Origem da imagem"></select></label>
+<div class="tabs"><button data-mode="original">Original</button><button data-mode="both" aria-pressed="true">Sobreposição</button><button data-mode="only">Só leitura</button></div>
+<label>Vermelho<input id="ink" type="range" min="5" max="100" value="84"></label>
+<label><input type="checkbox" id="text" checked>Letra</label>
+<label>Zoom<select id="zoom"><option>100%</option><option>150%</option><option>200%</option><option>300%</option></select></label>
+</div><div id="hint" class="tools">Passe o ponteiro ou toque em uma figura para ver a leitura.</div></nav>
+<main><!-- scores --></main>
+<script>
+const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
+const source=$('#source'), sections=all('section')
+for(const name of new Set(sections.map(s=>s.dataset.engine))) source.add(new Option(name,name))
+function update(){
+ let n=0,count=0,errors=0
+ for(const s of sections){
+  s.hidden=s.dataset.engine!==source.value
+  if(!s.hidden){n++;count+=Number(s.dataset.count);errors+=Number(s.dataset.distance)}
+ }
+ for(const a of all('article')) a.hidden=!a.querySelector('section:not([hidden])')
+ $('#total').textContent=n+' peças · '+count+' posições de referência · '+errors+' correções'
+}
+source.onchange=update;update()
+for(const b of all('button')) b.onclick=()=>{
+ document.body.dataset.mode=b.dataset.mode
+ for(const t of all('button'))t.setAttribute('aria-pressed',t===b)
+}
+$('#ink').oninput=e=>document.body.style.setProperty('--ink',e.target.value/100)
+$('#zoom').onchange=e=>document.body.style.setProperty('--zoom',e.target.value)
+$('#text').onchange=e=>document.body.classList.toggle('no-text',!e.target.checked)
+function describe(e){
+ const title=e.target.closest('g')?.querySelector(':scope > title')
+ if(title)$('#hint').textContent=title.textContent
+}
+$('main').onpointerover=describe
+$('main').onclick=describe
+</script>
+</html>

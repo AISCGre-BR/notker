@@ -8,7 +8,7 @@ rust-version = "1.91"
 [dependencies]
 
 [workspace]
-members = ["render", "src-tauri", "wasm"]
+members = ["omr", "render", "src-tauri", "wasm"]
 default-members = ["src-tauri"]
 resolver = "3"
 

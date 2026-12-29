@@ -1,0 +1,14 @@
+[package]
+name = "notker-omr"
+version = "0.2.6"
+license = "GPL-3.0-only"
+edition = "2024"
+rust-version = "1.91"
+description = "Reconhecimento óptico de canto gregoriano em notação quadrada"
+
+[dependencies]
+notker = { path = ".." }
+ttf-parser = "0.25"
+png = "0.18"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+base64 = "0.23"

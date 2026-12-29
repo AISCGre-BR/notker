@@ -80,6 +80,17 @@ Há ainda uma [biblioteca Rust](docs/desenvolvimento.md#modelo-musical-em-rust) 
 gravar GABC. A conversão entre GABC e GLY existe só na biblioteca e no terminal, em caráter
 experimental.
 
+## Da imagem ao GABC
+
+O [notker-omr](docs/omr.md) lê um PNG ou JPEG de canto gregoriano impresso em pauta de quatro
+linhas e gera um rascunho para abrir e revisar no editor. Funciona localmente como
+biblioteca Rust ou programa de terminal. O reconhecimento da letra é experimental.
+Cada leitura cria também uma imagem de conferência: o original e, por cima, em vermelho, o que foi reconhecido.
+
+```sh
+cargo run --release -p notker-omr -- imagem.png -o canto.gabc
+```
+
 ## Documentação
 
 | Documento | Conteúdo |

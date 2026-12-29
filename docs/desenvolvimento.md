@@ -159,6 +159,13 @@ O editor ainda usa o próprio layout em TypeScript. Enquanto os dois existirem,
 `npm run test:render` confere se produzem o mesmo desenho. Ao mudar as fontes de
 texto, execute `python3 tools/text-metrics.py` para atualizar as larguras.
 
+## Reconhecimento de partituras
+
+O [notker-omr](omr.md) recebe um PNG, um JPEG ou uma matriz de pixels em tons de cinza e gera
+GABC. A biblioteca expõe também as coordenadas e os resultados intermediários para
+conferência. Execute `cargo test -p notker-omr` para comparar as alturas reconhecidas
+com as das partituras de referência.
+
 ## Modelo musical em Rust
 
 O [documento musical](../src/music.rs) contém os dados da partitura e pode ser
