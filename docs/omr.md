@@ -160,3 +160,32 @@ as sequências de posições. Os dois conjuntos usam as mesmas sete peças. Na
 implementação inicial, foram necessárias 10 edições para 569 posições em cada
 conjunto. Esse teste não mede claves, sinais, texto, agrupamentos nem a qualidade
 em fotografias ou livros digitalizados.
+
+## Estado em 29/12/2026
+
+A página de teste do *Graduale Triplex* é a comunhão *Omnes qui in Christo*, uma foto de 1600 × 1000
+com 30 pixels entre as linhas. A referência é
+[omnes-qui-in-christo.gabc](../examples/omnes-qui-in-christo.gabc). A foto não está no repositório.
+
+| Parte | Situação |
+| --- | --- |
+| Alturas na foto do Triplex | 61 de 61 |
+| Figuras, barras e clave na mesma foto | Todas certas. A barra entre parênteses vira barra comum |
+| Letra e sílabas na mesma foto | Sem erros |
+| Mesma foto ampliada, reduzida, desfocada, clareada, inclinada, comprimida ou com ruído | Alturas exatas, até 2 figuras erradas e até 8 erros de letra em 59 caracteres |
+| Sete peças geradas pelo Notker | 10 edições em 569 alturas |
+| Neumas de Laon e São Galo | Separados da pauta e mostrados em vermelho, com muitos palpites errados. Não entram no GABC |
+
+O que falta, em ordem sugerida:
+
+1. Testar outras páginas do Triplex. As medidas de [refine.rs](../omr/src/refine.rs) e de
+   [symbols.rs](../omr/src/symbols.rs) foram ajustadas com uma única página.
+2. Melhorar a letra em imagens desfocadas ou reduzidas.
+3. Transcrever os neumas em NABC: reconhecer melhor os sinais, ler as letras significativas, ligar
+   cada sinal à sílaba e gravar no GABC.
+4. Ligar o reconhecimento ao editor, por exemplo em **Copiar de um PDF ou imagem**. Hoje ele só existe como
+   biblioteca e programa de terminal.
+5. Criar um teste de página inteira do Triplex. Os atuais usam figuras e letras desenhadas.
+
+A revisão das figuras em `refine.rs` só atua em pautas com 16 pixels ou mais entre as linhas. Abaixo disso,
+ela corrigia algumas figuras e estragava outras.
