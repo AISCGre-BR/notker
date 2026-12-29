@@ -16,6 +16,10 @@ export type Preferences = {
   /** Põe o ponto depois de ℣, ℟ e Ⱥ ao inseri-los. */
   symbolDot: boolean
   breakSide: BreakSide
+  /** Nome gravado nos arquivos exportados. Vazio, nada é gravado. */
+  author: string
+  /** Leva o GABC dentro do PDF, PNG ou SVG exportado. */
+  embedSource: boolean
 }
 export const preferenceDefaults: Preferences = {
   view: 'score',
@@ -25,6 +29,8 @@ export const preferenceDefaults: Preferences = {
   sidebar: false,
   symbolDot: true,
   breakSide: 'after',
+  author: '',
+  embedSource: false,
 }
 /** Leva a preferência do ponto às barras de símbolos das várias janelas. */
 export const symbolDot: InjectionKey<Readonly<Ref<boolean>>> = Symbol('ponto')
@@ -39,8 +45,9 @@ export function readPreferences(): Preferences {
     if (Object.hasOwn(startViews, saved.view)) next.view = saved.view
     if (Object.hasOwn(startScreens, saved.start)) next.start = saved.start
     if (Object.hasOwn(breakSides, saved.breakSide)) next.breakSide = saved.breakSide
-    for (const key of ['audition', 'sidebar', 'symbolDot'] as const)
+    for (const key of ['audition', 'sidebar', 'symbolDot', 'embedSource'] as const)
       if (typeof saved[key] === 'boolean') next[key] = saved[key]
+    if (typeof saved.author === 'string') next.author = saved.author
     if (Number.isFinite(saved.tempo)) next.tempo = clampTempo(saved.tempo)
   } catch {
     // Sem preferências legíveis, valem os padrões.

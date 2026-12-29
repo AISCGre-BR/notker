@@ -12,6 +12,9 @@ O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
   viram uma nota de recitação.
 - **Últimas buscas no GregoBase:** ao abrir a busca, as oito mais recentes ficam à mão. Um clique repete a
   busca, com o modo escolhido.
+- **Metadados na exportação:** o PDF, o PNG e o SVG guardam o título e a versão do Notker e, se você quiser,
+  o seu nome e o GABC de origem. Um arquivo exportado com o GABC pode ser aberto no Notker para recuperar a
+  partitura. As duas opções ficam em **Configurações**.
 
 ### Melhorias
 

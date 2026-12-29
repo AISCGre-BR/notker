@@ -9,6 +9,7 @@ import { useGabc } from './useGabc'
 import { eraseAll } from './selection'
 import type { SourceGroup } from './gabcPositions'
 import { latexSource } from './latex'
+import { saveExport } from './provenance'
 import { readRecovery, writeRecovery, clearRecovery, type Recovery } from './recovery'
 import {
   glySupport,
@@ -481,11 +482,8 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     return run(async () => {
       const { exportData } = await import('./export')
       const data = await exportData(score.value, extension, engraving)
-      const file = await invoke<string | null>('export_score', {
-        name: name.value,
-        extension,
-        data,
-      })
+      const pieces = [{ title: score.value.title, index: piece.value }]
+      const file = await saveExport(name.value, extension, data, pieces)
       if (file) notify(`Partitura exportada para ${file}.`)
     })
   }

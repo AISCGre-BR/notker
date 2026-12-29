@@ -131,6 +131,34 @@ function setTempo(event: Event) {
           <span>Cor de ℣, ℟ e Ⱥ<small>No estilo geral das partituras.</small></span>
           <ColorField v-model="style.symbolColor" label="Cor de ℣, ℟ e Ⱥ" />
         </label>
+        <h3>Arquivos exportados</h3>
+        <label class="row">
+          <span
+            >Autor<small
+              >Gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado.</small
+            ></span
+          >
+          <input
+            class="sc-input author-input"
+            maxlength="180"
+            placeholder="Opcional"
+            :value="preferences.author"
+            @change="set({ author: ($event.target as HTMLInputElement).value.trim() })"
+          />
+        </label>
+        <label class="row">
+          <span
+            >Incluir o GABC de origem<small
+              >Permite recuperar a partitura a partir do arquivo exportado. Quem o receber também terá o
+              GABC, com os comentários.</small
+            ></span
+          >
+          <input
+            type="checkbox"
+            :checked="preferences.embedSource"
+            @change="set({ embedSource: ($event.target as HTMLInputElement).checked })"
+          />
+        </label>
         <h3>Ao abrir o Notker</h3>
         <label class="row">
           <span>Vista inicial</span>
@@ -262,6 +290,9 @@ h3 {
   display: block;
 }
 .row .sc-select {
+  width: 210px;
+}
+.author-input {
   width: 210px;
 }
 .tempo-input {

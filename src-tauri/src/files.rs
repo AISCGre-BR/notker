@@ -2,8 +2,11 @@
 use crate::editor::{SharedEditor, View};
 use notker::document::{Format, Revision};
 use notker_render::Page;
-use crate::recent;
-use serde::Serialize;
+use crate::{
+    provenance::{self, Origin},
+    recent,
+};
+use serde::{Deserialize, Serialize};
 use std::{
     ffi::OsString,
     fs,
@@ -95,8 +98,12 @@ impl Incoming {
 fn open_path(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<Opened, String> {
     // Leia o estado antes do conteúdo: uma mudança entre os dois será notada ao salvar.
     let file = OnDisk::new(path.clone());
-    let (format, document, converted) =
-        read_score(&path).map_err(|e| format!("{} — {e}", filename(&path)))?;
+    let named = |e| format!("{} — {e}", filename(&path));
+    let bytes = read_bytes(&path).map_err(named)?;
+    if let Some(sources) = provenance::extract(&path, &bytes) {
+        return open_exported(app, editor, &path, sources.map_err(named)?);
+    }
+    let (format, document, converted) = parse_score(&path, bytes).map_err(named)?;
     let mut editor = editor.lock().unwrap();
     let view = editor.load(document);
     editor.file = Some(file);
@@ -110,6 +117,36 @@ fn open_path(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<Op
     })
 }
 
+/// A partitura recuperada de um PDF, PNG ou SVG não tem arquivo próprio: salvar pergunta o destino.
+/// Com várias peças, cada uma vira um GABC em uma pasta nova, e a primeira é aberta.
+fn open_exported(
+    app: &AppHandle,
+    editor: &SharedEditor,
+    path: &Path,
+    mut sources: Vec<String>,
+) -> Result<Opened, String> {
+    let count = sources.len();
+    if count > 1 {
+        let Some(folder) = choose_destination(app, &filename(path), "gabc", count)? else {
+            return Err(format!(
+                "{} reúne {count} peças. Para abri-las, escolha uma pasta nova.",
+                filename(path)
+            ));
+        };
+        write_collection(&folder, &sources)?;
+        return open_path(app, editor, folder.join(piece_name(0, count)));
+    }
+    let document = Revision::parse(Format::Gabc, &sources.remove(0))
+        .map_err(|e| format!("{} — {e}", filename(path)))?;
+    let view = editor.lock().unwrap().load(document);
+    recent::remember(app, path);
+    Ok(Opened {
+        name: filename(&path.with_extension("gabc")),
+        format: Format::Gabc.extension(),
+        view,
+    })
+}
+
 #[tauri::command]
 pub async fn open_file(
     app: AppHandle,
@@ -119,6 +156,7 @@ pub async fn open_file(
         .dialog()
         .file()
         .add_filter("Partituras", EXTENSIONS)
+        .add_filter("Exportados pelo Notker", provenance::EXTENSIONS)
         .blocking_pick_file()
     else {
         return Ok(None);
@@ -128,8 +166,9 @@ pub async fn open_file(
 }
 
 /// O arquivo recebido do sistema, por exemplo com dois cliques.
+// Assíncrono porque um arquivo com várias peças abre um diálogo, que travaria a janela.
 #[tauri::command]
-pub fn incoming_file(
+pub async fn incoming_file(
     app: AppHandle,
     editor: State<'_, SharedEditor>,
     incoming: State<'_, Incoming>,
@@ -139,7 +178,7 @@ pub fn incoming_file(
 }
 
 #[tauri::command]
-pub fn open_recent(
+pub async fn open_recent(
     app: AppHandle,
     editor: State<'_, SharedEditor>,
     path: PathBuf,
@@ -198,25 +237,55 @@ fn decode(bytes: Vec<u8>) -> Result<(String, bool), String> {
     }
 }
 
-fn read_score(path: &Path) -> Result<(Format, Revision, bool), String> {
-    let format = supported(Format::from_path(path).ok_or("Escolha um arquivo .gabc ou .nabc.")?)?;
-    let bytes = fs::read(path).map_err(|e| match e.kind() {
+fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
+    fs::read(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => "O arquivo não foi encontrado.".to_owned(),
         std::io::ErrorKind::PermissionDenied => "Sem permissão para ler o arquivo.".to_owned(),
         _ => e.to_string(),
-    })?;
+    })
+}
+
+fn parse_score(path: &Path, bytes: Vec<u8>) -> Result<(Format, Revision, bool), String> {
+    let format = supported(Format::from_path(path).ok_or("Escolha um arquivo .gabc ou .nabc.")?)?;
     let (source, converted) = decode(bytes)?;
     let document = Revision::parse(format, &source)?;
     Ok((format, document, converted))
 }
 
+/// As peças de um arquivo, com o GABC de cada uma.
+fn attachments(path: &Path) -> Result<Vec<Attached>, String> {
+    let bytes = read_bytes(path)?;
+    let revisions = match provenance::extract(path, &bytes) {
+        Some(sources) => sources?
+            .iter()
+            .map(|text| Revision::parse(Format::Gabc, text))
+            .collect::<Result<_, _>>()?,
+        None => vec![parse_score(path, bytes)?.1],
+    };
+    let mut pieces = Vec::new();
+    for revision in revisions {
+        for (i, page) in Page::for_document(&revision.document).into_iter().enumerate() {
+            let source = revision.gabc_source(i)?;
+            pieces.push(Attached { page, source });
+        }
+    }
+    Ok(pieces)
+}
+
+#[derive(Serialize)]
+pub struct Attached {
+    page: Page,
+    source: String,
+}
+
 // Anexos pertencem apenas à prévia, sem substituir o editor nem seu histórico.
 #[tauri::command]
-pub async fn print_files(app: AppHandle) -> Result<Vec<Page>, String> {
+pub async fn print_files(app: AppHandle) -> Result<Vec<Attached>, String> {
     let Some(files) = app
         .dialog()
         .file()
         .add_filter("Partituras", EXTENSIONS)
+        .add_filter("Exportados pelo Notker", provenance::EXTENSIONS)
         .blocking_pick_files()
     else {
         return Ok(Vec::new());
@@ -224,8 +293,7 @@ pub async fn print_files(app: AppHandle) -> Result<Vec<Page>, String> {
     let mut pages = Vec::new();
     for file in files {
         let path = file.into_path().map_err(|e| e.to_string())?;
-        let (_, revision, _) = read_score(&path).map_err(|e| format!("{} — {e}", filename(&path)))?;
-        pages.extend(Page::for_document(&revision.document));
+        pages.extend(attachments(&path).map_err(|e| format!("{} — {e}", filename(&path)))?);
     }
     Ok(pages)
 }
@@ -327,18 +395,62 @@ fn with_extension(path: PathBuf, extension: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
+/// Uma peça exportada: pelo índice no documento aberto ou, se veio de outro arquivo, pelo texto.
+#[derive(Deserialize)]
+pub struct Piece {
+    title: String,
+    index: Option<usize>,
+    text: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Export {
+    /// Vazio quando a pessoa não informou o nome.
+    author: String,
+    embed_source: bool,
+    pieces: Vec<Piece>,
+}
+
+fn origin(export: Export, name: &str, revision: &Revision) -> Result<Origin, String> {
+    let titles: Vec<_> = export.pieces.iter().map(|p| p.title.trim()).filter(|t| !t.is_empty()).collect();
+    let title = titles.join(" · ");
+    let count = export.pieces.len();
+    let mut sources = Vec::new();
+    if export.embed_source {
+        for (i, piece) in export.pieces.into_iter().enumerate() {
+            let text = match (piece.text, piece.index) {
+                (Some(text), _) => text,
+                (None, Some(index)) => revision.gabc_source(index)?,
+                (None, None) => return Err("Peça inexistente.".into()),
+            };
+            let file = if count == 1 {
+                filename(&Path::new(name).with_extension("gabc"))
+            } else {
+                piece_name(i, count)
+            };
+            sources.push((file, text));
+        }
+    }
+    Ok(Origin { title, author: export.author.trim().into(), sources })
+}
+
 #[tauri::command]
 pub async fn export_score(
     app: AppHandle,
+    editor: State<'_, SharedEditor>,
     name: String,
     extension: String,
     data: String,
+    origin: Export,
 ) -> Result<Option<String>, String> {
     use base64::{Engine, engine::general_purpose::STANDARD};
     if !matches!(extension.as_str(), "svg" | "png" | "pdf") {
         return Err("Formato de exportação inválido.".into());
     }
     let bytes = STANDARD.decode(data).map_err(|e| e.to_string())?;
+    let revision = editor.lock().unwrap().revision();
+    let bytes = provenance::embed(&extension, bytes, &self::origin(origin, &name, &revision)?)?;
     let Some(path) = choose_destination(&app, &name, &extension, 1)? else {
         return Ok(None);
     };
@@ -346,14 +458,19 @@ pub async fn export_score(
     Ok(Some(filename(&path)))
 }
 
+/// A numeração segue a ordem da coleção, também em ordem alfabética.
+fn piece_name(index: usize, count: usize) -> String {
+    let width = count.to_string().len().max(2);
+    format!("{:0width$}.gabc", index + 1)
+}
+
 fn write_collection(folder: &Path, pieces: &[String]) -> Result<(), String> {
-    let width = pieces.len().to_string().len().max(2);
     write_folder(
         folder,
         pieces
             .iter()
             .enumerate()
-            .map(|(i, text)| (format!("{:0width$}.gabc", i + 1), text.as_str())),
+            .map(|(i, text)| (piece_name(i, pieces.len()), text.as_str())),
     )
 }
 
@@ -553,6 +670,27 @@ mod tests {
         assert!(named("Gloria").is_err());
         assert_eq!(named("Gloria.gabc").unwrap(), "Gloria.gabc");
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_origin_keeps_the_order_and_only_what_was_allowed() {
+        let revision = Revision::parse(Format::Gabc, "name: A;\n%%\n(c4) A(g)\n").unwrap();
+        let export = |embed_source, count: usize| Export {
+            author: " Ana ".into(),
+            embed_source,
+            pieces: vec![
+                Piece { title: "B".into(), index: None, text: Some("%%\n(c4) B(h)\n".into()) },
+                Piece { title: "A".into(), index: Some(0), text: None },
+            ]
+            .split_off(2 - count),
+        };
+        let both = origin(export(true, 2), "Missa.gabc", &revision).unwrap();
+        assert_eq!((both.title.as_str(), both.author.as_str()), ("B · A", "Ana"));
+        assert_eq!(both.sources[0], ("01.gabc".into(), "%%\n(c4) B(h)\n".into()));
+        assert_eq!(both.sources[1], ("02.gabc".into(), revision.gabc_source(0).unwrap()));
+        let one = origin(export(true, 1), "Missa.gabc", &revision).unwrap();
+        assert_eq!(one.sources[0].0, "Missa.gabc");
+        assert!(origin(export(false, 2), "Missa.gabc", &revision).unwrap().sources.is_empty());
     }
 
     #[test]

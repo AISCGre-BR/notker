@@ -12,6 +12,7 @@ mod modern;
 mod passage;
 #[cfg(target_os = "linux")]
 mod pinch;
+mod provenance;
 mod recent;
 mod session;
 mod source;

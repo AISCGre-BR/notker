@@ -6,6 +6,7 @@ import type { Engraving } from './engraving'
 import { paperWidth } from './layout'
 import type { Score } from './model'
 import type { ModernOptions } from './modern'
+import { saveExport } from './provenance'
 
 const props = defineProps<{
   score: Score
@@ -88,11 +89,12 @@ async function pdf() {
     const { vectorPdf, drawing } = await import('./vectorPdf')
     const { base64 } = await import('./export')
     const sheets = Array.from(root.value!.querySelectorAll('svg'), drawing)
-    const file = await invoke<string | null>('export_score', {
-      name: props.name + ' (moderna)',
-      extension: 'pdf',
-      data: await base64(vectorPdf(sheets, 210, 297, '')),
-    })
+    const file = await saveExport(
+      props.name + ' (moderna)',
+      'pdf',
+      await base64(vectorPdf(sheets, 210, 297, '')),
+      [{ title: props.score.title, index: props.piece }],
+    )
     if (file) emit('saved', file)
   } catch (e) {
     emit('error', e instanceof Error ? e.message : String(e))

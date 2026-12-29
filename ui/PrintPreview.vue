@@ -15,12 +15,15 @@ import PrintPage from './PrintPage.vue'
 import { paginate, printDefaults } from './pagination'
 import { glySupport, type Score } from './model'
 import type { Engraving } from './engraving'
+import { saveExport, type Attached } from './provenance'
 
 const props = defineProps<{ scores: Score[]; piece: number; name: string; engraving: Engraving }>()
 const emit = defineEmits<{ close: [] }>()
 const panel = ref<HTMLElement>()
 const stack = ref<HTMLElement>()
 const items = shallowRef([props.scores[props.piece]])
+/** O GABC das peças que vieram de outros arquivos. */
+const attached = new Map<Score, string>()
 const paper = reactive(printDefaults(props.engraving))
 const format = ref('A4')
 const page = ref(1)
@@ -90,8 +93,9 @@ async function perform(action: 'append' | 'pdf' | 'print') {
   busy.value = true
   try {
     if (action === 'append') {
-      const files = await invoke<Score[]>('print_files')
-      if (files.length) items.value = [...items.value, ...files]
+      const files = await invoke<Attached[]>('print_files')
+      for (const { page, source } of files) attached.set(page, source)
+      if (files.length) items.value = [...items.value, ...files.map((file) => file.page)]
       return
     }
     if (!total.value) return
@@ -107,11 +111,11 @@ async function perform(action: 'append' | 'pdf' | 'print') {
     const data = await base64(
       vectorPdf(pages, paper.width, paper.height, props.engraving.musicFont),
     )
-    const file = await invoke<string | null>('export_score', {
-      name: props.name,
-      extension: 'pdf',
-      data,
+    const pieces = items.value.map((item) => {
+      const text = attached.get(item)
+      return { title: item.title, text, index: text === undefined ? props.scores.indexOf(item) : undefined }
     })
+    const file = await saveExport(props.name, 'pdf', data, pieces)
     if (file) status.value = 'PDF salvo em ' + file
   } catch (e) {
     status.value = e instanceof Error ? e.message : String(e)

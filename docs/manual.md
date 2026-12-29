@@ -445,6 +445,14 @@ No menu **Arquivo**, para a peça ativa:
 | PDF contínuo | Uma página longa, em imagem. |
 | LaTeX + GABC | Pasta com `main.tex` e `partitura.gabc` para o GregorioTeX. |
 
+O PDF, o PNG e o SVG levam nos metadados o título e a versão do Notker. Em **Configurações**, você pode
+acrescentar o seu nome e o GABC de origem. Com o GABC, **Abrir** recupera a partitura a partir do próprio
+arquivo: no diálogo, escolha o filtro “Exportados pelo Notker”. Se ele reunir várias peças, o Notker pede uma pasta nova,
+grava um GABC para cada uma e abre a primeira. Em outros programas, o GABC aparece como anexo do PDF.
+
+O PDF salvo pelo diálogo de impressão do sistema não leva esses dados. Redes sociais e aplicativos de
+mensagem costumam apagá-los das imagens, e regravar o arquivo em outro programa pode impedir a recuperação.
+
 Para compilar a pasta LaTeX:
 
 ```sh
@@ -484,6 +492,8 @@ A mínima e a vírgula não têm pausa.
 | **Ponto depois de ℣, ℟ e Ⱥ** | Põe o ponto ao inserir o símbolo na letra. |
 | **Cor de ℣, ℟ e Ⱥ** | Cor desses símbolos no estilo geral. |
 | **Estilos** | Escolhe e ajusta o estilo geral; cria, renomeia e exclui os seus. |
+| **Autor** | Nome gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado. |
+| **Incluir o GABC de origem** | Guarda o GABC, com os comentários, dentro do arquivo exportado. Vem desligado. |
 | **Vista inicial** | Partitura, Dividido ou Código ao abrir o app. |
 | **Começar com** | Tela inicial ou partitura em branco, quando nenhum arquivo é aberto. |
 | **Ouvir a nota ao editar** | Toca a nota inserida ou movida. |
