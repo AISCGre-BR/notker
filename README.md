@@ -35,7 +35,7 @@ com Laon acima da pauta e São Galo abaixo da letra.*
 ## Instalar
 
 Baixe o arquivo para Windows ou Linux na
-[página de versões](https://github.com/gigiodelchiaro/notker/releases/latest). Ele não precisa ser
+[página de versões](https://github.com/AISCGre-BR/notker/releases/latest). Ele não precisa ser
 instalado. No Windows, extraia o `.zip` e abra o `Notker-Windows.exe`.
 
 Para compilar o código, instale o Rust 1.91 ou superior, o
@@ -103,6 +103,11 @@ cargo run --release -p notker-omr -- imagem.png -o canto.gabc
 | [Checklist](docs/checklist.md) | O que está pronto, o que falta e os roteiros de teste por etapa. |
 | [Teste com usuário](docs/roteiro-usuario.md) | Roteiro para sessões de teste. |
 | [Exemplos](examples) | Partituras para experimentar, inclusive com NABC. |
+
+## Contribuidores
+
+- [Giovanni Del Chiaro](https://github.com/gigiodelchiaro)
+- [Gabriel Bernardo](https://github.com/htbg), autor do [primeiro Notker](https://github.com/AISCGre-BR/notker-old) da AISCGre Brasil
 
 ## Licença
 
