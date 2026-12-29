@@ -67,6 +67,7 @@ onBeforeUnmount(() => open.value !== undefined && listen(false))
       <div v-if="open === i" class="drop sc-menu" role="menu" :aria-label="menu.label">
         <template v-for="action in menu.actions.filter((a) => !a.searchOnly)" :key="action.label">
           <div v-if="action.separator" class="sc-menu__sep" role="separator" />
+          <div v-if="action.heading" class="heading" role="presentation">{{ action.heading }}</div>
           <button
             class="sc-menu__item"
             :role="action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'"
@@ -104,6 +105,11 @@ onBeforeUnmount(() => open.value !== undefined && listen(false))
 .sc-menu__item {
   height: auto;
   min-height: 28px;
+}
+.heading {
+  padding: 4px 8px 4px 32px;
+  color: var(--ink-muted);
+  font-size: 12px;
 }
 .sc-menu__check {
   display: flex;

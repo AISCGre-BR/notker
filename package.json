@@ -13,6 +13,7 @@
     "test:triplex": "node tests/triplex.mjs",
     "test:nabc": "node tests/nabc.mjs",
     "test:feedback": "node tests/feedback.mjs",
+    "test:buscas": "node tests/buscas.mjs",
     "test:drag": "node tests/drag.mjs",
     "test:traducao": "node tests/traducao.mjs",
     "test:dominus": "node tests/dominus-dixit/run.mjs",
@@ -21,7 +22,7 @@
     "test:visual": "python3 tests/visual/run.py",
     "tauri": "tauri",
     "dev": "vite --port 1420 --strictPort",
-    "build": "vue-tsc --noEmit && vite build"
+    "build": "node tools/build.mjs"
   },
   "dependencies": {
     "@fontsource-variable/source-sans-3": "^5.3.2",

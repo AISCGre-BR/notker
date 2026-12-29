@@ -18,6 +18,9 @@ as dependências da interface com `npm ci` se o Vite estiver ausente, compila
 o Vue e incorpora a interface ao executável. Depois de alterar as dependências
 do frontend, execute `npm ci` para sincronizá-las.
 
+O [script da interface](../tools/build.mjs), chamado por `npm run build`, checa os tipos e roda o Vite ao
+mesmo tempo. A checagem reaproveita a anterior, guardada em `node_modules/.cache`.
+
 Para apenas compilar, use `cargo build` ou `cargo build --release`. No Linux,
 os executáveis ficam em `target/debug/notker-desktop` e
 `target/release/notker-desktop`, respectivamente.
@@ -35,6 +38,11 @@ distribuições, o AppImage exige `NO_STRIP=true`. No GitHub, o fluxo
 manualmente. Ele gera os pacotes do Linux e, no Windows, um executável avulso, sem instalador
 (`npx tauri build --no-bundle`). O [fluxo de testes](../.github/workflows/testes.yml) roda a cada envio.
 macOS ainda não é gerado nem testado.
+
+Os dois fluxos guardam em cache as dependências do Rust. Só a `main` grava o cache, porque o GitHub não deixa uma
+tag usar o de outra. Por isso, os instaladores também são compilados, sem publicar nada, quando o
+`Cargo.lock` muda na `main`. Neles, `NOTKER_INTERFACE_PRONTA` avisa ao `build.rs` que a interface já foi
+compilada; no uso local, deixe-a sem definir.
 
 ## Manter a documentação em dia
 

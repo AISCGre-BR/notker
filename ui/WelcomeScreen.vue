@@ -64,7 +64,7 @@ const emit = defineEmits<{
       </div>
       <section v-if="recent.length" class="sc-panel recent" aria-labelledby="recent-title">
         <div class="sc-panel__head">
-          <h2 id="recent-title" class="sc-panel__title">Recentes</h2>
+          <h2 id="recent-title" class="sc-panel__title">Últimos arquivos abertos</h2>
         </div>
         <ul class="sc-list">
           <li v-for="file in recent" :key="file.path">

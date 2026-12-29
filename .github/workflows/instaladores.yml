@@ -1,7 +1,11 @@
 name: Instaladores
+# Na main, um push só compila, para renovar o cache das dependências: o GitHub não deixa uma tag usar
+# o cache de outra. O filtro de caminhos não vale para as tags.
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: [Cargo.lock, .github/workflows/instaladores.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,6 +17,10 @@ jobs:
         # O Ubuntu mais antigo disponível amplia as distribuições compatíveis.
         os: [ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # O build.rs usa a interface que o Tauri já compilou, em vez de refazê-la.
+      NOTKER_INTERFACE_PRONTA: '1'
+      SO_CACHE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,11 +28,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # As tags e os PRs só leem o cache da main.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev librsvg2-dev patchelf xdg-utils
       - run: npm ci
       - if: runner.os == 'Linux'
-        run: npx tauri build
+        run: npx tauri build ${{ env.SO_CACHE == 'true' && '--no-bundle' || '' }}
         env:
           NO_STRIP: 'true'
       # No Windows sai um executável avulso, sem instalador.
@@ -37,13 +49,13 @@ jobs:
             echo 'O executável depende das DLLs do Visual C++.'
             exit 1
           fi
-      - if: runner.os == 'Windows'
+      - if: runner.os == 'Windows' && env.SO_CACHE != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: notker-Windows
           if-no-files-found: error
           path: Notker-Windows.exe
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && env.SO_CACHE != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: notker-Linux

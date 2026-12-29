@@ -10,6 +10,12 @@ O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
   para quem não lê a notação quadrada. As notas não têm haste, e uma ligadura reúne as de cada sílaba.
   Dá para transpor, imprimir e salvar em PDF. A partitura não muda. Três cavum seguidos, como `(hrhrhr)`,
   viram uma nota de recitação.
+- **Últimas buscas no GregoBase:** ao abrir a busca, as oito mais recentes ficam à mão. Um clique repete a
+  busca, com o modo escolhido.
+
+### Melhorias
+
+- **Últimos arquivos abertos:** a lista agora tem esse título na tela inicial e no menu **Arquivo**.
 
 ## 0.2.6 (28/12/2026)
 

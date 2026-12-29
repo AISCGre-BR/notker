@@ -73,7 +73,7 @@ uma partitura nova com ela aberta.
 ## Arquivos
 
 Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
-**Buscar no GregoBase**, **Copiar de um PDF ou imagem**, **Partitura de exemplo** e os arquivos recentes. O exemplo
+**Buscar no GregoBase**, **Copiar de um PDF ou imagem**, **Partitura de exemplo** e os últimos arquivos abertos. O exemplo
 é a comunhão *Omnes qui in Christo*, conforme o Graduale Novum, com os neumas de Laon e de São Galo.
 
 | Tarefa | Onde |
@@ -84,7 +84,7 @@ Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
 | Buscar um canto no GregoBase | **Arquivo → Buscar no GregoBase…** |
 | Salvar no arquivo aberto | **Arquivo → Salvar** (`Ctrl+S`) |
 | Salvar com outro nome | **Arquivo → Salvar como GABC…** (`Ctrl+Shift+S`) |
-| Reabrir um arquivo recente | Fim do menu **Arquivo** |
+| Reabrir um dos últimos arquivos | **Últimos arquivos abertos**, na tela inicial e no fim do menu **Arquivo** |
 | Título, modo, autor e outros cabeçalhos | **Arquivo → Título e dados da peça…** (`Ctrl+Shift+M`), ou clique duplo no título da folha |
 
 **GregoBase.** O Notker baixa a base de
@@ -93,7 +93,8 @@ Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
 Escreva partes do título, do tipo (como *introitus*) ou do livro (como *liber usualis*) e, se quiser,
 escolha o modo ao lado. Só com o modo, a lista traz todos os cantos dele.
 Cada resultado mostra a primeira pauta do canto. O selo vermelho com um neuma
-indica que ele tem notação NABC.
+indica que ele tem notação NABC. Com o campo vazio e sem modo escolhido, a janela mostra as
+**Últimas buscas**: clique em uma para repeti-la, ou em **Limpar** para esquecer todas.
 
 **Retirar sinais.** Na busca, **Retirar sinais ao abrir** tira do canto os episemas, os pontos
 mora, *ij.* e *iij.* ou os asteriscos. As prévias já mostram o resultado. A escolha fica
@@ -488,7 +489,7 @@ A mínima e a vírgula não têm pausa.
 | **Ouvir a nota ao editar** | Toca a nota inserida ou movida. |
 | **Andamento padrão, em BPM** | Andamento ao abrir o app. O campo ao lado do botão de tocar vale só para a sessão. |
 | **Atalhos** | Troca as combinações das nove ações principais. |
-| **Memória do Notker** | **Apagar memória…** volta ao estado da primeira abertura: configurações, atalhos, estilos, cores, recentes e cópia de recuperação. Se quiser, apaga também a base do GregoBase. As partituras não são alteradas. |
+| **Memória do Notker** | **Apagar memória…** volta ao estado da primeira abertura: configurações, atalhos, estilos, cores, últimos arquivos e buscas e cópia de recuperação. Se quiser, apaga também a base do GregoBase. As partituras não são alteradas. |
 
 ## Atalhos
 

@@ -184,8 +184,8 @@ function setTempo(event: Event) {
         <div v-else class="reset" role="alertdialog" aria-label="Apagar a memória do Notker?">
           <strong>Apagar a memória do Notker?</strong>
           <p>
-            Saem as configurações, os atalhos, os estilos e as cores salvos, a lista de recentes e a
-            cópia de recuperação. Não há como desfazer. Os seus arquivos de partitura continuam onde
+            Saem as configurações, os atalhos, os estilos e as cores salvos, os últimos arquivos abertos,
+            as últimas buscas e a cópia de recuperação. Não há como desfazer. Os seus arquivos de partitura continuam onde
             estão.
           </p>
           <label

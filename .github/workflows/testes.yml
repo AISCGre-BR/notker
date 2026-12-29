@@ -8,6 +8,9 @@ permissions:
 jobs:
   testes:
     runs-on: ubuntu-22.04
+    # O build.rs usa a interface já compilada, em vez de refazê-la.
+    env:
+      NOTKER_INTERFACE_PRONTA: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,11 +18,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # As tags e os PRs só leem o cache da main.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev librsvg2-dev
       - run: npm ci
       - run: npm run build
       - run: cargo test --workspace --locked
       - run: npm run test:drag
+      - run: npm run test:buscas
       - run: npm run test:traducao
       - run: npm run test:feedback
       - run: npm run test:docs

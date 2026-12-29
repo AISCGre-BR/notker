@@ -22,16 +22,27 @@ fn main() {
             "docs/tutorial",
             "index.html",
             "vite.config.ts",
+            "tools/build.mjs",
             "tsconfig.json",
             "package.json",
             "package-lock.json",
         ] {
             println!("cargo:rerun-if-changed=../{input}");
         }
-        if !Path::new("../node_modules/vite/package.json").exists() {
-            npm(&["ci"]);
+        // No GitHub, a interface é compilada em uma etapa anterior.
+        const READY: &str = "NOTKER_INTERFACE_PRONTA";
+        println!("cargo:rerun-if-env-changed={READY}");
+        if std::env::var_os(READY).is_some() {
+            assert!(
+                Path::new("../dist/index.html").exists(),
+                "{READY} foi definida, mas falta a interface. Execute npm run build"
+            );
+        } else {
+            if !Path::new("../node_modules/vite/package.json").exists() {
+                npm(&["ci"]);
+            }
+            npm(&["run", "build"]);
         }
-        npm(&["run", "build"]);
     }
     tauri_build::build()
 }

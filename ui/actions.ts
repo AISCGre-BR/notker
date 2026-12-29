@@ -7,6 +7,8 @@ export type MenuAction = {
   checked?: boolean
   /** Inicia um bloco separado dentro do menu. */
   separator?: boolean
+  /** Título acima da ação, para o bloco que ela inicia. */
+  heading?: string
   /** Aparece só na busca de ações, para não alongar os menus. */
   searchOnly?: boolean
   /** Vale também na tela inicial, sem partitura aberta. */

@@ -2106,6 +2106,8 @@ const menus = computed<Menu[]>(() => {
           disabled: busy.value,
           anytime: true,
           separator: !i,
+          heading: i ? undefined : 'Últimos arquivos abertos',
+          keywords: 'recentes últimos arquivos abertos reabrir',
           run: () => openRecent(file.path),
         })),
       ],

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
+import { History } from '@lucide/vue'
 import ChantPreview from './ChantPreview.vue'
 import CleanOptions from './CleanOptions.vue'
 import { cleans, readClean, writeClean, type Clean } from './clean'
 import { character } from './nabc'
+import { forgetSearches, rememberSearch, searches, searchLabel, type Search } from './searches'
 
 defineProps<{ busy: boolean; notice: string }>()
 const emit = defineEmits<{ open: [id: number, clean: Clean]; close: [] }>()
@@ -31,20 +33,46 @@ const loading = ref(false)
 const error = ref('')
 const input = ref<HTMLInputElement>()
 let timer: ReturnType<typeof setTimeout>
+let settled: ReturnType<typeof setTimeout>
 let generation = 0
+
+const blank = computed(() => !query.value.trim() && !mode.value)
+// Só entra na lista o que trouxe resultados.
+let answered: Search | undefined
+function remember() {
+  clearTimeout(settled)
+  if (answered) rememberSearch(answered)
+  answered = undefined
+}
+function repeat(search: Search) {
+  query.value = search.query
+  mode.value = search.mode
+  input.value?.focus()
+}
+function forget() {
+  forgetSearches()
+  input.value?.focus()
+}
 
 async function search(refresh = false) {
   const mine = ++generation
+  const asked = { query: query.value, mode: mode.value }
+  clearTimeout(settled)
+  answered = undefined
   loading.value = true
   try {
     const result = await invoke<Found>('gregobase_search', {
-      query: query.value,
-      mode: mode.value,
+      ...asked,
       refresh,
     })
     if (mine !== generation) return
     found.value = result
     error.value = ''
+    if (result.total) {
+      answered = asked
+      // Uma pausa indica que a pessoa terminou de escrever.
+      settled = setTimeout(remember, 2000)
+    }
   } catch (e) {
     if (mine === generation) error.value = String(e)
   }
@@ -68,6 +96,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   clearTimeout(timer)
+  remember()
   window.removeEventListener('keydown', key)
 })
 </script>
@@ -83,6 +112,7 @@ onBeforeUnmount(() => {
           class="sc-input"
           aria-label="Título, tipo, versão ou livro"
           placeholder="Título, tipo ou livro. Ex.: puer natus graduale romanum"
+          @keydown.enter="remember"
         />
         <select v-model="mode" class="sc-select" aria-label="Modo">
           <option value="">Todos os modos</option>
@@ -109,7 +139,20 @@ onBeforeUnmount(() => {
         </summary>
         <CleanOptions v-model="clean" />
       </details>
-      <ul class="sc-list">
+      <section v-if="blank && searches.length" class="history" aria-labelledby="history-title">
+        <div class="history-head">
+          <h3 id="history-title">Últimas buscas</h3>
+          <button class="sc-btn" @click="forget">Limpar</button>
+        </div>
+        <ul class="sc-list">
+          <li v-for="item in searches" :key="item.mode + ':' + item.query">
+            <button class="sc-list__row past" @click="repeat(item)">
+              <History aria-hidden="true" /><span class="sc-list__name">{{ searchLabel(item) }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
+      <ul v-else class="sc-list">
         <li v-for="hit in found?.hits" :key="hit.id">
           <button class="sc-list__row" :disabled="busy" @click="emit('open', hit.id, clean)">
             <span class="heading">
@@ -179,6 +222,32 @@ onBeforeUnmount(() => {
   border: 0;
   background: transparent;
   text-align: left;
+}
+.history {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.history-head h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.sc-list__row.past {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.past .lucide {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--ink-muted);
 }
 .heading {
   display: flex;
