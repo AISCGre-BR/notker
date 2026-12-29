@@ -1,6 +1,6 @@
 //! O texto impresso é centrado na primeira nota, frequentemente pela vogal.
 //! Uma lacuna no OCR nunca desloca todas as sílabas seguintes.
-use crate::{Character, Mark, System};
+use crate::{Character, Mark, Region, System, Tradition};
 
 #[derive(Default, Debug)]
 pub(crate) struct Group {
@@ -9,6 +9,36 @@ pub(crate) struct Group {
     pub joined: bool,
     pub bar: bool,
     x: f32,
+    left: usize,
+    right: usize,
+    pub nabc: [String; 2],
+}
+
+// Os inclinata continuam o neuma anterior mesmo com um espaço visível.
+// Na impressão Triplex o vão entre duas figuras distintas é menor que
+// no Notker. Notas repetidas podem ter o mesmo vão sem indicar divisão.
+fn separator(a: &Mark, b: &Mark, space: f32, triplex: bool) -> &'static str {
+    if !a.is_note() || b.code.starts_with(|c: char| c.is_ascii_uppercase()) {
+        return "";
+    }
+    let last = a.code.bytes().rev().find(|c| matches!(c, b'a'..=b'm' | b'A'..=b'M'));
+    let first = b.code.bytes().next();
+    if triplex && space > 0.14 && last.is_some_and(|x| x.is_ascii_uppercase()) {
+        return "/";
+    }
+    let rising = last.zip(first).is_some_and(|(x,y)| x.to_ascii_lowercase() < y);
+    if triplex && space < 0.13 && rising &&
+       (b.code.contains('w') || (a.code.contains('w') && b.code.ends_with('v'))) {
+        return "!";
+    }
+    let compound = |m: &Mark| m.matched.as_ref().is_some_and(|hit| {
+        crate::templates::templates()[hit.index].pitches.len() > 1
+    });
+    if space > 0.2 || (triplex && space > 0.14 && (compound(a) || compound(b))) {
+        "/"
+    } else {
+        ""
+    }
 }
 
 pub(crate) fn groups(system: &System) -> Vec<Group> {
@@ -25,15 +55,17 @@ pub(crate) fn groups(system: &System) -> Vec<Group> {
             if !p.is_note() {
                 last.x = mark.middle()
             }
-            if (mark.left - p.right) as f32 > gap * 0.2 && p.is_note() {
-                last.code.push('/');
-            }
+            let space = (mark.left - p.right) as f32 / gap;
+            last.code.push_str(separator(p, mark, space, system.triplex.is_some()));
             last.code.push_str(&mark.code);
+            last.right = mark.right;
         } else {
             groups.push(Group {
                 code: mark.code.clone(),
                 bar: mark.is_bar(),
                 x: mark.middle(),
+                left: mark.left,
+                right: mark.right,
                 ..Group::default()
             });
         }
@@ -48,7 +80,122 @@ pub(crate) fn groups(system: &System) -> Vec<Group> {
         chars = rest;
     }
     align(&mut groups, chars, gap);
+    // Um intervalo maior pode separar neumas da mesma sílaba. Só reúna
+    // o grupo sem texto se o hífen impresso ligar as duas sílabas vizinhas.
+    if system.triplex.is_some() {
+        for i in (1..groups.len().saturating_sub(1)).rev() {
+            let (a, b, c) = (&groups[i - 1], &groups[i], &groups[i + 1]);
+            if !a.bar
+                && !b.bar
+                && !c.bar
+                && !a.lyric.is_empty()
+                && b.lyric.is_empty()
+                && !c.lyric.is_empty()
+                && (b.left.saturating_sub(a.right) as f32) < 1.5 * gap
+                && chars
+                    .iter()
+                    .any(|ch| ch.ch == '-' && ch.left as f32 > a.x && (ch.right as f32) < c.x)
+            {
+                let middle = groups.remove(i);
+                let prev = &mut groups[i - 1];
+                prev.code.push('/');
+                prev.code.push_str(&middle.code);
+                prev.right = middle.right;
+                groups[i].joined = true;
+            }
+        }
+    }
     groups
+}
+
+/// Posição NABC de uma letra externa na grade de 3 × 3 do neuma.
+/// O centro (5) exige um glifo composto e não é inferido por proximidade.
+fn position(base: Region, letter: Region) -> Option<char> {
+    let x = (letter.left + letter.right) / 2;
+    let y = (letter.top + letter.bottom) / 2;
+    let col = if x < base.left {
+        0
+    } else if x >= base.right {
+        2
+    } else {
+        1
+    };
+    let row = if y < base.top + base.height() / 4 {
+        0
+    } else if y >= base.bottom - base.height() / 4 {
+        2
+    } else {
+        1
+    };
+    let digit = 1 + row * 3 + col;
+    (digit != 5).then(|| char::from(b'0' + digit))
+}
+
+/// Alinha ao intervalo horizontal do grupo. Barras impedem atravessar uma divisão.
+pub(crate) fn assign(system: &mut System, groups: &mut [Group]) -> usize {
+    let mut count = 0;
+    let signs = &mut system.ancient;
+    let mut additions = vec![String::new(); signs.len()];
+    for sign in signs.iter_mut() {
+        if sign.similarity < 0.73 {
+            continue;
+        }
+        let x = (sign.region.left + sign.region.right) as f32 / 2.;
+        let distance = |g: &Group| (x - x.clamp(g.left as f32, g.right as f32)).abs();
+        let Some((i, g)) = groups
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| distance(a).total_cmp(&distance(b)))
+        else {
+            continue;
+        };
+        if !g.bar && distance(g) <= system.staff.gap * 1.25 {
+            sign.group = Some(i);
+        }
+    }
+    // Uma letra isolada só é escrita se tiver base na mesma tradição e sílaba.
+    for i in 0..signs.len() {
+        let letter = &signs[i];
+        if !letter.letter() || letter.group.is_none() {
+            continue;
+        }
+        let r = letter.region;
+        let nearest = signs
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| {
+                !b.letter() && b.group == letter.group && b.tradition == letter.tradition
+            })
+            .filter_map(|(index, b)| {
+                let area = b.region;
+                let dx = area.left.saturating_sub(r.right) + r.left.saturating_sub(area.right);
+                let dy = area.top.saturating_sub(r.bottom) + r.top.saturating_sub(area.bottom);
+                Some((dx + dy, index, position(area, r)?))
+            })
+            .min();
+        if let Some((dist, index, digit)) = nearest
+            && (dist as f32) < 0.6 * system.staff.gap
+        {
+            additions[index].push_str(letter.code);
+            additions[index].push(digit);
+        } else {
+            signs[i].group = None;
+        }
+    }
+    for (sign, extra) in signs.iter().zip(additions) {
+        let Some(i) = sign.group else { continue };
+        count += 1;
+        if sign.letter() {
+            continue;
+        }
+        let field = &mut groups[i].nabc[usize::from(sign.tradition == Tradition::Laon)];
+        if !field.is_empty() {
+            field.push('/');
+        }
+        field.push_str(sign.code);
+        field.push_str(&extra);
+    }
+    count
 }
 
 fn align(groups: &mut [Group], chars: &[Character], gap: f32) {

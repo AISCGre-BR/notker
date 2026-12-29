@@ -107,9 +107,17 @@ fn draw(
                 r#"<g class="mark"><title>{code} · {} · semelhança {:.2}</title>"#,
                 t.name, m.similarity
             );
-            glyph(out, music, t.id, x, w, base, scale);
-            if let Some((cx, cy)) = m.dot {
+            glyph(out, &crate::templates::faces()[t.font], t.id, x, w, base, scale);
+            for sign in &m.signs {
+                use crate::rhythm::Sign;
+                match sign {
+                    Sign::Stroke { x, y, width, height } => {
+                        let _ = write!(out, r#"<rect class="episema" x="{x}" y="{y}" width="{width}" height="{height}"/>"#);
+                    }
+                    Sign::Dot(cx, cy) => {
                 let _ = write!(out, r#"<circle cx="{cx}" cy="{cy}" r="{}"/>"#, gap * 0.105);
+                    }
+                }
             }
             out.push_str("</g>");
         } else {
@@ -150,9 +158,14 @@ fn draw(
         let r = sign.region;
         let scale = r.height() as f32 / f32::from(b.height());
         let base = r.bottom as f32 + scale * f32::from(b.y_min);
+        let source = if sign.trained { "amostra" } else { "fonte" };
+        let (class, status) = match sign.group {
+            Some(i) => ("exported", format!("grupo {} no GABC", i + 1)),
+            None => ("candidate", "apenas visual".into()),
+        };
         let _ = write!(
             out,
-            "<g><title>{} · {} · semelhança {:.2}</title>",
+            r#"<g class="{class}"><title>{} · {} · semelhança {:.2} · {source} · {status}</title>"#,
             sign.tradition.label(),
             xml(sign.code),
             sign.similarity
@@ -221,11 +234,11 @@ impl Recognition {
             self.slope,
             -self.slope * w as f32 / 2.
         );
-        let music = Face::parse(include_bytes!("../../ui/fonts/greciliae.ttf"), 0).unwrap();
+        let music = &crate::templates::faces()[0];
         let text = Face::parse(include_bytes!("../../ui/fonts/lmroman10-regular.otf"), 0).unwrap();
         let (gall, laon) = (Tradition::Gall.face(), Tradition::Laon.face());
         for system in &self.systems {
-            draw(&mut out, system, &music, &text, [&gall, &laon]);
+            draw(&mut out, system, music, &text, [&gall, &laon]);
         }
         out.push_str("</g></svg>");
         Ok(out)

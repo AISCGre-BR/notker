@@ -31,7 +31,7 @@ impl Page<'_> {
     /// as pontas do losango saem junto com ela, por isso a medida fica perto das extremidades.
     fn is_diamond(&self, left: usize, right: usize, degree: i32) -> bool {
         let y = self.y(degree);
-        let d = 0.25 * self.s.gap;
+        let d = if ((right-left) as f32) < 0.52 * self.s.gap { 0.25 } else { 0.2 } * self.s.gap;
         let ends = self.width(left, right, y - d) + self.width(left, right, y + d);
         ends < 1.64 * self.width(left, right, y)
     }
@@ -115,12 +115,12 @@ fn figure(old: &Mark, left: usize, right: usize, name: &str, degree: i32) -> Opt
             index,
             center_y: 104 - 8 * degree,
         }),
-        dot: None,
+        signs: vec![],
     })
 }
 
 fn review(page: &Page, mark: &Mark) -> Option<Vec<Mark>> {
-    if page.s.gap < MIN_GAP || mark.similarity >= CLEAR || mark.matched.is_none() {
+    if page.s.gap < MIN_GAP || mark.similarity >= CLEAR || mark.matched.as_ref().is_none_or(|m| templates()[m.index].whole_only) {
         return None;
     }
     let (left, right) = (mark.left, mark.right);
@@ -206,10 +206,10 @@ pub(crate) fn refine(im: &Image, s: &Staff, marks: &mut Vec<Mark>) {
         match review(&page, &mark) {
             Some(mut new) => {
                 if let Some(last) = new.last_mut()
-                    && mark.dot.is_some()
+                    && !mark.signs.is_empty()
                 {
-                    last.code.push('.');
-                    last.dot = mark.dot;
+                    last.code.extend(std::iter::repeat_n('.', mark.signs.len()));
+                    last.signs = mark.signs;
                 }
                 list.extend(new);
             }

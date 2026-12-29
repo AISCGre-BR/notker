@@ -1,4 +1,4 @@
-use notker_omr::{Image, Lyrics, transcribe};
+use notker_omr::{Image, Lyrics, NabcModel, Options, recognize_with};
 use std::{
     env, fs,
     io::{self, Write},
@@ -17,6 +17,10 @@ Cria sempre um SVG com a imagem original e, por cima, a leitura em vermelho.
                           lado do .gabc ou, sem -o, na pasta atual
   --no-lyrics             omite a leitura automática da letra
   --lyrics ARQUIVO        usa texto UTF-8 silabado, como Ky-ri-e e-le-i-son
+  --split PASTA           cria uma pasta nova com um GABC por peça ou fragmento
+  --nabc-model ARQUIVO    acrescenta amostras treinadas às fontes NABC
+  --nabc                  exporta hipóteses NABC do Triplex (experimental)
+  --laon-below            considera Laon embaixo e São Galo em cima
   --verbose               mostra coordenadas e semelhanças em stderr
   -h, --help              mostra esta ajuda";
 
@@ -55,6 +59,9 @@ fn run() -> Result<(), String> {
     let mut args = env::args_os().skip(1);
     let (mut file, mut output, mut lyrics) = (None, None, None);
     let mut overlay = None;
+    let mut split = None;
+    let mut model_path = None;
+    let mut options = Options::default();
     let (mut skip, mut verbose) = (false, false);
     while let Some(arg) = args.next() {
         let name = arg.to_string_lossy();
@@ -72,6 +79,10 @@ fn run() -> Result<(), String> {
             "--overlay" => overlay = Some(value()?),
             "--no-lyrics" => skip = true,
             "--lyrics" => lyrics = Some(value()?),
+            "--split" => split = Some(value()?),
+            "--nabc-model" => model_path = Some(value()?),
+            "--nabc" => options.export_nabc = true,
+            "--laon-below" => options.laon_below = true,
             "--verbose" => verbose = true,
             s if s.starts_with('-') => return Err(format!("Opção desconhecida: {s}")),
             _ if file.is_none() => file = Some(PathBuf::from(arg)),
@@ -91,7 +102,14 @@ fn run() -> Result<(), String> {
         None => Lyrics::Auto,
     };
     let image = Image::from_bytes(&bytes)?;
-    let result = transcribe(&image, mode)?;
+    let model = model_path
+        .map(|p| {
+            NabcModel::decode(&fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?)
+        })
+        .transpose()?;
+    options.nabc_model = model.as_ref();
+    options.lyrics = mode;
+    let result = recognize_with(&image, options)?;
     for (path, ext) in [(&output, "gabc"), (&overlay, "svg")] {
         if let Some(p) = path {
             if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case(ext)) {
@@ -100,6 +118,21 @@ fn run() -> Result<(), String> {
             if p.exists() {
                 return Err(format!("O arquivo {} já existe.", p.display()));
             }
+        }
+    }
+    if let Some(dir) = split {
+        fs::create_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        for (i, piece) in result.pieces.iter().enumerate() {
+            let file = dir.join(format!("{:02}.gabc", i + 1));
+            fs::File::create_new(&file)
+                .and_then(|mut f| f.write_all(piece.gabc.as_bytes()))
+                .map_err(|e| format!("{}: {e}", file.display()))?;
+            eprintln!(
+                "{} · pautas {} a {}",
+                file.display(),
+                piece.systems.start + 1,
+                piece.systems.end
+            );
         }
     }
     let path = overlay.unwrap_or_else(|| review_path(&file, output.as_deref()));
@@ -113,15 +146,37 @@ fn run() -> Result<(), String> {
     }
     if verbose {
         for s in &result.systems {
+            if s.starts_piece {
+                eprintln!("Início de peça ou fragmento");
+            }
             eprintln!(
                 "Pauta y={:.1}, entrelinha={:.1}, clave={}",
                 s.staff.top,
                 s.staff.gap,
                 s.clef.as_deref().unwrap_or("?")
             );
-            if let Some(t)=&s.triplex{
-                eprintln!("Triplex: Laon {}, São Galo {}, texto {} em y={}",t.laon.len(),t.gall.len(),t.text.len(),t.baseline);
-                for a in &s.ancient{eprintln!("  {} x={} {} {:.2}",a.tradition.label(),a.region.left,a.code,a.similarity);}
+            if let Some(t) = &s.triplex {
+                eprintln!(
+                    "Triplex: Laon {}, São Galo {}, texto {} em y={}",
+                    t.laon.len(),
+                    t.gall.len(),
+                    t.text.len(),
+                    t.baseline
+                );
+                for a in &s.ancient {
+                    eprintln!(
+                        "  {} x={} {} {:.2} {} {}",
+                        a.tradition.label(),
+                        a.region.left,
+                        a.code,
+                        a.similarity,
+                        a.group.map_or_else(
+                            || "apenas visual".to_string(),
+                            |i| format!("grupo {}", i + 1)
+                        ),
+                        if a.trained { "amostra" } else { "fonte" }
+                    );
+                }
             }
             for m in &s.marks {
                 eprintln!(

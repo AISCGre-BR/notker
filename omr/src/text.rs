@@ -100,10 +100,36 @@ fn samples(em: f32, above: i32, below: i32, dy: f32) -> Vec<Sample> {
 }
 
 pub(crate) fn read(im: &Image, s: &Staff) -> Vec<Character> {
-    let Some(base) = baseline(im,s) else {
+    let Some(base) = baseline(im, s) else {
         return vec![];
     };
 
+    read_at(im, s, base)
+}
+
+/// A serifa fina pode terminar alguns pixels depois da última fileira de
+/// hastes. A segunda leitura só vence se a fonte e a escala coincidirem.
+pub(crate) fn thin_line(im: &Image, s: &Staff, base: usize) -> Option<(Vec<Character>, usize)> {
+    let mut best = None;
+    let mut score = 0.;
+    let depth = (s.gap * 0.16).ceil() as usize;
+    for k in 0..=depth.min(6) {
+        let y = base + k;
+        let chars = read_at(im, s, y as i32);
+        let hits: Vec<_> = chars.iter().filter(|c| c.ch.is_alphabetic()).collect();
+        if hits.len() < 2 {
+            continue;
+        }
+        let gain = hits.iter().map(|c| c.similarity - 0.82).sum::<f32>();
+        if gain > score {
+            score = gain;
+            best = Some((chars, y));
+        }
+    }
+    best
+}
+
+fn read_at(im: &Image, s: &Staff, base: i32) -> Vec<Character> {
     // A leitura usa até 24 px por em, mesmo em páginas grandes.
     let em = (s.gap * 1.25).min(24.);
     let step = s.gap * 1.25 / em;

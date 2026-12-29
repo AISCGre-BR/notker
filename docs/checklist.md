@@ -159,5 +159,10 @@ verificação e as regras de preservação da música.
 - [x] Reunir e ordenar peças GABC e GLY para impressão.
 - [x] Exibir prévia com cabeçalho, rodapé e numeração opcionais.
 - [x] Imprimir e exportar PDF vetorial multipágina com fontes incorporadas.
+- [ ] Gravar metadados nos arquivos exportados (PDF contínuo e vetorial, PNG e SVG):
+  - [ ] título da peça e “Gerado com Notker”, com a versão;
+  - [ ] autor (o usuário), só quando ele informar o nome;
+  - [ ] GABC de origem, opcional, para preservar os dados: anexo no PDF, bloco `iTXt` no PNG e `<metadata>` no SVG;
+  - [ ] recuperar a partitura ao abrir no Notker um arquivo exportado com o GABC.
 
 Um relatório local, fora do repositório, documenta a discussão anterior à decisão da 0.3.

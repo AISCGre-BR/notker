@@ -10,6 +10,10 @@ fn compare(dir: &Path, suffix: &str) -> (usize, usize) {
         let png = fs::read(dir.join(format!("{id}-{suffix}.png"))).unwrap();
         let image = Image::from_png(&png).unwrap();
         let result = transcribe(&image, Lyrics::Skip).unwrap();
+        if suffix == "notker" {
+            assert_eq!(result.pieces.len(), 1, "{id}");
+            assert!(result.systems.iter().all(|s| s.ancient.is_empty()), "{id}");
+        }
         let reference = fs::read_to_string(format!("../tests/visual/scores/{id}.gabc")).unwrap();
         let expected = pitches(&reference);
         let actual = pitches(&result.gabc);
@@ -179,7 +183,25 @@ fn cli_emits_parseable_gabc_and_refuses_to_replace_a_file() {
     // A conferência sai sempre, ao lado do GABC ou na pasta atual, sem apagar a anterior.
     assert!(!dir.join("canto.svg").exists());
     assert!(cli().status().unwrap().success());
-    assert!(cli().args(["-o", "novo.gabc"]).status().unwrap().success());
+    assert!(
+        cli()
+            .args(["-o", "novo.gabc", "--split", "partes"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert_eq!(
+        fs::read_to_string(dir.join("partes/01.gabc")).unwrap(),
+        source
+    );
+    assert!(
+        !cli()
+            .args(["--split", "partes"])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
     for name in [
         "620-notker-leitura.svg",
         "620-notker-leitura-2.svg",
@@ -189,6 +211,35 @@ fn cli_emits_parseable_gabc_and_refuses_to_replace_a_file() {
         assert!(svg.contains("class=\"original\"") && svg.contains("fill=\"#ef001c\""));
     }
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn separates_an_indented_score_after_a_final_bar() {
+    let (width, height) = (640, 410);
+    let mut gray = vec![255; width * height];
+    for (left, top) in [(20, 55), (80, 260)] {
+        for row in 0..4 {
+            for y in top + row * 20..top + row * 20 + 2 {
+                gray[y * width + left..y * width + 600].fill(0);
+            }
+        }
+        for y in top + 15..top + 27 {
+            gray[y * width + 190..y * width + 202].fill(0);
+        }
+        for y in top..top + 62 {
+            for x in [480, 490] {
+                gray[y * width + x..y * width + x + 2].fill(0);
+            }
+        }
+    }
+    let im = Image::new(width, height, gray).unwrap();
+    let page = transcribe(&im, Lyrics::Skip).unwrap();
+    assert_eq!(page.pieces.len(), 2, "{}", page.gabc);
+    for (i, piece) in page.pieces.iter().enumerate() {
+        assert_eq!(piece.systems, i..i + 1);
+        assert!(piece.gabc.starts_with("%%\n(c4)"));
+        assert_eq!(pitches(&piece.gabc).len(), 1);
+    }
 }
 
 #[test]
@@ -319,4 +370,107 @@ fn reads_figures_drawn_unlike_the_font() {
             .join(" "),
         "(c4) (f) (iv) (gw) (fgwh) (e) (,) (e)"
     );
+}
+
+/// O renderizador pode dividir uma sílaba em mais de um segmento GABC.
+/// Compara o conteúdo por sílaba e tradição, preservando os modificadores.
+fn syllables(source: &str) -> Vec<(String, bool, [String; 2])> {
+    use notker::{document::Format, music::Boundary};
+    let doc = Format::Gabc.parse(source).unwrap();
+    let score = doc.scores().next().unwrap();
+    score
+        .groups
+        .iter()
+        .filter_map(|g| {
+            let text = g.lyric.clone()?;
+            let fields = std::array::from_fn(|i| {
+                g.segments
+                    .iter()
+                    .filter_map(|s| s.nabc.get(i))
+                    .map(String::as_str)
+                    .collect::<Vec<_>>()
+                    .join("/")
+            });
+            Some((text, g.before == Boundary::Continue, fields))
+        })
+        .collect()
+}
+
+#[test]
+#[ignore = "requer os PDFs de npm run test:triplex e pdftoppm"]
+fn reads_rendered_triplex_pages() {
+    use notker_omr::{Options, recognize_with};
+    let reference = include_str!("../../examples/edicao-09-nabc.gabc");
+    let expected = syllables(reference);
+    let dir = Path::new("../target/omr/triplex");
+    fs::create_dir_all(dir).unwrap();
+    for (layout, dpi) in [
+        ("triplex", 150),
+        ("triplex", 200),
+        ("triplex", 240),
+        ("triplex", 300),
+        ("invertido", 300),
+    ] {
+        let name = format!("{layout}-{dpi}");
+        let raster = Command::new("pdftoppm")
+            .args([
+                "-singlefile",
+                "-png",
+                "-r",
+                &dpi.to_string(),
+                &format!("../target/test-triplex/{layout}/notker.pdf"),
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            raster.status.success(),
+            "{}",
+            String::from_utf8_lossy(&raster.stderr)
+        );
+        let image = Image::from_png(&raster.stdout).unwrap();
+        let result = recognize_with(
+            &image,
+            Options {
+                export_nabc: true,
+                laon_below: layout == "invertido",
+                ..Options::default()
+            },
+        )
+        .unwrap();
+        fs::write(dir.join(format!("{name}.png")), raster.stdout).unwrap();
+        fs::write(
+            dir.join(format!("{name}.svg")),
+            result.overlay_svg(&image).unwrap(),
+        )
+        .unwrap();
+        fs::write(dir.join(format!("{name}.gabc")), &result.gabc).unwrap();
+        assert_eq!(result.systems.len(), 2);
+        assert!(
+            result
+                .systems
+                .iter()
+                .all(|s| s.triplex.is_some() && s.clef.as_deref() == Some("c4"))
+        );
+        assert_eq!(pitches(&result.gabc), pitches(reference), "{name}");
+        let actual = syllables(&result.gabc);
+        assert_eq!(actual.len(), expected.len(), "{name}");
+        let mut hits = [0; 2];
+        for ((lyric, joined, fields), (text, cont, wanted)) in actual.iter().zip(&expected) {
+            assert_eq!((lyric, joined), (text, cont), "{name}");
+            for i in 0..2 {
+                hits[i] += usize::from(fields[i] == wanted[i]);
+            }
+        }
+        println!(
+            "{name} · {} alturas · {} sílabas · campos iguais por sílaba: São Galo {}, Laon {}",
+            pitches(reference).len(),
+            actual.len(),
+            hits[0],
+            hits[1]
+        );
+        if dpi == 300 {
+            assert!(hits[0] >= 6 && hits[1] >= 6, "{name}: {hits:?}");
+            assert!(result.gabc.contains("|cl!pilsc1lst3|cl!pelst2)"));
+        }
+    }
 }

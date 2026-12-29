@@ -13,7 +13,7 @@ pub struct Mark {
     pub similarity: f32,
     // A figura vencedora inclui a variante de haste e o ajuste vertical.
     pub(crate) matched: Option<Match>,
-    pub(crate) dot: Option<(f32, f32)>,
+    pub(crate) signs: Vec<crate::rhythm::Sign>,
 }
 
 #[derive(Debug, Clone)]
@@ -44,13 +44,55 @@ fn column(im: &Image, s: &Staff, x: usize, bottom: usize) -> u128 {
     bits
 }
 
+// Uma linha suplementar é mais larga do que a cabeça e fica exatamente
+// uma entrelinha fora da pauta. Procure também abaixo do limite estimado
+// pela letra: uma nota grave isolada pode parecer uma linha de base.
+fn remove_ledgers(cols: &mut [u128], gap: f32, bottom: usize) {
+    let mut end_of_music = vec![bottom; cols.len()];
+    for row in [16, 96] {
+        let line = 0b111u128 << (row-1);
+        let margin = 0b11111u128 << (row-2);
+        let mut i = 0;
+        while i < cols.len() {
+            let start = i;
+            while i < cols.len() && cols[i] & line != 0 { i += 1; }
+            let run = &mut cols[start..i];
+            if (0.8..=1.25).contains(&(run.len() as f32 / gap)) {
+                let wing = (gap * 0.12).ceil() as usize;
+                let near = 0x7ffu128 << (row-5);
+                let outside = if row == 16 { row-8 } else { row+8 };
+                let crosses = |c: &u128| (c & (1 << (row-3)) != 0 && c & (1 << (row+3)) != 0)
+                    || c & (1 << outside) != 0;
+                if run[..wing].iter().chain(&run[run.len()-wing..]).all(|c| c & near & !margin == 0)
+                    && run.iter().filter(|c| crosses(c)).count() as f32 >= gap * 0.3 {
+                    for c in run {
+                        if *c & (1 << (row-3)) == 0 || *c & (1 << (row+3)) == 0 {
+                            *c &= !margin;
+                        }
+                    }
+                    if row == 96 {
+                        end_of_music[start..i].fill(110);
+                    }
+                }
+            }
+            i += 1;
+        }
+    }
+    for (col, end) in cols.iter_mut().zip(end_of_music) {
+        *col &= (1 << end) - 1;
+    }
+}
+
 // As formas ocupam posições discretas a cada meia entrelinha. Estimamos
 // a translação pelo centro de massa e comparamos a tinta coluna a coluna.
-fn identify(cols: &[u128], width: f32) -> Option<(String, f32, Match)> {
+pub(crate) fn identify(cols: &[u128], width: f32, whole: bool) -> Option<(String, f32, Match)> {
     let (cy, total) = center(cols);
     let mut best = 0.;
     let mut found = None;
     for (index, t) in templates().iter().enumerate() {
+        if !whole && t.whole_only {
+            break;
+        }
         let tw = t.cols.len() as f32;
         let ratio = width / tw;
         if !(0.65..=1.38).contains(&ratio) {
@@ -59,11 +101,27 @@ fn identify(cols: &[u128], width: f32) -> Option<(String, f32, Match)> {
         let degree = 9 - ((cy - t.center + 32) as f32 / 8.).round() as i32;
         let delta = 40 - degree * 8;
         let expected = t.ink as f32 * cols.len() as f32 / tw;
+        // Mesmo com sobreposição perfeita, a diferença de área limita a semelhança.
+        let threshold = if t.whole_only {
+            match t.pitches.len() {
+                1 if t.suffix == "~" && width <= 5.5 => 0.76,
+                1 => 0.915,
+                2 | 3 => 0.86,
+                _ => 0.825,
+            }
+        } else {
+            0.
+        };
+        if 2. * expected.min(total as f32) <= f32::max(best, threshold) * (total as f32 + expected) {
+            continue;
+        }
         let penalty = 0.24 * (ratio - 1.).abs()
-            + match t.suffix {
+            + if t.whole_only && !t.suffix.is_empty() && t.pitches.len() == 1 && width > 5.5 { 0.035 } else { 0. }
+            + match t.first {
                 "x" | "y" | "#" => 0.09,
                 "v" | "V" => 0.055,
-                "diamond" | "w" | "quilisma" => 0.012,
+                "w" if whole && t.pitches.len() > 1 => 0.,
+                "diamond" | "w" => 0.012,
                 _ => 0.,
             };
         for offset in -1..=1 {
@@ -74,6 +132,7 @@ fn identify(cols: &[u128], width: f32) -> Option<(String, f32, Match)> {
             }
             let score = 2. * overlap as f32 / (total as f32 + expected) - penalty;
             if score > best
+                && score >= threshold
                 && let Some(code) = t.gabc(degree)
             {
                 best = score;
@@ -104,7 +163,10 @@ fn classify(cols: &[u128], left: usize, s: &Staff, marks: &mut Vec<Mark>) {
     let (a, b) = bounds(cols);
     let h = b - a;
     let right = left + cols.len();
-    if width <= 4.5 {
+    if width <= 4.5 && let Some(m) = marks.last_mut() && crate::rhythm::dots(cols, left, s, m) {
+        return;
+    }
+    if width <= 4.5 && !(width >= 3.4 && (5..=8).contains(&h)) {
         let bar = if a <= 36 && b >= 76 {
             Some(":")
         } else if (35..=46).contains(&a) && (65..=76).contains(&b) {
@@ -129,30 +191,21 @@ fn classify(cols: &[u128], left: usize, s: &Staff, marks: &mut Vec<Mark>) {
                     code: code.into(),
                     similarity: 0.9,
                     matched: None,
-                    dot: None,
+                    signs: vec![],
                 });
             }
-        } else if (2..=6).contains(&h)
-            && let Some(m) = marks.last_mut()
-            && m.is_note()
-            && ((left - m.right) as f32) < s.gap * 0.48
-            && !m.code.ends_with('.')
-            // O ponto de mora fica em um espaço. Sobre a linha, é uma irregularidade dela.
-            && !((29..=83).contains(&((a + b - 1) / 2)) && ((a + b - 1) / 2 + 3) % 16 <= 5)
-        {
-            m.code.push('.');
-            m.dot = Some((
-                (left + right) as f32 / 2.,
-                s.top + 0.5 + ((a + b - 1) as f32 / 2. - 32.) * s.gap / UNIT,
-            ));
         }
         return;
     }
     if h < 4 {
         return;
     }
-    if let Some((code, similarity, matched)) = identify(cols, width)
-        && similarity >= 0.88
+    if let Some(mark) = crate::rhythm::with_strokes(cols, left, s) {
+        marks.push(mark);
+        return;
+    }
+    if let Some((code, similarity, matched)) = identify(cols, width, true)
+        && (similarity >= 0.88 || templates()[matched.index].whole_only)
     {
         marks.push(Mark {
             left,
@@ -160,7 +213,7 @@ fn classify(cols: &[u128], left: usize, s: &Staff, marks: &mut Vec<Mark>) {
             code,
             similarity,
             matched: Some(matched),
-            dot: None,
+            signs: vec![],
         });
         return;
     }
@@ -187,7 +240,7 @@ fn classify(cols: &[u128], left: usize, s: &Staff, marks: &mut Vec<Mark>) {
                 continue;
             }
             let w = (end - start) as f32 * UNIT / pitch;
-            if let Some((code, score, matched)) = identify(&sampled[start..end], w) {
+            if let Some((code, score, matched)) = identify(&sampled[start..end], w, false) {
                 // Uma cabeça vizinha no corte de um glifo não é uma liquescência.
                 let cut = if code.ends_with('~') && end < n {
                     1.2
@@ -212,7 +265,7 @@ fn classify(cols: &[u128], left: usize, s: &Staff, marks: &mut Vec<Mark>) {
                 code,
                 similarity,
                 matched: Some(matched),
-                dot: None,
+                signs: vec![],
             });
         }
         at = start;
@@ -220,7 +273,42 @@ fn classify(cols: &[u128], left: usize, s: &Staff, marks: &mut Vec<Mark>) {
     marks.extend(parts.into_iter().rev());
 }
 
-pub(crate) fn read(im: &Image, s: &Staff) -> (Option<String>, Vec<Mark>) {
+// Linhas inclinadas podem ligar a clave às notas ou apagar uma das
+// metades. Procure os dois lobos e o vão da clave de dó na tinta original.
+fn c_clef(im: &Image, s: &Staff) -> Option<String> {
+    let g = s.gap;
+    let mut best = 0;
+    let mut line = None;
+    for row in 0..4 {
+        let y = s.top + row as f32 * g;
+        for dx in -(g * 0.35) as i32..=(g * 0.22) as i32 {
+            let left = s.left.saturating_add_signed(dx as isize);
+            let dark = |u: f32, v: f32| {
+                im.ink(left + (u * g).round() as usize, (y + v * g).round() as i32) > 120
+            };
+            let mut score = 0;
+            for dy in [-0.6, -0.4, 0.4, 0.6] {
+                for x in [0.1, 0.25, 0.4] {
+                    score += u8::from(dark(x, dy));
+                }
+            }
+            let opening = (-3..=3).filter(|&v| !dark(0.36, v as f32 * 0.1)).count();
+            if score >= 10
+                && score > best
+                && opening >= 2
+                && !dark(0.8, -0.45)
+                && !dark(0.8, 0.45)
+                && dark(0.08, 0.)
+            {
+                best = score;
+                line = Some(format!("c{}", 4 - row));
+            }
+        }
+    }
+    line
+}
+
+pub(crate) fn read(im: &Image, s: &Staff, original: &Image) -> (Option<String>, Vec<Mark>) {
     // Reserva espaço para notas suplementares se a letra estiver mais abaixo.
     let bottom = crate::text::baseline(im, s)
         .map(|y| {
@@ -229,9 +317,10 @@ pub(crate) fn read(im: &Image, s: &Staff) -> (Option<String>, Vec<Mark>) {
                 .clamp(92., 110.) as usize
         })
         .unwrap_or(110);
-    let cols: Vec<_> = (s.left..s.right)
-        .map(|x| column(im, s, x, bottom))
+    let mut cols: Vec<_> = (s.left..s.right)
+        .map(|x| column(im, s, x, 110))
         .collect();
+    remove_ledgers(&mut cols, s.gap, bottom);
     let mut runs = vec![];
     let mut i = 0;
     while i < cols.len() {
@@ -270,6 +359,17 @@ pub(crate) fn read(im: &Image, s: &Staff) -> (Option<String>, Vec<Mark>) {
             }
             clef = Some(format!("{key}{flat}{line}"));
         }
+    }
+    if clef.is_none()
+        && let Some(key) = c_clef(original, s)
+    {
+        clef = Some(key);
+        // A lacuna depois da clave fica antes da primeira nota.
+        let edge = (s.gap * 0.98).round() as usize;
+        runs.retain_mut(|(l, r)| {
+            *l = (*l).max(edge);
+            *r > *l
+        });
     }
     let mut marks = vec![];
     for &(l, r) in &runs[first..] {

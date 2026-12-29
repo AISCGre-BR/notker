@@ -164,7 +164,8 @@ texto, execute `python3 tools/text-metrics.py` para atualizar as larguras.
 O [notker-omr](omr.md) recebe um PNG, um JPEG ou uma matriz de pixels em tons de cinza e gera
 GABC. A biblioteca expõe também as coordenadas e os resultados intermediários para
 conferência. Execute `cargo test -p notker-omr` para comparar as alturas reconhecidas
-com as das partituras de referência.
+com as das partituras de referência. Para testar a leitura de páginas Triplex
+geradas pelo Notker, execute `npm run test:omr` com `pdftoppm` instalado.
 
 ## Modelo musical em Rust
 

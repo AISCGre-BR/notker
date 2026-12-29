@@ -194,10 +194,10 @@ pub(crate) fn straighten(im: &Image) -> Option<(Image, f32)> {
             slope = angle;
         }
     }
-    Some((correct(im,slope),slope))
+    Some((correct(im, slope), slope))
 }
 
-pub(crate) fn correct(im:&Image,slope:f32)->Image{
+pub(crate) fn correct(im: &Image, slope: f32) -> Image {
     let mut gray = vec![255; im.gray.len()];
     for x in 0..im.width {
         let dy = (x as f32 - im.width as f32 / 2.) * slope;
@@ -210,5 +210,10 @@ pub(crate) fn correct(im:&Image,slope:f32)->Image{
             gray[y * im.width + x] = 255 - (a + (b - a) * fraction).round() as u8;
         }
     }
-    Image{width:im.width,height:im.height,gray,source:None}
+    Image {
+        width: im.width,
+        height: im.height,
+        gray,
+        source: None,
+    }
 }

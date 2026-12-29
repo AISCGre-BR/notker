@@ -11,6 +11,7 @@
     "test:gregorio": "python3 -B tools/comparar-gregorio.py --minimo 99.93",
     "test:advanced": "node tests/advanced.mjs",
     "test:triplex": "node tests/triplex.mjs",
+    "test:omr": "npm run test:triplex && cargo test --release --locked --offline -p notker-omr reads_rendered_triplex_pages -- --ignored --nocapture",
     "test:nabc": "node tests/nabc.mjs",
     "test:feedback": "node tests/feedback.mjs",
     "test:buscas": "node tests/buscas.mjs",

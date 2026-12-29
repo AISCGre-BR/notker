@@ -31,7 +31,13 @@ pub(crate) fn encode_png(
     Ok(bytes)
 }
 
-fn luma([r, g, b]: [u8; 3]) -> u32 {
+// A média RGB apaga hastes finas de São Galo em vermelho. A oposição
+// vermelho/verde recupera o contraste sem modificar o fundo do SVG.
+fn paper_value([r, g, b]: [u8; 3]) -> u32 {
+    let red = r.saturating_sub(g.max(b));
+    if red > 16 {
+        return u32::from(g.max(b).saturating_sub(red / 4));
+    }
     (u32::from(r) * 30 + u32::from(g) * 59 + u32::from(b) * 11) / 100
 }
 
@@ -77,7 +83,7 @@ impl Image {
         page.apply_orientation(orientation);
         let rgb = page.to_rgb8();
         let (w, h) = (rgb.width() as usize, rgb.height() as usize);
-        let gray = rgb.pixels().map(|p| luma(p.0) as u8).collect();
+        let gray = rgb.pixels().map(|p| paper_value(p.0) as u8).collect();
         let source = if orientation == Orientation::NoTransforms {
             Source {
                 mime: "image/jpeg",
@@ -109,7 +115,7 @@ impl Image {
             .chunks_exact(info.color_type.samples())
             .map(|pixel| {
                 let (value, alpha) = match pixel {
-                    [r, g, b, rest @ ..] => (luma([*r, *g, *b]), rest.first()),
+                    [r, g, b, rest @ ..] => (paper_value([*r, *g, *b]), rest.first()),
                     _ => (u32::from(pixel[0]), pixel.get(1)),
                 };
                 (255 - (255 - value) * u32::from(*alpha.unwrap_or(&255)) / 255) as u8
