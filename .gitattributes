@@ -1,0 +1,6 @@
+# Exclui material de apoio da contagem de linguagens do GitHub.
+/tools/**          -linguist-detectable
+/docs/**           -linguist-detectable
+**/tests/**        -linguist-detectable
+**/examples/**     -linguist-detectable
+/wasm/exemplo.html -linguist-detectable

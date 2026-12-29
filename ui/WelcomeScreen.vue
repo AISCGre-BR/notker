@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { BookImage, Compass, FolderOpen, Plus, Search } from '@lucide/vue'
 import { ScoreIcon } from './scoreIcons'
-import logo from './logo-completo.svg'
 import NoticeToast from './NoticeToast.vue'
 import type { Recent } from './useDocument'
 
@@ -30,7 +29,7 @@ const emit = defineEmits<{
 <template>
   <div class="welcome">
     <div class="center">
-      <h1><img :src="logo" alt="Notker" /></h1>
+      <h1><span class="notker-logo" role="img" aria-label="Notker"></span></h1>
       <section v-if="invite" class="sc-panel invite" aria-label="Tour">
         <Compass />
         <p>
@@ -112,10 +111,8 @@ const emit = defineEmits<{
 h1 {
   margin: 0;
 }
-h1 img {
-  display: block;
+.notker-logo {
   width: min(320px, 70vw);
-  height: auto;
 }
 .invite {
   display: flex;

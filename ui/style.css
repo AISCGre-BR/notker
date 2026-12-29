@@ -190,6 +190,13 @@ select {
 }
 
 /* Janela */
+/* A máscara acompanha o tema do app mesmo quando ele difere do tema do sistema. */
+.notker-logo {
+  display: block;
+  aspect-ratio: 499 / 152;
+  background: var(--rubric);
+  mask: url('./logo-completo.svg') center / contain no-repeat;
+}
 .app-head {
   position: relative;
   z-index: 8;

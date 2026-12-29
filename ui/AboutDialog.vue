@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
-import logo from './logo-completo.svg'
 
 const emit = defineEmits<{ close: [] }>()
 const version = ref('')
@@ -28,7 +27,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
     <section class="sc-dialog" role="dialog" aria-modal="true" aria-label="Sobre o Notker">
-      <img class="logo" :src="logo" alt="" />
+      <span class="notker-logo" aria-hidden="true"></span>
       <h2 class="sc-dialog__title">Notker {{ version }}</h2>
       <p class="sc-dialog__body">Editor de canto gregoriano em GABC.</p>
       <p class="sc-dialog__body">
@@ -54,10 +53,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
 .overlay {
   z-index: 9;
 }
-.logo {
-  display: block;
+.notker-logo {
   width: 220px;
-  height: auto;
   margin: 0 auto 14px;
 }
 .details {
