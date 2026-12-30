@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 // Uma sílaba "travada": a pauta mostra só ela, com as ferramentas da janela principal.
 // O App move o painel, os botões e a faixa de contexto para os espaços marcados com id.
 import { computed, ref } from 'vue'
@@ -166,14 +167,14 @@ defineExpose({
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
-    <section class="sc-dialog" role="dialog" aria-modal="true" aria-label="Sílaba">
+    <section class="sc-dialog" role="dialog" aria-modal="true" :aria-label="translate('Sílaba')">
       <div class="tools">
         <h2 class="sc-dialog__title">{{ plainText(current.lyric) || '∅' }}</h2>
         <span class="sc-muted">{{ notes.length }} nota(s)</span>
         <button
           class="sc-btn sc-btn--icon"
-          aria-label="Desfazer"
-          title="Desfazer (Ctrl+Z)"
+          :aria-label="translate('Desfazer')"
+          :title="translate('Desfazer (Ctrl+Z)')"
           :disabled="!canUndo"
           @click="emit('history', false)"
         >
@@ -181,8 +182,8 @@ defineExpose({
         </button>
         <button
           class="sc-btn sc-btn--icon"
-          aria-label="Refazer"
-          title="Refazer (Ctrl+Shift+Z)"
+          :aria-label="translate('Refazer')"
+          :title="translate('Refazer (Ctrl+Shift+Z)')"
           :disabled="!canRedo"
           @click="emit('history', true)"
         >
@@ -198,7 +199,7 @@ defineExpose({
           {{ playing ? 'Pausar' : 'Ouvir' }}
         </button>
         <input v-model.number="zoom" type="range" min="100" max="500" aria-label="Zoom da sílaba" />
-        <button class="sc-btn sc-btn--filled" @click="emit('close')">Concluir</button>
+        <button class="sc-btn sc-btn--filled" @click="emit('close')">{{ translate('Concluir') }}</button>
       </div>
       <div class="body">
         <div id="syllable-panel" class="slot"></div>
@@ -255,7 +256,7 @@ defineExpose({
           </div>
           <p v-if="failed" class="status alert" role="alert">
             {{ notice }}
-            <button class="sc-btn" @click="emit('dismiss')">Fechar aviso</button>
+            <button class="sc-btn" @click="emit('dismiss')">{{ translate('Fechar aviso') }}</button>
           </p>
           <p v-else class="status" role="status">{{ notice || hint }}</p>
         </div>

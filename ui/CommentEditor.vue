@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { plainText, type Score } from './model'
 const props = defineProps<{ score: Score; group: number; busy: boolean; notice: string }>()
@@ -50,7 +51,7 @@ onMounted(() => field.value?.focus())
       <h2 id="comment-title" class="sc-dialog__title">Comentário em “{{ name(current) }}”</h2>
       <div class="dialog-body">
         <label class="sc-field">
-          <span>Texto, um comentário por linha</span>
+          <span>{{ translate('Texto, um comentário por linha') }}</span>
           <textarea
             ref="field"
             v-model="text"
@@ -60,9 +61,9 @@ onMounted(() => field.value?.focus())
             placeholder="Ex.: conferir com o manuscrito"
           />
         </label>
-        <small>Aparece como um balão no editor. Não sai na impressão nem na exportação.</small>
+        <small>{{ translate('Aparece como um balão no editor. Não sai na impressão nem na exportação.') }}</small>
         <section v-if="others.length" aria-label="Outros comentários">
-          <h3>Outros comentários da peça</h3>
+          <h3>{{ translate('Outros comentários da peça') }}</h3>
           <ul class="sc-list">
             <li v-for="item in others" :key="item.index">
               <button
@@ -91,8 +92,8 @@ onMounted(() => field.value?.focus())
           Excluir comentário
         </button>
         <span class="sc-spacer" />
-        <button type="button" class="sc-btn sc-btn--elevated" @click="emit('close')">Cancelar</button>
-        <button class="sc-btn sc-btn--filled" :disabled="busy || !changed">Aplicar</button>
+        <button type="button" class="sc-btn sc-btn--elevated" @click="emit('close')">{{ translate('Cancelar') }}</button>
+        <button class="sc-btn sc-btn--filled" :disabled="busy || !changed">{{ translate('Aplicar') }}</button>
       </div>
     </form>
   </div>

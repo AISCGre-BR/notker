@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {language,t as translate} from './i18n'
 import { BookImage, Compass, FolderOpen, Plus, Search } from '@lucide/vue'
 import { ScoreIcon } from './scoreIcons'
 import NoticeToast from './NoticeToast.vue'
@@ -28,45 +29,50 @@ const emit = defineEmits<{
 
 <template>
   <div class="welcome">
+    <select v-model="language" :aria-label="translate('Idioma')" class="sc-select languages">
+      <option value="pt-BR">Português (Brasil)</option>
+      <option value="en">English</option>
+      <option value="it">Italiano</option>
+    </select>
     <div class="center">
       <h1><span class="notker-logo" role="img" aria-label="Notker"></span></h1>
       <section v-if="invite" class="sc-panel invite" aria-label="Tour">
         <Compass />
         <p>
-          <strong>Bem-vindo! É a sua primeira vez aqui?</strong>
-          Conheça a janela em doze passos, com uma partitura de exemplo.
+          <strong>{{ translate('Bem-vindo! É a sua primeira vez aqui?') }}</strong>
+          {{ translate('Conheça a janela em doze passos, com uma partitura de exemplo.') }}
         </p>
-        <button class="sc-btn" @click="emit('skipTour')">Agora não</button>
+        <button class="sc-btn" @click="emit('skipTour')">{{ translate('Agora não') }}</button>
         <button class="sc-btn sc-btn--filled" :disabled="busy" @click="emit('tour')">
-          Fazer o tour
+          {{ translate('Fazer o tour') }}
         </button>
       </section>
       <div class="cards">
         <button class="card primary" :disabled="busy" @click="emit('create')">
-          <Plus />Nova partitura
+          <Plus />{{ translate('Nova partitura') }}
         </button>
-        <button class="card" title="Abrir GABC, PDF ou imagem" :disabled="busy" @click="emit('open')">
-          <FolderOpen />Abrir…
+        <button class="card" :title="translate('Abrir GABC, PDF ou imagem')" :disabled="busy" @click="emit('open')">
+          <FolderOpen />{{ translate('Abrir…') }}
         </button>
         <button class="card" :disabled="busy" @click="emit('search')">
-          <Search />Buscar no GregoBase
+          <Search />{{ translate('Buscar no GregoBase') }}
         </button>
         <button
           class="card"
-          title="Recuperar o GABC ou reconhecer a partitura com o original ao lado"
+          :title="translate('Recuperar o GABC ou reconhecer a partitura com o original ao lado')"
           :disabled="busy"
           @click="emit('reference')"
         >
-          <BookImage />Copiar de um PDF ou imagem
+          <BookImage />{{ translate('Copiar de um PDF ou imagem') }}
           <small>OMR · Beta</small>
         </button>
         <button class="card" :disabled="busy" @click="emit('example')">
-          <ScoreIcon />Partitura de exemplo
+          <ScoreIcon />{{ translate('Partitura de exemplo') }}
         </button>
       </div>
       <section v-if="recent.length" class="sc-panel recent" aria-labelledby="recent-title">
         <div class="sc-panel__head">
-          <h2 id="recent-title" class="sc-panel__title">Últimos arquivos abertos</h2>
+          <h2 id="recent-title" class="sc-panel__title">{{ translate('Últimos arquivos abertos') }}</h2>
         </div>
         <ul class="sc-list">
           <li v-for="file in recent" :key="file.path">
@@ -94,6 +100,7 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
+.languages {position:absolute;top:16px;right:16px}
 .welcome {
   position: relative;
   display: flex;

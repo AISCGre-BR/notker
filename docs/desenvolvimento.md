@@ -37,7 +37,26 @@ distribuições, o AppImage exige `NO_STRIP=true`. No GitHub, o fluxo
 [instaladores](../.github/workflows/instaladores.yml) roda ao receber uma tag `v*` ou quando iniciado
 manualmente. Ele gera os pacotes do Linux e, no Windows, um executável avulso, sem instalador
 (`npx tauri build --no-bundle`). O [fluxo de testes](../.github/workflows/testes.yml) roda a cada envio.
-macOS ainda não é gerado nem testado.
+Para macOS, o fluxo gera um DMG por arquitetura, Apple Silicon e Intel.
+O Windows distribui o editor e o serviço de diagnósticos juntos no ZIP.
+
+Para compilar o gregorio-lsp, rode `bash tools/build-sidecar.sh` na raiz do Notker.
+O script extrai a tag `v0.9.4` do clone em `reference/gregorio-lsp`, se disponível.
+Caso contrário, baixa essa tag. A primeira compilação precisa das dependências
+do Cargo e de `tree-sitter-gregorio`. Para verificar diagnósticos e formatação,
+execute `cargo test -p notker-desktop gregorio_lsp_sidecar -- --ignored`.
+O modo de desenvolvimento procura a ferramenta em `src-tauri/binaries`.
+Para incluir o servidor no instalador, use `npx tauri build --config src-tauri/sidecar.json`.
+O binário ao lado do editor tem prioridade sobre o PATH. A licença do servidor e da
+gramática acompanha o pacote em [gregorio-lsp-LICENSE.txt](gregorio-lsp-LICENSE.txt).
+
+A bateria `npm run test:editor` cobre os campos NABC, as
+sugestões por tradição, a nomenclatura e as durações da reprodução.
+
+O formato .notker da versão 0.3.0 é JSON UTF-8 com `version: 1` e `groups`.
+Cada grupo guarda `name` e uma lista `chants` de textos GABC na ordem de impressão.
+Projetos ZIP anteriores abrem como rascunhos. A conversão traz os cantos e a ordem,
+os nomes dos grupos e a tradição. A interpretação por nota fica no ZIP original.
 
 Os dois fluxos guardam em cache as dependências do Rust. Só a `main` grava o cache, porque o GitHub não deixa uma
 tag usar o de outra. Por isso, os instaladores também são compilados, sem publicar nada, quando o

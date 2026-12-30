@@ -1749,6 +1749,28 @@ const typeCode = async (value) => {
   await tick()
 }
 const toast = () => find((a) => a.role === 'alert' && a.class?.includes('sc-toast'))
+// A lista deve aparecer ao digitar no campo NABC mesmo com o rascunho incompleto.
+{
+  const el=codeField()
+  const text='nabc-lines: 2;\n%%\n(c4) A(h|'
+  el.setSelectionRange(text.length,text.length)
+  await typeCode(text)
+  const first = () => find(a=>a.role==='option' && a['aria-selected'])
+  assert(first(), 'NABC automático')
+  assert(find((a,n)=>n.type==='svg',first()),'desenho na sugestão')
+  const press=(key,extra={})=>el.attrs.onKeydown({key,currentTarget:el,target:el,preventDefault(){},stopPropagation(){},...extra})
+  press('Escape')
+  await tick()
+  assert(!first())
+  el.setSelectionRange(text.length,text.length)
+  press(' ',{ctrlKey:true,code:'Space'})
+  await tick()
+  assert(first(),'Ctrl+Espaço no NABC')
+  press('Tab')
+  await tick()
+  assert(!first())
+  assert(el.attrs.value.startsWith(text) && el.attrs.value.length>text.length)
+}
 await typeCode('%%\n(c4) A(')
 let unsaved = commands.length
 await key('s', { ctrlKey: true })

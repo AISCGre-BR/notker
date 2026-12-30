@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { describeNeume, matchesNeume, hiddenNeume } from './neumeNames'
+import { t as translate } from './i18n'
+import NeumeDrawing from './NeumeDrawing.vue'
+import { describeNeume, matchesNeume, hiddenNeume, neumeCodes } from './neumeNames'
 import { computed, ref, watch } from 'vue'
 import { type NabcUnit, changeAddition } from './nabcEdit'
 import { character, nabcCatalog, palette, shapeNabc, type Tradition } from './nabc'
@@ -9,13 +11,13 @@ const emit = defineEmits<{ place: [key: string, replace: boolean]; edit: [code: 
 const tabs = ['Básicos', 'Catálogo', 'Letras', 'Pontos']
 const tab = ref(0)
 const catalog = computed(() => nabcCatalog(props.font))
-const basics = computed(() => palette.filter((key) => character(props.font, key)))
+const basics = computed(() => palette.filter((key) => character(props.font, key) && !hiddenNeume(props.font,key)))
 const search = ref('')
 const family = ref('')
 const page = ref(0)
 const limit = 12
 const results = computed(() =>
-  catalog.value.neumes.filter(
+  neumeCodes(props.font).filter(
     (key) => key.startsWith(family.value) && !hiddenNeume(props.font,key) && matchesNeume(props.font,key,search.value),
   ),
 )
@@ -80,25 +82,25 @@ watch(
 <template>
   <div class="sc-seg">
     <button v-for="(label, i) in tabs" :key="label" :aria-pressed="tab === i" @click="tab = i">
-      {{ label }}
+      {{ translate(label) }}
     </button>
   </div>
   <template v-if="tab === 1">
     <div class="row">
-      <select v-model="family" aria-label="Família NABC">
-        <option value="">Todas</option>
+      <select v-model="family" :aria-label="translate('Família NABC')">
+        <option value="">{{ translate('Todas') }}</option>
         <option v-for="key in basics" :key="key" :value="key">{{ key }}</option>
       </select>
       <input
         v-model="search"
         type="search"
-        aria-label="Filtrar catálogo NABC"
-        placeholder="Código ou nome"
+        :aria-label="translate('Filtrar catálogo NABC')"
+        :placeholder="translate('Código ou nome')"
         spellcheck="false"
       />
     </div>
     <div class="row">
-      <button :disabled="page === 0" aria-label="Variantes anteriores" @click="page--">‹</button>
+      <button :disabled="page === 0" :aria-label="translate('Variantes anteriores')" @click="page--">‹</button>
       <small aria-live="polite">{{
         results.length
           ? page * limit +
@@ -111,7 +113,7 @@ watch(
       }}</small>
       <button
         :disabled="(page + 1) * limit >= results.length"
-        aria-label="Próximas variantes"
+        :aria-label="translate('Próximas variantes')"
         @click="page++"
       >
         ›
@@ -119,7 +121,7 @@ watch(
     </div>
   </template>
   <div v-if="tab >= 2 && marks.length" class="marks">
-    <button :aria-pressed="editing === -1" @click="pick(-1)">Novo</button>
+    <button :aria-pressed="editing === -1" @click="pick(-1)">{{ translate('Novo') }}</button>
     <button
       v-for="{ code, i } in marks"
       :key="i"
@@ -129,12 +131,12 @@ watch(
     >
       {{ code }}
     </button>
-    <button v-if="editing >= 0" @click="emit('edit', candidate(''))">Remover sinal</button>
+    <button v-if="editing >= 0" @click="emit('edit', candidate(''))">{{ translate('Remover sinal') }}</button>
   </div>
   <template v-if="tab === 3">
     <div class="sc-seg">
-      <button :aria-pressed="kind === 'pp'" @click="kind = 'pp'">Antes · pp</button>
-      <button :aria-pressed="kind === 'su'" @click="kind = 'su'">Depois · su</button>
+      <button :aria-pressed="kind === 'pp'" @click="kind = 'pp'">{{ translate('Antes · pp') }}</button>
+      <button :aria-pressed="kind === 'su'" @click="kind = 'su'">{{ translate('Depois · su') }}</button>
     </div>
     <div v-if="points.length" class="nabc-palette variants points">
       <button
@@ -143,14 +145,14 @@ watch(
         :aria-label="'Usar ' + key"
         @click="emit('edit', candidate(key))"
       >
-        <span :style="{ fontFamily: font }">{{ character(font, key) }}</span>{{ key }}
+        <NeumeDrawing :font="font" :code="key" />{{ key }}
       </button>
     </div>
-    <small v-else>Nenhuma combinação disponível. Selecione um neuma ou um sinal para trocar.</small>
+    <small v-else>{{ translate('Nenhuma combinação disponível. Selecione um neuma ou um sinal para trocar.') }}</small>
   </template>
   <template v-else-if="tab === 2">
     <div class="row">
-      <select v-model="letter" aria-label="Letra significativa ou tironiana">
+      <select v-model="letter" :aria-label="translate('Letra significativa ou tironiana')">
         <option v-for="code in catalog.letters" :key="code" :value="code">{{ code }}</option>
       </select>
       <span class="letter" :style="{ fontFamily: font }">{{ character(font, letter) }}</span>
@@ -183,10 +185,10 @@ watch(
         :aria-label="'Adicionar ' + key"
         @click="emit('place', key, $event.shiftKey)"
       >
-        <span :style="{ fontFamily: font }">{{ character(font, key) }}</span>{{ key }}
+        <NeumeDrawing :font="font" :code="key" />{{ key }}
       </button>
     </div>
-    <small>Clique para acrescentar. Shift + clique substitui o campo. Use / para espaçar.</small>
+    <small>{{ translate('Clique para acrescentar. Shift + clique substitui o campo. Use / para espaçar.') }}</small>
   </template>
 </template>
 <style scoped>

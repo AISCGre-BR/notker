@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 // Um PDF ou uma imagem ao lado da pauta, para copiar o canto.
 import { X } from '@lucide/vue'
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
@@ -166,7 +167,7 @@ onBeforeUnmount(close)
       @pointerdown="(image || pages) && viewGesture($event, content, 'hand', zoom, setZoom)"
     >
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
-      <p class="sc-empty" v-else-if="!image && !pages">Escolha o arquivo que você quer copiar.</p>
+      <p class="sc-empty" v-else-if="!image && !pages">{{ translate('Escolha o arquivo que você quer copiar.') }}</p>
       <div v-show="image || pages" class="reference-pages" :style="{ width: zoom + '%' }">
         <div v-for="i in image ? 1 : pages" :key="name + i" class="page">
           <img

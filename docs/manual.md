@@ -9,6 +9,7 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 - [Sinais de pauta](#sinais-de-pauta)
 - [Letra e anotações](#letra-e-anotações)
 - [Seleção e passagens](#seleção-e-passagens)
+- [Projetos](#projetos)
 - [Código GABC](#código-gabc)
 - [Notação antiga (NABC)](#notação-antiga-nabc)
 - [Aparência](#aparência)
@@ -141,7 +142,8 @@ também com aviso.
 existente, depois de confirmar o descarte de alterações não salvas.
 
 <!-- só no repositório -->
-**Instalação.** No Windows, extraia o `.zip` baixado e abra o `.exe`; ele não precisa ser instalado. Para abrir partituras com
+**Instalação.** No macOS, abra o DMG para Apple Silicon ou Intel e arraste o Notker para Aplicativos.
+No Windows, extraia o `.zip` baixado e abra o `.exe`; ele não precisa ser instalado. Para abrir partituras com
 dois cliques, use “Abrir com”, do Windows, em um arquivo `.gabc` e escolha o Notker. No Linux, use o AppImage. A partir do código, `./tools/instalar-linux.sh` instala o app
 e associa os arquivos `.gabc` e `.nabc`.
 <!-- fim -->
@@ -356,18 +358,46 @@ um grau (`↑` `↓`), excluir ou ouvir.
 
 `Ctrl+Z` desfaz e `Ctrl+Shift+Z` refaz (até 100 alterações).
 
+## Projetos
+
+Em **Arquivo**, use **Novo projeto…** ou **Transformar em projeto** para começar com a
+partitura aberta. Salve com a extensão `.notker`. Um projeto guarda o texto GABC
+de cada canto, a ordem e os grupos. Ao abrir um ZIP do Notker antigo, os subgrupos
+viram caminhos como *Missa / Ordinário*. Escolha outro nome para guardar a conversão.
+O projeto antigo conserva os dados de interpretação individuais e as pastas aninhadas.
+
+Na árvore lateral, clique no canto para editar. Arraste pelo título para ordenar ou
+mudar de grupo. Use o lápis para renomear e o botão de duas folhas para duplicar.
+**Importar…** aceita vários GABC. A árvore também oferece PDF do grupo, PDF do projeto
+e exportação dos cantos para uma pasta nova. A prévia permite mudar a ordem antes de imprimir.
+
 ## Código GABC
 
 Em **Dividido** ou **Código**, o texto válido é aplicado após uma pausa de
 400 ms, ou já com `Ctrl+Enter`. Clicar numa nota localiza o código, e o inverso.
 
-- `Ctrl+Espaço` sugere cabeçalhos, marcas e diretivas.
+- `Ctrl+Espaço` sugere cabeçalhos, marcas e diretivas. Depois de `|` em um grupo de notas,
+  a lista NABC abre ao digitar. As setas mudam de neuma, `Enter` e `Tab` aceitam
+  e `Esc` fecha. A tradição acompanha o campo do canto, inclusive na segunda camada.
+- Passe o mouse no código para ver o nome da nota na clave em uso ou o desenho,
+  o nome, o significado e a fonte do neuma. Nos compostos, confira as partes e os sinais.
+- Use **Formatar** ou `Alt+Shift+F`. A formatação passa pelo histórico do editor.
+- Com o gregorio-lsp, a margem sinaliza os diagnósticos. Clique na mensagem para
+  selecionar o trecho. Sem o serviço, a validação local continua disponível.
+- Ao abrir ou colar GABC com episemas ou moras, escolha se quer retirar os sinais.
+  Uma partitura limpa ao abrir entra como rascunho.
 - `Ctrl+F` localiza e `Ctrl+H` substitui; `.*` ativa expressões regulares e
   `Aa` ignora maiúsculas.
 - Um erro mostra linha e coluna; a última pauta válida continua visível.
   **Reverter** descarta o rascunho.
 
 ## Notação antiga (NABC)
+
+**Exibir → Neumas…** abre os catálogos por tradição. Experimente buscar por *climacus*
+ou *torculus*. Escolha um neuma ou digite uma sequência NABC, dê um nome e clique
+em **Salvar**. **Ocultar nas buscas** mantém a entrada acessível no catálogo. Para levar
+os nomes e as sequências a outro computador, use **Exportar nomes…** e **Importar nomes…**.
+O JSON importado atualiza as entradas de mesmo código e tradição.
 
 São Galo e Laon, em até duas camadas editáveis na interface.
 
@@ -512,6 +542,11 @@ A mínima e a vírgula não têm pausa.
 - A recuperação não guarda o histórico de desfazer.
 
 ## Configurações
+
+Em **Configurações…**, escolha o idioma da interface. Em **Exibir**, ative **Letras GABC na pauta**
+para consultar as posições de cada linha e espaço durante a edição. A impressão sai sem a legenda.
+Em **Ouvir**, marque **Interpretação rítmica** para variar a duração das notas conforme a divisão,
+a sílaba e os sinais GABC e NABC. O andamento continua a ser ajustado em BPM.
 
 **Editar → Configurações…** (`Ctrl+,`). As mudanças valem na hora e ficam neste computador.
 

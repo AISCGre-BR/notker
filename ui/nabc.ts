@@ -10,6 +10,9 @@ export type Tradition = keyof typeof traditions
 // O empate fica com São Galo, como no Gregorio. O renderizador em Rust repete a regra.
 const detected = new WeakMap<Score, Tradition>()
 function detect(score: Score): Tradition {
+  const family = score.headers?.find(([key]) => key === 'x-notker-family')?.[1]
+  if (family === 'laon') return 'grelaon'
+  if (family === 'stgall') return 'gregall'
   let first = detected.get(score)
   if (!first) {
     const segments = score.groups.flatMap((g) => g.segments ?? [])

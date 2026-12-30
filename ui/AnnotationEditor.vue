@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { ref, onMounted } from 'vue'
 import { lyricAnnotations, replaceAnnotations } from './annotations'
 import { readInk, stripInk, withInk } from './ink'
@@ -59,7 +60,7 @@ function save() {
       aria-label="Anotações GABC"
       @submit.prevent="save"
     >
-      <h2 class="sc-dialog__title">Anotações da sílaba</h2>
+      <h2 class="sc-dialog__title">{{ translate('Anotações da sílaba') }}</h2>
       <div class="dialog-body" v-if="complex">
         <p>
           Esta sílaba contém anotações compostas. Edite-as diretamente em Código para preservar a
@@ -68,9 +69,9 @@ function save() {
         <textarea class="sc-textarea" :value="lyric" readonly rows="3" />
       </div>
       <div class="dialog-body" v-else>
-        <label class="sc-field"><span>Letra GABC</span><input v-model="raw" class="sc-input sc-serif" /></label>
+        <label class="sc-field"><span>{{ translate('Letra GABC') }}</span><input v-model="raw" class="sc-input sc-serif" /></label>
         <label class="sc-field"
-          ><span>Tradução abaixo da letra</span
+          ><span>{{ translate('Tradução abaixo da letra') }}</span
           ><input v-model="translation" class="sc-input sc-serif" placeholder="Ex.: Senhor"
         /></label>
         <button class="sc-btn whole" type="button" @click="emit('translate')">
@@ -100,12 +101,12 @@ function save() {
           type="button"
           @click="emit('close')"
         >
-          Cancelar</button
+          {{ translate('Cancelar') }}</button
         ><button
           class="sc-btn sc-btn--filled"
           type="submit"
           :disabled="busy || complex"
-        >Aplicar</button>
+        >{{ translate('Aplicar') }}</button>
       </div>
     </form>
   </div>

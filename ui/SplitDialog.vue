@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, onMounted, ref } from 'vue'
 import { bareLyric, withLyric } from './textInk'
 import { pitchNames, type Group, type Operation } from './model'
@@ -44,12 +45,12 @@ function apply() {
       aria-labelledby="split-title"
       @submit.prevent="apply"
     >
-      <h2 id="split-title" class="sc-dialog__title">Dividir sílaba</h2>
+      <h2 id="split-title" class="sc-dialog__title">{{ translate('Dividir sílaba') }}</h2>
       <div class="dialog-body dense">
         <label
-          >Primeira sílaba <input ref="field" v-model="left" aria-label="Primeira sílaba"
+          >{{ translate('Primeira sílaba') }} <input ref="field" v-model="left" aria-label="Primeira sílaba"
         /></label>
-        <label>Segunda sílaba <input v-model="right" aria-label="Segunda sílaba" /></label>
+        <label>{{ translate('Segunda sílaba') }} <input v-model="right" aria-label="Segunda sílaba" /></label>
         <label
           >A segunda começa na
           <select v-model.number="split" aria-label="Dividir antes da nota">
@@ -61,8 +62,8 @@ function apply() {
       </div>
       <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
       <div class="sc-dialog__actions">
-        <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">Cancelar</button>
-        <button class="sc-btn sc-btn--filled" type="submit" :disabled="busy || !ready">Dividir</button>
+        <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">{{ translate('Cancelar') }}</button>
+        <button class="sc-btn sc-btn--filled" type="submit" :disabled="busy || !ready">{{ translate('Dividir') }}</button>
       </div>
     </form>
   </div>

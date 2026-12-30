@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { searchActions, type Menu, type MenuAction } from './actions'
 
@@ -40,7 +41,7 @@ function key(event: KeyboardEvent) {
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
-    <section class="palette sc-menu" role="dialog" aria-modal="true" aria-label="Buscar ações" @keydown="key">
+    <section class="palette sc-menu" role="dialog" aria-modal="true" :aria-label="translate('Buscar ações')" @keydown="key">
       <input
         ref="input"
         class="sc-input"
@@ -48,8 +49,8 @@ function key(event: KeyboardEvent) {
         role="combobox"
         aria-expanded="true"
         aria-controls="actions-found"
-        aria-label="Buscar ações"
-        placeholder="O que você quer fazer?"
+        :aria-label="translate('Buscar ações')"
+        :placeholder="translate('O que você quer fazer?')"
         autocomplete="off"
       />
       <div id="actions-found" ref="list" role="listbox">
@@ -69,7 +70,7 @@ function key(event: KeyboardEvent) {
           <span>{{ item.action.label }}</span>
           <kbd class="sc-menu__kbd" v-if="item.action.shortcut">{{ item.action.shortcut }}</kbd>
         </button>
-        <p v-if="!found.length" class="sc-empty">Nenhuma ação com esse nome. Tente outra palavra ou veja Ajuda › Como fazer.</p>
+        <p v-if="!found.length" class="sc-empty">{{ translate('Nenhuma ação com esse nome. Tente outra palavra ou veja Ajuda › Como fazer.') }}</p>
       </div>
     </section>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 // Menu da capitular, do modo e dos cabeçalhos: o estilo do texto que está sob o ponteiro.
 import { nextTick, onMounted, ref, watch } from 'vue'
 import TextStyles from './TextStyles.vue'
@@ -72,7 +73,7 @@ function key(event: KeyboardEvent) {
     >
       <div v-if="role === 'initial'" class="dense">
         <label v-if="letter">
-          Letra
+          {{ translate('Letra') }}
           <input
             class="letter"
             :value="letter"
@@ -89,9 +90,9 @@ function key(event: KeyboardEvent) {
         <label>
           Ocupa
           <select v-model="style.initialLines" aria-label="Pautas da capitular">
-            <option value="0">Na letra</option>
-            <option value="1">Uma pauta</option>
-            <option value="2">Duas pautas</option>
+            <option value="0">{{ translate('Na letra') }}</option>
+            <option value="1">{{ translate('Uma pauta') }}</option>
+            <option value="2">{{ translate('Duas pautas') }}</option>
           </select>
         </label>
       </div>
@@ -101,7 +102,7 @@ function key(event: KeyboardEvent) {
       <button :disabled="busy" @click="emit('run', 'text')">
         {{ role === 'initial' ? 'Editar a letra da sílaba…' : 'Editar…' }}
       </button>
-      <button @click="emit('run', 'appearance')">Aparência…</button>
+      <button @click="emit('run', 'appearance')">{{ translate('Aparência…') }}</button>
       <hr />
       <button :disabled="busy" @click="emit('run', 'remove')">
         {{ role === 'initial' ? 'Tirar a capitular' : 'Apagar' }} <kbd>Delete</kbd>

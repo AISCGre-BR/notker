@@ -34,11 +34,13 @@ jobs:
           gh run download "$RUN"
           cp notker-Linux/appimage/*.AppImage Notker-Linux.AppImage
           # Os navegadores costumam barrar um .exe avulso sem assinatura.
-          zip -j Notker-Windows.zip notker-Windows/Notker-Windows.exe
+          cp notker-macOS-arm64/*.dmg Notker-macOS-Apple-Silicon.dmg
+          cp notker-macOS-x64/*.dmg Notker-macOS-Intel.dmg
+          zip -j Notker-Windows.zip notker-Windows/*.exe notker-Windows/gregorio-lsp-LICENSE.txt
           unzip -t Notker-Windows.zip
       - name: Publicar
         run: |
           gh release view "$TAG" > /dev/null 2>&1 ||
             gh release create "$TAG" --draft --verify-tag --title "Notker ${TAG#v}" --generate-notes
-          gh release upload "$TAG" Notker-Linux.AppImage Notker-Windows.zip --clobber
+          gh release upload "$TAG" Notker-Linux.AppImage Notker-Windows.zip Notker-macOS-*.dmg --clobber
           gh release edit "$TAG" --draft=false --latest

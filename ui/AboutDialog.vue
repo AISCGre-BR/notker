@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
 
@@ -26,10 +27,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
-    <section class="sc-dialog" role="dialog" aria-modal="true" aria-label="Sobre o Notker">
+    <section class="sc-dialog" role="dialog" aria-modal="true" :aria-label="translate('Sobre o Notker')">
       <span class="notker-logo" aria-hidden="true"></span>
       <h2 class="sc-dialog__title">Notker {{ version }}</h2>
-      <p class="sc-dialog__body">Editor de canto gregoriano em GABC.</p>
+      <p class="sc-dialog__body">{{ translate('Editor de canto gregoriano em GABC.') }}</p>
       <p class="sc-dialog__body">
         Software livre sob a licença GPL-3.0, sem garantia. As fontes incluídas seguem as próprias
         licenças (SIL OFL 1.1 e GUST).
@@ -41,9 +42,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
       <pre class="details">{{ details() }}</pre>
       <p v-if="copied" role="status" class="sc-dialog__body">{{ copied }}</p>
       <div class="sc-dialog__actions">
-        <button class="sc-btn" @click="copy">Copiar dados</button>
+        <button class="sc-btn" @click="copy">{{ translate('Copiar dados') }}</button>
         <span class="sc-spacer" />
-        <button class="sc-btn sc-btn--filled" @click="emit('close')">Fechar</button>
+        <button class="sc-btn sc-btn--filled" @click="emit('close')">{{ translate('Fechar') }}</button>
       </div>
     </section>
   </div>

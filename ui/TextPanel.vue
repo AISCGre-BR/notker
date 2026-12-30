@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 // A vista Texto: a letra, a tradução e o título ao lado da pauta. Tudo é gravado ao sair do campo.
 import { computed, ref } from 'vue'
 import HeadingFields from './HeadingFields.vue'
@@ -36,8 +37,8 @@ defineExpose({
 
 <template>
   <aside class="sc-panel text-panel" aria-label="Texto da peça" data-tour="text">
-    <section aria-label="Letra">
-      <h2>Letra</h2>
+    <section :aria-label="translate('Letra')">
+      <h2>{{ translate('Letra') }}</h2>
       <SyllableField
         ref="lyricField"
         v-model="lyrics"
@@ -53,8 +54,8 @@ defineExpose({
         @save="emit('save')"
       />
     </section>
-    <section aria-label="Tradução">
-      <h2>Tradução</h2>
+    <section :aria-label="translate('Tradução')">
+      <h2>{{ translate('Tradução') }}</h2>
       <SyllableField
         ref="translationField"
         v-model="translation"
@@ -71,7 +72,7 @@ defineExpose({
       />
     </section>
     <section aria-label="Título e dados">
-      <h2>Título e dados</h2>
+      <h2>{{ translate('Título e dados') }}</h2>
       <HeadingFields
         with-mode
         :score="score"
@@ -79,7 +80,7 @@ defineExpose({
         @change="emit('heading', $event)"
         @more="emit('data')"
       />
-      <label class="show"><input v-model="showTitle" type="checkbox" />Mostrar título na partitura</label>
+      <label class="show"><input v-model="showTitle" type="checkbox" />{{ translate('Mostrar título na partitura') }}</label>
     </section>
   </aside>
 </template>

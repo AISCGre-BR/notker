@@ -31,6 +31,7 @@ pub struct View {
     dirty: bool,
     can_undo: bool,
     can_redo: bool,
+    project: Option<Vec<(String, usize)>>,
 }
 
 impl Default for Editor {
@@ -148,6 +149,7 @@ impl Editor {
             dirty: self.saved.as_ref() != Some(&self.current),
             can_undo: !self.past.is_empty(),
             can_redo: !self.future.is_empty(),
+            project: self.current.project_groups(),
         }
     }
 }
@@ -170,6 +172,42 @@ fn separate_bars(score: &mut Score) {
     }
 }
 
+// Ao comparar duas representações, ignore apenas as linhas de origem e as
+// quebras de linha que o GABC trata como espaços entre palavras.
+pub(crate) fn normalize(mut doc: notker::music::Document) -> notker::music::Document {
+    use notker::music::{Boundary, Item};
+    for comment in &mut doc.comments {
+        comment.line = 0;
+    }
+    for item in &mut doc.items {
+        match item {
+            Item::Header(h) => h.line = 0,
+            Item::Markup { line, .. } => *line = 0,
+            Item::Score(s) => {
+                for h in &mut s.headers {
+                    h.line = 0;
+                }
+                for c in &mut s.comments {
+                    c.line = 0;
+                }
+                for l in &mut s.pending_lyrics {
+                    l.line = 0;
+                }
+                for g in &mut s.groups {
+                    g.line = 0;
+                    if g.before == Boundary::Line {
+                        g.before = Boundary::Word;
+                    }
+                    for c in &mut g.comments {
+                        c.line = 0;
+                    }
+                }
+            }
+        }
+    }
+    doc
+}
+
 // A recuperação contém o arquivo inteiro, não apenas a peça ativa. Não
 // substituímos o original e recusamos uma saída que descarte dados.
 fn recovery_source(current: &Revision) -> Result<String, String> {
@@ -179,39 +217,6 @@ fn recovery_source(current: &Revision) -> Result<String, String> {
     }
     let text = files.remove(0);
     let reopened = Revision::parse(current.format(), &text)?;
-    let normalize = |mut doc: notker::music::Document| {
-        use notker::music::{Boundary, Item};
-        for comment in &mut doc.comments {
-            comment.line = 0;
-        }
-        for item in &mut doc.items {
-            match item {
-                Item::Header(h) => h.line = 0,
-                Item::Markup { line, .. } => *line = 0,
-                Item::Score(s) => {
-                    for h in &mut s.headers {
-                        h.line = 0;
-                    }
-                    for c in &mut s.comments {
-                        c.line = 0;
-                    }
-                    for l in &mut s.pending_lyrics {
-                        l.line = 0;
-                    }
-                    for g in &mut s.groups {
-                        g.line = 0;
-                        if g.before == Boundary::Line {
-                            g.before = Boundary::Word;
-                        }
-                        for c in &mut g.comments {
-                            c.line = 0;
-                        }
-                    }
-                }
-            }
-        }
-        doc
-    };
     if normalize(current.document.clone()) != normalize(reopened.document) {
         return Err(
             "A revisão não pode ser recuperada sem perda de dados neste formato. Salve uma cópia."
@@ -427,7 +432,10 @@ mod tests {
     #[test]
     fn the_score_style_is_a_removable_header() {
         for (format, source) in [
-            (Format::Gabc, "name: A; % nota\nmode: 1;\n%%\n(c4) A(g) (::)\n"),
+            (
+                Format::Gabc,
+                "name: A; % nota\nmode: 1;\n%%\n(c4) A(g) (::)\n",
+            ),
             (Format::Gly, "\\score\n\\name A\n\\m c4 g ::\n\\l A\n"),
         ] {
             let mut editor = Editor::default();
@@ -445,7 +453,10 @@ mod tests {
             let score = reopened.scores().next().unwrap();
             assert_eq!(score.header("notker-style"), Some(style), "{written}");
             update_metadata(&mut editor, 0, change(None)).unwrap();
-            assert_eq!(editor.current.write(format).unwrap().files.remove(0), source);
+            assert_eq!(
+                editor.current.write(format).unwrap().files.remove(0),
+                source
+            );
         }
     }
 

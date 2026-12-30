@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import {
@@ -17,11 +18,11 @@ import { glySupport, type Score } from './model'
 import type { Engraving } from './engraving'
 import { saveExport, type Attached } from './provenance'
 
-const props = defineProps<{ scores: Score[]; piece: number; name: string; engraving: Engraving }>()
+const props = defineProps<{ scores: Score[]; indices?: number[]; piece: number; name: string; engraving: Engraving }>()
 const emit = defineEmits<{ close: [] }>()
 const panel = ref<HTMLElement>()
 const stack = ref<HTMLElement>()
-const items = shallowRef([props.scores[props.piece]])
+const items = shallowRef(props.indices?.map(i=>props.scores[i]).filter(Boolean) ?? [props.scores[props.piece]])
 /** O GABC das peças que vieram de outros arquivos. */
 const attached = new Map<Score, string>()
 const paper = reactive(printDefaults(props.engraving))
@@ -138,7 +139,7 @@ onMounted(() => panel.value?.focus())
     tabindex="-1"
     class="print-preview"
     role="dialog"
-    aria-label="Prévia de impressão"
+    :aria-label="translate('Prévia de impressão')"
     aria-modal="true"
     @keydown="keydown"
   >
@@ -146,15 +147,15 @@ onMounted(() => panel.value?.focus())
       '@page {size: ' + paper.width + 'mm ' + paper.height + 'mm; margin:0}'
     }}</component>
     <div class="print-toolbar sc-toolbar">
-      <button class="sc-btn" title="Voltar ao editor (Esc)" :disabled="busy" @click="emit('close')">
-        <X />Voltar
+      <button class="sc-btn" :title="translate('Voltar ao editor (Esc)')" :disabled="busy" @click="emit('close')">
+        <X />{{ translate('Voltar') }}
       </button>
-      <strong>Impressão</strong>
+      <strong>{{ translate('Impressão') }}</strong>
       <div class="pager">
         <button
           class="sc-btn sc-btn--icon"
-          aria-label="Página anterior"
-          title="Página anterior" :disabled="page <= 1" @click="page--">
+          :aria-label="translate('Página anterior')"
+          :title="translate('Página anterior')" :disabled="page <= 1" @click="page--">
           <ChevronLeft />
         </button>
         <span aria-live="polite">{{
@@ -162,8 +163,8 @@ onMounted(() => panel.value?.focus())
         }}</span>
         <button
           class="sc-btn sc-btn--icon"
-          aria-label="Próxima página"
-          title="Próxima página" :disabled="page >= total" @click="page++">
+          :aria-label="translate('Próxima página')"
+          :title="translate('Próxima página')" :disabled="page >= total" @click="page++">
           <ChevronRight />
         </button>
       </div>
@@ -172,7 +173,7 @@ onMounted(() => panel.value?.focus())
         :disabled="busy || !total"
         @click="perform('print')"
       >
-        <Printer />Imprimir…</button>
+        <Printer />{{ translate('Imprimir…') }}</button>
       <button class="sc-btn sc-btn--filled" :disabled="busy || !total" @click="perform('pdf')">
         <Download />PDF vetorial…
       </button>
@@ -180,60 +181,60 @@ onMounted(() => panel.value?.focus())
     <fieldset :disabled="busy" class="print-options dense">
       <div role="status" v-if="status" class="message sc-note">{{ status }}</div>
       <div role="alert" class="message sc-note" v-if="nabcWarning">{{ nabcWarning }}</div>
-      <h3>Papel</h3>
+      <h3>{{ translate('Papel') }}</h3>
       <div class="pair">
         <label
-          >Formato<select v-model="format">
+          >{{ translate('Formato') }}<select v-model="format">
             <option>A4</option>
             <option>A5</option>
-            <option value="custom">Personalizado</option>
+            <option value="custom">{{ translate('Personalizado') }}</option>
           </select></label
         >
         <label
-          >Margem (mm)<input type="number" v-model.number="paper.margin" min="0" step="0.5"
+          >{{ translate('Margem (mm)') }}<input type="number" v-model.number="paper.margin" min="0" step="0.5"
         /></label>
       </div>
       <div class="pair" v-if="format === 'custom'">
         <label
-          >Largura (mm)<input type="number" min="80" max="500" v-model.number="paper.width"
+          >{{ translate('Largura (mm)') }}<input type="number" min="80" max="500" v-model.number="paper.width"
         /></label>
         <label
-          >Altura (mm)<input type="number" min="80" max="500" v-model.number="paper.height"
+          >{{ translate('Altura (mm)') }}<input type="number" min="80" max="500" v-model.number="paper.height"
         /></label>
       </div>
       <label
-        >Cabeçalho<input v-model="paper.header" placeholder="Opcional" maxlength="180"
+        >{{ translate('Cabeçalho') }}<input v-model="paper.header" :placeholder="translate('Opcional')" maxlength="180"
       /></label>
-      <label>Rodapé<input v-model="paper.footer" placeholder="Opcional" maxlength="180" /></label>
-      <label class="check"><input type="checkbox" v-model="paper.numbered" />Numerar páginas</label>
+      <label>{{ translate('Rodapé') }}<input v-model="paper.footer" :placeholder="translate('Opcional')" maxlength="180" /></label>
+      <label class="check"><input type="checkbox" v-model="paper.numbered" />{{ translate('Numerar páginas') }}</label>
       <h3>Peças · {{ items.length }}</h3>
-      <p>A ordem e os anexos valem só para esta impressão.</p>
+      <p>{{ translate('A ordem e os anexos valem só para esta impressão.') }}</p>
       <div class="entry" v-for="(item, i) in items" :key="i">
         <span :title="item.title">{{ i + 1 }}. {{ item.title || 'Sem título' }}</span>
-        <button class="sc-btn sc-btn--icon" aria-label="Mover para cima" title="Mover para cima" :disabled="!i" @click="move(i, -1)"><ArrowUp /></button>
+        <button class="sc-btn sc-btn--icon" :aria-label="translate('Mover para cima')" :title="translate('Mover para cima')" :disabled="!i" @click="move(i, -1)"><ArrowUp /></button>
         <button
           class="sc-btn sc-btn--icon"
-          aria-label="Mover para baixo"
-          title="Mover para baixo" :disabled="i === items.length - 1" @click="move(i, 1)">
+          :aria-label="translate('Mover para baixo')"
+          :title="translate('Mover para baixo')" :disabled="i === items.length - 1" @click="move(i, 1)">
           <ArrowDown />
         </button>
         <button
           class="sc-btn sc-btn--icon"
-          aria-label="Remover da impressão"
-          title="Remover da impressão" @click="move(i, 0)"><X /></button>
+          :aria-label="translate('Remover da impressão')"
+          :title="translate('Remover da impressão')" @click="move(i, 0)"><X /></button>
       </div>
       <button class="wide" @click="perform('append')"><Plus />{{ glySupport ? 'Adicionar GABC ou GLY…' : 'Adicionar GABC…' }}</button>
       <button v-if="scores.length > 1" class="wide" @click="items = [...scores]">
         Usar só a coleção aberta ({{ scores.length }})
       </button>
       <label class="check" v-if="items.length > 1"
-        ><input type="checkbox" v-model="paper.separate" />Cada peça em nova página</label
+        ><input type="checkbox" v-model="paper.separate" />{{ translate('Cada peça em nova página') }}</label
       >
-      <h3>Quebras de página</h3>
+      <h3>{{ translate('Quebras de página') }}</h3>
       <label
         >Começar página antes de
         <select v-model="selected">
-          <option value="" disabled>Escolher pauta…</option>
+          <option value="" disabled>{{ translate('Escolher pauta…') }}</option>
           <option
             v-for="choice in result.choices"
             :key="choice.key"
@@ -251,7 +252,7 @@ onMounted(() => panel.value?.focus())
         <button
           v-if="breaks.has(choice.key)"
           class="wide"
-          title="Remover quebra"
+          :title="translate('Remover quebra')"
           @click="breaks.delete(choice.key)"
         >
           {{ choice.label }} <X />

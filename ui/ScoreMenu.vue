@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 // Botão direito: só o que se faz com o que está sob o ponteiro. O resto fica na paleta e nos ajustes avançados.
 import { computed, onMounted, ref } from 'vue'
 import InkFields from './InkFields.vue'
@@ -117,9 +118,9 @@ function arrows(event: KeyboardEvent) {
           {{ sign.kind === 'break' ? 'Desfazer a quebra de linha' : 'Remover sinal da pauta' }}
         </button>
         <template v-else-if="text">
-          <button v-if="text.count === 1" @click="emit('run', 'text')">Editar…</button>
+          <button v-if="text.count === 1" @click="emit('run', 'text')">{{ translate('Editar…') }}</button>
           <div class="ink-row">
-            <span>Cor e tamanho</span>
+            <span>{{ translate('Cor e tamanho') }}</span>
             <InkFields
               :ink="text.ink"
               :base="text.base"
@@ -127,12 +128,12 @@ function arrows(event: KeyboardEvent) {
               @change="emit('ink', $event)"
             />
           </div>
-          <button @click="emit('run', 'appearance')">Aparência…</button>
+          <button @click="emit('run', 'appearance')">{{ translate('Aparência…') }}</button>
           <hr />
-          <button @click="emit('run', 'remove')">Apagar <kbd>Delete</kbd></button>
+          <button @click="emit('run', 'remove')">{{ translate('Apagar') }} <kbd>Delete</kbd></button>
         </template>
         <template v-else>
-          <button v-if="target.nabc" @click="emit('run', 'nabc')">Editar neuma NABC…</button>
+          <button v-if="target.nabc" @click="emit('run', 'nabc')">{{ translate('Editar neuma NABC…') }}</button>
           <template v-else>
             <div v-if="notes.length" class="signs">
               <button :aria-pressed="held((n) => n.mora)" @click="emit('edit', 'mora')">
@@ -146,10 +147,10 @@ function arrows(event: KeyboardEvent) {
               </button>
             </div>
             <template v-if="notes.length < 2">
-              <button @click="emit('run', 'lyric')">Editar letra <kbd>F2</kbd></button>
-              <button @click="emit('run', 'above')">Texto acima da pauta…</button>
-              <button @click="emit('run', 'translation')">Tradução…</button>
-              <button @click="emit('run', 'comment')">Comentário…</button>
+              <button @click="emit('run', 'lyric')">{{ translate('Editar letra') }} <kbd>F2</kbd></button>
+              <button @click="emit('run', 'above')">{{ translate('Texto acima da pauta…') }}</button>
+              <button @click="emit('run', 'translation')">{{ translate('Tradução…') }}</button>
+              <button @click="emit('run', 'comment')">{{ translate('Comentário…') }}</button>
               <hr />
               <button v-if="notes.length" @click="emit('edit', 'insert')">
                 Acrescentar nota <kbd>Insert</kbd>
@@ -161,12 +162,12 @@ function arrows(event: KeyboardEvent) {
             </template>
           </template>
           <template v-if="!target.nabc && notes.length === 1">
-            <button v-if="canSplit" @click="emit('run', 'split')">Dividir sílaba…</button>
-            <button @click="emit('run', 'options')">Ajustes avançados da nota…</button>
+            <button v-if="canSplit" @click="emit('run', 'split')">{{ translate('Dividir sílaba…') }}</button>
+            <button @click="emit('run', 'options')">{{ translate('Ajustes avançados da nota…') }}</button>
           </template>
           <template v-if="notes.length || target.nabc">
             <hr />
-            <button @click="emit('run', 'remove')">Excluir <kbd>Delete</kbd></button>
+            <button @click="emit('run', 'remove')">{{ translate('Excluir') }} <kbd>Delete</kbd></button>
           </template>
         </template>
       </fieldset>

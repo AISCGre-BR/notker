@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, inject, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
 import { pitchedSigns } from './summary'
 import { bracketPath } from './brackets'
@@ -27,6 +28,7 @@ import { useNoteDrag, type PreviewStep, nearestNote } from './useNoteDrag'
 import { defaults, type Engraving } from './engraving'
 import {
   pitchNames,
+  positions,
   simpleShapes,
   type Insertion,
   type Score,
@@ -40,7 +42,7 @@ import {
   groupControls,
 } from './model'
 import { breakSlot, slotsFor, snap } from './insertion'
-import { breakSide } from './preferences'
+import { breakSide, staffLetters } from './preferences'
 import { eraseKey, readEraseKey, type EraseTarget } from './eraser'
 import type { SheetText, SheetTextTarget } from './textStyles'
 import { between, frames, groupOf, noteKey, pickedNotes, type Box, type PickMode } from './selection'
@@ -101,6 +103,7 @@ const emit = defineEmits<{
 }>()
 const svg = ref<SVGSVGElement>()
 const style = computed(() => props.engraving ?? defaults)
+const letters = inject(staffLetters,ref(false))
 const clean = computed(() => !!props.exportFont || !!props.printLayout)
 const tool = computed(() =>
   !props.inspect && !clean.value && style.value.notes ? props.tool : undefined,
@@ -705,7 +708,7 @@ function ledger(y: number) {
       :font-size="line.size"
     >
       {{ line.text }}
-      <title v-if="editable">Clique duplo para editar o título</title>
+      <title v-if="editable">{{ translate('Clique duplo para editar o título') }}</title>
     </text>
     <text
       v-if="editable && titleHint && !sheet.headings.length && sheet.systems.length"
@@ -791,6 +794,12 @@ function ledger(y: number) {
         :stroke="style.staffColor"
         :stroke-width="weight"
       />
+      <g v-if="letters && !clean && style.staff" pointer-events="none" font-size="10" text-anchor="middle">
+        <g v-for="i in 2 * score.lines - 1" :key="i" :transform="`translate(${Math.max(6,row.left - lineGap)} ${(2 * score.lines - i - 1) * lineGap / 2})`">
+          <rect x="-5" y="-4" width="10" height="9" fill="var(--paper)" />
+          <text y="3.5" fill="currentColor">{{ positions[i+2] }}</text>
+        </g>
+      </g>
       <g v-if="style.notes" v-for="(arc, ai) in row.arcs" :key="'arc' + ai" data-box="Arco">
         <path :d="bracketPath(arc)" fill="none" stroke="currentColor" :stroke-width="barWidth" />
         <path
@@ -845,7 +854,7 @@ function ledger(y: number) {
         fill="transparent"
         @contextmenu="context($event, row.clefGroup, undefined, 0)"
       >
-        <title>Clave escrita · botão direito para editar</title>
+        <title>{{ translate('Clave escrita · botão direito para editar') }}</title>
       </rect>
       <line
         v-for="offset in style.notes && style.staff && row.custos !== undefined
@@ -883,7 +892,7 @@ function ledger(y: number) {
         @contextmenu="controlMenu($event, row.forced)"
       >
         ↵
-        <title>Quebra de linha · clique para selecionar e Delete para desfazer</title>
+        <title>{{ translate('Quebra de linha · clique para selecionar e Delete para desfazer') }}</title>
       </text>
       <g
         v-for="col in row.columns"
@@ -1265,7 +1274,7 @@ function ledger(y: number) {
           "
         >
           {{ item.text }}
-          <title v-if="editable">Clique duplo para editar o texto acima da pauta</title>
+          <title v-if="editable">{{ translate('Clique duplo para editar o texto acima da pauta') }}</title>
         </text>
         <text
           v-if="col.translation"
@@ -1279,7 +1288,7 @@ function ledger(y: number) {
           :data-erase="erasable('translation', col.index)"
         >
           <tspan font-style="italic">{{ col.translation }}</tspan>
-          <title v-if="editable">Clique duplo para editar a tradução</title>
+          <title v-if="editable">{{ translate('Clique duplo para editar a tradução') }}</title>
         </text>
         <g
           :transform="'translate(0 ' + row.lyricY + ')'"

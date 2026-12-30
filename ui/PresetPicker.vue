@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 // Escolher, criar e atualizar um estilo com nome.
 import { computed, nextTick, ref } from 'vue'
 import type { Engraving } from './engraving'
@@ -54,11 +55,11 @@ function create() {
     </select>
     <form v-if="creating" @submit.prevent="create" @keydown.esc.stop="creating = false">
       <input ref="field" v-model="name" placeholder="Nome do estilo" aria-label="Nome do novo estilo" />
-      <button type="submit" class="sc-btn sc-btn--filled">Criar</button>
-      <button type="button" class="sc-btn" @click="creating = false">Cancelar</button>
+      <button type="submit" class="sc-btn sc-btn--filled">{{ translate('Criar') }}</button>
+      <button type="button" class="sc-btn" @click="creating = false">{{ translate('Cancelar') }}</button>
     </form>
     <div v-else class="actions">
-      <button type="button" class="sc-btn sc-btn--elevated" @click="start">Salvar como novo…</button>
+      <button type="button" class="sc-btn sc-btn--elevated" @click="start">{{ translate('Salvar como novo…') }}</button>
       <button
         v-if="base && !active"
         type="button"

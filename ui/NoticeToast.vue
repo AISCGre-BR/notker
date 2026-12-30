@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { X } from '@lucide/vue'
 
 // Confirmações somem sozinhas. Erros ficam até a pessoa fechar ou tentar de novo.
@@ -9,7 +10,7 @@ const emit = defineEmits<{ close: []; report: [] }>()
 <template>
   <div v-if="error" role="alert" class="notice sc-toast sc-toast--error">
     <span class="sc-toast__dot" /><span class="message">{{ message }}</span>
-    <button class="sc-toast__act" @click="emit('report')">Relatar</button>
+    <button class="sc-toast__act" @click="emit('report')">{{ translate('Relatar') }}</button>
     <button
       class="sc-toast__act"
       aria-label="Fechar aviso"

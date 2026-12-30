@@ -2,7 +2,7 @@
 
 ![Notker](ui/logo-completo.svg)
 
-O Notker é um editor gráfico de canto gregoriano para Linux e Windows. Você escreve e
+O Notker é um editor gráfico de canto gregoriano para Linux, Windows e macOS. Você escreve e
 corrige a música direto na pauta, e o arquivo continua sendo GABC, o formato do
 [Gregorio](https://gregorio-project.github.io/). O app não precisa de TeX nem do Gregorio instalado.
 
@@ -13,7 +13,7 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
 
 **[Tutorial](docs/tutorial.md)** · **[Manual](docs/manual.md)** · **[Desenvolvimento](docs/desenvolvimento.md)**
 
-> **Versão 0.2.6**, para testes com usuários. Neumas complexos e sinais especiais
+> **Versão 0.3.0**, para testes com usuários. Neumas complexos e sinais especiais
 > podem sair simplificados em relação ao GregorioTeX. Veja os [limites](docs/manual.md#limites).
 
 ## O que ele faz
@@ -28,6 +28,10 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
 - **PDF e imagens:** abra o original ao lado da pauta. Sem GABC incorporado, o
   [reconhecimento óptico (beta)](docs/omr.md) gera um rascunho para revisão.
 - **GregoBase:** busque um canto e abra-o no editor. Depois da primeira busca, funciona sem conexão.
+- **Projetos:** organize os cantos em grupos num `.notker`, imprima o grupo ou o projeto
+  e exporte todos os GABC para uma pasta.
+- **Editor GABC:** complete neumas por código ou nome, veja as notas na clave ativa
+  e formate o código. A interface oferece português, inglês e italiano.
 - **Reprodução:** ouça a peça ou só o trecho selecionado para conferir a melodia.
 - **Impressão e exportação:** PDF vetorial, SVG, PNG e um projeto LaTeX para o GregorioTeX.
 - **Cuidado com o arquivo:** sem edições, a regravação mantém o original como estava. Há cópia de
@@ -35,9 +39,8 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
 
 ## Instalar
 
-Baixe o arquivo para Windows ou Linux na
-[página de versões](https://github.com/AISCGre-BR/notker/releases/latest). Ele não precisa ser
-instalado. No Windows, extraia o `.zip` e abra o `Notker-Windows.exe`.
+Baixe o arquivo para Windows, Linux ou macOS na
+[página de versões](https://github.com/AISCGre-BR/notker/releases/latest).  No Windows, extraia o `.zip` e abra o `Notker-Windows.exe`.
 
 Para compilar o código, instale o Rust 1.91 ou superior, o
 Node.js 22.12 ou superior e os [pré-requisitos do Tauri 2](https://v2.tauri.app/start/prerequisites/).
@@ -52,10 +55,12 @@ Na raiz do projeto, escolha um dos comandos:
 | Para | Comando |
 | --- | --- |
 | Abrir o editor sem instalar | `cargo run` |
-| Instalar no Linux para o usuário atual e associar `.gabc` e `.nabc` | `./tools/instalar-linux.sh` |
+| Instalar no Linux para o usuário atual e associar `.gabc`, `.nabc` e `.notker` | `./tools/instalar-linux.sh` |
 | Gerar os instaladores do sistema em uso (`.deb`, `.rpm` e AppImage, ou `.exe`) | `npm ci && npx tauri build` |
 
-O macOS ainda não é gerado nem testado.
+O fluxo de instaladores gera imagens de disco para Apple Silicon e Intel. No macOS,
+abra o `.dmg` da sua arquitetura e arraste o Notker para Aplicativos.
+No Windows, mantenha `gregorio-lsp.exe` na mesma pasta do Notker para receber os diagnósticos.
 
 ## Primeiros passos
 

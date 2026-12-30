@@ -13,7 +13,7 @@ export function readRecovery(): Recovery | undefined {
     const r = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (
       r &&
-      ['gly', 'gabc'].includes(r.format) &&
+      ['gly', 'gabc', 'notker'].includes(r.format) &&
       typeof r.name === 'string' &&
       typeof r.text === 'string' &&
       Number.isInteger(r.piece) &&

@@ -1,0 +1,2514 @@
+{
+  "Arquivo": [
+    "File",
+    "File"
+  ],
+  "Editar": [
+    "Edit",
+    "Modifica"
+  ],
+  "Inserir": [
+    "Insert",
+    "Inserisci"
+  ],
+  "Exibir": [
+    "View",
+    "Visualizza"
+  ],
+  "Ouvir": [
+    "Listen",
+    "Ascolta"
+  ],
+  "Ajuda": [
+    "Help",
+    "Aiuto"
+  ],
+  "Nova partitura": [
+    "New score",
+    "Nuova partitura"
+  ],
+  "Abrir…": [
+    "Open…",
+    "Apri…"
+  ],
+  "Abrir": [
+    "Open",
+    "Apri"
+  ],
+  "Abrir GABC, PDF ou imagem": [
+    "Open GABC, PDF or image",
+    "Apri GABC, PDF o immagine"
+  ],
+  "Transformar em projeto": [
+    "Convert to project",
+    "Converti in progetto"
+  ],
+  "Salvar projeto como…": [
+    "Save project as…",
+    "Salva progetto come…"
+  ],
+  "Salvar": [
+    "Save",
+    "Salva"
+  ],
+  "Salvar como GABC…": [
+    "Save as GABC…",
+    "Salva come GABC…"
+  ],
+  "Salvar como pasta de GABCs…": [
+    "Save GABC files to a folder…",
+    "Salva i GABC in una cartella…"
+  ],
+  "Exportar todos os GABC…": [
+    "Export all GABC files…",
+    "Esporta tutti i GABC…"
+  ],
+  "Exportar GABC": [
+    "Export GABC",
+    "Esporta GABC"
+  ],
+  "Imprimir ou PDF vetorial…": [
+    "Print or export vector PDF…",
+    "Stampa o esporta PDF vettoriale…"
+  ],
+  "Exportar em SVG…": [
+    "Export as SVG…",
+    "Esporta in SVG…"
+  ],
+  "Exportar em PNG…": [
+    "Export as PNG…",
+    "Esporta in PNG…"
+  ],
+  "Exportar em PDF contínuo (imagem)…": [
+    "Export continuous PDF (image)…",
+    "Esporta PDF continuo (immagine)…"
+  ],
+  "Exportar em LaTeX + GABC…": [
+    "Export LaTeX + GABC…",
+    "Esporta LaTeX + GABC…"
+  ],
+  "Título e dados da peça…": [
+    "Title and score details…",
+    "Titolo e dati del brano…"
+  ],
+  "Últimos arquivos abertos": [
+    "Recent files",
+    "File recenti"
+  ],
+  "Tela inicial": [
+    "Home",
+    "Schermata iniziale"
+  ],
+  "Buscar no GregoBase": [
+    "Search GregoBase",
+    "Cerca in GregoBase"
+  ],
+  "Buscar no GregoBase…": [
+    "Search GregoBase…",
+    "Cerca in GregoBase…"
+  ],
+  "Copiar de um PDF ou imagem": [
+    "Copy from a PDF or image",
+    "Copia da PDF o immagine"
+  ],
+  "Recuperar o GABC ou reconhecer a partitura com o original ao lado": [
+    "Recover GABC or scan the score alongside the original",
+    "Recupera il GABC o riconosci la partitura accanto all’originale"
+  ],
+  "Bem-vindo! É a sua primeira vez aqui?": [
+    "Welcome! Is this your first visit?",
+    "Benvenuto! È la tua prima visita?"
+  ],
+  "Conheça a janela em doze passos, com uma partitura de exemplo.": [
+    "Explore the editor in twelve steps with a sample score.",
+    "Esplora l’editor in dodici passi con una partitura di esempio."
+  ],
+  "Agora não": [
+    "Not now",
+    "Più tardi"
+  ],
+  "Fazer o tour": [
+    "Take the tour",
+    "Inizia il tour"
+  ],
+  "Partitura de exemplo": [
+    "Example score",
+    "Partitura di esempio"
+  ],
+  "Desfazer": [
+    "Undo",
+    "Annulla"
+  ],
+  "Refazer": [
+    "Redo",
+    "Ripeti"
+  ],
+  "Recortar": [
+    "Cut",
+    "Taglia"
+  ],
+  "Copiar": [
+    "Copy",
+    "Copia"
+  ],
+  "Colar": [
+    "Paste",
+    "Incolla"
+  ],
+  "Duplicar": [
+    "Duplicate",
+    "Duplica"
+  ],
+  "Excluir": [
+    "Delete",
+    "Elimina"
+  ],
+  "Borracha": [
+    "Eraser",
+    "Gomma"
+  ],
+  "Selecionar tudo": [
+    "Select all",
+    "Seleziona tutto"
+  ],
+  "Selecionar o neuma": [
+    "Select neume",
+    "Seleziona neuma"
+  ],
+  "Selecionar a sílaba": [
+    "Select syllable",
+    "Seleziona sillaba"
+  ],
+  "Subir a altura": [
+    "Raise pitch",
+    "Alza la nota"
+  ],
+  "Descer a altura": [
+    "Lower pitch",
+    "Abbassa la nota"
+  ],
+  "Editar letra…": [
+    "Edit lyrics…",
+    "Modifica testo…"
+  ],
+  "Anotações da sílaba…": [
+    "Syllable annotations…",
+    "Annotazioni della sillaba…"
+  ],
+  "Abrir sílaba em uma janela": [
+    "Open syllable in a window",
+    "Apri sillaba in una finestra"
+  ],
+  "Dividir sílaba…": [
+    "Split syllable…",
+    "Dividi sillaba…"
+  ],
+  "Unir com a próxima sílaba": [
+    "Join next syllable",
+    "Unisci alla sillaba seguente"
+  ],
+  "Ajustes avançados da nota…": [
+    "Advanced note settings…",
+    "Impostazioni avanzate della nota…"
+  ],
+  "Retirar sinais (episemas, ij., asteriscos)…": [
+    "Remove marks (episemata, ij., asterisks)…",
+    "Rimuovi segni (episemi, ij., asterischi)…"
+  ],
+  "Configurações…": [
+    "Settings…",
+    "Impostazioni…"
+  ],
+  "Nota depois da selecionada": [
+    "Note after selection",
+    "Nota dopo la selezione"
+  ],
+  "Entrada por teclado": [
+    "Keyboard entry",
+    "Inserimento da tastiera"
+  ],
+  "Quebra de linha depois da sílaba": [
+    "Line break after syllable",
+    "A capo dopo la sillaba"
+  ],
+  "Texto acima da pauta…": [
+    "Text above the staff…",
+    "Testo sopra il rigo…"
+  ],
+  "Vários textos acima da pauta": [
+    "Multiple texts above the staff",
+    "Più testi sopra il rigo"
+  ],
+  "Tradução da peça…": [
+    "Score translation…",
+    "Traduzione del brano…"
+  ],
+  "Comentário na sílaba…": [
+    "Syllable comment…",
+    "Commento sulla sillaba…"
+  ],
+  "Neumas NABC…": [
+    "NABC neumes…",
+    "Neumi NABC…"
+  ],
+  "Editar neuma NABC…": [
+    "Edit NABC neume…",
+    "Modifica neuma NABC…"
+  ],
+  "Neumas…": [
+    "Neumes…",
+    "Neumi…"
+  ],
+  "Neumas": [
+    "Neumes",
+    "Neumi"
+  ],
+  "Letras GABC na pauta": [
+    "GABC letters on the staff",
+    "Lettere GABC sul rigo"
+  ],
+  "Partitura": [
+    "Score",
+    "Partitura"
+  ],
+  "Dividido": [
+    "Split",
+    "Divisa"
+  ],
+  "Código": [
+    "Code",
+    "Codice"
+  ],
+  "Inspecionar": [
+    "Inspect",
+    "Ispeziona"
+  ],
+  "Texto": [
+    "Text",
+    "Testo"
+  ],
+  "Moderna": [
+    "Modern",
+    "Moderna"
+  ],
+  "Painel lateral": [
+    "Side panel",
+    "Pannello laterale"
+  ],
+  "Paletas": [
+    "Palettes",
+    "Tavolozze"
+  ],
+  "Aparência…": [
+    "Appearance…",
+    "Aspetto…"
+  ],
+  "Aparência": [
+    "Appearance",
+    "Aspetto"
+  ],
+  "Referência (PDF ou imagem)": [
+    "Reference (PDF or image)",
+    "Riferimento (PDF o immagine)"
+  ],
+  "Selecionar": [
+    "Select",
+    "Seleziona"
+  ],
+  "Mão": [
+    "Hand",
+    "Mano"
+  ],
+  "Aumentar zoom": [
+    "Zoom in",
+    "Ingrandisci"
+  ],
+  "Diminuir zoom": [
+    "Zoom out",
+    "Riduci"
+  ],
+  "Zoom em 100%": [
+    "Actual size",
+    "Dimensione reale"
+  ],
+  "Ajustar à largura": [
+    "Fit width",
+    "Adatta alla larghezza"
+  ],
+  "Interpretação rítmica": [
+    "Rhythmic interpretation",
+    "Interpretazione ritmica"
+  ],
+  "Reproduzir": [
+    "Play",
+    "Riproduci"
+  ],
+  "Pausar": [
+    "Pause",
+    "Pausa"
+  ],
+  "Voltar ao início": [
+    "Go to start",
+    "Torna all’inizio"
+  ],
+  "Voltar à altura original": [
+    "Reset pitch",
+    "Ripristina altezza"
+  ],
+  "Buscar ações…": [
+    "Search commands…",
+    "Cerca comandi…"
+  ],
+  "Manual": [
+    "Handbook",
+    "Manuale"
+  ],
+  "Tour pela janela": [
+    "Window tour",
+    "Tour della finestra"
+  ],
+  "Como fazer": [
+    "How to",
+    "Come fare"
+  ],
+  "Configurar atalhos…": [
+    "Configure shortcuts…",
+    "Configura scorciatoie…"
+  ],
+  "Configurar estilos…": [
+    "Configure styles…",
+    "Configura stili…"
+  ],
+  "Apagar a memória do Notker…": [
+    "Clear Notker data…",
+    "Cancella i dati di Notker…"
+  ],
+  "Enviar sugestão ou problema…": [
+    "Send feedback…",
+    "Invia suggerimento o problema…"
+  ],
+  "Sobre o Notker": [
+    "About Notker",
+    "Informazioni su Notker"
+  ],
+  "Configurações": [
+    "Settings",
+    "Impostazioni"
+  ],
+  "Geral": [
+    "General",
+    "Generale"
+  ],
+  "Estilos": [
+    "Styles",
+    "Stili"
+  ],
+  "Atalhos": [
+    "Shortcuts",
+    "Scorciatoie"
+  ],
+  "Idioma": [
+    "Language",
+    "Lingua"
+  ],
+  "Tema": [
+    "Theme",
+    "Tema"
+  ],
+  "Automático": [
+    "Automatic",
+    "Automatico"
+  ],
+  "Pergaminho": [
+    "Parchment",
+    "Pergamena"
+  ],
+  "Vigília": [
+    "Vigil",
+    "Veglia"
+  ],
+  "Aparência da partitura": [
+    "Score appearance",
+    "Aspetto della partitura"
+  ],
+  "Fontes, cores, espaços e NABC, ao lado da pauta.": [
+    "Fonts, colors, spacing and NABC beside the staff.",
+    "Caratteri, colori, spazi e NABC accanto al rigo."
+  ],
+  "Abrir painel": [
+    "Open panel",
+    "Apri pannello"
+  ],
+  "Escrita": [
+    "Notation",
+    "Scrittura"
+  ],
+  "Quebra de linha ao clicar": [
+    "Line break on click",
+    "A capo al clic"
+  ],
+  "Perto de uma barra, a quebra fica sempre depois dela.": [
+    "Near a bar, the break always follows it.",
+    "Vicino a una stanghetta, si va a capo dopo di essa."
+  ],
+  "Depois da sílaba clicada": [
+    "After the clicked syllable",
+    "Dopo la sillaba selezionata"
+  ],
+  "Antes da sílaba clicada": [
+    "Before the clicked syllable",
+    "Prima della sillaba selezionata"
+  ],
+  "Arquivos exportados": [
+    "Exported files",
+    "File esportati"
+  ],
+  "Autor": [
+    "Author",
+    "Autore"
+  ],
+  "Opcional": [
+    "Optional",
+    "Facoltativo"
+  ],
+  "Incluir o GABC de origem": [
+    "Include GABC source",
+    "Includi sorgente GABC"
+  ],
+  "Ao abrir o Notker": [
+    "When opening Notker",
+    "All’apertura di Notker"
+  ],
+  "Vista inicial": [
+    "Initial view",
+    "Vista iniziale"
+  ],
+  "Começar com": [
+    "Start with",
+    "Inizia con"
+  ],
+  "Quando nenhum arquivo é aberto.": [
+    "When no file is opened.",
+    "Quando non si apre alcun file."
+  ],
+  "Partitura em branco": [
+    "Blank score",
+    "Partitura vuota"
+  ],
+  "Som": [
+    "Sound",
+    "Suono"
+  ],
+  "Ouvir a nota ao editar": [
+    "Play notes while editing",
+    "Ascolta le note durante la modifica"
+  ],
+  "Ao inserir uma nota ou mudar a altura.": [
+    "When adding or moving a note.",
+    "Quando si inserisce o si sposta una nota."
+  ],
+  "Andamento padrão, em BPM": [
+    "Default tempo in BPM",
+    "Tempo predefinito in BPM"
+  ],
+  "Memória do Notker": [
+    "Notker data",
+    "Dati di Notker"
+  ],
+  "Fechar": [
+    "Close",
+    "Chiudi"
+  ],
+  "Cancelar": [
+    "Cancel",
+    "Annulla"
+  ],
+  "Excluir canto": [
+    "Delete chant",
+    "Elimina canto"
+  ],
+  "Projeto": [
+    "Project",
+    "Progetto"
+  ],
+  "PDF do projeto": [
+    "Project PDF",
+    "PDF del progetto"
+  ],
+  "Novo grupo": [
+    "New group",
+    "Nuovo gruppo"
+  ],
+  "Nome do grupo": [
+    "Group name",
+    "Nome del gruppo"
+  ],
+  "Renomear grupo": [
+    "Rename group",
+    "Rinomina gruppo"
+  ],
+  "PDF do grupo": [
+    "Group PDF",
+    "PDF del gruppo"
+  ],
+  "Excluir grupo vazio": [
+    "Delete empty group",
+    "Elimina gruppo vuoto"
+  ],
+  "Renomear canto": [
+    "Rename chant",
+    "Rinomina canto"
+  ],
+  "Duplicar canto": [
+    "Duplicate chant",
+    "Duplica canto"
+  ],
+  "+ Canto": [
+    "+ Chant",
+    "+ Canto"
+  ],
+  "Importar…": [
+    "Import…",
+    "Importa…"
+  ],
+  "Código ou nome": [
+    "Code or name",
+    "Codice o nome"
+  ],
+  "Neuma ou sequência NABC": [
+    "Neume or NABC sequence",
+    "Neuma o sequenza NABC"
+  ],
+  "Nome próprio": [
+    "Custom name",
+    "Nome personale"
+  ],
+  "Ocultar nas buscas": [
+    "Hide from search",
+    "Nascondi dalle ricerche"
+  ],
+  "Importar nomes…": [
+    "Import names…",
+    "Importa nomi…"
+  ],
+  "Exportar nomes…": [
+    "Export names…",
+    "Esporta nomi…"
+  ],
+  "Código inválido nesta tradição": [
+    "Invalid code for this tradition",
+    "Codice non valido per questa tradizione"
+  ],
+  "Oculto": [
+    "Hidden",
+    "Nascosto"
+  ],
+  "Básicos": [
+    "Basic",
+    "Di base"
+  ],
+  "Catálogo": [
+    "Catalog",
+    "Catalogo"
+  ],
+  "Letras": [
+    "Letters",
+    "Lettere"
+  ],
+  "Pontos": [
+    "Dots",
+    "Punti"
+  ],
+  "Variantes": [
+    "Variants",
+    "Varianti"
+  ],
+  "Nome ou código NABC": [
+    "Name or NABC code",
+    "Nome o codice NABC"
+  ],
+  "Buscar neuma NABC": [
+    "Search NABC neumes",
+    "Cerca neuma NABC"
+  ],
+  "Inserir na seleção": [
+    "Insert at selection",
+    "Inserisci nella selezione"
+  ],
+  "Começar na nota clicada": [
+    "Start at clicked note",
+    "Inizia dalla nota selezionata"
+  ],
+  "Formatar": [
+    "Format",
+    "Formatta"
+  ],
+  "Aplicar": [
+    "Apply",
+    "Applica"
+  ],
+  "Reverter": [
+    "Revert",
+    "Ripristina"
+  ],
+  "Sincronizado": [
+    "Synchronized",
+    "Sincronizzato"
+  ],
+  "Alterações pendentes": [
+    "Pending changes",
+    "Modifiche in sospeso"
+  ],
+  "Carregando…": [
+    "Loading…",
+    "Caricamento…"
+  ],
+  "Aplicando…": [
+    "Applying…",
+    "Applicazione…"
+  ],
+  "LSP indisponível": [
+    "LSP unavailable",
+    "LSP non disponibile"
+  ],
+  "Nenhuma sugestão.": [
+    "No suggestions.",
+    "Nessun suggerimento."
+  ],
+  "Autocompletar · Ctrl+Espaço · Enter ou Tab": [
+    "Autocomplete · Ctrl+Space · Enter or Tab",
+    "Completamento · Ctrl+Spazio · Invio o Tab"
+  ],
+  "Localizar no GABC (Ctrl+F)": [
+    "Find in GABC (Ctrl+F)",
+    "Cerca nel GABC (Ctrl+F)"
+  ],
+  "Código GABC": [
+    "GABC source",
+    "Codice GABC"
+  ],
+  "Editor GABC": [
+    "GABC editor",
+    "Editor GABC"
+  ],
+  "Partes:": [
+    "Parts:",
+    "Parti:"
+  ],
+  "Sinais:": [
+    "Signs:",
+    "Segni:"
+  ],
+  "Linha": [
+    "Line",
+    "Riga"
+  ],
+  "Erro": [
+    "Error",
+    "Errore"
+  ],
+  "Aviso": [
+    "Warning",
+    "Avviso"
+  ],
+  "Localizar": [
+    "Find",
+    "Cerca"
+  ],
+  "Substituir": [
+    "Replace",
+    "Sostituisci"
+  ],
+  "Substituir tudo": [
+    "Replace all",
+    "Sostituisci tutto"
+  ],
+  "Buscar": [
+    "Search",
+    "Cerca"
+  ],
+  "Pesquisa": [
+    "Search",
+    "Ricerca"
+  ],
+  "Nome": [
+    "Name",
+    "Nome"
+  ],
+  "Título": [
+    "Title",
+    "Titolo"
+  ],
+  "Tradução": [
+    "Translation",
+    "Traduzione"
+  ],
+  "Letra": [
+    "Lyrics",
+    "Testo"
+  ],
+  "Notas": [
+    "Notes",
+    "Note"
+  ],
+  "Nota": [
+    "Note",
+    "Nota"
+  ],
+  "Barra": [
+    "Bar",
+    "Stanghetta"
+  ],
+  "Clave": [
+    "Clef",
+    "Chiave"
+  ],
+  "Pauta": [
+    "Staff",
+    "Rigo"
+  ],
+  "Inserir neuma": [
+    "Insert neume",
+    "Inserisci neuma"
+  ],
+  "Excluir nota": [
+    "Delete note",
+    "Elimina nota"
+  ],
+  "Sair (Esc)": [
+    "Exit (Esc)",
+    "Esci (Esc)"
+  ],
+  "Comece pela letra": [
+    "Start with lyrics",
+    "Inizia dal testo"
+  ],
+  "Papel": [
+    "Paper",
+    "Carta"
+  ],
+  "Rodapé": [
+    "Footer",
+    "Piè di pagina"
+  ],
+  "Numerar páginas": [
+    "Number pages",
+    "Numera pagine"
+  ],
+  "Quebras de página": [
+    "Page breaks",
+    "Interruzioni di pagina"
+  ],
+  "Imprimir": [
+    "Print",
+    "Stampa"
+  ],
+  "Salvar PDF": [
+    "Save PDF",
+    "Salva PDF"
+  ],
+  "Margens": [
+    "Margins",
+    "Margini"
+  ],
+  "Largura": [
+    "Width",
+    "Larghezza"
+  ],
+  "Altura": [
+    "Pitch",
+    "Altezza"
+  ],
+  "Página": [
+    "Page",
+    "Pagina"
+  ],
+  "Próxima página": [
+    "Next page",
+    "Pagina successiva"
+  ],
+  "Página anterior": [
+    "Previous page",
+    "Pagina precedente"
+  ],
+  "Voltar": [
+    "Back",
+    "Indietro"
+  ],
+  "Avançar": [
+    "Next",
+    "Avanti"
+  ],
+  "Concluir": [
+    "Finish",
+    "Fine"
+  ],
+  "Continuar": [
+    "Continue",
+    "Continua"
+  ],
+  "Descartar": [
+    "Discard",
+    "Scarta"
+  ],
+  "Recuperar trabalho não salvo?": [
+    "Recover unsaved work?",
+    "Recuperare il lavoro non salvato?"
+  ],
+  "Restaurar": [
+    "Restore",
+    "Ripristina"
+  ],
+  "Confirmar": [
+    "Confirm",
+    "Conferma"
+  ],
+  "Remover": [
+    "Remove",
+    "Rimuovi"
+  ],
+  "Sim": [
+    "Yes",
+    "Sì"
+  ],
+  "Não": [
+    "No",
+    "No"
+  ],
+  "Tom": [
+    "Key",
+    "Tonalità"
+  ],
+  "Configurar": [
+    "Configure",
+    "Configura"
+  ],
+  "Ocultar": [
+    "Hide",
+    "Nascondi"
+  ],
+  "Mostrar": [
+    "Show",
+    "Mostra"
+  ],
+  "Salvar como…": [
+    "Save as…",
+    "Salva come…"
+  ],
+  "Sem título": [
+    "Untitled",
+    "Senza titolo"
+  ],
+  "Novo": [
+    "New",
+    "Nuovo"
+  ],
+  "Todos": [
+    "All",
+    "Tutti"
+  ],
+  "Nenhum": [
+    "None",
+    "Nessuno"
+  ],
+  "Posição": [
+    "Position",
+    "Posizione"
+  ],
+  "Tamanho": [
+    "Size",
+    "Dimensione"
+  ],
+  "Cor": [
+    "Color",
+    "Colore"
+  ],
+  "Fonte": [
+    "Font",
+    "Carattere"
+  ],
+  "Estilo": [
+    "Style",
+    "Stile"
+  ],
+  "Padrão": [
+    "Default",
+    "Predefinito"
+  ],
+  "Limpar": [
+    "Clear",
+    "Pulisci"
+  ],
+  "Episemas": [
+    "Episemata",
+    "Episemi"
+  ],
+  "Moras": [
+    "Mora dots",
+    "Punti di mora"
+  ],
+  "Retirar sinais": [
+    "Remove signs",
+    "Rimuovi segni"
+  ],
+  "Reproduzir (Espaço)": [
+    "Play (Space)",
+    "Riproduci (Spazio)"
+  ],
+  "Pausar (Espaço)": [
+    "Pause (Space)",
+    "Pausa (Spazio)"
+  ],
+  "— Editado": [
+    "— Edited",
+    "— Modificato"
+  ],
+  "Novo projeto…": [
+    "New project…",
+    "Nuovo progetto…"
+  ],
+  "Interface": [
+    "Interface",
+    "Interfaccia"
+  ],
+  "Idioma · English · Italiano": [
+    "Language · Português · Italiano",
+    "Lingua · Português · English"
+  ],
+  "Ponto depois de ℣, ℟ e Ⱥ": [
+    "Period after ℣, ℟ and Ⱥ",
+    "Punto dopo ℣, ℟ e Ⱥ"
+  ],
+  "Ao inserir o símbolo na letra. O ponto recebe a mesma cor.": [
+    "When adding a symbol to lyrics. The period uses the same color.",
+    "Quando si inserisce il simbolo nel testo. Il punto ha lo stesso colore."
+  ],
+  "Cor de ℣, ℟ e Ⱥ": [
+    "Color of ℣, ℟ and Ⱥ",
+    "Colore di ℣, ℟ e Ⱥ"
+  ],
+  "No estilo geral das partituras.": [
+    "In the default score style.",
+    "Nello stile generale delle partiture."
+  ],
+  "Gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado.": [
+    "Saved in PDF, PNG and SVG metadata. Leave blank to omit the name.",
+    "Salvato nei metadati di PDF, PNG e SVG. Lascia vuoto per omettere il nome."
+  ],
+  "Voltar ao estado de fábrica": [
+    "Restore factory settings",
+    "Ripristina impostazioni iniziali"
+  ],
+  "Como na primeira vez que o app foi aberto, com o convite para o tour.": [
+    "Return to the first launch, including the tour invitation.",
+    "Torna al primo avvio, con l’invito al tour."
+  ],
+  "Apagar memória…": [
+    "Clear data…",
+    "Cancella dati…"
+  ],
+  "Apagar a memória do Notker?": [
+    "Clear Notker data?",
+    "Cancellare i dati di Notker?"
+  ],
+  "Apagar e reiniciar": [
+    "Erase and restart",
+    "Cancella e riavvia"
+  ],
+  "As mudanças valem na hora e ficam neste computador.": [
+    "Changes apply immediately and are saved on this computer.",
+    "Le modifiche sono immediate e vengono salvate su questo computer."
+  ],
+  "Partes": [
+    "Parts",
+    "Parti"
+  ],
+  "Sinais": [
+    "Signs",
+    "Segni"
+  ],
+  "São Galo": [
+    "St Gall",
+    "San Gallo"
+  ],
+  "Uma nota": [
+    "One note",
+    "Una nota"
+  ],
+  "Duas notas ascendentes": [
+    "Two ascending notes",
+    "Due note ascendenti"
+  ],
+  "Duas notas descendentes": [
+    "Two descending notes",
+    "Due note discendenti"
+  ],
+  "Descida e subida": [
+    "Descent and ascent",
+    "Discesa e salita"
+  ],
+  "Subida e descida": [
+    "Ascent and descent",
+    "Salita e discesa"
+  ],
+  "Três ou mais notas descendentes": [
+    "Three or more descending notes",
+    "Tre o più note discendenti"
+  ],
+  "Três ou mais notas ascendentes": [
+    "Three or more ascending notes",
+    "Tre o più note ascendenti"
+  ],
+  "Teclado GABC": [
+    "GABC keyboard",
+    "Tastiera GABC"
+  ],
+  "Voltar a selecionar": [
+    "Return to selection",
+    "Torna alla selezione"
+  ],
+  "Criar sílabas": [
+    "Create syllables",
+    "Crea sillabe"
+  ],
+  "Revisar NABC": [
+    "Review NABC",
+    "Controlla NABC"
+  ],
+  "Guardar este estilo nesta partitura": [
+    "Save this style in this score",
+    "Salva questo stile nella partitura"
+  ],
+  "Selecione um neuma antigo na pauta para editar.": [
+    "Select an ancient neume on the staff to edit it.",
+    "Seleziona un neuma antico sul rigo per modificarlo."
+  ],
+  "Recuperar": [
+    "Recover",
+    "Recupera"
+  ],
+  "Descartar cópia…": [
+    "Discard copy…",
+    "Scarta copia…"
+  ],
+  "Descartar de vez": [
+    "Discard permanently",
+    "Elimina definitivamente"
+  ],
+  "Prévia de impressão": [
+    "Print preview",
+    "Anteprima di stampa"
+  ],
+  "Salvar em PDF…": [
+    "Save PDF…",
+    "Salva PDF…"
+  ],
+  "Autor do PDF": [
+    "PDF author",
+    "Autore del PDF"
+  ],
+  "Salvar em PDF": [
+    "Save as PDF",
+    "Salva in PDF"
+  ],
+  "Margem": [
+    "Margin",
+    "Margine"
+  ],
+  "Orientação": [
+    "Orientation",
+    "Orientamento"
+  ],
+  "Retrato": [
+    "Portrait",
+    "Verticale"
+  ],
+  "Paisagem": [
+    "Landscape",
+    "Orizzontale"
+  ],
+  "Primeira página": [
+    "First page",
+    "Prima pagina"
+  ],
+  "Última página": [
+    "Last page",
+    "Ultima pagina"
+  ],
+  "Cada peça em nova página": [
+    "Start each score on a new page",
+    "Ogni brano su una nuova pagina"
+  ],
+  "Adicionar GABC…": [
+    "Add GABC…",
+    "Aggiungi GABC…"
+  ],
+  "Página anterior de neumas": [
+    "Previous neumes",
+    "Neumi precedenti"
+  ],
+  "Próxima página de neumas": [
+    "Next neumes",
+    "Neumi successivi"
+  ],
+  "Formato": [
+    "Format",
+    "Formato"
+  ],
+  "Primeira camada": [
+    "First layer",
+    "Primo livello"
+  ],
+  "Pauta moderna": [
+    "Modern staff",
+    "Pentagramma"
+  ],
+  "Fundo": [
+    "Background",
+    "Sfondo"
+  ],
+  "Notas e barras": [
+    "Notes and bars",
+    "Note e stanghette"
+  ],
+  "Linhas": [
+    "Lines",
+    "Linee"
+  ],
+  "Espaçamento": [
+    "Spacing",
+    "Spaziatura"
+  ],
+  "Largura da página": [
+    "Page width",
+    "Larghezza della pagina"
+  ],
+  "Letra capitular": [
+    "Drop cap",
+    "Capolettera"
+  ],
+  "Cores": [
+    "Colors",
+    "Colori"
+  ],
+  "Fontes": [
+    "Fonts",
+    "Caratteri"
+  ],
+  "Notação antiga": [
+    "Ancient notation",
+    "Notazione antica"
+  ],
+  "Acima": [
+    "Above",
+    "Sopra"
+  ],
+  "Abaixo": [
+    "Below",
+    "Sotto"
+  ],
+  "À esquerda": [
+    "Left",
+    "A sinistra"
+  ],
+  "À direita": [
+    "Right",
+    "A destra"
+  ],
+  "Ao centro": [
+    "Center",
+    "Al centro"
+  ],
+  "Mostrar tudo": [
+    "Show all",
+    "Mostra tutto"
+  ],
+  "Adicionar": [
+    "Add",
+    "Aggiungi"
+  ],
+  "Inserir nota": [
+    "Insert note",
+    "Inserisci nota"
+  ],
+  "Notas e neumas": [
+    "Notes and neumes",
+    "Note e neumi"
+  ],
+  "Barras": [
+    "Bars",
+    "Stanghette"
+  ],
+  "Claves": [
+    "Clefs",
+    "Chiavi"
+  ],
+  "Sinais rítmicos": [
+    "Rhythmic marks",
+    "Segni ritmici"
+  ],
+  "Quebra de linha": [
+    "Line break",
+    "A capo"
+  ],
+  "Título da peça": [
+    "Score title",
+    "Titolo del brano"
+  ],
+  "Nome da peça": [
+    "Score name",
+    "Nome del brano"
+  ],
+  "Modo": [
+    "Mode",
+    "Modo"
+  ],
+  "Manuscrito": [
+    "Manuscript",
+    "Manoscritto"
+  ],
+  "Livro": [
+    "Book",
+    "Libro"
+  ],
+  "Comentários": [
+    "Comments",
+    "Commenti"
+  ],
+  "Fechar janela": [
+    "Close window",
+    "Chiudi finestra"
+  ],
+  "Desfazer (Ctrl+Z)": [
+    "Undo (Ctrl+Z)",
+    "Annulla (Ctrl+Z)"
+  ],
+  "Refazer (Ctrl+Shift+Z)": [
+    "Redo (Ctrl+Shift+Z)",
+    "Ripeti (Ctrl+Shift+Z)"
+  ],
+  "Imprimir ou gerar PDF": [
+    "Print or create PDF",
+    "Stampa o crea PDF"
+  ],
+  "Escrever em GABC pelo teclado": [
+    "Enter GABC with the keyboard",
+    "Scrivi GABC con la tastiera"
+  ],
+  "Recolher painel": [
+    "Collapse panel",
+    "Comprimi pannello"
+  ],
+  "Atalhos de teclado": [
+    "Keyboard shortcuts",
+    "Scorciatoie da tastiera"
+  ],
+  "Ação": [
+    "Action",
+    "Azione"
+  ],
+  "Atalho": [
+    "Shortcut",
+    "Scorciatoia"
+  ],
+  "BPM": [
+    "BPM",
+    "BPM"
+  ],
+  "Espaço": [
+    "Space",
+    "Spazio"
+  ],
+  "Configurações gerais": [
+    "General settings",
+    "Impostazioni generali"
+  ],
+  "Formato inválido": [
+    "Invalid format",
+    "Formato non valido"
+  ],
+  "Aplicar (Ctrl+Enter)": [
+    "Apply (Ctrl+Enter)",
+    "Applica (Ctrl+Invio)"
+  ],
+  "Restaurar a última versão válida": [
+    "Restore last valid version",
+    "Ripristina ultima versione valida"
+  ],
+  "Ir para a linha": [
+    "Go to line",
+    "Vai alla riga"
+  ],
+  "Inserir texto": [
+    "Insert text",
+    "Inserisci testo"
+  ],
+  "Nome do canto": [
+    "Chant name",
+    "Nome del canto"
+  ],
+  "Criar": [
+    "Create",
+    "Crea"
+  ],
+  "Duplicar grupo": [
+    "Duplicate group",
+    "Duplica gruppo"
+  ],
+  "Tom original": [
+    "Original pitch",
+    "Altezza originale"
+  ],
+  "Escala": [
+    "Scale",
+    "Scala"
+  ],
+  "Ritmo": [
+    "Rhythm",
+    "Ritmo"
+  ],
+  "Sem resultados": [
+    "No results",
+    "Nessun risultato"
+  ],
+  "Nenhum neuma": [
+    "No neumes",
+    "Nessun neuma"
+  ],
+  "Ver todos": [
+    "View all",
+    "Vedi tutti"
+  ],
+  "Página seguinte": [
+    "Next page",
+    "Pagina successiva"
+  ],
+  "Atualizar": [
+    "Refresh",
+    "Aggiorna"
+  ],
+  "Ações": [
+    "Commands",
+    "Comandi"
+  ],
+  "Ações rápidas": [
+    "Quick actions",
+    "Azioni rapide"
+  ],
+  "Autocompletar": [
+    "Autocomplete",
+    "Completamento automatico"
+  ],
+  "Predefinições": [
+    "Presets",
+    "Preimpostazioni"
+  ],
+  "Sair": [
+    "Exit",
+    "Esci"
+  ],
+  "Sobre": [
+    "About",
+    "Informazioni"
+  ],
+  "Editor de canto gregoriano em GABC.": [
+    "Gregorian chant editor for GABC.",
+    "Editor di canto gregoriano in GABC."
+  ],
+  "Cliques, teclas e partitura estão sendo registrados": [
+    "Clicks, keystrokes and score are being recorded",
+    "Clic, tasti e partitura vengono registrati"
+  ],
+  "Vista": [
+    "View",
+    "Vista"
+  ],
+  "Referência": [
+    "Reference",
+    "Riferimento"
+  ],
+  "Referência: copiar de um PDF ou imagem ao lado da pauta": [
+    "Reference: copy from a PDF or image beside the staff",
+    "Riferimento: copia da PDF o immagine accanto al rigo"
+  ],
+  "Peça": [
+    "Piece",
+    "Brano"
+  ],
+  "Buscar ações": [
+    "Find commands",
+    "Cerca comandi"
+  ],
+  "Buscar ações (Ctrl+Shift+P)": [
+    "Find commands (Ctrl+Shift+P)",
+    "Cerca comandi (Ctrl+Shift+P)"
+  ],
+  "Comentar a sílaba": [
+    "Comment on syllable",
+    "Commenta sillaba"
+  ],
+  "Comentar a sílaba selecionada": [
+    "Comment on selected syllable",
+    "Commenta la sillaba selezionata"
+  ],
+  "Texto acima da pauta": [
+    "Text above staff",
+    "Testo sopra il rigo"
+  ],
+  "Texto acima da pauta: clique no lugar e escreva (Schola, Todos…)": [
+    "Text above staff: click and type (Schola, All…)",
+    "Testo sopra il rigo: fai clic e scrivi (Schola, Tutti…)"
+  ],
+  "Abrir sílaba": [
+    "Open syllable",
+    "Apri sillaba"
+  ],
+  "Abrir a sílaba selecionada em uma janela": [
+    "Open selected syllable in a window",
+    "Apri la sillaba selezionata in una finestra"
+  ],
+  "Editar texto": [
+    "Edit text",
+    "Modifica testo"
+  ],
+  "Ferramentas": [
+    "Tools",
+    "Strumenti"
+  ],
+  "Selecionar: clique em um elemento ou arraste um retângulo; Ctrl e Shift + clique juntam outros (Esc)": [
+    "Select: click an element or drag a rectangle. Ctrl or Shift + click adds more (Esc)",
+    "Selezione: fai clic su un elemento o trascina un rettangolo. Ctrl o Maiusc + clic aggiunge altri elementi (Esc)"
+  ],
+  "Mão: só mover e ver a partitura, sem alterar nada": [
+    "Hand: pan the score without editing",
+    "Mano: sposta la partitura senza modificarla"
+  ],
+  "Zoom: clique para ampliar ou arraste sobre um trecho (Shift afasta)": [
+    "Zoom: click to enlarge or drag over a passage (Shift zooms out)",
+    "Zoom: fai clic o trascina su un passaggio per ingrandire (Maiusc riduce)"
+  ],
+  "Borracha: clique em qualquer elemento da folha para apagar (Esc sai)": [
+    "Eraser: click any element to remove it (Esc to exit)",
+    "Gomma: fai clic per eliminare un elemento (Esc per uscire)"
+  ],
+  "Primeira nota": [
+    "First note",
+    "Prima nota"
+  ],
+  "Andamento em batidas por minuto": [
+    "Tempo in beats per minute",
+    "Tempo in battiti al minuto"
+  ],
+  "Andamento": [
+    "Tempo",
+    "Tempo"
+  ],
+  "Neumas NABC": [
+    "NABC neumes",
+    "Neumi NABC"
+  ],
+  "Inserir e editar neumas NABC": [
+    "Insert and edit NABC neumes",
+    "Inserisci e modifica neumi NABC"
+  ],
+  "Voltar a selecionar (Esc)": [
+    "Return to selection (Esc)",
+    "Torna alla selezione (Esc)"
+  ],
+  "Excluir seleção": [
+    "Delete selection",
+    "Elimina selezione"
+  ],
+  "Excluir seleção (Delete)": [
+    "Delete selection (Delete)",
+    "Elimina selezione (Canc)"
+  ],
+  "Limpar seleção": [
+    "Clear selection",
+    "Deseleziona"
+  ],
+  "Limpar seleção (Esc)": [
+    "Clear selection (Esc)",
+    "Deseleziona (Esc)"
+  ],
+  "Copiar (Ctrl+C)": [
+    "Copy (Ctrl+C)",
+    "Copia (Ctrl+C)"
+  ],
+  "Recortar (Ctrl+X)": [
+    "Cut (Ctrl+X)",
+    "Taglia (Ctrl+X)"
+  ],
+  "Duplicar (Ctrl+D)": [
+    "Duplicate (Ctrl+D)",
+    "Duplica (Ctrl+D)"
+  ],
+  "Transpor para cima": [
+    "Transpose up",
+    "Trasponi verso l’alto"
+  ],
+  "Transpor para cima (↑)": [
+    "Transpose up (↑)",
+    "Trasponi verso l’alto (↑)"
+  ],
+  "Transpor para baixo": [
+    "Transpose down",
+    "Trasponi verso il basso"
+  ],
+  "Transpor para baixo (↓)": [
+    "Transpose down (↓)",
+    "Trasponi verso il basso (↓)"
+  ],
+  "Restaurar zoom (Ctrl+0)": [
+    "Reset zoom (Ctrl+0)",
+    "Ripristina zoom (Ctrl+0)"
+  ],
+  "Só as duas primeiras camadas são desenhadas. As demais são preservadas.": [
+    "Only the first two layers are drawn. Other layers are kept.",
+    "Si disegnano solo i primi due livelli. Gli altri vengono conservati."
+  ],
+  "Use a aba NABC para inserir ou clique duplo no neuma para editar.": [
+    "Use the NABC tab to insert or double-click a neume to edit it.",
+    "Usa la scheda NABC per inserire o fai doppio clic sul neuma per modificarlo."
+  ],
+  "Tradição NABC": [
+    "NABC tradition",
+    "Tradizione NABC"
+  ],
+  "Se necessário, divide o segmento antes da nota. Os sinais anteriores ficam no primeiro trecho.": [
+    "If needed, split the segment before the note. Earlier marks stay in the first part.",
+    "Se necessario, dividi il segmento prima della nota. I segni precedenti restano nella prima parte."
+  ],
+  "Camada oculta em Aparência. Visível durante a inserção.": [
+    "Layer hidden in Appearance. Visible during insertion.",
+    "Livello nascosto in Aspetto. Visibile durante l’inserimento."
+  ],
+  "Iniciar na nota clicada": [
+    "Start at clicked note",
+    "Inizia dalla nota scelta"
+  ],
+  "Insira uma nota ou sílaba para receber o neuma.": [
+    "Add a note or syllable for the neume.",
+    "Inserisci una nota o una sillaba per il neuma."
+  ],
+  "Escolha um neuma e clique na pauta para acrescentá-lo ao segmento.": [
+    "Choose a neume and click on the staff to add it to the segment.",
+    "Scegli un neuma e fai clic sul rigo per aggiungerlo al segmento."
+  ],
+  "Sugestões GABC": [
+    "GABC suggestions",
+    "Suggerimenti GABC"
+  ],
+  "Localizar no GABC": [
+    "Find in GABC",
+    "Cerca nel GABC"
+  ],
+  "Busca no GABC": [
+    "Search GABC",
+    "Ricerca GABC"
+  ],
+  "Localizar texto": [
+    "Find text",
+    "Cerca testo"
+  ],
+  "Expressão regular": [
+    "Regular expression",
+    "Espressione regolare"
+  ],
+  "Ignorar maiúsculas/minúsculas": [
+    "Ignore case",
+    "Ignora maiuscole e minuscole"
+  ],
+  "Anterior (Shift+F3)": [
+    "Previous (Shift+F3)",
+    "Precedente (Maiusc+F3)"
+  ],
+  "Próximo (F3)": [
+    "Next (F3)",
+    "Successivo (F3)"
+  ],
+  "Substituir (Ctrl+H)": [
+    "Replace (Ctrl+H)",
+    "Sostituisci (Ctrl+H)"
+  ],
+  "Fechar busca (Esc)": [
+    "Close search (Esc)",
+    "Chiudi ricerca (Esc)"
+  ],
+  "Substituir por": [
+    "Replace with",
+    "Sostituisci con"
+  ],
+  "Substituir ocorrência": [
+    "Replace occurrence",
+    "Sostituisci occorrenza"
+  ],
+  "Substituir todas as ocorrências": [
+    "Replace all occurrences",
+    "Sostituisci tutte le occorrenze"
+  ],
+  "Voltar ao editor (Esc)": [
+    "Back to editor (Esc)",
+    "Torna all’editor (Esc)"
+  ],
+  "Mover para cima": [
+    "Move up",
+    "Sposta su"
+  ],
+  "Mover para baixo": [
+    "Move down",
+    "Sposta giù"
+  ],
+  "Remover da impressão": [
+    "Remove from print",
+    "Rimuovi dalla stampa"
+  ],
+  "Remover quebra": [
+    "Remove break",
+    "Rimuovi interruzione"
+  ],
+  "Impressão": [
+    "Print",
+    "Stampa"
+  ],
+  "Imprimir…": [
+    "Print…",
+    "Stampa…"
+  ],
+  "Personalizado": [
+    "Custom",
+    "Personalizzato"
+  ],
+  "Margem (mm)": [
+    "Margin (mm)",
+    "Margine (mm)"
+  ],
+  "Largura (mm)": [
+    "Width (mm)",
+    "Larghezza (mm)"
+  ],
+  "Altura (mm)": [
+    "Height (mm)",
+    "Altezza (mm)"
+  ],
+  "Cabeçalho": [
+    "Header",
+    "Intestazione"
+  ],
+  "A ordem e os anexos valem só para esta impressão.": [
+    "Order and attachments apply to this print job only.",
+    "L’ordine e gli allegati valgono solo per questa stampa."
+  ],
+  "Escolher pauta…": [
+    "Choose staff…",
+    "Scegli rigo…"
+  ],
+  "Família NABC": [
+    "NABC family",
+    "Famiglia NABC"
+  ],
+  "Filtrar catálogo NABC": [
+    "Filter NABC catalog",
+    "Filtra catalogo NABC"
+  ],
+  "Variantes anteriores": [
+    "Previous variants",
+    "Varianti precedenti"
+  ],
+  "Próximas variantes": [
+    "Next variants",
+    "Varianti successive"
+  ],
+  "Letra significativa ou tironiana": [
+    "Significant or Tironian letter",
+    "Lettera significativa o tironiana"
+  ],
+  "Todas": [
+    "All",
+    "Tutte"
+  ],
+  "Remover sinal": [
+    "Remove sign",
+    "Rimuovi segno"
+  ],
+  "Antes · pp": [
+    "Before · pp",
+    "Prima · pp"
+  ],
+  "Depois · su": [
+    "After · su",
+    "Dopo · su"
+  ],
+  "Nenhuma combinação disponível. Selecione um neuma ou um sinal para trocar.": [
+    "No combinations available. Select a neume or sign to replace.",
+    "Nessuna combinazione disponibile. Seleziona un neuma o un segno da sostituire."
+  ],
+  "Clique para acrescentar. Shift + clique substitui o campo. Use / para espaçar.": [
+    "Click to add. Shift + click replaces the field. Use / to add space.",
+    "Fai clic per aggiungere. Maiusc + clic sostituisce il campo. Usa / per spaziare."
+  ],
+  "O que você quer fazer?": [
+    "What would you like to do?",
+    "Che cosa vuoi fare?"
+  ],
+  "Nenhuma ação com esse nome. Tente outra palavra ou veja Ajuda › Como fazer.": [
+    "No matching actions. Try another word or see Help › How to.",
+    "Nessun comando trovato. Prova un’altra parola o consulta Aiuto › Come fare."
+  ],
+  "Buscar nas paletas": [
+    "Search palettes",
+    "Cerca nelle tavolozze"
+  ],
+  "Limpar busca": [
+    "Clear search",
+    "Cancella ricerca"
+  ],
+  "Nenhum símbolo encontrado.": [
+    "No symbols found.",
+    "Nessun simbolo trovato."
+  ],
+  "Notas e divisões": [
+    "Notes and divisions",
+    "Note e divisioni"
+  ],
+  "Composição": [
+    "Layout",
+    "Composizione"
+  ],
+  "Na letra": [
+    "In lyrics",
+    "Nel testo"
+  ],
+  "Uma pauta": [
+    "One staff",
+    "Un rigo"
+  ],
+  "Duas pautas": [
+    "Two staves",
+    "Due righi"
+  ],
+  "Vogal": [
+    "Vowel",
+    "Vocale"
+  ],
+  "Sílaba": [
+    "Syllable",
+    "Sillaba"
+  ],
+  "Primeira letra": [
+    "First letter",
+    "Prima lettera"
+  ],
+  "Completa": [
+    "Full",
+    "Completa"
+  ],
+  "Abreviada": [
+    "Abbreviated",
+    "Abbreviata"
+  ],
+  "Justificada": [
+    "Justified",
+    "Giustificata"
+  ],
+  "Minúsculas": [
+    "Lowercase",
+    "Minuscole"
+  ],
+  "Maiúsculas": [
+    "Uppercase",
+    "Maiuscole"
+  ],
+  "Linhas da pauta": [
+    "Staff lines",
+    "Linee del rigo"
+  ],
+  "Notas e sinais": [
+    "Notes and signs",
+    "Note e segni"
+  ],
+  "Custos no fim da pauta": [
+    "Custos at end of staff",
+    "Custos a fine rigo"
+  ],
+  "Dimensões e espaços": [
+    "Dimensions and spacing",
+    "Dimensioni e spazi"
+  ],
+  "Notações antigas": [
+    "Ancient notations",
+    "Notazioni antiche"
+  ],
+  "Automática": [
+    "Automatic",
+    "Automatica"
+  ],
+  "Uma linha acima": [
+    "One line above",
+    "Una riga sopra"
+  ],
+  "Uma linha abaixo": [
+    "One line below",
+    "Una riga sotto"
+  ],
+  "Exibição de NABC": [
+    "NABC display",
+    "Visualizzazione NABC"
+  ],
+  "Notação acima da pauta no Triplex": [
+    "Notation above the staff in Triplex",
+    "Notazione sopra il rigo nel Triplex"
+  ],
+  "Notação abaixo da pauta no Triplex": [
+    "Notation below the staff in Triplex",
+    "Notazione sotto il rigo nel Triplex"
+  ],
+  "Tradição da linha única": [
+    "Single line tradition",
+    "Tradizione della riga singola"
+  ],
+  "Tradição do primeiro campo GABC": [
+    "Tradition of first GABC field",
+    "Tradizione del primo campo GABC"
+  ],
+  "Tamanho dos neumas, em porcentagem": [
+    "Neume size as a percentage",
+    "Dimensione dei neumi in percentuale"
+  ],
+  "Mostrar na partitura": [
+    "Show on score",
+    "Mostra sulla partitura"
+  ],
+  "Nome sistemático · GregorioNabcRef": [
+    "Systematic name · GregorioNabcRef",
+    "Nome sistematico · GregorioNabcRef"
+  ],
+  "Salvo": [
+    "Saved",
+    "Salvato"
+  ],
+  "Catálogo exportado": [
+    "Catalog exported",
+    "Catalogo esportato"
+  ],
+  "Tema Automático": [
+    "Automatic theme",
+    "Tema automatico"
+  ],
+  "Tema Pergaminho": [
+    "Parchment theme",
+    "Tema pergamena"
+  ],
+  "Tema Vigília": [
+    "Vigil theme",
+    "Tema veglia"
+  ],
+  "Ctrl+Espaço": [
+    "Ctrl+Space",
+    "Ctrl+Spazio"
+  ],
+  "Salvar como GLY…": [
+    "Save as GLY…",
+    "Salva come GLY…"
+  ],
+  "Peça do GLY": [
+    "GLY score",
+    "Brano GLY"
+  ],
+  "A formatação é gerada a partir do GLY": [
+    "Formatting is generated from GLY",
+    "La formattazione deriva da GLY"
+  ],
+  "Clique duplo para editar o título": [
+    "Double-click to edit title",
+    "Doppio clic per modificare il titolo"
+  ],
+  "Chave escrita · botão direito para editar": [
+    "Written clef · right-click to edit",
+    "Chiave scritta · clic destro per modificare"
+  ],
+  "Quebra de linha · clique para selecionar e Delete para desfazer": [
+    "Line break · click to select and Delete to remove",
+    "A capo · clic per selezionare e Canc per rimuovere"
+  ],
+  "Clique duplo para editar o texto acima da pauta": [
+    "Double-click to edit text above the staff",
+    "Doppio clic per modificare il testo sopra il rigo"
+  ],
+  "Clique duplo para editar a tradução": [
+    "Double-click to edit translation",
+    "Doppio clic per modificare la traduzione"
+  ],
+  "Clique duplo no balão para editar": [
+    "Double-click the bubble to edit",
+    "Doppio clic sul fumetto per modificare"
+  ],
+  "Inspetor": [
+    "Inspector",
+    "Ispettore"
+  ],
+  "Pauta e notas": [
+    "Staff and notes",
+    "Rigo e note"
+  ],
+  "Notações antigas · NABC": [
+    "Ancient notations · NABC",
+    "Notazioni antiche · NABC"
+  ],
+  "Sem NABC": [
+    "No NABC",
+    "Senza NABC"
+  ],
+  "Só há uma linha nesta peça.": [
+    "This piece has only one line.",
+    "Questo brano ha solo una riga."
+  ],
+  "Esta peça ainda não tem notação NABC.": [
+    "This piece has no NABC yet.",
+    "Questo brano non ha ancora notazione NABC."
+  ],
+  "Com letras": [
+    "With letters",
+    "Con lettere"
+  ],
+  "Corpo do neuma": [
+    "Neume body",
+    "Corpo del neuma"
+  ],
+  "Tamanho dos neumas": [
+    "Neume size",
+    "Dimensione dei neumi"
+  ],
+  "Camada oculta em Aparência.": [
+    "Layer hidden in Appearance.",
+    "Livello nascosto in Aspetto."
+  ],
+  "Ajuste peças com mais de duas camadas na aba Código.": [
+    "Edit scores with more than two layers in Code view.",
+    "Modifica i brani con più di due livelli nella scheda Codice."
+  ],
+  "Unir segmentos": [
+    "Join segments",
+    "Unisci segmenti"
+  ],
+  "As transcrições ficam no primeiro trecho.": [
+    "Transcriptions stay in the first part.",
+    "Le trascrizioni restano nella prima parte."
+  ],
+  "Insira uma nota antes de editar a transcrição.": [
+    "Insert a note before editing the transcription.",
+    "Inserisci una nota prima di modificare la trascrizione."
+  ],
+  "Título e dados da peça": [
+    "Title and score details",
+    "Titolo e dati del brano"
+  ],
+  "Fonte, tamanho e cor": [
+    "Font, size and color",
+    "Carattere, dimensione e colore"
+  ],
+  "Outros dados": [
+    "Other information",
+    "Altri dati"
+  ],
+  "em uso": [
+    "in use",
+    "in uso"
+  ],
+  "Sinal coral": [
+    "Choral sign",
+    "Segno corale"
+  ],
+  "Sinal coral NABC (São Galo)": [
+    "Choral sign in NABC (St Gall)",
+    "Segno corale NABC (San Gallo)"
+  ],
+  "Linha suplementar fixa": [
+    "Fixed ledger line",
+    "Taglio addizionale fisso"
+  ],
+  "Esq. mm": [
+    "Left mm",
+    "Sin. mm"
+  ],
+  "Dir. mm": [
+    "Right mm",
+    "Des. mm"
+  ],
+  "Custos na quebra de linha": [
+    "Custos at line break",
+    "Custos a fine riga"
+  ],
+  "Esticada, com custos": [
+    "Stretched, with custos",
+    "Giustificata, con custos"
+  ],
+  "Esticada, sem custos": [
+    "Stretched, no custos",
+    "Giustificata, senza custos"
+  ],
+  "Sem esticar, com custos": [
+    "Unstretched, with custos",
+    "Non giustificata, con custos"
+  ],
+  "Sem esticar, sem custos": [
+    "Unstretched, no custos",
+    "Non giustificata, senza custos"
+  ],
+  "Fechar aviso": [
+    "Dismiss warning",
+    "Chiudi avviso"
+  ],
+  "Abrir o tutorial": [
+    "Open tutorial",
+    "Apri tutorial"
+  ],
+  "Escolha o arquivo que você quer copiar.": [
+    "Choose the file you want to copy.",
+    "Scegli il file da copiare."
+  ],
+  "Prévia indisponível": [
+    "Preview unavailable",
+    "Anteprima non disponibile"
+  ],
+  "Copiar dados": [
+    "Copy information",
+    "Copia dati"
+  ],
+  "Clave escrita · botão direito para editar": [
+    "Written clef · right-click to edit",
+    "Chiave scritta · clic destro per modificare"
+  ],
+  "Enviar sugestão ou problema": [
+    "Send feedback",
+    "Invia suggerimento o problema"
+  ],
+  "Ver o que será enviado": [
+    "Preview submission",
+    "Anteprima dell’invio"
+  ],
+  "Relatar": [
+    "Report",
+    "Segnala"
+  ],
+  "Depois das barras duplas": [
+    "After double bars",
+    "Dopo le doppie stanghette"
+  ],
+  "Não mudar": [
+    "Keep unchanged",
+    "Mantieni"
+  ],
+  "Quebrar a linha sem esticar": [
+    "Line break without stretching",
+    "A capo senza giustificare"
+  ],
+  "Quebrar a linha e esticar": [
+    "Line break with stretching",
+    "A capo con giustificazione"
+  ],
+  "Desmarcar tudo": [
+    "Deselect all",
+    "Deseleziona tutto"
+  ],
+  "Retirar sinais da partitura": [
+    "Remove marks from the score",
+    "Rimuovi segni dalla partitura"
+  ],
+  "Vale para a peça inteira. As notas e as barras ficam, e Ctrl+Z desfaz.": [
+    "Applies to the entire piece. Notes and bars stay in place. Ctrl+Z undoes the change.",
+    "Vale per tutto il brano. Note e stanghette restano. Ctrl+Z annulla la modifica."
+  ],
+  "Texto, um comentário por linha": [
+    "Text, one comment per line",
+    "Testo, un commento per riga"
+  ],
+  "Aparece como um balão no editor. Não sai na impressão nem na exportação.": [
+    "Appears in an editor bubble. Hidden in print and export.",
+    "Appare in un fumetto nell’editor. Nascosto nella stampa e nell’esportazione."
+  ],
+  "Outros comentários da peça": [
+    "Other score comments",
+    "Altri commenti del brano"
+  ],
+  "Salvar como novo…": [
+    "Save as new…",
+    "Salva come nuovo…"
+  ],
+  "Estilo geral": [
+    "Default style",
+    "Stile generale"
+  ],
+  "Vale para todas as partituras que não guardam um estilo próprio.": [
+    "Applies to all scores without a custom style.",
+    "Vale per tutte le partiture senza stile personale."
+  ],
+  "Meus estilos": [
+    "My styles",
+    "I miei stili"
+  ],
+  "Renomear": [
+    "Rename",
+    "Rinomina"
+  ],
+  "Manter": [
+    "Keep",
+    "Mantieni"
+  ],
+  "Usar": [
+    "Use",
+    "Usa"
+  ],
+  "Ajustar o estilo geral": [
+    "Adjust default style",
+    "Regola stile generale"
+  ],
+  "Nenhuma fonte encontrada.": [
+    "No fonts found.",
+    "Nessun carattere trovato."
+  ],
+  "Refine a busca para ver as demais.": [
+    "Refine the search to see more.",
+    "Restringi la ricerca per vedere gli altri."
+  ],
+  "Sair do tour": [
+    "Leave tour",
+    "Esci dal tour"
+  ],
+  "Anotações da sílaba": [
+    "Syllable annotations",
+    "Annotazioni della sillaba"
+  ],
+  "Letra GABC": [
+    "GABC lyrics",
+    "Testo GABC"
+  ],
+  "Tradução abaixo da letra": [
+    "Translation below lyrics",
+    "Traduzione sotto il testo"
+  ],
+  "Cores salvas": [
+    "Saved colors",
+    "Colori salvati"
+  ],
+  "Escolha uma cor abaixo e use a estrela para guardá-la.": [
+    "Choose a color below and use the star to save it.",
+    "Scegli un colore e usa la stella per salvarlo."
+  ],
+  "Editar…": [
+    "Edit…",
+    "Modifica…"
+  ],
+  "Cor e tamanho": [
+    "Color and size",
+    "Colore e dimensione"
+  ],
+  "Apagar": [
+    "Erase",
+    "Cancella"
+  ],
+  "Editar letra": [
+    "Edit lyrics",
+    "Modifica testo"
+  ],
+  "Tradução…": [
+    "Translation…",
+    "Traduzione…"
+  ],
+  "Comentário…": [
+    "Comment…",
+    "Commento…"
+  ],
+  "Título e dados": [
+    "Title and details",
+    "Titolo e dati"
+  ],
+  "Mostrar título na partitura": [
+    "Show title on score",
+    "Mostra titolo nella partitura"
+  ],
+  "Nenhum (!)": [
+    "None (!)",
+    "Nessuno (!)"
+  ],
+  "Meio (/0)": [
+    "Half (/0)",
+    "Metà (/0)"
+  ],
+  "Pequeno, no mesmo neuma (/!)": [
+    "Small, in the same neume (/!)",
+    "Piccolo, nello stesso neuma (/!)"
+  ],
+  "Pequeno (/)": [
+    "Small (/)",
+    "Piccolo (/)"
+  ],
+  "Médio (//)": [
+    "Medium (//)",
+    "Medio (//)"
+  ],
+  "Grande": [
+    "Large",
+    "Grande"
+  ],
+  "Personalizado…": [
+    "Custom…",
+    "Personalizzato…"
+  ],
+  "Confira o alinhamento NABC depois de editar.": [
+    "Check NABC alignment after editing.",
+    "Verifica l’allineamento NABC dopo la modifica."
+  ],
+  "Trocar ou acrescentar notas": [
+    "Replace or add notes",
+    "Sostituisci o aggiungi note"
+  ],
+  "Polifonia": [
+    "Polyphony",
+    "Polifonia"
+  ],
+  "Selecione um punctum e a altura da outra voz.": [
+    "Select a punctum and the pitch of the other voice.",
+    "Seleziona un punctum e l’altezza dell’altra voce."
+  ],
+  "Arco acima da pauta": [
+    "Arc above the staff",
+    "Arco sopra il rigo"
+  ],
+  "Arco simples": [
+    "Simple arc",
+    "Arco semplice"
+  ],
+  "Chave": [
+    "Brace",
+    "Graffa"
+  ],
+  "Chave com acento": [
+    "Brace with accent",
+    "Graffa con accento"
+  ],
+  "Comprimento fixo": [
+    "Fixed length",
+    "Lunghezza fissa"
+  ],
+  "Dividir sílaba": [
+    "Split syllable",
+    "Dividi sillaba"
+  ],
+  "Primeira sílaba": [
+    "First syllable",
+    "Prima sillaba"
+  ],
+  "Segunda sílaba": [
+    "Second syllable",
+    "Seconda sillaba"
+  ],
+  "Dividir": [
+    "Split",
+    "Dividi"
+  ],
+  "Transpor": [
+    "Transpose",
+    "Trasponi"
+  ],
+  "Todos os modos": [
+    "All modes",
+    "Tutti i modi"
+  ],
+  "Outro ou sem modo": [
+    "Other or no mode",
+    "Altro o senza modo"
+  ],
+  "Buscando… (o primeiro download do dia pode demorar)": [
+    "Searching… (the first download of the day may take a while)",
+    "Ricerca… (il primo download del giorno può richiedere tempo)"
+  ],
+  "Atualizar base": [
+    "Update database",
+    "Aggiorna archivio"
+  ],
+  "Reconhecimento de partitura · Beta": [
+    "Music recognition · Beta",
+    "Riconoscimento musicale · Beta"
+  ],
+  "Cancelando após esta página…": [
+    "Canceling after this page…",
+    "Annullamento dopo questa pagina…"
+  ],
+  "Preparando a leitura…": [
+    "Preparing recognition…",
+    "Preparazione del riconoscimento…"
+  ],
+  "Digite notas, sinais e letra: g h_ i. ou ) ri( · a pauta acompanha": [
+    "Type notes, signs and lyrics: g h_ i. or ) ri( · the score follows",
+    "Digita note, segni e testo: g h_ i. o ) ri( · la partitura segue"
+  ],
+  "Nenhuma peça para exibir. Abra uma partitura.": [
+    "No piece to display. Open a score.",
+    "Nessun brano da mostrare. Apri una partitura."
+  ],
+  "Abra um arquivo com uma peça.": [
+    "Open a file with a piece.",
+    "Apri un file con un brano."
+  ],
+  "Buscar no catálogo": [
+    "Search catalog",
+    "Cerca nel catalogo"
+  ],
+  "Idioma da interface": [
+    "Interface language",
+    "Lingua dell’interfaccia"
+  ],
+  "Aplicação": [
+    "Application",
+    "Applicazione"
+  ],
+  "Importar catálogo": [
+    "Import catalog",
+    "Importa catalogo"
+  ],
+  "Prévia": [
+    "Preview",
+    "Anteprima"
+  ],
+  "Sem título.gabc": [
+    "Untitled.gabc",
+    "Senza titolo.gabc"
+  ],
+  "Ctrl+Espaço ou digite": [
+    "Ctrl+Space or type",
+    "Ctrl+Spazio o digita"
+  ],
+  "nota": [
+    "note",
+    "nota"
+  ],
+  "clave": [
+    "clef",
+    "chiave"
+  ],
+  "dó": [
+    "do",
+    "do"
+  ],
+  "ré": [
+    "re",
+    "re"
+  ],
+  "fá": [
+    "fa",
+    "fa"
+  ],
+  "lá": [
+    "la",
+    "la"
+  ],
+  "Próprio": [
+    "Custom",
+    "Personale"
+  ],
+  "Duas virgae": [
+    "Two virgae",
+    "Due virgae"
+  ],
+  "Três virgae": [
+    "Three virgae",
+    "Tre virgae"
+  ],
+  "Entradas": [
+    "Entries",
+    "Voci"
+  ],
+  "Parte": [
+    "Part",
+    "Parte"
+  ],
+  "Climacus": [
+    "Climacus",
+    "Climacus"
+  ],
+  "Notas de edição": [
+    "Editorial notes",
+    "Note editoriali"
+  ],
+  "A partitura está sincronizada.": [
+    "The score is synchronized.",
+    "La partitura è sincronizzata."
+  ],
+  "Título do canto": [
+    "Chant title",
+    "Titolo del canto"
+  ],
+  "Cantos": [
+    "Chants",
+    "Canti"
+  ],
+  "Formato antigo": [
+    "Legacy format",
+    "Formato precedente"
+  ],
+  "Erro de sintaxe": [
+    "Syntax error",
+    "Errore di sintassi"
+  ],
+  "Ouvir a partitura": [
+    "Play score",
+    "Riproduci partitura"
+  ],
+  "Editor de texto": [
+    "Text editor",
+    "Editor di testo"
+  ],
+  "Barra de ferramentas": [
+    "Toolbar",
+    "Barra degli strumenti"
+  ],
+  "GABC · Ctrl+Espaço": [
+    "GABC · Ctrl+Space",
+    "GABC · Ctrl+Spazio"
+  ],
+  "Economia de espaço": [
+    "Space saving",
+    "Risparmio di spazio"
+  ],
+  "Arquivos recentes": [
+    "Recent files",
+    "File recenti"
+  ],
+  "Linha GABC": [
+    "GABC line",
+    "Riga GABC"
+  ],
+  "Nota após a selecionada": [
+    "Note after selection",
+    "Nota dopo la selezione"
+  ],
+  "Inserir NABC": [
+    "Insert NABC",
+    "Inserisci NABC"
+  ],
+  "Reprodução": [
+    "Playback",
+    "Riproduzione"
+  ],
+  "Fonte do nome": [
+    "Name source",
+    "Fonte del nome"
+  ],
+  "Ctrl+Enter": [
+    "Ctrl+Enter",
+    "Ctrl+Invio"
+  ],
+  "Fazer um comentário": [
+    "Add comment",
+    "Aggiungi un commento"
+  ],
+  "Formatar código GABC": [
+    "Format GABC",
+    "Formatta GABC"
+  ],
+  "Camada": [
+    "Layer",
+    "Livello"
+  ]
+}

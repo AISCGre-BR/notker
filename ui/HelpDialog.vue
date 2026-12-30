@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { onBeforeUnmount, onMounted } from 'vue'
 
 const emit = defineEmits<{ close: []; tutorial: [] }>()
@@ -40,8 +41,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
-    <section class="sc-dialog wide-dialog" role="dialog" aria-modal="true" aria-label="Como fazer">
-      <h2 class="sc-dialog__title">Como fazer</h2>
+    <section class="sc-dialog wide-dialog" role="dialog" aria-modal="true" :aria-label="translate('Como fazer')">
+      <h2 class="sc-dialog__title">{{ translate('Como fazer') }}</h2>
       <dl class="dialog-body">
         <template v-for="[title, text] in tasks" :key="title">
           <dt>{{ title }}</dt>
@@ -49,9 +50,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
         </template>
       </dl>
       <div class="sc-dialog__actions">
-        <button class="sc-btn" @click="emit('tutorial')">Abrir o tutorial</button>
+        <button class="sc-btn" @click="emit('tutorial')">{{ translate('Abrir o tutorial') }}</button>
         <span class="sc-spacer" />
-        <button class="sc-btn sc-btn--filled" @click="emit('close')">Fechar</button>
+        <button class="sc-btn sc-btn--filled" @click="emit('close')">{{ translate('Fechar') }}</button>
       </div>
     </section>
   </div>

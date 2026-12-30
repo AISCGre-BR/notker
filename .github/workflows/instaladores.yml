@@ -15,7 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         # O Ubuntu mais antigo disponível amplia as distribuições compatíveis.
-        os: [ubuntu-22.04, windows-latest]
+        os: [ubuntu-22.04, windows-latest, macos-latest, macos-15-intel]
+        include:
+          - os: macos-latest
+            arch: arm64
+          - os: macos-15-intel
+            arch: x64
     runs-on: ${{ matrix.os }}
     env:
       # O build.rs usa a interface que o Tauri já compilou, em vez de refazê-la.
@@ -35,8 +40,24 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev librsvg2-dev patchelf xdg-utils
       - run: npm ci
+      - name: Compilar gregorio-lsp
+        shell: bash
+        run: bash tools/build-sidecar.sh
+      - name: Verificar diagnósticos e formatação no servidor da distribuição
+        if: runner.os == 'Linux' && env.SO_CACHE != 'true'
+        run: |
+          npm run build
+          cargo test -p notker-desktop --locked gregorio_lsp_sidecar -- --ignored
+      - if: runner.os == 'macOS'
+        run: npx tauri build --bundles dmg --config src-tauri/sidecar.json
+      - if: runner.os == 'macOS' && env.SO_CACHE != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: notker-macOS-${{ matrix.arch }}
+          if-no-files-found: error
+          path: target/release/bundle/dmg/*.dmg
       - if: runner.os == 'Linux'
-        run: npx tauri build ${{ env.SO_CACHE == 'true' && '--no-bundle' || '' }}
+        run: npx tauri build --config src-tauri/sidecar.json ${{ env.SO_CACHE == 'true' && '--no-bundle' || '' }}
         env:
           NO_STRIP: 'true'
       # No Windows sai um executável avulso, sem instalador.
@@ -44,6 +65,8 @@ jobs:
         shell: bash
         run: |
           npx tauri build --no-bundle
+          cp src-tauri/binaries/gregorio-lsp-*.exe gregorio-lsp.exe
+          cp docs/gregorio-lsp-LICENSE.txt .
           cp target/release/notker-desktop.exe Notker-Windows.exe
           if grep -qai 'vcruntime140' Notker-Windows.exe; then
             echo 'O executável depende das DLLs do Visual C++.'
@@ -54,7 +77,10 @@ jobs:
         with:
           name: notker-Windows
           if-no-files-found: error
-          path: Notker-Windows.exe
+          path: |
+            Notker-Windows.exe
+            gregorio-lsp.exe
+            gregorio-lsp-LICENSE.txt
       - if: runner.os == 'Linux' && env.SO_CACHE != 'true'
         uses: actions/upload-artifact@v4
         with:

@@ -142,6 +142,7 @@ mod tests {
             let text = match format {
                 Format::Gabc => notker::conversion::to_gabc(score).unwrap().text,
                 Format::Gly => notker::conversion::to_gly(score).text,
+                Format::Project => unreachable!(),
             };
             let saved = format.parse(&text).unwrap();
             let groups = &saved.scores().next().unwrap().groups;

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Instala o Notker para o usuário atual e associa .gabc e .nabc.
+# Instala o Notker para o usuário atual e associa .gabc, .nabc e .notker.
 set -eu
 cd "$(dirname "$0")/.."
 cargo build --release -p notker-desktop
@@ -34,10 +34,10 @@ Icon=$id
 StartupWMClass=$id
 Terminal=false
 Categories=AudioVideo;Music;
-MimeType=application/x-gabc;application/pdf;image/png;image/jpeg;image/svg+xml;image/tiff;image/webp;image/bmp;image/gif;image/avif;image/x-icon;image/x-portable-anymap;
+MimeType=application/x-gabc;application/x-notker;application/pdf;image/png;image/jpeg;image/svg+xml;image/tiff;image/webp;image/bmp;image/gif;image/avif;image/x-icon;image/x-portable-anymap;
 END
 cp src-tauri/linux/notker.xml "$data/mime/packages/notker.xml"
 update-mime-database "$data/mime"
 update-desktop-database "$data/applications"
-xdg-mime default "$id.desktop" application/x-gabc
-echo "Notker instalado. Arquivos .gabc e .nabc abrem com dois cliques."
+xdg-mime default "$id.desktop" application/x-gabc application/x-notker
+echo "Notker instalado. Arquivos .gabc, .nabc e .notker abrem com dois cliques."

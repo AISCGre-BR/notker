@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { Check, Undo2, Search } from '@lucide/vue'
 import { notesAt, errorSpan, sourceSelection, type SourceGroup, type Span } from './gabcPositions'
 import type { Range } from './model'
 import GabcSearch from './GabcSearch.vue'
 import NeumeDrawing from './NeumeDrawing.vue'
-import { nabcContext, noteTooltip } from './gabcContext'
+import { musicFields, nabcContext, noteTooltip } from './gabcContext'
 import { readUnit } from './nabcEdit'
-import { describeNeume } from './neumeNames'
+import { customNeumes, describeNeume } from './neumeNames'
 import { traditions, type Tradition } from './nabc'
 import { invoke } from '@tauri-apps/api/core'
 import { gabcCompletions, type Completion } from './gabcCompletion'
@@ -52,63 +53,178 @@ const search = ref<InstanceType<typeof GabcSearch>>()
 const match = ref<Span>()
 const completion = ref<ReturnType<typeof gabcCompletions>>()
 const completionIndex = ref(0)
+type Diagnostic = {
+  range: { start: { line: number; character: number }; end: { line: number; character: number } }
+  severity?: number
+  message: string
+}
+const diagnostics = ref<Diagnostic[]>([])
+const diagnosticStatus = ref('')
+let diagnosticTimer: ReturnType<typeof setTimeout>
+let diagnosticGeneration = 0
+watch(
+  () => props.text,
+  (text) => {
+    clearTimeout(diagnosticTimer)
+    const generation = ++diagnosticGeneration
+    diagnostics.value = []
+    diagnosticTimer = setTimeout(async () => {
+      try {
+        const result = await invoke<Diagnostic[]>('gabc_diagnostics', { text })
+        if (generation === diagnosticGeneration) {
+          diagnostics.value = Array.isArray(result) ? result : []
+          diagnosticStatus.value = 'gregorio-lsp'
+        }
+      } catch (e) {
+        if (generation === diagnosticGeneration) diagnosticStatus.value = String(e)
+      }
+    }, 650)
+  },
+  { immediate: true },
+)
+onBeforeUnmount(() => {
+  clearTimeout(diagnosticTimer)
+  diagnosticGeneration++
+})
+const byLine = computed(() => {
+  const map = new Map<number, Diagnostic[]>()
+  for (const d of diagnostics.value) {
+    const line = d.range.start.line + 1
+    map.set(line, [...(map.get(line) ?? []), d])
+  }
+  return map
+})
+function goDiagnostic(d: Diagnostic) {
+  const lines = props.text.split('\n')
+  const offset = (pos: { line: number; character: number }) =>
+    lines.slice(0, pos.line).reduce((n, s) => n + s.length + 1, 0) + pos.character
+  selectText([offset(d.range.start), offset(d.range.end)], true)
+  const row = mirror.value?.querySelector('[data-line="' + (d.range.start.line + 1) + '"]')
+  if (row && field.value)
+    field.value.scrollTop +=
+      row.getBoundingClientRect().top - field.value.getBoundingClientRect().top - 30
+}
+async function onPaste(event: ClipboardEvent) {
+  const el = field.value
+  const pasted = event.clipboardData?.getData('text/plain')
+  if (!el || el.readOnly || !pasted) return
+  const whole = /^\s*%%/m.test(pasted)
+  const source = whole ? pasted : '%%\n' + pasted
+  const marked = musicFields(source).some(
+    (f) =>
+      f.layer === -1 &&
+      /[_.']/.test(source.slice(f.start, f.end).replace(/\[[^\]]*\]|%[^\n]*/g, '')),
+  )
+  if (!marked) return
+  event.preventDefault()
+  const previous = props.text
+  completion.value = undefined
+  const start = el.selectionStart,
+    end = el.selectionEnd
+  let value = pasted
+  if (await invoke<boolean>('offer_clean').catch(() => false)) {
+    try {
+      const cleaned = await invoke<string>('clean_gabc', { text: source })
+      value = whole
+        ? cleaned
+        : cleaned.replace(/^[\s\S]*?%%[ \t]*\n/, '').trimEnd() + (/\s*$/.exec(pasted)?.[0] ?? '')
+    } catch (e) {
+      tooltip.value = 'Não foi possível limpar: ' + String(e)
+    }
+  }
+  if (field.value !== el || previous !== props.text) return
+  emit('input', props.text.slice(0, start) + value + props.text.slice(end))
+  await nextTick()
+  selectText([start + value.length, start + value.length], true)
+}
+
 function complete(text = props.text) {
   const el = field.value
   if (!el || el.readOnly) return
   completion.value = gabcCompletions(text, el.selectionStart, el.selectionEnd, props.fonts)
   completionIndex.value = 0
+  void nextTick(() =>
+    field.value?.closest?.('section')?.querySelector('[role="listbox"]')?.scrollTo?.(0, 0),
+  )
 }
-const tooltip = ref<{code:string,font:Tradition,info:ReturnType<typeof describeNeume>} | string>()
-function describeAt(at:number) {
-  const f=nabcContext(props.text,at)
-  const font=f && (props.fonts ?? ['gregall','grelaon'] as Tradition[])[f.layer]
-  if(f && font) {
-    const src=props.text.slice(f.start,f.end)
-    for(let i=0;i<src.length;) {
-      if(/[ /\x60]/.test(src[i])) {i++;continue}
-      const unit=readUnit(src,i)
-      if(f.start+i<=at && at<f.start+unit.end) {
-        tooltip.value={code:unit.code,font,info:describeNeume(font,unit.code)}
+const tooltip = ref<
+  { code: string; font: Tradition; info: ReturnType<typeof describeNeume> } | string
+>()
+function describeAt(at: number) {
+  const f = nabcContext(props.text, at)
+  const font = f && (props.fonts ?? (['gregall', 'grelaon'] as Tradition[]))[f.layer]
+  if (f && font) {
+    const src = props.text.slice(f.start, f.end)
+    for (let i = 0; i < src.length;) {
+      if (/[ /\x60]/.test(src[i])) {
+        i++
+        continue
+      }
+      const unit = readUnit(src, i)
+      if (f.start + i <= at && at < f.start + unit.end) {
+        let code = unit.code
+        const sequence = src.trim()
+        if (customNeumes.some((e) => e.name && e.code === sequence && e.font === font))
+          code = sequence
+        tooltip.value = { code, font, info: describeNeume(font, code) }
         return
       }
-      i=unit.end
+      i = unit.end
     }
   }
-  tooltip.value=noteTooltip(props.text,at,notes.value)
+  tooltip.value = noteTooltip(props.text, at, notes.value)
 }
-function onInput(event:Event) {
-  const el=event.target as HTMLTextAreaElement
-  emit('input',el.value)
-  if(nabcContext(el.value,el.selectionStart)) complete(el.value)
-  else completion.value=undefined
+function onInput(event: Event) {
+  const el = event.target as HTMLTextAreaElement
+  emit('input', el.value)
+  if (!(event as InputEvent).isComposing && nabcContext(el.value, el.selectionStart))
+    complete(el.value)
+  else completion.value = undefined
 }
-function hoverSource(event:MouseEvent) {
-  const root=mirror.value
-  if(!root)return
+function hoverSource(event: MouseEvent) {
+  const root = mirror.value
+  if (!root) return
   // O espelho tem as mesmas quebras e métricas da textarea.
-  for(const row of root.querySelectorAll('.row')) {
-    const rect=row.getBoundingClientRect()
-    if(event.clientY<rect.top||event.clientY>rect.bottom)continue
-    const line=Number((row as HTMLElement).dataset.line)-1
-    let offset=props.text.split('\n').slice(0,line).reduce((n,s)=>n+s.length+1,0)
-    for(const span of row.children) {
-      const node=span.firstChild
-      if(!node)continue
-      const range=document.createRange()
-      for(let i=0;i<(node.textContent?.length??0);i++) {
-        range.setStart(node,i);range.setEnd(node,i+1)
-        const r=range.getBoundingClientRect()
-        if(event.clientX>=r.left && event.clientX<=r.right && event.clientY>=r.top && event.clientY<=r.bottom) {describeAt(offset+i);return}
+  for (const row of root.querySelectorAll('.row')) {
+    const rect = row.getBoundingClientRect()
+    if (event.clientY < rect.top || event.clientY > rect.bottom) continue
+    const line = Number((row as HTMLElement).dataset.line) - 1
+    let offset = props.text
+      .split('\n')
+      .slice(0, line)
+      .reduce((n, s) => n + s.length + 1, 0)
+    for (const span of row.children) {
+      const node = span.firstChild
+      if (!node) continue
+      const range = document.createRange()
+      for (let i = 0; i < (node.textContent?.length ?? 0); i++) {
+        range.setStart(node, i)
+        range.setEnd(node, i + 1)
+        const r = range.getBoundingClientRect()
+        if (
+          event.clientX >= r.left &&
+          event.clientX <= r.right &&
+          event.clientY >= r.top &&
+          event.clientY <= r.bottom
+        ) {
+          describeAt(offset + i)
+          return
+        }
       }
-      offset+=node.textContent?.length??0
+      offset += node.textContent?.length ?? 0
     }
     break
   }
-  tooltip.value=undefined
+  tooltip.value = undefined
 }
 async function formatCode() {
-  try { emit('input',await invoke<string>('format_gabc',{text:props.text})); }
-  catch(e) { tooltip.value=String(e) }
+  const text = props.text
+  try {
+    const formatted = await invoke<string>('format_gabc', { text })
+    if (field.value && props.text === text && formatted !== text) emit('input', formatted)
+  } catch (e) {
+    tooltip.value = String(e)
+  }
 }
 async function useCompletion(item: Completion) {
   const c = completion.value
@@ -143,15 +259,22 @@ function pair(event: KeyboardEvent) {
   return true
 }
 function codeKey(event: KeyboardEvent) {
+  if (event.isComposing) return
   if (pair(event)) {
     completion.value = undefined
-  } else if ((event.ctrlKey || event.metaKey) && event.key === ' ') {
+  } else if ((event.ctrlKey || event.metaKey) && (event.code === 'Space' || event.key === ' ')) {
     complete()
   } else if (completion.value && event.key === 'Escape') {
     completion.value = undefined
   } else if (completion.value?.suggestions.length && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
     const n = completion.value.suggestions.length
     completionIndex.value = (completionIndex.value + (event.key === 'ArrowUp' ? -1 : 1) + n) % n
+    void nextTick(() =>
+      field.value
+        ?.closest?.('section')
+        ?.querySelector('[aria-selected="true"][role="option"]')
+        ?.scrollIntoView?.({ block: 'nearest' }),
+    )
   } else if (completion.value?.suggestions.length && ['Tab', 'Enter'].includes(event.key)) {
     void useCompletion(completion.value.suggestions[completionIndex.value])
   } else {
@@ -236,8 +359,12 @@ function position() {
   if (!el) return
   const before = props.text.slice(0, el.selectionStart)
   const column = Array.from(before.slice(before.lastIndexOf('\n') + 1)).length + 1
-  describeAt(Math.max(0,el.selectionStart-1))
+  describeAt(Math.max(0, el.selectionStart - 1))
   location.value = before.split('\n').length + ', coluna ' + column
+}
+function clickSource() {
+  completion.value = undefined
+  followCursor()
 }
 function followCursor(typed = false) {
   position()
@@ -309,7 +436,8 @@ function openSearch(replace = false) {
 }
 function shortcut(event: KeyboardEvent) {
   const key = event.key.toLowerCase()
-  if ((event.ctrlKey || event.metaKey) && (key === 'f' || key === 'h')) openSearch(key === 'h')
+  if (event.altKey && event.shiftKey && key === 'f' && !props.busy && props.ready) void formatCode()
+  else if ((event.ctrlKey || event.metaKey) && (key === 'f' || key === 'h')) openSearch(key === 'h')
   else if (key === 'f3') search.value?.next(event.shiftKey)
   else if (key === 'escape' && search.value?.visible) search.value.close()
   else return
@@ -406,16 +534,23 @@ watch(
 </script>
 
 <template>
-  <section class="code sc-panel" :class="{ compact }" aria-label="Editor GABC">
+  <section class="code sc-panel" :class="{ compact }" :aria-label="translate('Editor GABC')">
     <div v-if="!compact" class="sc-panel__head">
       <h2 class="sc-panel__title">GABC</h2>
-      <span v-if="converted" class="sc-badge" title="A formatação é gerada a partir do GLY">Peça do GLY</span>
+      <span
+        v-if="converted"
+        class="sc-badge"
+        :title="translate('A formatação é gerada a partir do GLY')"
+        >{{ translate('Peça do GLY') }}</span
+      >
       <div class="actions">
-        <button class="sc-btn" :disabled="!ready || busy" @click="formatCode">Formatar</button>
+        <button class="sc-btn" :disabled="!ready || busy" title="Shift+Alt+F" @click="formatCode">
+          {{ translate('Formatar') }}
+        </button>
         <button
           class="sc-btn sc-btn--icon"
-          title="Localizar no GABC (Ctrl+F)"
-          aria-label="Localizar no GABC"
+          :title="translate('Localizar no GABC (Ctrl+F)')"
+          :aria-label="translate('Localizar no GABC')"
           @click="openSearch()"
         >
           <Search />
@@ -423,20 +558,20 @@ watch(
         <button
           v-if="pending"
           class="sc-btn"
-          title="Restaurar a última versão válida"
+          :title="translate('Restaurar a última versão válida')"
           :disabled="busy"
           @click="emit('reset')"
         >
-          <Undo2 />Reverter
+          <Undo2 />{{ translate('Reverter') }}
         </button>
         <button
           v-if="pending"
           class="sc-btn sc-btn--filled"
-          title="Aplicar (Ctrl+Enter)"
+          :title="translate('Aplicar (Ctrl+Enter)')"
           :disabled="busy"
           @click="emit('apply')"
         >
-          <Check />Aplicar
+          <Check />{{ translate('Aplicar') }}
         </button>
       </div>
     </div>
@@ -452,10 +587,10 @@ watch(
       <pre
         ref="mirror"
         aria-hidden="true"
-      ><span v-for="(line, i) of lines" :key="i" class="row" :class="{ invalid: i+1 === badLine }" :data-line="i+1"><span v-for="(token,k) in line" :key="k" :class="token.kind">{{ token.text }}</span></span></pre>
+      ><span v-for="(line, i) of lines" :key="i" class="row" :class="{ invalid: i+1 === badLine || byLine.get(i+1)?.some(d=>d.severity===1), warning: byLine.has(i+1) }" :data-line="i+1"><span v-for="(token,k) in line" :key="k" :class="token.kind">{{ token.text }}</span></span></pre>
       <textarea
         ref="field"
-        aria-label="Código GABC"
+        :aria-label="translate('Código GABC')"
         :aria-invalid="!!error"
         :value="text"
         :readonly="!ready || (busy && !applying)"
@@ -463,53 +598,89 @@ watch(
         autocorrect="off"
         autocapitalize="off"
         @input="onInput"
+        @paste="onPaste"
         @mousemove="hoverSource"
-        @mouseleave="tooltip=undefined"
+        @mouseleave="tooltip = undefined"
         @scroll="sync"
         @select="onSelect"
         @keydown="codeKey"
         @keyup="onKeyup"
-        @click="followCursor()"
+        @click="clickSource"
       />
     </div>
-    <div v-if="completion" class="completion" role="listbox" aria-label="Sugestões GABC">
-      <small>Autocompletar · Ctrl+Espaço · Enter ou Tab</small>
+    <div
+      v-if="completion"
+      class="completion"
+      role="listbox"
+      :aria-label="translate('Sugestões GABC')"
+    >
+      <small>{{ translate('Autocompletar · Ctrl+Espaço · Enter ou Tab') }}</small>
       <button
         v-for="(item, i) in completion.suggestions"
         :key="item.label"
         :aria-selected="i === completionIndex"
+        :title="item.name"
         role="option"
         @mousedown.prevent
         @click="useCompletion(item)"
       >
         <NeumeDrawing v-if="item.font" :font="item.font" :code="item.text" />
-        <span>{{ item.label }} <small v-if="item.name">{{ item.name }}</small></span>
+        <span
+          >{{ translate(item.label) }} <small v-if="item.name">{{ item.name }}</small></span
+        >
       </button>
-      <small v-if="!completion.suggestions.length">Nenhuma sugestão.</small>
+      <small v-if="!completion.suggestions.length">{{ translate('Nenhuma sugestão.') }}</small>
+    </div>
+    <div v-if="diagnostics.length" class="diagnostic-list">
+      <button
+        v-for="(d, i) in diagnostics"
+        :key="i"
+        @click="goDiagnostic(d)"
+        :class="{ danger: d.severity === 1 }"
+      >
+        {{ translate(d.severity === 1 ? 'Erro' : 'Aviso') }} · {{ d.range.start.line + 1 }}:{{
+          d.range.start.character + 1
+        }}
+        — {{ d.message }}
+      </button>
     </div>
     <div v-if="tooltip" class="neume-tooltip" role="status">
-      <template v-if="typeof tooltip==='string'">{{tooltip}}</template>
+      <template v-if="typeof tooltip === 'string'">{{ tooltip }}</template>
       <template v-else>
-        <NeumeDrawing :font="tooltip.font" :code="tooltip.code"/>
-        <div><strong>{{tooltip.info.name}}</strong> · {{tooltip.code}} · {{traditions[tooltip.font]}}<br/>
-          {{tooltip.info.family}} · {{tooltip.info.meaning}}
-          <div v-if="tooltip.info.parts.length>1">Partes: {{tooltip.info.parts.join(' + ')}}</div>
-          <div v-if="tooltip.info.signs.length">Sinais: {{tooltip.info.signs.join(', ')}}</div>
-          <small>{{tooltip.info.source}}</small>
+        <NeumeDrawing :font="tooltip.font" :code="tooltip.code" />
+        <div>
+          <strong>{{ tooltip.info.name }}</strong> · {{ tooltip.code }} ·
+          {{ translate(traditions[tooltip.font]) }}<br />
+          {{ tooltip.info.family
+          }}<template v-if="tooltip.info.meaning">
+            · {{ translate(tooltip.info.meaning) }}</template
+          >
+          <div v-if="tooltip.info.parts.length > 1">
+            {{ translate('Partes') }}: {{ tooltip.info.parts.join(' + ') }}
+          </div>
+          <div v-if="tooltip.info.signs.length">
+            {{ translate('Sinais') }}: {{ tooltip.info.signs.join(', ') }}
+          </div>
+          <small>{{ translate(tooltip.info.source) }}</small>
         </div>
       </template>
     </div>
     <div class="state" :class="{ error }" role="status">
-      <button v-if="badLine" @click="gotoError" title="Ir para a linha">{{ status }}</button>
-      <span v-else>{{ status }}</span>
+      <button v-if="badLine" @click="gotoError" :title="translate('Ir para a linha')">
+        {{ translate(status) }}
+      </button>
+      <span v-else>{{ translate(status) }}</span>
       <span v-if="!error">Linha {{ location }}</span>
+      <small v-if="diagnosticStatus" :title="diagnosticStatus">{{
+        diagnosticStatus === 'gregorio-lsp' ? diagnosticStatus : translate('LSP indisponível')
+      }}</small>
       <button
-        v-else-if="compact"
-        title="Restaurar a última versão válida"
+        v-if="compact"
+        :title="translate('Restaurar a última versão válida')"
         :disabled="busy"
         @click="emit('reset')"
       >
-        <Undo2 />Reverter
+        <Undo2 />{{ translate('Reverter') }}
       </button>
     </div>
   </section>
@@ -535,7 +706,35 @@ watch(
 .compact .state {
   padding-block: 4px;
 }
-.neume-tooltip { display:flex; align-items:center; gap:8px; padding:6px 12px; border-top:1px solid var(--rule-soft); font-size:12px; }
+.diagnostic-list {
+  max-height: 100px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.diagnostic-list button {
+  text-align: left;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.row.warning::before {
+  content: '⚠ ' attr(data-line);
+  color: var(--warning);
+  font-weight: bold;
+}
+.row.warning.invalid::before {
+  content: '● ' attr(data-line);
+  color: var(--danger);
+}
+.neume-tooltip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--rule-soft);
+  font-size: 12px;
+}
 .completion {
   display: flex;
   flex-direction: column;

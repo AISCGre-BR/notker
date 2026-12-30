@@ -1,11 +1,11 @@
 //! Os diálogos nativos escolhem o destino. O formato só importa na entrada e na saída.
 use crate::editor::{SharedEditor, View};
-use notker::document::{Format, Revision};
-use notker_render::Page;
 use crate::{
     provenance::{self, Origin},
     recent,
 };
+use notker::document::{Format, Revision};
+use notker_render::Page;
 use serde::{Deserialize, Serialize};
 use std::{
     ffi::OsString,
@@ -55,10 +55,14 @@ fn media_types() -> impl Iterator<Item = (&'static str, &'static str)> {
         .flatten()
         .filter_map(|association| {
             let mime = association.mime_type.as_deref()?;
-            (mime == "application/pdf" || mime.starts_with("image/"))
-                .then_some((association, mime))
+            (mime == "application/pdf" || mime.starts_with("image/")).then_some((association, mime))
         })
-        .flat_map(|(association, mime)| association.ext.iter().map(move |ext| (ext.0.as_str(), mime)))
+        .flat_map(|(association, mime)| {
+            association
+                .ext
+                .iter()
+                .map(move |ext| (ext.0.as_str(), mime))
+        })
 }
 
 fn filename(path: &Path) -> String {
@@ -73,9 +77,9 @@ fn filename(path: &Path) -> String {
 /// associação de arquivos em `tauri.conf.json`, `linux/notker.xml` e `instalar-linux.sh`.
 const GLY_SUPPORT: bool = false;
 const EXTENSIONS: &[&str] = if GLY_SUPPORT {
-    &["gabc", "nabc", "gly"]
+    &["gabc", "nabc", "gly", "notker"]
 } else {
-    &["gabc", "nabc"]
+    &["gabc", "nabc", "notker"]
 };
 
 fn supported(format: Format) -> Result<Format, String> {
@@ -118,6 +122,11 @@ impl Incoming {
         Self(Mutex::new(path))
     }
 
+    #[cfg(target_os = "macos")]
+    pub fn set_path(&self, path: PathBuf) {
+        *self.0.lock().unwrap() = Some(path);
+    }
+
     pub fn replace(&self, other: Self) {
         if let Some(path) = other.0.into_inner().unwrap() {
             *self.0.lock().unwrap() = Some(path);
@@ -138,9 +147,10 @@ fn open_path(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<Op
         _ => None,
     };
     let (mime, bytes) = match mime {
-        "image/tiff" | "image/x-portable-anymap" => {
-            ("image/png", crate::omr::scan_png(&bytes).map_err(|e| format!("{name} — {e}"))?)
-        }
+        "image/tiff" | "image/x-portable-anymap" => (
+            "image/png",
+            crate::omr::scan_png(&bytes).map_err(|e| format!("{name} — {e}"))?,
+        ),
         _ => (mime, bytes),
     };
     app.state::<crate::omr::Reference>().store(bytes);
@@ -157,10 +167,26 @@ fn open_score(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<O
     let file = OnDisk::new(path.clone());
     let named = |e| format!("{} — {e}", filename(&path));
     let bytes = read_bytes(&path).map_err(named)?;
-    let (format, document, converted) = parse_score(&path, bytes).map_err(named)?;
+    let legacy =
+        bytes.starts_with(b"PK\x03\x04") && Format::from_path(&path) == Some(Format::Project);
+    let (format, mut document, converted) = parse_score(&path, bytes).map_err(named)?;
+    let mut cleaned = false;
+    if format == Format::Gabc {
+        let mut sources = vec![document.gabc_source(0)?];
+        cleaned = import_chants(app, &mut sources)?;
+        if cleaned {
+            document = Revision::parse(Format::Gabc, &sources[0])?;
+        }
+    }
     let mut editor = editor.lock().unwrap();
-    let view = editor.load(document);
-    editor.file = Some(file);
+    let view = if legacy || cleaned {
+        editor.load_draft(document)
+    } else {
+        editor.load(document)
+    };
+    if !legacy && !cleaned {
+        editor.file = Some(file);
+    }
     editor.converted = converted;
     drop(editor);
     recent::remember(app, &path);
@@ -275,7 +301,7 @@ pub fn recent_files(app: AppHandle) -> Vec<Recent> {
 }
 
 /// Devolve também se o texto foi convertido de Windows-1252, comum em GABC antigos.
-fn decode(bytes: Vec<u8>) -> Result<(String, bool), String> {
+pub(crate) fn decode(bytes: Vec<u8>) -> Result<(String, bool), String> {
     const HIGH: [char; 32] = [
         '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž',
         '\u{8f}', '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}',
@@ -305,7 +331,12 @@ fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
 }
 
 fn parse_score(path: &Path, bytes: Vec<u8>) -> Result<(Format, Revision, bool), String> {
-    let format = supported(Format::from_path(path).ok_or("Escolha um arquivo .gabc ou .nabc.")?)?;
+    let format =
+        supported(Format::from_path(path).ok_or("Escolha um arquivo .gabc, .nabc ou .notker.")?)?;
+    if format == Format::Project && bytes.starts_with(b"PK\x03\x04") {
+        let project = crate::legacy_project::import(&bytes)?;
+        return Ok((format, Revision::parse(format, &project.write()?)?, false));
+    }
     let (source, converted) = decode(bytes)?;
     let document = Revision::parse(format, &source)?;
     Ok((format, document, converted))
@@ -323,7 +354,10 @@ fn attachments(path: &Path) -> Result<Vec<Attached>, String> {
     };
     let mut pieces = Vec::new();
     for revision in revisions {
-        for (i, page) in Page::for_document(&revision.document).into_iter().enumerate() {
+        for (i, page) in Page::for_document(&revision.document)
+            .into_iter()
+            .enumerate()
+        {
             let source = revision.gabc_source(i)?;
             pieces.push(Attached { page, source });
         }
@@ -472,7 +506,12 @@ pub struct Export {
 }
 
 fn origin(export: Export, name: &str, revision: &Revision) -> Result<Origin, String> {
-    let titles: Vec<_> = export.pieces.iter().map(|p| p.title.trim()).filter(|t| !t.is_empty()).collect();
+    let titles: Vec<_> = export
+        .pieces
+        .iter()
+        .map(|p| p.title.trim())
+        .filter(|t| !t.is_empty())
+        .collect();
     let title = titles.join(" · ");
     let count = export.pieces.len();
     let mut sources = Vec::new();
@@ -491,7 +530,11 @@ fn origin(export: Export, name: &str, revision: &Revision) -> Result<Origin, Str
             sources.push((file, text));
         }
     }
-    Ok(Origin { title, author: export.author.trim().into(), sources })
+    Ok(Origin {
+        title,
+        author: export.author.trim().into(),
+        sources,
+    })
 }
 
 #[tauri::command]
@@ -605,6 +648,73 @@ pub struct Saved {
     count: usize,
 }
 
+#[tauri::command]
+pub async fn offer_clean(app: AppHandle) -> bool {
+    ask_clean(&app, crate::language())
+}
+
+fn ask_clean(app: &AppHandle, language: &str) -> bool {
+    let (title, question, accept, keep) = match language {
+        "en" => (
+            "Rhythmic marks",
+            "This GABC contains episemata or mora dots. Remove these marks?",
+            "Remove marks",
+            "Keep",
+        ),
+        "it" => (
+            "Segni ritmici",
+            "Il GABC contiene episemi o punti di mora. Rimuovere questi segni?",
+            "Rimuovi segni",
+            "Mantieni",
+        ),
+        _ => (
+            "Sinais rítmicos",
+            "O GABC contém episemas ou moras. Retirar esses sinais?",
+            "Retirar sinais",
+            "Manter",
+        ),
+    };
+    app.dialog()
+        .message(question)
+        .title(title)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            accept.into(),
+            keep.into(),
+        ))
+        .blocking_show()
+}
+
+pub(crate) fn import_chants(app: &AppHandle, sources: &mut [String]) -> Result<bool, String> {
+    let mut changes = Vec::new();
+    for (index, source) in sources.iter().enumerate() {
+        let mut document = Revision::parse(Format::Gabc, source)?;
+        let score = document
+            .document
+            .scores_mut()
+            .next()
+            .ok_or("Sem partitura")?;
+        if crate::clean::clean(
+            score,
+            crate::clean::Clean {
+                episemas: true,
+                ictus: true,
+                moras: true,
+                ..Default::default()
+            },
+        ) > 0
+        {
+            changes.push((index, document.gabc_source(0)?));
+        }
+    }
+    if changes.is_empty() || !ask_clean(app, crate::language()) {
+        return Ok(false);
+    }
+    for (index, text) in changes {
+        sources[index] = text;
+    }
+    Ok(true)
+}
+
 fn confirm(app: &AppHandle, title: &str, message: String, accept: &str) -> bool {
     app.dialog()
         .message(message)
@@ -618,6 +728,26 @@ fn confirm(app: &AppHandle, title: &str, message: String, accept: &str) -> bool 
 
 /// Sem `choose`, substitui o arquivo aberto se ele existir no mesmo formato.
 /// Nos demais casos, pergunta o destino.
+#[tauri::command]
+pub async fn export_collection(
+    app: AppHandle,
+    editor: State<'_, SharedEditor>,
+    name: String,
+) -> Result<Option<String>, String> {
+    let output = editor.lock().unwrap().revision().write(Format::Gabc)?;
+    let Some(path) = app
+        .dialog()
+        .file()
+        .set_title("Exportar todos os GABC — nova pasta")
+        .set_file_name(format!("{name}-gabc"))
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+    let folder = path.into_path().map_err(|e| e.to_string())?;
+    write_collection(&folder, &output.files)?;
+    Ok(Some(filename(&folder)))
+}
 #[tauri::command]
 pub async fn save_score(
     app: AppHandle,
@@ -638,7 +768,8 @@ pub async fn save_score(
     };
     let result = document.write(format)?;
     let count = result.files.len();
-    let current = file.filter(|f| !choose && count == 1 && Format::from_path(&f.path) == Some(format));
+    let current =
+        file.filter(|f| !choose && count == 1 && Format::from_path(&f.path) == Some(format));
 
     let mut messages: Vec<_> = result
         .warnings
@@ -649,7 +780,12 @@ pub async fn save_score(
         messages.push("O arquivo original não está em UTF-8 e será convertido.".into());
     }
     if messages.iter().any(|m| !accepted.contains(m))
-        && !confirm(&app, "Avisos ao salvar", messages.join("\n"), "Salvar mesmo assim")
+        && !confirm(
+            &app,
+            "Avisos ao salvar",
+            messages.join("\n"),
+            "Salvar mesmo assim",
+        )
     {
         return Ok(None);
     }
@@ -732,7 +868,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("notker-extensao-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let named = |name: &str| with_extension(dir.join(name), "gabc").map(|p| filename(&p));
-        assert_eq!(named("Kyrie VIII. De Angelis").unwrap(), "Kyrie VIII. De Angelis.gabc");
+        assert_eq!(
+            named("Kyrie VIII. De Angelis").unwrap(),
+            "Kyrie VIII. De Angelis.gabc"
+        );
         assert_eq!(named("Kyrie").unwrap(), "Kyrie.gabc");
         assert_eq!(named("Kyrie.GABC").unwrap(), "Kyrie.GABC");
         assert_eq!(named("Kyrie.nabc").unwrap(), "Kyrie.nabc");
@@ -750,18 +889,40 @@ mod tests {
             author: " Ana ".into(),
             embed_source,
             pieces: vec![
-                Piece { title: "B".into(), index: None, text: Some("%%\n(c4) B(h)\n".into()) },
-                Piece { title: "A".into(), index: Some(0), text: None },
+                Piece {
+                    title: "B".into(),
+                    index: None,
+                    text: Some("%%\n(c4) B(h)\n".into()),
+                },
+                Piece {
+                    title: "A".into(),
+                    index: Some(0),
+                    text: None,
+                },
             ]
             .split_off(2 - count),
         };
         let both = origin(export(true, 2), "Missa.gabc", &revision).unwrap();
-        assert_eq!((both.title.as_str(), both.author.as_str()), ("B · A", "Ana"));
-        assert_eq!(both.sources[0], ("01.gabc".into(), "%%\n(c4) B(h)\n".into()));
-        assert_eq!(both.sources[1], ("02.gabc".into(), revision.gabc_source(0).unwrap()));
+        assert_eq!(
+            (both.title.as_str(), both.author.as_str()),
+            ("B · A", "Ana")
+        );
+        assert_eq!(
+            both.sources[0],
+            ("01.gabc".into(), "%%\n(c4) B(h)\n".into())
+        );
+        assert_eq!(
+            both.sources[1],
+            ("02.gabc".into(), revision.gabc_source(0).unwrap())
+        );
         let one = origin(export(true, 1), "Missa.gabc", &revision).unwrap();
         assert_eq!(one.sources[0].0, "Missa.gabc");
-        assert!(origin(export(false, 2), "Missa.gabc", &revision).unwrap().sources.is_empty());
+        assert!(
+            origin(export(false, 2), "Missa.gabc", &revision)
+                .unwrap()
+                .sources
+                .is_empty()
+        );
     }
 
     #[test]
@@ -796,9 +957,15 @@ mod tests {
         let args = |list: &[&str]| list.iter().map(OsString::from).collect::<Vec<_>>();
         let incoming = Incoming::from_args(args(&["notker"]), Path::new("/a"));
         assert!(incoming.0.lock().unwrap().is_none());
-        incoming.replace(Incoming::from_args(args(&["notker", "x.gabc"]), Path::new("/a")));
+        incoming.replace(Incoming::from_args(
+            args(&["notker", "x.gabc"]),
+            Path::new("/a"),
+        ));
         incoming.replace(Incoming::from_args(args(&["notker"]), Path::new("/b")));
-        assert_eq!(*incoming.0.lock().unwrap(), Some(PathBuf::from("/a/x.gabc")));
+        assert_eq!(
+            *incoming.0.lock().unwrap(),
+            Some(PathBuf::from("/a/x.gabc"))
+        );
     }
 
     #[test]

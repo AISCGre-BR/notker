@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { lineGap } from './greciliae'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
@@ -110,7 +111,7 @@ onBeforeUnmount(() => close())
         @mouseleave="leave"
       >
         <p v-for="(text, index) in comments" :key="index">{{ text }}</p>
-        <small v-if="editable">Clique duplo no balão para editar</small>
+        <small v-if="editable">{{ translate('Clique duplo no balão para editar') }}</small>
       </div>
     </Teleport>
   </foreignObject>

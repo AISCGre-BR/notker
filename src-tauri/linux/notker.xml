@@ -13,4 +13,8 @@
     <glob pattern="*.gly"/>
   </mime-type>
   -->
+  <mime-type type="application/x-notker">
+    <comment>Projeto Notker</comment>
+    <glob pattern="*.notker"/>
+  </mime-type>
 </mime-info>

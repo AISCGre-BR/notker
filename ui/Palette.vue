@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, ref } from 'vue'
 import { ChevronRight, Search, X } from '@lucide/vue'
 import Clef from './Clef.vue'
@@ -245,13 +246,13 @@ function toggle(name: string) {
     <Search /><input
       class="sc-input"
       v-model="query"
-      placeholder="Buscar nas paletas"
-      aria-label="Buscar nas paletas"
+      :placeholder="translate('Buscar nas paletas')"
+      :aria-label="translate('Buscar nas paletas')"
     /><button
       v-if="query"
       class="sc-btn sc-btn--icon"
-      aria-label="Limpar busca"
-      title="Limpar busca"
+      :aria-label="translate('Limpar busca')"
+      :title="translate('Limpar busca')"
       @click="query = ''"
     >
       <X />
@@ -370,7 +371,7 @@ function toggle(name: string) {
   <p v-if="hint && !filtered.some((s) => s.name === 'Neumas simples')" class="hint">
     {{ joinHint }}
   </p>
-  <p v-else-if="!filtered.length" class="sc-empty">Nenhum símbolo encontrado.</p>
+  <p v-else-if="!filtered.length" class="sc-empty">{{ translate('Nenhum símbolo encontrado.') }}</p>
 </template>
 
 <style scoped>

@@ -9,8 +9,39 @@ use std::{path::Path, sync::Arc};
 pub enum Format {
     Gabc,
     Gly,
+    Project,
 }
 
+/// Formato próprio do editor. Cada peça guarda o GABC integral, sem passagem pelo GLY.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ProjectFile {
+    pub version: u32,
+    pub groups: Vec<ProjectGroup>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ProjectGroup {
+    pub name: String,
+    pub chants: Vec<String>,
+}
+impl ProjectFile {
+    pub fn read(source: &str) -> Result<Self, String> {
+        let project: Self =
+            serde_json::from_str(source).map_err(|e| format!("Projeto inválido: {e}"))?;
+        if project.version != 1
+            || project.groups.is_empty()
+            || project.groups.iter().all(|g| g.chants.is_empty())
+        {
+            return Err("Versão de projeto não suportada ou projeto sem cantos.".into());
+        }
+        Ok(project)
+    }
+    pub fn write(&self) -> Result<String, String> {
+        serde_json::to_string_pretty(self).map_err(|e| e.to_string())
+    }
+    pub fn sources(&self) -> impl Iterator<Item = &String> {
+        self.groups.iter().flat_map(|g| &g.chants)
+    }
+}
 #[derive(Debug)]
 pub struct Output {
     pub files: Vec<String>,
@@ -27,7 +58,7 @@ impl Format {
         if extension.eq_ignore_ascii_case("nabc") {
             return Some(Self::Gabc);
         }
-        [Self::Gabc, Self::Gly]
+        [Self::Gabc, Self::Gly, Self::Project]
             .into_iter()
             .find(|format| extension.eq_ignore_ascii_case(format.extension()))
     }
@@ -36,6 +67,7 @@ impl Format {
         match self {
             Self::Gabc => "gabc",
             Self::Gly => "gly",
+            Self::Project => "notker",
         }
     }
 
@@ -46,6 +78,13 @@ impl Format {
                 ..Document::default()
             }),
             Self::Gly => gly::parse(source).map(|doc| conversion::from_gly(&doc)),
+            Self::Project => {
+                let mut doc = Document::default();
+                for text in ProjectFile::read(source)?.sources() {
+                    doc.items.extend(Self::Gabc.parse(text)?.items);
+                }
+                return Ok(doc);
+            }
         }
         .map_err(|error| error.to_string())
     }
@@ -56,6 +95,20 @@ impl Format {
                 let result = conversion::document_to_gabc(doc).map_err(|e| e.to_string())?;
                 Ok(Output {
                     files: result.scores,
+                    warnings: result.warnings,
+                })
+            }
+            Format::Project => {
+                let result = conversion::document_to_gabc(doc).map_err(|e| e.to_string())?;
+                let project = ProjectFile {
+                    version: 1,
+                    groups: vec![ProjectGroup {
+                        name: "Cantos".into(),
+                        chants: result.scores,
+                    }],
+                };
+                Ok(Output {
+                    files: vec![project.write()?],
                     warnings: result.warnings,
                 })
             }
@@ -100,6 +153,13 @@ impl Revision {
             .scores()
             .nth(piece)
             .ok_or("Peça inexistente.")?;
+        if self.format == Format::Project {
+            let project = ProjectFile::read(&self.template)?;
+            let source = project.sources().nth(piece).ok_or("Peça inexistente.")?;
+            let mut revision = Revision::parse(Format::Gabc, source)?;
+            revision.document.items = vec![Item::Score(score.clone())];
+            return revision.gabc_source(0);
+        }
         if self.format == Format::Gabc {
             return Ok(self.write(Format::Gabc)?.files.remove(0));
         }
@@ -112,6 +172,17 @@ impl Revision {
     }
 
     pub fn with_gabc(&self, piece: usize, text: &str) -> Result<Self, String> {
+        if self.format == Format::Project {
+            let mut project = self.project_file()?;
+            let source = project
+                .groups
+                .iter_mut()
+                .flat_map(|g| &mut g.chants)
+                .nth(piece)
+                .ok_or("Peça inexistente.")?;
+            *source = text.into();
+            return Self::parse(Format::Project, &project.write()?);
+        }
         let mut parsed = Self::parse(Format::Gabc, text)?;
         if self.format == Format::Gabc {
             return if piece == 0 {
@@ -139,7 +210,56 @@ impl Revision {
         Ok(next)
     }
 
+    pub fn project_groups(&self) -> Option<Vec<(String, usize)>> {
+        if self.format != Format::Project {
+            return None;
+        }
+        let project = ProjectFile::read(&self.template).ok()?;
+        Some(
+            project
+                .groups
+                .into_iter()
+                .map(|g| (g.name, g.chants.len()))
+                .collect(),
+        )
+    }
+
+    pub fn project_file(&self) -> Result<ProjectFile, String> {
+        if self.format != Format::Project {
+            return Ok(ProjectFile {
+                version: 1,
+                groups: vec![ProjectGroup {
+                    name: "Cantos".into(),
+                    chants: self.write(Format::Gabc)?.files,
+                }],
+            });
+        }
+        let mut project = ProjectFile::read(&self.template)?;
+        for (score, source) in self
+            .document
+            .scores()
+            .zip(project.groups.iter_mut().flat_map(|g| &mut g.chants))
+        {
+            let mut revision = Revision::parse(Format::Gabc, source)?;
+            revision.document.items = vec![Item::Score(score.clone())];
+            *source = revision.gabc_source(0)?;
+        }
+        Ok(project)
+    }
+
     pub fn write(&self, format: Format) -> Result<Output, String> {
+        if format == Format::Project {
+            return Ok(Output {
+                files: vec![self.project_file()?.write()?],
+                warnings: vec![],
+            });
+        }
+        if self.format == Format::Project && format == Format::Gabc {
+            return Ok(Output {
+                files: self.project_file()?.sources().cloned().collect(),
+                warnings: vec![],
+            });
+        }
         if self.format == format
             && let Some(text) = self.formatted()
         {
@@ -162,6 +282,7 @@ impl Revision {
         let text = match self.format {
             Format::Gabc => self.gabc()?,
             Format::Gly => self.gly()?,
+            Format::Project => return None,
         };
         // Uma mudança de alinhamento no GLY pode exigir uma nova tokenização.
         // Nesse caso a saída normalizada é mais segura que reutilizar a grafia.

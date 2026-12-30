@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { layout } from './layout'
 import type { Score } from './model'
@@ -93,7 +94,7 @@ function pick(box: Box, fromSheet: boolean) {
 
 <template>
   <Teleport to="#inspector">
-    <div class="sc-panel__head"><h2 class="sc-panel__title">Inspetor</h2></div>
+    <div class="sc-panel__head"><h2 class="sc-panel__title">{{ translate('Inspetor') }}</h2></div>
     <div class="tree" ref="tree" @mouseleave="hovered = undefined">
       <button
         v-for="box in boxes"

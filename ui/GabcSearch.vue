@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, nextTick, ref } from 'vue'
 import { ArrowDown, ArrowUp, Replace, X } from '@lucide/vue'
 import type { Span } from './gabcPositions'
@@ -77,68 +78,68 @@ defineExpose({ visible, open, close, next })
 </script>
 
 <template>
-  <div v-if="visible" class="search dense" role="search" aria-label="Busca no GABC">
+  <div v-if="visible" class="search dense" role="search" :aria-label="translate('Busca no GABC')">
     <div>
       <input
         ref="input"
-        placeholder="Localizar"
-        aria-label="Localizar texto"
+        :placeholder="translate('Localizar')"
+        :aria-label="translate('Localizar texto')"
         :value="query"
         @input="changeQuery"
         @keydown.enter.prevent="next($event.shiftKey)"
       />
       <button
-        title="Expressão regular"
+        :title="translate('Expressão regular')"
         :aria-pressed="regex"
         @click="toggleRegex"
       >
         .*
       </button>
       <button
-        title="Ignorar maiúsculas/minúsculas"
+        :title="translate('Ignorar maiúsculas/minúsculas')"
         :aria-pressed="ignoreCase"
         @click="toggleCase"
       >
         Aa
       </button>
       <span role="status">{{ hits.length ? index + 1 + '/' + hits.length : '0' }}</span>
-      <button title="Anterior (Shift+F3)" :disabled="!hits.length" @click="next(true)">
+      <button :title="translate('Anterior (Shift+F3)')" :disabled="!hits.length" @click="next(true)">
         <ArrowUp />
       </button>
-      <button title="Próximo (F3)" :disabled="!hits.length" @click="next()">
+      <button :title="translate('Próximo (F3)')" :disabled="!hits.length" @click="next()">
         <ArrowDown />
       </button>
       <button
-        title="Substituir (Ctrl+H)"
+        :title="translate('Substituir (Ctrl+H)')"
         :aria-expanded="replacing"
         @click="replacing = !replacing"
       >
         <Replace />
       </button>
-      <button title="Fechar busca (Esc)" @click="close"><X /></button>
+      <button :title="translate('Fechar busca (Esc)')" @click="close"><X /></button>
     </div>
     <p v-if="result.error" role="alert">{{ result.error }}</p>
     <div v-if="replacing">
       <input
-        aria-label="Substituir por"
-        placeholder="Substituir por"
+        :aria-label="translate('Substituir por')"
+        :placeholder="translate('Substituir por')"
         :value="replacement"
         @input="replacement = ($event.target as HTMLInputElement).value"
         @keydown.enter.prevent="replace(false)"
       />
       <button
-        title="Substituir ocorrência"
+        :title="translate('Substituir ocorrência')"
         :disabled="disabled || index < 0"
         @click="replace(false)"
       >
-        Substituir
+        {{ translate('Substituir') }}
       </button>
       <button
-        title="Substituir todas as ocorrências"
+        :title="translate('Substituir todas as ocorrências')"
         :disabled="disabled || index < 0"
         @click="replace(true)"
       >
-        Todas
+        {{ translate('Todas') }}
       </button>
     </div>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, nextTick, ref } from 'vue'
 import { ChevronDown, Search } from '@lucide/vue'
 import { fold } from './actions'
@@ -94,8 +95,8 @@ async function key(event: KeyboardEvent) {
           {{ item.name }}
         </button>
       </template>
-      <small v-if="!shown.length">Nenhuma fonte encontrada.</small>
-      <small v-else-if="matches.length > limit">Refine a busca para ver as demais.</small>
+      <small v-if="!shown.length">{{ translate('Nenhuma fonte encontrada.') }}</small>
+      <small v-else-if="matches.length > limit">{{ translate('Refine a busca para ver as demais.') }}</small>
     </div>
   </div>
 </template>

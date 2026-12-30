@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 // Escreve o texto acima da pauta no próprio lugar em que se clicou.
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { Check, Trash2, X } from '@lucide/vue'
@@ -62,7 +63,7 @@ function suggest(source: string) {
     <form
       class="above-box sc-menu"
       role="dialog"
-      aria-label="Texto acima da pauta"
+      :aria-label="translate('Texto acima da pauta')"
       novalidate
       :style="place"
       @submit.prevent="save"
@@ -78,7 +79,7 @@ function suggest(source: string) {
             ref="field"
             v-model="text"
             class="sc-input"
-            aria-label="Texto acima da pauta"
+            :aria-label="translate('Texto acima da pauta')"
             placeholder="Ex.: Schola"
             autocomplete="off"
             :style="{ color: ink.color ?? base.color }"
@@ -86,7 +87,7 @@ function suggest(source: string) {
           />
           <button
             class="sc-btn sc-btn--icon sc-btn--tonal"
-            aria-label="Aplicar"
+            :aria-label="translate('Aplicar')"
             title="Aplicar (Enter)"
             :disabled="busy || !!invalid"
           >
@@ -106,7 +107,7 @@ function suggest(source: string) {
           <button
             type="button"
             class="sc-btn sc-btn--icon"
-            aria-label="Cancelar"
+            :aria-label="translate('Cancelar')"
             title="Cancelar (Esc)"
             @click="emit('close')"
           >

@@ -31,6 +31,7 @@ type View = {
   dirty: boolean
   canUndo: boolean
   canRedo: boolean
+  project?: [string,number][] | null
 }
 
 type Opened = { name: string; format: Format; view: View }
@@ -51,6 +52,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
   const failed = ref(false)
   const lastError = ref('')
   const pages = shallowRef<Score[]>([])
+  const project = ref<[string,number][] | null>(null)
   const piece = ref(0)
   const score = computed(() => pages.value[piece.value])
   const selected = ref(0)
@@ -103,7 +105,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
       imported.value = undefined
       code.reset()
       name.value = copy.name
-      format.value = glySupport ? copy.format : 'gabc'
+      format.value = copy.format === 'notker' || glySupport ? copy.format : 'gabc'
       show(view)
       piece.value = Math.min(copy.piece, pages.value.length - 1)
       recoveredDirty.value = true
@@ -204,6 +206,9 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
   }
 
   function show(view: View) {
+    project.value=view.project??null
+    if(project.value) format.value='notker'
+    else if(format.value==='notker')format.value='gabc'
     pages.value = view.pages
     changed.value = view.dirty
     canUndo.value = view.canUndo
@@ -503,6 +508,37 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     })
   }
 
+  function projectChange(operation: Record<string, unknown>, focus?:number) {
+    return run(async () => {
+      const view = await invoke<View>('project_change', { operation })
+      show(view)
+      if (focus!==undefined && focus!==piece.value){
+        piece.value=Math.max(0,Math.min(focus,pages.value.length-1))
+        anchor.value=undefined
+        select(0)
+      }
+      if (operation.type === 'convert') name.value = name.value.replace(/\.[^.]*$/, '') + '.notker'
+      return true
+    })
+  }
+  function projectImport(group:number) {
+    return run(async()=>{
+      const view=await invoke<View|null>('project_import',{group})
+      if (view) {
+        const added=view.pages.length-pages.value.length
+        const first=project.value?.slice(0,group+1).reduce((n,[,count])=>n+count,0) ?? piece.value
+        show(view)
+        if (added>0) {
+          piece.value=first
+          select(0)
+        }
+      }
+    })
+  }
+  function exportCollection() {
+    return run(async()=>{const folder=await invoke<string|null>('export_collection',{name:name.value.replace(/\.[^.]+$/,'')});if(folder)notify('GABC exportados para '+folder)
+    return !!folder})
+  }
   function exportLatex(engraving: Engraving) {
     return run(async () => {
       const folder = await invoke<string | null>('export_latex', {
@@ -581,6 +617,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     failed,
     lastError,
     pages,
+    project, projectChange, projectImport, exportCollection,
     piece,
     score,
     selected,

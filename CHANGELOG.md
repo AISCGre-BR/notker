@@ -2,9 +2,25 @@
 
 O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
 
-## Próxima versão
+## 0.3.0 (29/12/2026)
 
 ### Novidades
+
+- **Editor de código:** depois de `|`, as sugestões NABC aparecem ao digitar ou com
+  `Ctrl+Espaço`. Cada opção mostra desenho, código e nome na tradição do campo.
+  Passe o mouse nas notas para ver a altura na clave atual e nos neumas para consultar
+  significado, partes, letras significativas e fonte. **Formatar** organiza o GABC.
+  O gregorio-lsp indica erros e avisos na margem.
+- **Neumas:** busque por código ou nome, inclusive com grafia aproximada, consulte os nomes
+  de Cardine e salve nomes para neumas ou sequências. O catálogo importa e exporta nomes
+  em JSON e permite ocultar resultados.
+- **Projetos:** reúna cantos em grupos, arraste, duplique, renomeie e salve em `.notker`.
+  Gere PDF de um grupo ou do projeto e exporte todos os GABC em uma pasta.
+- **Estudo:** ative as letras GABC nas linhas e espaços da pauta ou a interpretação rítmica
+  do Tuotilo. As duas opções começam desligadas.
+- **Importação e colagem:** escolha se quer retirar episemas e moras do GABC.
+- **Interface e distribuição:** seleção de português, inglês e italiano nas opções da interface.
+  O fluxo de instalação inclui imagens de disco para macOS Apple Silicon e Intel.
 
 - **Vista Moderna:** mostra a peça na pauta de cinco linhas, em clave de sol, sol com oitava abaixo ou fá,
   para quem não lê a notação quadrada. As notas não têm haste, e uma ligadura reúne as de cada sílaba.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
@@ -83,7 +84,7 @@ async function send() {
       aria-modal="true"
       aria-labelledby="feedback-title"
     >
-      <h2 id="feedback-title" class="sc-dialog__title">Enviar sugestão ou problema</h2>
+      <h2 id="feedback-title" class="sc-dialog__title">{{ translate('Enviar sugestão ou problema') }}</h2>
       <div class="dialog-body">
         <div class="sc-seg kinds" role="group" aria-label="Tipo de relato">
           <button
@@ -109,14 +110,14 @@ async function send() {
           partitura aberta
         </label>
         <details>
-          <summary>Ver o que será enviado</summary>
+          <summary>{{ translate('Ver o que será enviado') }}</summary>
           <pre>{{ report }}</pre>
         </details>
         <p v-if="error" class="alert" role="alert">{{ error }}</p>
         <p v-else role="status" class="hint">{{ status }}</p>
       </div>
       <div class="sc-dialog__actions">
-        <button class="sc-btn" @click="emit('close')">Fechar</button>
+        <button class="sc-btn" @click="emit('close')">{{ translate('Fechar') }}</button>
         <span class="sc-spacer" />
         <button
           class="sc-btn"

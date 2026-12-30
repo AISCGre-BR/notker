@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, onMounted, ref, watch } from 'vue'
 import { untitled, type Score } from './model'
 import { headingFields, modeField, officeParts, type HeaderChange } from './headings'
@@ -134,7 +135,7 @@ function save() {
       novalidate
       @submit.prevent="save"
     >
-      <h2 class="sc-dialog__title">Título e dados da peça</h2>
+      <h2 class="sc-dialog__title">{{ translate('Título e dados da peça') }}</h2>
       <div class="dialog-body">
         <div class="preview" aria-hidden="true" :class="{ off: !style.title }">
           <span class="preview-mode" :style="look('mode', 13)">{{ field('mode').value }}</span>
@@ -162,14 +163,14 @@ function save() {
           </datalist>
         </div>
         <fieldset class="looks">
-          <legend>Fonte, tamanho e cor</legend>
+          <legend>{{ translate('Fonte, tamanho e cor') }}</legend>
           <TextStyles v-model="style" :roles="roles" :lines="score.lines" wide />
           <small>{{
             own ? 'Valem só para esta partitura.' : 'Valem para todas as partituras, como no painel Aparência.'
           }}</small>
         </fieldset>
         <details>
-          <summary>Outros dados<small v-if="filled"> · {{ filled }} preenchido(s)</small></summary>
+          <summary>{{ translate('Outros dados') }}<small v-if="filled"> · {{ filled }} preenchido(s)</small></summary>
           <div class="main">
             <label v-for="item in others" :key="item.name" class="sc-field">
               <span>{{ labels[item.name] ?? item.name }} <small>{{ item.name }}</small></span>
@@ -196,7 +197,7 @@ function save() {
               placeholder="Nome de outro campo GABC"
               aria-label="Nome do campo"
               @keydown.enter.prevent="add"
-            /><button class="sc-btn sc-btn--elevated" type="button" @click="add">Adicionar</button>
+            /><button class="sc-btn sc-btn--elevated" type="button" @click="add">{{ translate('Adicionar') }}</button>
           </div>
           <small
             >Se um campo se repete, só a última ocorrência muda. Os que têm várias linhas e os
@@ -206,13 +207,13 @@ function save() {
       </div>
       <p v-if="error || notice" class="alert" role="alert">{{ error || notice }}</p>
       <div class="sc-dialog__actions">
-        <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">Cancelar</button>
+        <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">{{ translate('Cancelar') }}</button>
         <button
           class="sc-btn sc-btn--filled"
           :disabled="busy || (!changes.length && !restyled)"
           type="submit"
         >
-          Aplicar
+          {{ translate('Aplicar') }}
         </button>
       </div>
     </form>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { language,t as translate } from './i18n'
 import { onMounted, ref } from 'vue'
 import ColorField from './ColorField.vue'
 import PresetManager from './PresetManager.vue'
@@ -61,7 +62,7 @@ function setTempo(event: Event) {
       aria-modal="true"
       aria-labelledby="settings-title"
     >
-      <h2 id="settings-title" class="sc-dialog__title">Configurações</h2>
+      <h2 id="settings-title" class="sc-dialog__title">{{ translate('Configurações') }}</h2>
       <div class="sc-seg tabs">
         <button
           v-for="(label, id) in sections"
@@ -69,38 +70,46 @@ function setTempo(event: Event) {
           :aria-pressed="section === id"
           @click="section = id"
         >
-          {{ label }}
+          {{ translate(label) }}
         </button>
       </div>
       <div v-if="section === 'general'" class="dialog-body">
-        <h3>Interface</h3>
+        <h3>{{ translate('Interface') }}</h3>
+        <label class="row">
+          <span>{{ translate('Idioma') }}</span>
+          <select class="sc-select" v-model="language">
+            <option value="pt-BR">Português (Brasil)</option>
+            <option value="en">English</option>
+            <option value="it">Italiano</option>
+          </select>
+        </label>
         <div class="row">
-          <span>Tema</span>
-          <div class="sc-seg" role="group" aria-label="Tema">
+          <span>{{ translate('Tema') }}</span>
+          <div class="sc-seg" role="group" :aria-label="translate('Tema')">
             <button
               v-for="(label, id) in themes"
               :key="id"
               :aria-pressed="theme === id"
               @click="emit('theme', id)"
             >
-              {{ label }}
+              {{ translate(label) }}
             </button>
           </div>
         </div>
         <div class="row">
-          <span>Aparência da partitura<small>Fontes, cores, espaços e NABC, ao lado da pauta.</small></span>
+          <span>{{ translate('Aparência da partitura') }}<small>{{ translate('Fontes, cores, espaços e NABC, ao lado da pauta.') }}</small></span>
           <button
             class="sc-btn sc-btn--elevated"
             :disabled="!score"
             :title="score ? undefined : 'Abra uma partitura para ver o efeito'"
             @click="emit('appearance')"
-          >Abrir painel</button>
+          >{{ translate('Abrir painel') }}</button>
         </div>
-        <h3>Escrita</h3>
+        <h3>{{ translate('Escrita') }}</h3>
         <label class="row">
           <span
-            >Quebra de linha ao clicar<small
-              >Perto de uma barra, a quebra fica sempre depois dela.</small
+            >{{ translate('Quebra de linha ao clicar') }}<small
+              >{{ translate('Perto de uma barra, a quebra fica sempre depois dela.') }}</small
             ></span
           >
           <select
@@ -112,13 +121,13 @@ function setTempo(event: Event) {
               })
             "
           >
-            <option v-for="(label, id) in breakSides" :key="id" :value="id">{{ label }}</option>
+            <option v-for="(label, id) in breakSides" :key="id" :value="id">{{ translate(label) }}</option>
           </select>
         </label>
         <label class="row">
           <span
-            >Ponto depois de ℣, ℟ e Ⱥ<small
-              >Ao inserir o símbolo na letra. O ponto recebe a mesma cor.</small
+            >{{ translate('Ponto depois de ℣, ℟ e Ⱥ') }}<small
+              >{{ translate('Ao inserir o símbolo na letra. O ponto recebe a mesma cor.') }}</small
             ></span
           >
           <input
@@ -128,27 +137,27 @@ function setTempo(event: Event) {
           />
         </label>
         <label class="row">
-          <span>Cor de ℣, ℟ e Ⱥ<small>No estilo geral das partituras.</small></span>
+          <span>{{ translate('Cor de ℣, ℟ e Ⱥ') }}<small>{{ translate('No estilo geral das partituras.') }}</small></span>
           <ColorField v-model="style.symbolColor" label="Cor de ℣, ℟ e Ⱥ" />
         </label>
-        <h3>Arquivos exportados</h3>
+        <h3>{{ translate('Arquivos exportados') }}</h3>
         <label class="row">
           <span
-            >Autor<small
-              >Gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado.</small
+            >{{ translate('Autor') }}<small
+              >{{ translate('Gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado.') }}</small
             ></span
           >
           <input
             class="sc-input author-input"
             maxlength="180"
-            placeholder="Opcional"
+            :placeholder="translate('Opcional')"
             :value="preferences.author"
             @change="set({ author: ($event.target as HTMLInputElement).value.trim() })"
           />
         </label>
         <label class="row">
           <span
-            >Incluir o GABC de origem<small
+            >{{ translate('Incluir o GABC de origem') }}<small
               >Permite recuperar a partitura a partir do arquivo exportado. Quem o receber também terá o
               GABC, com os comentários.</small
             ></span
@@ -159,30 +168,30 @@ function setTempo(event: Event) {
             @change="set({ embedSource: ($event.target as HTMLInputElement).checked })"
           />
         </label>
-        <h3>Ao abrir o Notker</h3>
+        <h3>{{ translate('Ao abrir o Notker') }}</h3>
         <label class="row">
-          <span>Vista inicial</span>
+          <span>{{ translate('Vista inicial') }}</span>
           <select
             class="sc-select"
             :value="preferences.view"
             @change="set({ view: ($event.target as HTMLSelectElement).value as Preferences['view'] })"
           >
-            <option v-for="(label, id) in startViews" :key="id" :value="id">{{ label }}</option>
+            <option v-for="(label, id) in startViews" :key="id" :value="id">{{ translate(label) }}</option>
           </select>
         </label>
         <label class="row">
-          <span>Começar com<small>Quando nenhum arquivo é aberto.</small></span>
+          <span>{{ translate('Começar com') }}<small>{{ translate('Quando nenhum arquivo é aberto.') }}</small></span>
           <select
             class="sc-select"
             :value="preferences.start"
             @change="set({ start: ($event.target as HTMLSelectElement).value as Preferences['start'] })"
           >
-            <option v-for="(label, id) in startScreens" :key="id" :value="id">{{ label }}</option>
+            <option v-for="(label, id) in startScreens" :key="id" :value="id">{{ translate(label) }}</option>
           </select>
         </label>
-        <h3>Som</h3>
+        <h3>{{ translate('Som') }}</h3>
         <label class="row">
-          <span>Ouvir a nota ao editar<small>Ao inserir uma nota ou mudar a altura.</small></span>
+          <span>{{ translate('Ouvir a nota ao editar') }}<small>{{ translate('Ao inserir uma nota ou mudar a altura.') }}</small></span>
           <input
             type="checkbox"
             :checked="preferences.audition"
@@ -190,7 +199,7 @@ function setTempo(event: Event) {
           />
         </label>
         <label class="row">
-          <span>Andamento padrão, em BPM</span>
+          <span>{{ translate('Andamento padrão, em BPM') }}</span>
           <input
             class="sc-input tempo-input"
             type="number"
@@ -200,17 +209,17 @@ function setTempo(event: Event) {
             @change="setTempo"
           />
         </label>
-        <h3>Memória do Notker</h3>
+        <h3>{{ translate('Memória do Notker') }}</h3>
         <div v-if="!resetting" class="row">
           <span
-            >Voltar ao estado de fábrica<small
-              >Como na primeira vez que o app foi aberto, com o convite para o tour.</small
+            >{{ translate('Voltar ao estado de fábrica') }}<small
+              >{{ translate('Como na primeira vez que o app foi aberto, com o convite para o tour.') }}</small
             ></span
           >
-          <button class="sc-btn sc-btn--elevated" @click="resetting = true">Apagar memória…</button>
+          <button class="sc-btn sc-btn--elevated" @click="resetting = true">{{ translate('Apagar memória…') }}</button>
         </div>
-        <div v-else class="reset" role="alertdialog" aria-label="Apagar a memória do Notker?">
-          <strong>Apagar a memória do Notker?</strong>
+        <div v-else class="reset" role="alertdialog" :aria-label="translate('Apagar a memória do Notker?')">
+          <strong>{{ translate('Apagar a memória do Notker?') }}</strong>
           <p>
             Saem as configurações, os atalhos, os estilos e as cores salvos, os últimos arquivos abertos,
             as últimas buscas e a cópia de recuperação. Não há como desfazer. Os seus arquivos de partitura continuam onde
@@ -221,9 +230,9 @@ function setTempo(event: Event) {
             baixada de novo na próxima busca</label
           >
           <div class="reset-actions">
-            <button class="sc-btn sc-btn--elevated" @click="resetting = false">Cancelar</button>
+            <button class="sc-btn sc-btn--elevated" @click="resetting = false">{{ translate('Cancelar') }}</button>
             <button class="sc-btn sc-btn--filled" @click="emit('reset', chants)">
-              Apagar e reiniciar
+              {{ translate('Apagar e reiniciar') }}
             </button>
           </div>
         </div>
@@ -243,8 +252,8 @@ function setTempo(event: Event) {
         <ShortcutEditor v-model="shortcuts" />
       </div>
       <div class="sc-dialog__actions">
-        <small class="hint saved">As mudanças valem na hora e ficam neste computador.</small>
-        <button class="sc-btn sc-btn--filled" @click="emit('close')">Fechar</button>
+        <small class="hint saved">{{ translate('As mudanças valem na hora e ficam neste computador.') }}</small>
+        <button class="sc-btn sc-btn--filled" @click="emit('close')">{{ translate('Fechar') }}</button>
       </div>
     </section>
   </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { History } from '@lucide/vue'
@@ -103,8 +104,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
-    <section class="sc-dialog" role="dialog" aria-modal="true" aria-label="Buscar no GregoBase">
-      <h2 class="sc-dialog__title">Buscar no GregoBase</h2>
+    <section class="sc-dialog" role="dialog" aria-modal="true" :aria-label="translate('Buscar no GregoBase')">
+      <h2 class="sc-dialog__title">{{ translate('Buscar no GregoBase') }}</h2>
       <div class="terms">
         <input
           ref="input"
@@ -114,14 +115,14 @@ onBeforeUnmount(() => {
           placeholder="Título, tipo ou livro. Ex.: puer natus graduale romanum"
           @keydown.enter="remember"
         />
-        <select v-model="mode" class="sc-select" aria-label="Modo">
-          <option value="">Todos os modos</option>
+        <select v-model="mode" class="sc-select" :aria-label="translate('Modo')">
+          <option value="">{{ translate('Todos os modos') }}</option>
           <option v-for="n in 8" :key="n" :value="String(n)">Modo {{ n }}</option>
-          <option value="outro">Outro ou sem modo</option>
+          <option value="outro">{{ translate('Outro ou sem modo') }}</option>
         </select>
       </div>
       <p class="status" role="status">
-        <span v-if="loading">Buscando… (o primeiro download do dia pode demorar)</span>
+        <span v-if="loading">{{ translate('Buscando… (o primeiro download do dia pode demorar)') }}</span>
         <span v-else-if="found">
           Base de {{ found.date.split('-').reverse().join('/') }}
           <template v-if="query.trim() || mode"> · {{ found.total }} resultado(s)</template>
@@ -129,7 +130,7 @@ onBeforeUnmount(() => {
             · mostrando {{ found.hits.length }}, refine a busca
           </template>
         </span>
-        <button class="sc-btn" :disabled="loading" @click="search(true)">Atualizar base</button>
+        <button class="sc-btn" :disabled="loading" @click="search(true)">{{ translate('Atualizar base') }}</button>
       </p>
       <p v-if="error || notice" class="alert" role="alert">{{ error || notice }}</p>
       <p v-else-if="found?.warning" class="sc-note" role="alert">{{ found.warning }}</p>
@@ -142,7 +143,7 @@ onBeforeUnmount(() => {
       <section v-if="blank && searches.length" class="history" aria-labelledby="history-title">
         <div class="history-head">
           <h3 id="history-title">Últimas buscas</h3>
-          <button class="sc-btn" @click="forget">Limpar</button>
+          <button class="sc-btn" @click="forget">{{ translate('Limpar') }}</button>
         </div>
         <ul class="sc-list">
           <li v-for="item in searches" :key="item.mode + ':' + item.query">
@@ -173,7 +174,7 @@ onBeforeUnmount(() => {
         </li>
       </ul>
       <div class="sc-dialog__actions">
-        <button class="sc-btn sc-btn--elevated" @click="emit('close')">Fechar</button>
+        <button class="sc-btn sc-btn--elevated" @click="emit('close')">{{ translate('Fechar') }}</button>
       </div>
     </section>
   </div>

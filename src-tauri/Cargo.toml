@@ -1,6 +1,6 @@
 [package]
 name = "notker-desktop"
-version = "0.2.6"
+version = "0.3.0"
 license = "GPL-3.0-only"
 edition = "2024"
 rust-version = "1.91"
@@ -16,6 +16,7 @@ notker-render = { path = "../render", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 flate2 = "1"
+crc32fast = "1"
 image = { version = "0.25", default-features = false, features = ["png", "tiff", "pnm"] }
 fontdb = "0.24"
 ttf-parser = "0.25"

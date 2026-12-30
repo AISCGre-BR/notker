@@ -3,6 +3,7 @@
 let lastOpen = 'patterns'
 </script>
 <script setup lang="ts">
+import { t as translate } from './i18n'
 // Os ajustes raros de uma nota. Os do dia a dia ficam na paleta e no botão direito.
 import AdvancedNote from './AdvancedNote.vue'
 import NoteSpacing from './NoteSpacing.vue'
@@ -94,12 +95,12 @@ function replaceFigure() {
         {{ [plainText(group.lyric), pitchNames[note.pitch ?? ''] || note.position].filter(Boolean).join(' · ') }}
       </h2>
       <fieldset class="dialog-body dense" :disabled="busy">
-        <small v-if="group.nabc">Confira o alinhamento NABC depois de editar.</small>
+        <small v-if="group.nabc">{{ translate('Confira o alinhamento NABC depois de editar.') }}</small>
         <template v-if="['Oriscus', 'OriscusScapus', 'Inclinatum'].includes(note.shape)">
-          <h4>Orientação</h4>
+          <h4>{{ translate('Orientação') }}</h4>
           <div class="line">
             <button :aria-pressed="!note.orientation" @click="mark('auto')">
-              Automática
+              {{ translate('Automática') }}
             </button>
             <button
               :aria-pressed="note.orientation === 'Ascending'"
@@ -123,7 +124,7 @@ function replaceFigure() {
           </div>
         </template>
         <details :open="open === 'patterns'">
-          <summary @click.prevent="toggle('patterns')">Trocar ou acrescentar notas</summary>
+          <summary @click.prevent="toggle('patterns')">{{ translate('Trocar ou acrescentar notas') }}</summary>
           <select v-model="choice" aria-label="Modelo de neuma">
             <optgroup label="Neumas">
               <option v-for="(label, id) in figures" :key="id" :value="id">{{ label }}</option>
@@ -163,9 +164,9 @@ function replaceFigure() {
         />
         <details :open="open === 'poly'">
           <summary @click.prevent="toggle('poly')">
-            Polifonia e arcos<small v-if="stacked || note.bracket">em uso</small>
+            Polifonia e arcos<small v-if="stacked || note.bracket">{{ translate('em uso') }}</small>
           </summary>
-          <h4>Polifonia</h4>
+          <h4>{{ translate('Polifonia') }}</h4>
           <button v-if="stacked" @click="emit('change', { type: 'overlay', index, pitch: null })">
             Remover voz sobreposta
           </button>
@@ -183,9 +184,9 @@ function replaceFigure() {
                 Sobrepor dois puncta cava
               </button>
             </div>
-            <small>Selecione um punctum e a altura da outra voz.</small>
+            <small>{{ translate('Selecione um punctum e a altura da outra voz.') }}</small>
           </template>
-          <h4>Arco acima da pauta</h4>
+          <h4>{{ translate('Arco acima da pauta') }}</h4>
           <button
             v-if="note.bracket && !note.bracket.endsWith('}]')"
             @click="emit('change', { type: 'bracket', index, kind: 'remove' })"
@@ -194,11 +195,11 @@ function replaceFigure() {
           </button>
           <template v-else>
             <select v-model="bracketKind" aria-label="Tipo de arco">
-              <option value="ob">Arco simples</option>
-              <option value="ocb">Chave</option>
-              <option value="ocba">Chave com acento</option>
+              <option value="ob">{{ translate('Arco simples') }}</option>
+              <option value="ocb">{{ translate('Chave') }}</option>
+              <option value="ocba">{{ translate('Chave com acento') }}</option>
             </select>
-            <label><input type="checkbox" v-model="fixed" /> Comprimento fixo</label>
+            <label><input type="checkbox" v-model="fixed" /> {{ translate('Comprimento fixo') }}</label>
             <div class="line">
               <label v-if="fixed"
                 ><input
@@ -249,7 +250,7 @@ function replaceFigure() {
       </fieldset>
       <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
       <div class="sc-dialog__actions">
-        <button class="sc-btn sc-btn--filled" type="button" @click="emit('close')">Concluir</button>
+        <button class="sc-btn sc-btn--filled" type="button" @click="emit('close')">{{ translate('Concluir') }}</button>
       </div>
     </section>
   </div>

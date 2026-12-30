@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { cleanLabels, cleanNothing, type Clean, type CleanKey } from './clean'
 const options = defineModel<Clean>({ required: true })
 const groups: { name: string; keys: CleanKey[] }[] = [
@@ -30,18 +31,18 @@ const rhythmic: CleanKey[] = ['episemas', 'ictus', 'moras']
       </label>
     </fieldset>
     <label class="breaks">
-      <span>Depois das barras duplas</span>
+      <span>{{ translate('Depois das barras duplas') }}</span>
       <select class="sc-select" :value="options.breaks ?? ''" @change="setBreaks">
-        <option value="">Não mudar</option>
-        <option value="Z">Quebrar a linha sem esticar</option>
-        <option value="z">Quebrar a linha e esticar</option>
+        <option value="">{{ translate('Não mudar') }}</option>
+        <option value="Z">{{ translate('Quebrar a linha sem esticar') }}</option>
+        <option value="z">{{ translate('Quebrar a linha e esticar') }}</option>
       </select>
     </label>
     <div class="quick">
       <button type="button" class="sc-btn sc-btn--elevated" @click="set(rhythmic, true)">
         Como na edição Vaticana
       </button>
-      <button type="button" class="sc-btn" @click="options = cleanNothing()">Desmarcar tudo</button>
+      <button type="button" class="sc-btn" @click="options = cleanNothing()">{{ translate('Desmarcar tudo') }}</button>
     </div>
   </div>
 </template>

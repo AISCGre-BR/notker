@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "externalBin": [
+      "binaries/gregorio-lsp"
+    ],
+    "resources": {
+      "../docs/gregorio-lsp-LICENSE.txt": "gregorio-lsp-LICENSE.txt"
+    }
+  }
+}

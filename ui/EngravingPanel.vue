@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { LayoutTemplate, RotateCcw, Ruler } from '@lucide/vue'
 import { LyricIcon, PorrectusIcon, ScoreIcon, TitleIcon } from './scoreIcons'
 import { clampSize, colors, defaults, limits, sliders, type Engraving } from './engraving'
@@ -73,7 +74,7 @@ function resizeNabc(event: Event) {
     <details v-for="block in blocks" :key="block.name" v-bind="section(block.name)">
       <summary><component :is="block.icon" />{{ block.name }}</summary>
       <template v-if="block.name === 'Título e subtítulo'">
-        <label>Mostrar na partitura <input type="checkbox" v-model="style.title" /></label>
+        <label>{{ translate('Mostrar na partitura') }} <input type="checkbox" v-model="style.title" /></label>
         <HeadingFields
           v-if="score"
           :score="score"
@@ -91,7 +92,7 @@ function resizeNabc(event: Event) {
       </template>
     </details>
     <details v-bind="section('Pauta e notas')">
-      <summary><ScoreIcon />Pauta e notas</summary>
+      <summary><ScoreIcon />{{ translate('Pauta e notas') }}</summary>
       <label
         >Notação
         <select v-model="style.musicFont">
@@ -105,46 +106,46 @@ function resizeNabc(event: Event) {
       </label>
     </details>
     <details v-bind="section('Composição')">
-      <summary><LayoutTemplate />Composição</summary>
+      <summary><LayoutTemplate />{{ translate('Composição') }}</summary>
       <label
         >Capitular
         <select v-model="style.initialLines">
-          <option value="0">Na letra</option>
-          <option value="1">Uma pauta</option>
-          <option value="2">Duas pautas</option>
+          <option value="0">{{ translate('Na letra') }}</option>
+          <option value="1">{{ translate('Uma pauta') }}</option>
+          <option value="2">{{ translate('Duas pautas') }}</option>
         </select>
       </label>
       <label
         >Alinhar pela
         <select v-model="style.centering">
-          <option value="vowel">Vogal</option>
-          <option value="syllable">Sílaba</option>
-          <option value="firstletter">Primeira letra</option>
+          <option value="vowel">{{ translate('Vogal') }}</option>
+          <option value="syllable">{{ translate('Sílaba') }}</option>
+          <option value="firstletter">{{ translate('Primeira letra') }}</option>
         </select>
       </label>
       <label
         >Última pauta
         <select v-model="style.lastLine">
-          <option value="full">Completa</option>
-          <option value="short">Abreviada</option>
-          <option value="justify">Justificada</option>
+          <option value="full">{{ translate('Completa') }}</option>
+          <option value="short">{{ translate('Abreviada') }}</option>
+          <option value="justify">{{ translate('Justificada') }}</option>
         </select>
       </label>
       <label
-        >Modo
+        >{{ translate('Modo') }}
         <select v-model="style.mode">
-          <option value="lower">Minúsculas</option>
-          <option value="upper">Maiúsculas</option>
-          <option value="hidden">Oculto</option>
+          <option value="lower">{{ translate('Minúsculas') }}</option>
+          <option value="upper">{{ translate('Maiúsculas') }}</option>
+          <option value="hidden">{{ translate('Oculto') }}</option>
         </select>
       </label>
-      <label>Linhas da pauta <input type="checkbox" v-model="style.staff" /></label>
-      <label>Notas e sinais <input type="checkbox" v-model="style.notes" /></label>
-      <label>Claves <input type="checkbox" v-model="style.clef" /></label>
-      <label>Custos no fim da pauta <input type="checkbox" v-model="style.custos" /></label>
+      <label>{{ translate('Linhas da pauta') }} <input type="checkbox" v-model="style.staff" /></label>
+      <label>{{ translate('Notas e sinais') }} <input type="checkbox" v-model="style.notes" /></label>
+      <label>{{ translate('Claves') }} <input type="checkbox" v-model="style.clef" /></label>
+      <label>{{ translate('Custos no fim da pauta') }} <input type="checkbox" v-model="style.custos" /></label>
     </details>
     <details v-bind="section('Dimensões e espaços')">
-      <summary><Ruler />Dimensões e espaços</summary>
+      <summary><Ruler />{{ translate('Dimensões e espaços') }}</summary>
       <p>
         Pixels a 100% de zoom. A escala usa a distância entre linhas da pauta. O controle cobre a
         faixa usual; no campo, vale também um número maior ou menor.
@@ -173,15 +174,15 @@ function resizeNabc(event: Event) {
       </div>
     </details>
     <details v-bind="section('Notações antigas')">
-      <summary><PorrectusIcon />Notações antigas · NABC</summary>
+      <summary><PorrectusIcon />{{ translate('Notações antigas · NABC') }}</summary>
       <label
         >Exibição
-        <select v-model="style.nabcMode" aria-label="Exibição de NABC">
-          <option value="auto">Automática</option>
-          <option value="above">Uma linha acima</option>
-          <option value="below">Uma linha abaixo</option>
+        <select v-model="style.nabcMode" :aria-label="translate('Exibição de NABC')">
+          <option value="auto">{{ translate('Automática') }}</option>
+          <option value="above">{{ translate('Uma linha acima') }}</option>
+          <option value="below">{{ translate('Uma linha abaixo') }}</option>
           <option value="triplex">Triplex</option>
-          <option value="hidden">Sem NABC</option>
+          <option value="hidden">{{ translate('Sem NABC') }}</option>
         </select>
       </label>
       <p v-if="style.nabcMode === 'auto'">
@@ -190,20 +191,20 @@ function resizeNabc(event: Event) {
       <template v-if="style.nabcMode === 'triplex' || style.nabcMode === 'auto'">
         <label
           >{{ style.nabcMode === 'auto' ? 'Triplex ↑' : 'Acima' }}
-          <select v-model="style.nabcTop" aria-label="Notação acima da pauta no Triplex">
+          <select v-model="style.nabcTop" :aria-label="translate('Notação acima da pauta no Triplex')">
             <option v-for="(name, font) in traditions" :key="font" :value="font">{{ name }}</option>
           </select>
         </label>
         <label
           >{{ style.nabcMode === 'auto' ? 'Triplex ↓' : 'Abaixo' }}
-          <select v-model="bottom" aria-label="Notação abaixo da pauta no Triplex">
+          <select v-model="bottom" :aria-label="translate('Notação abaixo da pauta no Triplex')">
             <option v-for="(name, font) in traditions" :key="font" :value="font">{{ name }}</option>
           </select>
         </label>
       </template>
       <label v-else-if="style.nabcMode !== 'hidden'"
         >Tradição
-        <select v-model="style.nabcSingle" aria-label="Tradição da linha única">
+        <select v-model="style.nabcSingle" :aria-label="translate('Tradição da linha única')">
           <option value="auto">1ª disponível</option>
           <option v-for="(name, font) in traditions" :key="font" :value="font">{{ name }}</option>
         </select>
@@ -211,7 +212,7 @@ function resizeNabc(event: Event) {
       <div v-if="score && style.nabcMode !== 'hidden'" class="nabc-preview" role="status">
         <template v-if="placement.above || placement.below">
           <span v-if="style.nabcMode === 'triplex' && fonts.length === 1"
-            >Só há uma linha nesta peça.</span
+            >{{ translate('Só há uma linha nesta peça.') }}</span
           >
           <span v-if="placement.above">{{ traditions[placement.above] }} acima da pauta</span>
           <span v-if="placement.below">{{ traditions[placement.below] }} abaixo da pauta</span>
@@ -220,12 +221,12 @@ function resizeNabc(event: Event) {
           >Esta peça só tem {{ traditions[fonts[0]] }}. Selecione “1ª disponível” para exibir essa
           linha.</span
         >
-        <span v-else>Esta peça ainda não tem notação NABC.</span>
+        <span v-else>{{ translate('Esta peça ainda não tem notação NABC.') }}</span>
       </div>
       <label
         >1º campo
-        <select v-model="style.firstNabc" aria-label="Tradição do primeiro campo GABC">
-          <option value="auto">Automática</option>
+        <select v-model="style.firstNabc" :aria-label="translate('Tradição do primeiro campo GABC')">
+          <option value="auto">{{ translate('Automática') }}</option>
           <option v-for="(name, font) in traditions" :key="font" :value="font">{{ name }}</option>
         </select>
       </label>
@@ -238,18 +239,18 @@ function resizeNabc(event: Event) {
           v-model="style[key]"
           :aria-label="'Alinhamento de ' + (key === 'gallAlignment' ? 'São Galo' : 'Laon')"
         >
-          <option value="full">Com letras</option>
-          <option value="neume">Corpo do neuma</option>
+          <option value="full">{{ translate('Com letras') }}</option>
+          <option value="neume">{{ translate('Corpo do neuma') }}</option>
         </select>
       </label>
       <div class="slider">
-        <label for="range-nabcSize">Tamanho dos neumas</label>
+        <label for="range-nabcSize">{{ translate('Tamanho dos neumas') }}</label>
         <input
           type="number"
           :min="limits('nabcSize')[0]"
           :max="limits('nabcSize')[1]"
           :value="style.nabcSize"
-          aria-label="Tamanho dos neumas, em porcentagem"
+          :aria-label="translate('Tamanho dos neumas, em porcentagem')"
           @change="resizeNabc"
         />
         %

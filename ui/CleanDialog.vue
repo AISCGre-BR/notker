@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { onMounted, ref, watch } from 'vue'
 import CleanOptions from './CleanOptions.vue'
 import { readClean, writeClean, type Clean } from './clean'
@@ -22,16 +23,16 @@ onMounted(() => dialog.value?.focus())
       aria-labelledby="clean-title"
       @submit.prevent="emit('apply', options)"
     >
-      <h2 id="clean-title" class="sc-dialog__title">Retirar sinais da partitura</h2>
+      <h2 id="clean-title" class="sc-dialog__title">{{ translate('Retirar sinais da partitura') }}</h2>
       <div class="dialog-body">
-        <p class="hint">Vale para a peça inteira. As notas e as barras ficam, e Ctrl+Z desfaz.</p>
+        <p class="hint">{{ translate('Vale para a peça inteira. As notas e as barras ficam, e Ctrl+Z desfaz.') }}</p>
         <CleanOptions v-model="options" />
       </div>
       <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
       <div class="sc-dialog__actions">
-        <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">Cancelar</button>
+        <button class="sc-btn sc-btn--elevated" type="button" @click="emit('close')">{{ translate('Cancelar') }}</button>
         <button class="sc-btn sc-btn--filled" type="submit" :disabled="busy">
-          Aplicar
+          {{ translate('Aplicar') }}
         </button>
       </div>
     </form>

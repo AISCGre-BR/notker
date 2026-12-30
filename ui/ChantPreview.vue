@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import type { Clean } from './clean'
@@ -41,7 +42,7 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
-  <span v-if="failed" class="sc-list__date">Prévia indisponível</span>
+  <span v-if="failed" class="sc-list__date">{{ translate('Prévia indisponível') }}</span>
   <!-- O SVG vem do renderizador do Notker, que escapa os textos do canto. -->
   <span v-else ref="box" class="preview" aria-hidden="true" v-html="svg"></span>
 </template>

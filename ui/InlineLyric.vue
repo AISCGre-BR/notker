@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { Check, X } from '@lucide/vue'
 import LyricToolbar from './LyricToolbar.vue'
 import { ref, onMounted } from 'vue'
@@ -57,7 +58,7 @@ function key(e: KeyboardEvent) {
     />
     <button
       class="sc-btn sc-btn--icon sc-btn--tonal"
-      aria-label="Aplicar"
+      :aria-label="translate('Aplicar')"
       title="Aplicar (Enter)"
       :disabled="busy"
     >
@@ -66,7 +67,7 @@ function key(e: KeyboardEvent) {
     <button
       type="button"
       class="sc-btn sc-btn--icon"
-      aria-label="Cancelar"
+      :aria-label="translate('Cancelar')"
       title="Cancelar (Esc)"
       @click="emit('close')"
     >

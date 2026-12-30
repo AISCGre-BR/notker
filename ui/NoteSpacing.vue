@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 // A fusão e o espaço até a nota seguinte. No GABC, ocupam o mesmo lugar: um exclui o outro.
 import { ref } from 'vue'
 import type { Note, Operation } from './model'
@@ -53,14 +54,14 @@ function toggleBreak(event: Event) {
     </button>
     <template v-if="!fused">
       <select :value="space" aria-label="Tipo de espaço" @change="choose">
-        <option value="">Automático</option>
-        <option value="!">Nenhum (!)</option>
-        <option value="/0">Meio (/0)</option>
-        <option value="/!">Pequeno, no mesmo neuma (/!)</option>
-        <option value="/">Pequeno (/)</option>
-        <option value="//">Médio (//)</option>
-        <option value=" ">Grande</option>
-        <option value="factor">Personalizado…</option>
+        <option value="">{{ translate('Automático') }}</option>
+        <option value="!">{{ translate('Nenhum (!)') }}</option>
+        <option value="/0">{{ translate('Meio (/0)') }}</option>
+        <option value="/!">{{ translate('Pequeno, no mesmo neuma (/!)') }}</option>
+        <option value="/">{{ translate('Pequeno (/)') }}</option>
+        <option value="//">{{ translate('Médio (//)') }}</option>
+        <option value=" ">{{ translate('Grande') }}</option>
+        <option value="factor">{{ translate('Personalizado…') }}</option>
       </select>
       <div v-if="space === 'factor'" class="line">
         <label
@@ -72,7 +73,7 @@ function toggleBreak(event: Event) {
             max="10"
             step=".1"
             aria-label="Fator do espaço" /></label
-        ><button :disabled="!Number.isFinite(factor)" @click="apply">Aplicar</button>
+        ><button :disabled="!Number.isFinite(factor)" @click="apply">{{ translate('Aplicar') }}</button>
       </div>
       <label v-if="space && space !== '!'"
         ><input type="checkbox" :checked="nonbreaking" @change="toggleBreak" /> Não quebrar a linha

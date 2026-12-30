@@ -25,6 +25,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev librsvg2-dev
       - run: npm ci
       - run: npm run build
+      - run: npm run test:editor
       - run: cargo test --workspace --locked
       - run: npm run test:drag
       - run: npm run test:buscas

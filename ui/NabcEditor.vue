@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, ref, watch } from 'vue'
 import { moveUnit, replaceUnit, heights } from './nabcEdit'
 import NabcPalette from './NabcPalette.vue'
@@ -171,13 +172,13 @@ function label(i: number) {
           aria-label="Transcrição NABC"
           placeholder="Campo vazio"
           spellcheck="false"
-        /><button @click="value = ''">Limpar</button>
+        /><button @click="value = ''">{{ translate('Limpar') }}</button>
       </div>
       <small v-if="run.unsupported.length" role="alert"
         >Sem desenho para {{ run.unsupported.join(', ') }}. O código será preservado e aparecerá
         como ?.</small
       >
-      <small v-if="hidden">Camada oculta em Aparência.</small>
+      <small v-if="hidden">{{ translate('Camada oculta em Aparência.') }}</small>
       <div v-if="unit" class="field">
         <select v-model.number="activeIndex" aria-label="Neuma do campo NABC">
           <option v-for="(u, i) in run.units" :key="i" :value="i">
@@ -205,7 +206,7 @@ function label(i: number) {
       </button>
     </template>
     <small v-else-if="(score.nabcLines ?? 0) > 2"
-      >Ajuste peças com mais de duas camadas na aba Código.</small
+      >{{ translate('Ajuste peças com mais de duas camadas na aba Código.') }}</small
     >
     <template v-else>
       <small
@@ -238,11 +239,11 @@ function label(i: number) {
         <small v-for="item in pair.layers" :key="item.name">
           {{ item.name }} · {{ [item.first, item.second].filter(Boolean).join('/') || '—' }}
         </small>
-        <button @click="align(null)">Unir segmentos</button>
+        <button @click="align(null)">{{ translate('Unir segmentos') }}</button>
       </template>
       <template v-if="split.length">
         <strong>Separar o segmento {{ segment + 1 }}</strong>
-        <small>As transcrições ficam no primeiro trecho.</small>
+        <small>{{ translate('As transcrições ficam no primeiro trecho.') }}</small>
         <button
           v-for="n in split"
           :key="n.index"
@@ -253,7 +254,7 @@ function label(i: number) {
       </template>
     </template>
   </div>
-  <small v-else>Insira uma nota antes de editar a transcrição.</small>
+  <small v-else>{{ translate('Insira uma nota antes de editar a transcrição.') }}</small>
 </template>
 <style scoped>
 .ancient {

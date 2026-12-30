@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { Download, Minus, Plus, Printer } from '@lucide/vue'
 import { clampTranspose, modernClefs, transposeLabel, type ModernOptions } from './modern'
 
@@ -15,7 +16,7 @@ const transpose = (by: number) =>
   <div class="context-strip modern-bar">
     <select
       class="sc-select"
-      aria-label="Clave"
+      :aria-label="translate('Clave')"
       :value="options.modern"
       @change="
         change({ modern: ($event.target as HTMLSelectElement).value as ModernOptions['modern'] })
@@ -24,7 +25,7 @@ const transpose = (by: number) =>
       <option v-for="(label, id) in modernClefs" :key="id" :value="id">{{ label }}</option>
     </select>
     <div class="transpose" role="group" aria-label="Transpor">
-      <span>Transpor</span>
+      <span>{{ translate('Transpor') }}</span>
       <button
         class="sc-btn sc-btn--icon"
         aria-label="Transpor um semitom abaixo"
@@ -37,7 +38,7 @@ const transpose = (by: number) =>
       <button
         class="sc-btn value"
         aria-live="polite"
-        title="Voltar à altura original"
+        :title="translate('Voltar à altura original')"
         :disabled="!options.transpose"
         @click="change({ transpose: 0 })"
       >
@@ -61,7 +62,7 @@ const transpose = (by: number) =>
       />Ictus
     </label>
     <span class="space" />
-    <button class="sc-btn" :disabled="busy" @click="$emit('print')"><Printer />Imprimir…</button>
+    <button class="sc-btn" :disabled="busy" @click="$emit('print')"><Printer />{{ translate('Imprimir…') }}</button>
     <button class="sc-btn sc-btn--elevated" :disabled="busy" @click="$emit('pdf')">
       <Download />Salvar PDF…
     </button>

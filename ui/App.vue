@@ -56,6 +56,7 @@ import {
 } from './scoreIcons'
 import { useTrackpad, viewGesture, zoomCentre, type ViewTool } from './viewTools'
 import GabcEditor from './GabcEditor.vue'
+import ProjectPanel from './ProjectPanel.vue'
 import MetadataEditor from './MetadataEditor.vue'
 import AnnotationEditor from './AnnotationEditor.vue'
 import AbovePopover from './AbovePopover.vue'
@@ -88,7 +89,7 @@ import { markTour, tourSeen } from './tour'
 import { useStyles } from './useStyles'
 import { sectionIcons } from './paletteSections'
 import SettingsDialog, { type SettingsSection } from './SettingsDialog.vue'
-import { clampTempo, readPreferences, startViews, symbolDot, breakSide } from './preferences'
+import { clampTempo, readPreferences, startViews, symbolDot, breakSide, staffLetters } from './preferences'
 import { readShortcuts, shortcutChord, type ShortcutAction, type Shortcuts } from './shortcuts'
 import InlineLyric from './InlineLyric.vue'
 import { styleHeader, styleText } from './presets'
@@ -99,6 +100,8 @@ import SplitDialog from './SplitDialog.vue'
 import { attachments, liquescences } from './summary'
 import { resetMemory } from './memory'
 import { pixelBases } from './layout'
+import { t as localize } from './i18n'
+import NeumesDialog from './NeumesDialog.vue'
 import PrintPreview from './PrintPreview.vue'
 import ModernBar from './ModernBar.vue'
 import ModernPages from './ModernPages.vue'
@@ -189,6 +192,7 @@ const {
   failed,
   lastError,
   pages,
+  project, projectChange, projectImport, exportCollection,
   piece,
   score,
   selected,
@@ -270,6 +274,7 @@ const { playing, tempo, toggle, stop, audition } = usePlayback(
   selected,
   computed(() => modernOptions.value.transpose + clefOffset(modernOptions.value.modern)),
   preferences.value.tempo,
+  () => preferences.value.rhythm,
 )
 const recording = useSession(score, notice)
 const views: { label: string; icon: Component; hint?: string; keywords?: string }[] = [
@@ -300,6 +305,7 @@ const sidebar = computed({
   get: () => preferences.value.sidebar,
   set: (sidebar) => (preferences.value = { ...preferences.value, sidebar }),
 })
+provide(staffLetters, computed(()=>preferences.value.staffLetters))
 provide(
   breakSide,
   computed(() => preferences.value.breakSide),
@@ -453,6 +459,7 @@ async function save(target = format.value, choose = false) {
   try {
     if (!(await applyCode('Não foi salvo')) || !(await applyTexts())) return false
     await styles.flush()
+    if (project.value && target === 'gabc') return !!(await exportCollection())
     return !!(await write(target, choose))
   } finally {
     saving = false
@@ -560,6 +567,7 @@ watch([view, piece, name, () => engraving.value.notes], () => {
 })
 const searching = ref(false)
 const printing = ref(false)
+const printIndices=ref<number[]>()
 /** 'title' abre para dar ou corrigir o título; 'data', para os demais dados. */
 const metadata = ref<'title' | 'data'>()
 /** Quem parte do título na folha quer vê-lo nela. O modo não depende disso. */
@@ -570,6 +578,7 @@ const annotationGroup = ref<number>()
 const aboveTarget = ref<{ group: number; note?: number; x: number; y: number }>()
 const lastAbove = ref<Ink>({})
 const commentGroup = ref<number>()
+const neumesOpen = ref(false)
 const cleaning = ref(false)
 /** Janela dos ajustes raros da nota atual. */
 const adjusting = ref(false)
@@ -583,6 +592,7 @@ const dialog = computed(
     !!scanning.value ||
     !!metadata.value ||
     commentGroup.value !== undefined ||
+    neumesOpen.value ||
     cleaning.value ||
     (adjusting.value && !!activeNote.value) ||
     splitGroup.value !== undefined ||
@@ -859,11 +869,18 @@ function endTour() {
   tour.value = invite.value = false
   markTour()
 }
-async function openPrint() {
+function switchPiece(index:number) {
+  if (index===piece.value || !editable.value) return
+  piece.value=index
+  selected.value=0
+  anchor.value=picked.value=undefined
+}
+async function openPrint(indices?:number[]) {
   if (pending.value && !(await applyCode('A impressão não foi aberta'))) return
   if (!editable.value || !score.value) return
   stop()
-  if (modern.value) return modernPages.value?.print()
+  if (modern.value && !indices) return modernPages.value?.print()
+  printIndices.value=indices
   printing.value = true
 }
 const workspace = ref<HTMLElement>()
@@ -2064,6 +2081,13 @@ const menus = computed<Menu[]>(() => {
       actions: [
         { label: 'Nova partitura', shortcut: keys.new, anytime: true, run: () => load('new') },
         { label: 'Abrir…', shortcut: keys.open, anytime: true, run: () => load() },
+        {label:'Novo projeto…',anytime:true,disabled:busy.value,run:async()=>{
+          const before=opened.value
+          await load('new')
+          if (before!==opened.value) await projectChange({type:'convert'})
+        }},
+        {label:'Transformar em projeto',disabled:!editable.value || !!project.value || !score.value,run:()=>projectChange({type:'convert'})},
+        {label:'Salvar projeto como…',disabled:!ready || !project.value,run:()=>save('notker',true)},
         {
           label: 'Buscar no GregoBase…',
           keywords: 'baixar canto antífona introito gradual kyrie internet',
@@ -2085,7 +2109,7 @@ const menus = computed<Menu[]>(() => {
           run: () => save(),
         },
         {
-          label: pages.value.length > 1 ? 'Salvar como pasta de GABCs…' : 'Salvar como GABC…',
+          label: project.value ? 'Exportar todos os GABC…' : pages.value.length > 1 ? 'Salvar como pasta de GABCs…' : 'Salvar como GABC…',
           shortcut: format.value === 'gabc' ? keys.saveAs : undefined,
           disabled: !editable.value || !pages.value.length,
           run: () => save('gabc', true),
@@ -2370,6 +2394,9 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Exibir',
       actions: [
+        {label:'Idioma · English · Italiano',anytime:true,run:()=>openSettings()},
+        {label:'Neumas…',anytime:true,run:()=>neumesOpen.value=true},
+        {label:'Letras GABC na pauta',checked:preferences.value.staffLetters,run:()=>preferences.value={...preferences.value,staffLetters:!preferences.value.staffLetters}},
         ...viewMenu.map(([i, item]) => ({
           label: item.label,
           keywords: item.keywords,
@@ -2433,7 +2460,7 @@ const menus = computed<Menu[]>(() => {
         },
         { label: 'Ajustar à largura', disabled: view.value === 2, run: fit },
         ...(Object.keys(themes) as Theme[]).map((id) => ({
-          label: 'Tema ' + themes[id],
+          label: localize('Tema')+' '+localize(themes[id]),
           checked: theme.value === id,
           searchOnly: true,
           anytime: true,
@@ -2444,6 +2471,7 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Ouvir',
       actions: [
+        {label:'Interpretação rítmica',checked:preferences.value.rhythm,run:()=>preferences.value={...preferences.value,rhythm:!preferences.value.rhythm}},
         {
           label: playing.value ? 'Pausar' : 'Reproduzir',
           shortcut: 'Espaço',
@@ -2486,10 +2514,14 @@ const menus = computed<Menu[]>(() => {
       ],
     },
   ]
-  if (!welcome.value) return list
   return list.map((menu) => ({
-    ...menu,
-    actions: menu.actions.map((a) => ({ ...a, disabled: a.disabled || !a.anytime })),
+    label: localize(menu.label),
+    actions: menu.actions.map((a) => ({
+      ...a,
+      label: localize(a.label),
+      heading: a.heading && localize(a.heading),
+      disabled: a.disabled || (welcome.value && !a.anytime),
+    })),
   }))
 })
 onBeforeUnmount(() => {
@@ -2526,19 +2558,19 @@ onMounted(() => {
 <template>
   <div v-if="scanning" class="overlay sc-backdrop">
     <section class="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="omr-title">
-      <h2 id="omr-title" class="sc-dialog__title">Reconhecimento de partitura · Beta</h2>
+      <h2 id="omr-title" class="sc-dialog__title">{{ localize('Reconhecimento de partitura · Beta') }}</h2>
       <p class="sc-dialog__body">
         Este arquivo não traz o GABC. O Notker está lendo a notação quadrada.
         Confira as notas e a letra com o original ao lado.
       </p>
       <p class="sc-dialog__body" role="status">
-        <template v-if="scanning.cancelled">Cancelando após esta página…</template>
+        <template v-if="scanning.cancelled">{{ localize('Cancelando após esta página…') }}</template>
         <template v-else-if="scanning.total">Página {{ scanning.page }} de {{ scanning.total }}</template>
-        <template v-else>Preparando a leitura…</template>
+        <template v-else>{{ localize('Preparando a leitura…') }}</template>
       </p>
       <div class="sc-dialog__actions">
         <button class="sc-btn" :disabled="scanning.cancelled" @click="scanning.cancelled = true">
-          Cancelar
+          {{ localize('Cancelar') }}
         </button>
       </div>
     </section>
@@ -2550,7 +2582,7 @@ onMounted(() => {
       aria-labelledby="recovery-title"
       aria-modal="true"
     >
-      <h2 id="recovery-title" class="sc-dialog__title">Recuperar trabalho não salvo?</h2>
+      <h2 id="recovery-title" class="sc-dialog__title">{{ localize('Recuperar trabalho não salvo?') }}</h2>
       <p class="sc-dialog__body">
         <span class="sc-serif">{{ recovery.name }}</span> ·
         {{ new Date(recovery.time).toLocaleString('pt-BR') }}
@@ -2568,21 +2600,22 @@ onMounted(() => {
           :disabled="busy"
           @click="declineRecovery"
         >
-          Descartar de vez
+          {{ localize('Descartar de vez') }}
         </button>
         <button v-else class="sc-btn sc-btn--danger" :disabled="busy" @click="discarding = true">
-          Descartar cópia…
+          {{ localize('Descartar cópia…') }}
         </button>
         <span class="sc-spacer" />
         <button v-if="discarding" class="sc-btn sc-btn--elevated" @click="discarding = false">
-          Voltar
+          {{ localize('Voltar') }}
         </button>
         <button v-else class="sc-btn sc-btn--filled" :disabled="busy" @click="recover">
-          Recuperar
+          {{ localize('Recuperar') }}
         </button>
       </div>
     </section>
   </div>
+  <NeumesDialog v-if="neumesOpen" @close="neumesOpen=false"/>
   <SettingsDialog
     v-if="settings"
     v-model:preferences="preferences"
@@ -2661,7 +2694,7 @@ onMounted(() => {
     <div class="sc-menubar">
       <button
         class="home"
-        aria-label="Tela inicial"
+        :aria-label="localize('Tela inicial')"
         :title="welcome ? 'Notker' : 'Voltar à tela inicial'"
         :disabled="welcome || busy"
         @click="goHome"
@@ -2671,17 +2704,17 @@ onMounted(() => {
       <MenuBar :menus="menus" />
       <div v-if="editorOpen" class="sc-menubar__title" :title="name + ' · ' + format.toUpperCase()">
         <span class="sc-serif">{{ name }}</span>
-        <span v-if="dirty" class="sc-menubar__state">— Editado</span>
+        <span v-if="dirty" class="sc-menubar__state">{{ localize('— Editado') }}</span>
       </div>
       <span
         v-if="recording"
         class="recording"
-        title="Cliques, teclas e partitura estão sendo registrados"
+        :title="localize('Cliques, teclas e partitura estão sendo registrados')"
         >● Gravando teste</span
       >
     </div>
     <div v-if="editorOpen" class="sc-toolbar">
-      <div class="sc-seg views" data-tour="views" role="tablist" aria-label="Vista">
+      <div class="sc-seg views" data-tour="views" role="tablist" :aria-label="localize('Vista')">
         <button
           v-for="[i, item] in viewTabs"
           :key="item.label"
@@ -2690,15 +2723,15 @@ onMounted(() => {
           :aria-label="item.label"
           :disabled="(pending || applying) && i !== 1 && i !== 2"
           @click="view = i"
-          :title="item.hint ?? item.label"
+          :title="localize(item.hint ?? item.label)"
         >
-          <component :is="item.icon" /><span>{{ item.label }}</span>
+          <component :is="item.icon" /><span>{{ localize(item.label) }}</span>
         </button>
       </div>
       <button
         class="sc-btn sc-btn--icon"
-        aria-label="Referência"
-        title="Referência: copiar de um PDF ou imagem ao lado da pauta"
+        :aria-label="localize('Referência')"
+        :title="localize('Referência: copiar de um PDF ou imagem ao lado da pauta')"
         data-tour="reference"
         :aria-pressed="reference"
         @click="reference = !reference"
@@ -2706,28 +2739,28 @@ onMounted(() => {
         <BookImage />
       </button>
       <select
-        v-if="pages.length > 1"
+        v-if="pages.length > 1 && !project"
         v-model.number="piece"
         class="sc-select piece"
         :disabled="!editable || lyricsChanged || translationChanged"
         :title="lyricsChanged || translationChanged ? 'Corrija antes a letra ou a tradução: há texto com erro ou que não coube' : undefined"
-        aria-label="Peça"
+        :aria-label="localize('Peça')"
       >
         <option v-for="(p, i) in pages" :key="i" :value="i">{{ i + 1 }} · {{ p.title }}</option>
       </select>
       <span class="sc-toolbar__sep" />
       <button
         class="sc-btn sc-btn--icon"
-        aria-label="Abrir"
-        :title="'Abrir (' + shortcuts.open + ')'"
+        :aria-label="localize('Abrir')"
+        :title="localize('Abrir')+' (' + shortcuts.open + ')'"
         @click="load()"
       >
         <FolderOpen />
       </button>
       <button
         class="sc-btn sc-btn--icon"
-        aria-label="Salvar"
-        :title="'Salvar (' + shortcuts.save + ')'"
+        :aria-label="localize('Salvar')"
+        :title="localize('Salvar')+' (' + shortcuts.save + ')'"
         :disabled="busy"
         @click="save()"
       >
@@ -2735,17 +2768,17 @@ onMounted(() => {
       </button>
       <button
         class="sc-btn sc-btn--icon"
-        aria-label="Imprimir ou gerar PDF"
-        :title="'Imprimir ou gerar PDF (' + shortcuts.print + ')'"
+        :aria-label="localize('Imprimir ou gerar PDF')"
+        :title="localize('Imprimir ou gerar PDF')+' (' + shortcuts.print + ')'"
         :disabled="!editable || !score"
-        @click="openPrint"
+        @click="openPrint()"
       >
         <Printer />
       </button>
       <button
         class="sc-btn sc-btn--icon"
-        aria-label="Desfazer"
-        title="Desfazer (Ctrl+Z)"
+        :aria-label="localize('Desfazer')"
+        :title="localize('Desfazer (Ctrl+Z)')"
         :disabled="!canUndo || !editable"
         @click="undo()"
       >
@@ -2753,8 +2786,8 @@ onMounted(() => {
       </button>
       <button
         class="sc-btn sc-btn--icon"
-        aria-label="Refazer"
-        title="Refazer (Ctrl+Shift+Z)"
+        :aria-label="localize('Refazer')"
+        :title="localize('Refazer (Ctrl+Shift+Z)')"
         :disabled="!canRedo || !editable"
         @click="undo(true)"
       >
@@ -2763,8 +2796,8 @@ onMounted(() => {
       <button
         class="sc-btn sc-btn--icon"
         data-tour="search"
-        aria-label="Buscar ações"
-        title="Buscar ações (Ctrl+Shift+P)"
+        :aria-label="localize('Buscar ações')"
+        :title="localize('Buscar ações (Ctrl+Shift+P)')"
         @click="openSearch"
       >
         <Search />
@@ -2773,8 +2806,8 @@ onMounted(() => {
         <template v-if="view !== 2 && !inspecting && !modern">
           <button
             class="sc-btn sc-btn--icon"
-            aria-label="Comentar a sílaba"
-            title="Comentar a sílaba selecionada"
+            :aria-label="localize('Comentar a sílaba')"
+            :title="localize('Comentar a sílaba selecionada')"
             :disabled="!editable || currentGroup < 0"
             @click="editComment(currentGroup)"
           >
@@ -2782,8 +2815,8 @@ onMounted(() => {
           </button>
           <button
             class="sc-btn sc-btn--icon"
-            aria-label="Texto acima da pauta"
-            title="Texto acima da pauta: clique no lugar e escreva (Schola, Todos…)"
+            :aria-label="localize('Texto acima da pauta')"
+            :title="localize('Texto acima da pauta: clique no lugar e escreva (Schola, Todos…)')"
             :aria-pressed="writing"
             :disabled="!editable || !notes.length"
             @click="writing ? chooseTool() : chooseMode('above')"
@@ -2797,11 +2830,11 @@ onMounted(() => {
         <Teleport :to="docked ? '#syllable-actions' : 'body'" :disabled="!docked">
           <button
             class="sc-btn sc-btn--icon"
-            aria-label="Entrada por teclado"
+            :aria-label="localize('Entrada por teclado')"
             data-tour="keyboard"
             :aria-pressed="keyboardEntry"
             :disabled="!editable && !keyboardEntry"
-            :title="'Escrever em GABC pelo teclado (' + shortcuts.keyboard + ')'"
+            :title="localize('Escrever em GABC pelo teclado')+' (' + shortcuts.keyboard + ')'"
             @click="toggleKeyboard"
           >
             <Keyboard />
@@ -2809,9 +2842,9 @@ onMounted(() => {
           <button
             class="sc-btn sc-btn--icon"
             v-if="!docked"
-            aria-label="Abrir sílaba"
+            :aria-label="localize('Abrir sílaba')"
             :disabled="!editable || currentGroup < 0"
-            title="Abrir a sílaba selecionada em uma janela"
+            :title="localize('Abrir a sílaba selecionada em uma janela')"
             @click="lockSyllable"
           >
             <Maximize2 />
@@ -2819,7 +2852,7 @@ onMounted(() => {
           <button
             v-if="docked"
             class="sc-btn sc-btn--icon"
-            aria-label="Editar texto"
+            :aria-label="localize('Editar texto')"
             :title="'Editar texto (' + shortcuts.lyrics + ')'"
             aria-haspopup="dialog"
             @click="openLyrics"
@@ -2827,21 +2860,21 @@ onMounted(() => {
           >
             <LyricIcon />
           </button>
-          <div class="sc-seg" role="group" aria-label="Ferramentas" data-tour="tools">
+          <div class="sc-seg" role="group" :aria-label="localize('Ferramentas')" data-tour="tools">
             <button
               class="is-icon"
-              aria-label="Selecionar"
+              :aria-label="localize('Selecionar')"
               :aria-pressed="mode === 'select' && !keyboardEntry"
-              title="Selecionar: clique em um elemento ou arraste um retângulo; Ctrl e Shift + clique juntam outros (Esc)"
+              :title="localize('Selecionar: clique em um elemento ou arraste um retângulo; Ctrl e Shift + clique juntam outros (Esc)')"
               @click="chooseMode('select')"
             >
               <MousePointer2 />
             </button>
             <button
               class="is-icon"
-              aria-label="Mão"
+              :aria-label="localize('Mão')"
               :aria-pressed="mode === 'hand'"
-              title="Mão: só mover e ver a partitura, sem alterar nada"
+              :title="localize('Mão: só mover e ver a partitura, sem alterar nada')"
               @click="chooseMode('hand')"
             >
               <Hand />
@@ -2850,7 +2883,7 @@ onMounted(() => {
               class="is-icon"
               aria-label="Zoom"
               :aria-pressed="mode === 'zoom'"
-              title="Zoom: clique para ampliar ou arraste sobre um trecho (Shift afasta)"
+              :title="localize('Zoom: clique para ampliar ou arraste sobre um trecho (Shift afasta)')"
               @click="chooseMode('zoom')"
             >
               <ZoomIn />
@@ -2858,7 +2891,7 @@ onMounted(() => {
             <button
               class="is-icon"
               data-tour="insert"
-              aria-label="Inserir"
+              :aria-label="localize('Inserir')"
               :aria-pressed="mode === 'insert'"
               :disabled="!editable || !engraving.notes"
               :title="'Modo de inserção: cada clique na pauta põe ' + tools[tool ?? lastTool]"
@@ -2869,10 +2902,10 @@ onMounted(() => {
             <button
               class="is-icon"
               data-tour="eraser"
-              aria-label="Borracha"
+              :aria-label="localize('Borracha')"
               :aria-pressed="erasing"
               :disabled="!editable"
-              title="Borracha: clique em qualquer elemento da folha para apagar (Esc sai)"
+              :title="localize('Borracha: clique em qualquer elemento da folha para apagar (Esc sai)')"
               @click="toggleEraser"
             >
               <Eraser />
@@ -2885,35 +2918,35 @@ onMounted(() => {
         class="first-note"
         :title="'Transpor pela primeira nota · ' + transposeLabel(modernOptions.transpose)"
       >
-        <span>Tom</span>
+        <span>{{ localize('Tom') }}</span>
         <select
           class="sc-select"
-          aria-label="Primeira nota"
+          :aria-label="localize('Primeira nota')"
           :disabled="!notes.length"
           :value="modernOptions.transpose"
           @change="setTranspose(Number(($event.target as HTMLSelectElement).value))"
         >
           <option v-if="!notes.length" :value="modernOptions.transpose">—</option>
           <option v-for="item in firstNotes" :key="item.transpose" :value="item.transpose">
-            {{ item.label }}
+            {{ localize(item.label) }}
           </option>
         </select>
       </label>
-      <label class="tempo" title="Andamento em batidas por minuto"
+      <label class="tempo" :title="localize('Andamento em batidas por minuto')"
         ><input
           class="sc-input"
           type="number"
           min="30"
           max="240"
-          aria-label="Andamento"
+          :aria-label="localize('Andamento')"
           :value="tempo"
           @change="updateTempo"
-        />BPM</label
+        />{{ localize('BPM') }}</label
       >
       <button
         class="sc-btn sc-btn--icon to-start"
-        aria-label="Voltar ao início"
-        title="Voltar ao início"
+        :aria-label="localize('Voltar ao início')"
+        :title="localize('Voltar ao início')"
         @click="goToStart"
         :disabled="!notes.length"
       >
@@ -2953,6 +2986,8 @@ onMounted(() => {
     <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
   </main>
   <main v-else-if="editorOpen" class="sc-workspace" :inert="printing || modal">
+    <ProjectPanel v-if="project" :groups="project" :scores="pages" :piece="piece" :disabled="!editable || lyricsChanged || translationChanged"
+      @change="projectChange" @select="switchPiece" @import="projectImport" @export="save('gabc',true)"  @print="openPrint"/>
     <TextPanel
       v-if="texting && score"
       :key="opened + ':' + piece"
@@ -2971,11 +3006,11 @@ onMounted(() => {
     />
     <aside v-if="inspecting" id="inspector" class="sc-panel"></aside>
     <Teleport v-else-if="view !== 2 && !modern && (!texting || docked)" :to="docked ? '#syllable-panel' : 'body'" :disabled="!docked">
-      <aside v-if="!sidebar" class="sc-panel rail" aria-label="Painel lateral" data-tour="panel">
+      <aside v-if="!sidebar" class="sc-panel rail" :aria-label="localize('Painel lateral')" data-tour="panel">
         <button
           class="sc-btn sc-btn--icon"
-          aria-label="Abrir painel"
-          title="Abrir painel"
+          :aria-label="localize('Abrir painel')"
+          :title="localize('Abrir painel')"
           aria-expanded="false"
           @click="sidebar = true"
         >
@@ -2995,38 +3030,38 @@ onMounted(() => {
         <hr />
         <button
           class="sc-btn sc-btn--icon"
-          aria-label="Neumas NABC"
-          title="Neumas NABC"
+          :aria-label="localize('Neumas NABC')"
+          :title="localize('Neumas NABC')"
           @click="showPanel('nabc')"
         >
           <PorrectusIcon />
         </button>
         <button
           class="sc-btn sc-btn--icon"
-          aria-label="Aparência"
-          title="Aparência"
+          :aria-label="localize('Aparência')"
+          :title="localize('Aparência')"
           @click="showPanel('style')"
         >
           <PaletteIcon />
         </button>
       </aside>
-      <aside v-else class="sc-panel" aria-label="Painel lateral" data-tour="panel">
+      <aside v-else class="sc-panel" :aria-label="localize('Painel lateral')" data-tour="panel">
         <div class="sc-panel__head">
           <div class="sc-seg">
-            <button :aria-pressed="panel === 'notes'" @click="panel = 'notes'">Paletas</button>
+            <button :aria-pressed="panel === 'notes'" @click="panel = 'notes'">{{ localize('Paletas') }}</button>
             <button
               :aria-pressed="panel === 'nabc'"
-              title="Inserir e editar neumas NABC"
+              :title="localize('Inserir e editar neumas NABC')"
               @click="panel = 'nabc'"
             >
               <span>NABC</span>
             </button>
-            <button :aria-pressed="panel === 'style'" @click="panel = 'style'">Aparência</button>
+            <button :aria-pressed="panel === 'style'" @click="panel = 'style'">{{ localize('Aparência') }}</button>
           </div>
           <button
             class="sc-btn sc-btn--icon"
-            aria-label="Recolher painel"
-            title="Recolher painel"
+            :aria-label="localize('Recolher painel')"
+            :title="localize('Recolher painel')"
             aria-expanded="true"
             @click="sidebar = false"
           >
@@ -3050,11 +3085,11 @@ onMounted(() => {
             @mark="markFromPalette"
           />
         </div>
-        <div v-if="panel === 'nabc' && score" class="nabc-mode sc-seg" role="group" aria-label="Neumas NABC">
-          <button :aria-pressed="!nabcEditing" @click="nabcEditing = false">Inserir</button>
-          <button :aria-pressed="nabcEditing" @click="editNabc()">Editar</button>
+        <div v-if="panel === 'nabc' && score" class="nabc-mode sc-seg" role="group" :aria-label="localize('Neumas NABC')">
+          <button :aria-pressed="!nabcEditing" @click="nabcEditing = false">{{ localize('Inserir') }}</button>
+          <button :aria-pressed="nabcEditing" @click="editNabc()">{{ localize('Editar') }}</button>
         </div>
-        <NabcTools v-if="panel==='nabc' && score && !nabcEditing" :score="score" :engraving="engraving" :tool="nabcTool"
+        <NabcTools :key="opened + ':' + piece" v-if="panel==='nabc' && score && !nabcEditing" :score="score" :engraving="engraving" :tool="nabcTool"
           :group="lockedGroup ?? currentGroup" :selected="selected" :disabled="!editable" @choose="chooseNabc" @insert="insertNabc"/>
         <div class="scroll" v-if="panel === 'nabc' && nabcEditing">
           <NabcEdit
@@ -3068,7 +3103,7 @@ onMounted(() => {
             @highlight="highlight = $event"
             @change="operate"
           />
-          <p v-else class="empty">Selecione um neuma antigo na pauta para editar.</p>
+          <p v-else class="empty">{{ localize('Selecione um neuma antigo na pauta para editar.') }}</p>
         </div>
         <div class="scroll" v-if="panel==='style'">
           <EngravingPanel
@@ -3087,7 +3122,7 @@ onMounted(() => {
             />
             <label class="own">
               <span
-                >Guardar este estilo nesta partitura<small>{{
+                >{{ localize('Guardar este estilo nesta partitura') }}<small>{{
                   own
                     ? 'Os ajustes valem só para ela e vão no arquivo.'
                     : 'Sem marcar, os ajustes valem para todas.'
@@ -3116,11 +3151,11 @@ onMounted(() => {
       <Teleport v-else-if="view !== 2 && !inspecting" :to="docked ? '#syllable-strip' : 'body'" :disabled="!docked">
         <div class="context-strip" :class="keyboardEntry ? 'keyboard' : mode">
           <template v-if="keyboardEntry">
-            <strong class="mode"><Keyboard />Teclado GABC</strong>
+            <strong class="mode"><Keyboard />{{ localize('Teclado GABC') }}</strong>
             <span class="guidance"
-              >Digite notas, sinais e letra: g h_ i. ou ) ri( · a pauta acompanha</span
+              >{{ localize('Digite notas, sinais e letra: g h_ i. ou ) ri( · a pauta acompanha') }}</span
             >
-            <button class="sc-btn" @click="leaveKeyboard">Sair (Esc)</button>
+            <button class="sc-btn" @click="leaveKeyboard">{{ localize('Sair (Esc)') }}</button>
             <GabcEditor
               v-if="!codeVisible && score"
               ref="entryEditor"
@@ -3149,10 +3184,10 @@ onMounted(() => {
             <span class="guidance" aria-live="polite">{{ guidance }}</span>
             <button
               class="sc-btn sc-btn--elevated"
-              title="Voltar a selecionar (Esc)"
+              :title="localize('Voltar a selecionar (Esc)')"
               @click="chooseTool()"
             >
-              <MousePointer2 />Voltar a selecionar
+              <MousePointer2 />{{ localize('Voltar a selecionar') }}
             </button>
           </template>
           <template v-else-if="elements.length && !range">
@@ -3167,8 +3202,8 @@ onMounted(() => {
             <span class="guidance" aria-live="polite">{{ guidance }}</span>
             <button
               class="sc-btn sc-btn--icon sc-btn--danger"
-              aria-label="Excluir seleção"
-              title="Excluir seleção (Delete)"
+              :aria-label="localize('Excluir seleção')"
+              :title="localize('Excluir seleção (Delete)')"
               :disabled="!editable"
               @click="removeElements"
             >
@@ -3176,8 +3211,8 @@ onMounted(() => {
             </button>
             <button
               class="sc-btn sc-btn--icon"
-              aria-label="Limpar seleção"
-              title="Limpar seleção (Esc)"
+              :aria-label="localize('Limpar seleção')"
+              :title="localize('Limpar seleção (Esc)')"
               @click="move(selected)"
             >
               <X />
@@ -3186,11 +3221,11 @@ onMounted(() => {
           <template v-else-if="range">
             <strong v-if="elements.length">{{ elements.length }} elementos · {{ count }} nota(s)</strong>
             <strong v-else>{{ range.first + 1 }}–{{ range.last + 1 }} · {{ count }} nota(s)</strong>
-            <button class="sc-btn" title="Copiar (Ctrl+C)" @click="selectionAction('copy')">
-              Copiar
+            <button class="sc-btn" :title="localize('Copiar (Ctrl+C)')" @click="selectionAction('copy')">
+              {{ localize('Copiar') }}
             </button>
-            <button class="sc-btn" title="Recortar (Ctrl+X)" @click="selectionAction('cut')">
-              Recortar
+            <button class="sc-btn" :title="localize('Recortar (Ctrl+X)')" @click="selectionAction('cut')">
+              {{ localize('Recortar') }}
             </button>
             <button
               class="sc-btn"
@@ -3198,46 +3233,46 @@ onMounted(() => {
               :disabled="!copied"
               @click="selectionAction('paste')"
             >
-              Colar
+              {{ localize('Colar') }}
             </button>
-            <button class="sc-btn" title="Duplicar (Ctrl+D)" @click="selectionAction('duplicate')">
-              Duplicar
+            <button class="sc-btn" :title="localize('Duplicar (Ctrl+D)')" @click="selectionAction('duplicate')">
+              {{ localize('Duplicar') }}
             </button>
             <button
               class="sc-btn sc-btn--icon"
-              aria-label="Transpor para cima"
-              title="Transpor para cima (↑)"
+              :aria-label="localize('Transpor para cima')"
+              :title="localize('Transpor para cima (↑)')"
               @click="selectionAction('transpose', 1)"
             >
               <NoteUpIcon />
             </button>
             <button
               class="sc-btn sc-btn--icon"
-              aria-label="Transpor para baixo"
-              title="Transpor para baixo (↓)"
+              :aria-label="localize('Transpor para baixo')"
+              :title="localize('Transpor para baixo (↓)')"
               @click="selectionAction('transpose', -1)"
             >
               <NoteDownIcon />
             </button>
             <button
               class="sc-btn sc-btn--icon sc-btn--danger"
-              aria-label="Excluir seleção"
-              title="Excluir seleção (Delete)"
+              :aria-label="localize('Excluir seleção')"
+              :title="localize('Excluir seleção (Delete)')"
               @click="selectionAction('delete')"
             >
               <Trash2 />
             </button>
             <button
               class="sc-btn sc-btn--icon"
-              aria-label="Limpar seleção"
-              title="Limpar seleção (Esc)"
+              :aria-label="localize('Limpar seleção')"
+              :title="localize('Limpar seleção (Esc)')"
               @click="move(selected)"
             >
               <X />
             </button>
           </template>
           <form v-else-if="blank && !docked" class="starter" @submit.prevent="createSyllables">
-            <label for="starter">Comece pela letra</label>
+            <label for="starter">{{ localize('Comece pela letra') }}</label>
             <input
               id="starter"
               v-model="starter"
@@ -3246,7 +3281,7 @@ onMounted(() => {
               autocomplete="off"
             />
             <button class="sc-btn sc-btn--elevated" :disabled="!editable || !starter.trim()">
-              Criar sílabas
+              {{ localize('Criar sílabas') }}
             </button>
           </form>
           <template v-else>
@@ -3258,7 +3293,7 @@ onMounted(() => {
               :title="pasteTitle"
               @click="selectionAction('paste')"
             >
-              <ClipboardPaste />Colar
+              <ClipboardPaste />{{ localize('Colar') }}
             </button>
           </template>
         </div>
@@ -3335,7 +3370,7 @@ onMounted(() => {
               @translation="translate"
               @comment="editComment"
             />
-            <p v-else-if="editable" class="muted">Nenhuma peça para exibir. Abra uma partitura.</p>
+            <p v-else-if="editable" class="muted">{{ localize('Nenhuma peça para exibir. Abra uma partitura.') }}</p>
           </div>
           <div v-if="!modern" class="readout">
             <button
@@ -3352,13 +3387,13 @@ onMounted(() => {
             </button>
             <span
               v-if="(score?.nabcLines ?? 0) > 2"
-              title="Só as duas primeiras camadas são desenhadas. As demais são preservadas."
+              :title="localize('Só as duas primeiras camadas são desenhadas. As demais são preservadas.')"
               >NABC · 2 de {{ score.nabcLines }}</span
             >
             <span
               v-else-if="score?.nabc && dirty"
-              title="Use a aba NABC para inserir ou clique duplo no neuma para editar."
-              >Revisar NABC</span
+              :title="localize('Use a aba NABC para inserir ou clique duplo no neuma para editar.')"
+              >{{ localize('Revisar NABC') }}</span
             >
             <span v-if="tool && hover" class="position">{{ tools[tool] }} · {{ destination }}</span>
             <span v-else-if="noteHint" class="position">{{ noteHint }}</span>
@@ -3370,16 +3405,16 @@ onMounted(() => {
             >
           </div>
           <div class="sc-zoom">
-            <button aria-label="Ajustar à largura" title="Ajustar à largura" @click="fit">
+            <button :aria-label="localize('Ajustar à largura')" :title="localize('Ajustar à largura')" @click="fit">
               <Scan />
             </button>
-            <button aria-label="Diminuir zoom" title="Diminuir zoom" @click="zoomTo(zoom - 10)">
+            <button :aria-label="localize('Diminuir zoom')" :title="localize('Diminuir zoom')" @click="zoomTo(zoom - 10)">
               <Minus />
             </button>
-            <button aria-label="Aumentar zoom" title="Aumentar zoom" @click="zoomTo(zoom + 10)">
+            <button :aria-label="localize('Aumentar zoom')" :title="localize('Aumentar zoom')" @click="zoomTo(zoom + 10)">
               <Plus />
             </button>
-            <button title="Restaurar zoom (Ctrl+0)" @click="zoomTo(100)">{{ Math.round(zoom) }}%</button>
+            <button :title="localize('Restaurar zoom (Ctrl+0)')" @click="zoomTo(100)">{{ Math.round(zoom) }}%</button>
           </div>
         </div>
         <GabcEditor
@@ -3405,7 +3440,7 @@ onMounted(() => {
           @apply="code.apply"
           @reset="code.reset"
         />
-        <p v-else-if="view === 2" class="muted">Abra um arquivo com uma peça.</p>
+        <p v-else-if="view === 2" class="muted">{{ localize('Abra um arquivo com uma peça.') }}</p>
         <ReferencePanel
           v-if="referenceUsed"
           v-show="reference"
@@ -3603,7 +3638,7 @@ onMounted(() => {
           class="sc-btn sc-btn--elevated"
           @click="removing = undefined"
         >
-          Cancelar</button
+          {{ localize('Cancelar') }}</button
         ><button ref="approveRemove" class="sc-btn sc-btn--filled" @click="confirmRemove">
           {{ removing === 'cut' ? 'Recortar' : 'Excluir' }}
         </button>
@@ -3613,6 +3648,7 @@ onMounted(() => {
   <PrintPreview
     v-if="printing"
     :scores="pages"
+    :indices="printIndices"
     :piece="piece"
     :name="name"
     :engraving="engraving"

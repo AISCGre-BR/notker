@@ -7,20 +7,40 @@ mod feedback;
 mod files;
 mod fonts;
 mod gregobase;
+mod legacy_project;
 mod lyrics;
 mod modern;
 mod omr;
 mod passage;
 #[cfg(target_os = "linux")]
 mod pinch;
+mod project;
 mod provenance;
 mod recent;
 mod session;
 mod source;
-mod tools;
 mod text_tools;
+mod tools;
 
 use tauri::{Emitter, Manager};
+
+static LANGUAGE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+fn language() -> &'static str {
+    match LANGUAGE.load(std::sync::atomic::Ordering::Relaxed) {
+        1 => "en",
+        2 => "it",
+        _ => "pt-BR",
+    }
+}
+#[tauri::command]
+fn set_language(language: String) {
+    let id = match language.as_str() {
+        "en" => 1,
+        "it" => 2,
+        _ => 0,
+    };
+    LANGUAGE.store(id, std::sync::atomic::Ordering::Relaxed);
+}
 
 fn main() {
     let folder = std::env::current_dir().unwrap_or_default();
@@ -63,6 +83,7 @@ fn main() {
             gregobase::reset_memory,
             fonts::system_fonts,
             fonts::system_font,
+            set_language,
             files::incoming_file,
             files::open_file,
             files::open_recent,
@@ -79,10 +100,15 @@ fn main() {
             editor::recovery_text,
             editor::restore_recovery,
             editor::history,
+            project::neume_file,
+            project::project_change,
+            project::project_import,
+            files::export_collection,
             editor::gabc_source,
             text_tools::format_gabc,
             text_tools::gabc_diagnostics,
             text_tools::clean_gabc,
+            files::offer_clean,
             editor::apply_gabc,
             editor::set_metadata,
             edit::edit_note,
@@ -94,6 +120,16 @@ fn main() {
             lyrics::set_lyrics,
             modern::modern_score,
         ])
-        .run(tauri::generate_context!())
-        .expect("Não foi possível iniciar o Notker");
+        .build(tauri::generate_context!())
+        .expect("Não foi possível iniciar o Notker")
+        .run(|_app, _event| {
+            // O Finder entrega URLs, inclusive quando a janela já está aberta.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = _event
+                && let Some(path) = urls.iter().find_map(|url| url.to_file_path().ok())
+            {
+                _app.state::<files::Incoming>().set_path(path);
+                let _ = _app.emit("incoming-file", ());
+            }
+        });
 }

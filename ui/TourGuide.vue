@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { tourSteps } from './tour'
 const emit = defineEmits<{ close: [] }>()
@@ -82,8 +83,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', relocate))
       <p id="tour-text" class="sc-dialog__body" aria-live="polite">{{ step.text }}</p>
       <div class="sc-dialog__actions">
         <small>{{ at + 1 }} de {{ tourSteps.length }}</small>
-        <button v-if="!last" type="button" class="sc-btn" @click="emit('close')">Sair do tour</button>
-        <button v-if="at" type="button" class="sc-btn sc-btn--elevated" @click="go(-1)">Voltar</button>
+        <button v-if="!last" type="button" class="sc-btn" @click="emit('close')">{{ translate('Sair do tour') }}</button>
+        <button v-if="at" type="button" class="sc-btn sc-btn--elevated" @click="go(-1)">{{ translate('Voltar') }}</button>
         <button ref="next" type="button" class="sc-btn sc-btn--filled" @click="go(1)">
           {{ last ? 'Começar a usar' : 'Avançar' }}
         </button>

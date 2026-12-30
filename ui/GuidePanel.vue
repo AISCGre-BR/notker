@@ -2,6 +2,7 @@
 export type Guide = 'tutorial' | 'manual'
 </script>
 <script setup lang="ts">
+import { t as translate } from './i18n'
 import { X } from '@lucide/vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { renderGuide } from './guide'
@@ -45,11 +46,11 @@ async function follow(event: MouseEvent) {
 </script>
 
 <template>
-  <div class="guide sc-panel" role="complementary" aria-label="Ajuda">
+  <div class="guide sc-panel" role="complementary" :aria-label="translate('Ajuda')">
     <div class="sc-panel__head">
       <div class="sc-seg">
         <button :aria-pressed="guide === 'tutorial'" @click="guide = 'tutorial'">Tutorial</button>
-        <button :aria-pressed="guide === 'manual'" @click="guide = 'manual'">Manual</button>
+        <button :aria-pressed="guide === 'manual'" @click="guide = 'manual'">{{ translate('Manual') }}</button>
       </div>
       <button
         class="sc-btn sc-btn--icon"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t as translate } from './i18n'
 // Um botão com a cor atual. Ele abre as cores oficiais, as salvas e a escolha livre.
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { Star, X } from '@lucide/vue'
@@ -122,7 +123,7 @@ onBeforeUnmount(close)
       >
         <span class="swatch" :style="{ background: value }" />{{ name }}
       </button>
-      <h4>Cores salvas</h4>
+      <h4>{{ translate('Cores salvas') }}</h4>
       <div v-if="savedColors.length" class="saved">
         <span v-for="value in savedColors" :key="value">
           <button
@@ -144,7 +145,7 @@ onBeforeUnmount(close)
           </button>
         </span>
       </div>
-      <p v-else>Escolha uma cor abaixo e use a estrela para guardá-la.</p>
+      <p v-else>{{ translate('Escolha uma cor abaixo e use a estrela para guardá-la.') }}</p>
       <div class="free">
         <input
           type="color"
