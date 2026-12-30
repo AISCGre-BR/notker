@@ -1,6 +1,5 @@
 name: Publicar
-# Publica o release da tag quando os arquivos para baixar ficam prontos. Se houver um rascunho
-# com o nome da tag, o texto dele é mantido.
+# O texto acompanha a tag em docs/releases/vX.Y.Z.md. Um rascunho existente tem prioridade.
 on:
   workflow_run:
     workflows: [Instaladores]
@@ -40,7 +39,12 @@ jobs:
           unzip -t Notker-Windows.zip
       - name: Publicar
         run: |
-          gh release view "$TAG" > /dev/null 2>&1 ||
-            gh release create "$TAG" --draft --verify-tag --title "Notker ${TAG#v}" --generate-notes
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            notes="docs/releases/$TAG.md"
+            gh api --method GET "repos/$GH_REPO/contents/$notes" -f ref="refs/tags/$TAG" \
+              -H 'Accept: application/vnd.github.raw+json' > release.md
+            [[ -s release.md ]] || { echo "Notas vazias em $notes."; exit 1; }
+            gh release create "$TAG" --draft --verify-tag --title "Notker ${TAG#v}" --notes-file release.md
+          fi
           gh release upload "$TAG" Notker-Linux.AppImage Notker-Windows.zip Notker-macOS-*.dmg --clobber
           gh release edit "$TAG" --draft=false --latest

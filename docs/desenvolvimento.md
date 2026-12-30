@@ -63,6 +63,14 @@ tag usar o de outra. Por isso, os instaladores também são compilados, sem publ
 `Cargo.lock` muda na `main`. Neles, `NOTKER_INTERFACE_PRONTA` avisa ao `build.rs` que a interface já foi
 compilada; no uso local, deixe-a sem definir.
 
+## Publicar uma versão
+
+Antes de enviar a tag, inclua no mesmo commit o texto em `docs/releases/<tag>.md`,
+como [v0.3.0.md](releases/v0.3.0.md). Comece pelo resumo: o GitHub já mostra o título
+“Notker 0.3.0”. Depois que **Instaladores** terminar com sucesso, o fluxo
+[Publicar](../.github/workflows/publicar.yml) lê o arquivo da tag, anexa os pacotes e
+publica a versão. Se já houver um rascunho no GitHub, o texto do rascunho prevalece.
+
 ## Manter a documentação em dia
 
 O [tutorial](tutorial.md) e o [manual](manual.md) também aparecem no app, em
