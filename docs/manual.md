@@ -38,7 +38,7 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 | Moderna | A peça na pauta de cinco linhas, só para ver, imprimir e salvar em PDF. Veja [Notação moderna](#notação-moderna). |
 | Inspecionar | Mostra as caixas e medidas de cada elemento do desenho, em **Exibir → Inspecionar**. |
 | Painel lateral | **Paletas**, **NABC** e **Aparência**. Começa aberto no perfil iniciante e recolhido no avançado; cada ícone abre o seu grupo. **Recolher painel** volta à faixa, que nunca some. |
-| Barras de ferramentas | Início, Notação, Texto, NABC, Aparência, Estudo e Projeto. A seta à direita recolhe a faixa; clicar em uma categoria a expande. Mudar de categoria não muda a vista nem a ferramenta ativa. As setas laterais aparecem quando há mais comandos ou categorias do que cabem na janela. |
+| Barras de ferramentas | Início, Editar, Notação, Texto, NABC, Aparência, Estudo e Projeto. A seta à direita recolhe a faixa; clicar em uma categoria a expande. Mudar de categoria não muda a vista nem a ferramenta ativa. As setas laterais aparecem quando há mais comandos ou categorias do que cabem na janela. |
 | Canto inferior da mesa | Avisos de NABC, nota sob o ponteiro e zoom. O estado de gravação fica ao lado do título. |
 
 ![Busca de ações](tutorial/busca-acoes.png)
@@ -123,9 +123,11 @@ Cada resultado mostra a primeira pauta do canto. O selo vermelho com um neuma
 indica que ele tem notação NABC. Com o campo vazio e sem modo escolhido, a janela mostra as
 **Últimas buscas**: clique em uma para repeti-la, ou em **Limpar** para esquecer todas.
 
-**Retirar sinais.** Na busca, **Retirar sinais ao abrir** tira do canto os episemas, os pontos
-mora, *ij.* e *iij.* ou os asteriscos. As prévias já mostram o resultado. A escolha fica
-guardada e é a mesma de **Editar → Retirar sinais (episemas, ij., asteriscos)…**. **Como na edição Vaticana** marca os sinais rítmicos de uma vez.
+**Retirar sinais.** A seção **Retirar sinais ao abrir** começa expandida. Clique no título para
+recolhê-la e ver mais resultados. Para marcar os episemas horizontais e verticais e os pontos
+mora, clique em **Como na edição Vaticana**. Confira também as escolhas da letra e das quebras
+de linha. As prévias mostram o resultado. O Notker guarda as escolhas e as compartilha com
+a aba **Editar** da faixa de ferramentas.
 
 **Barras duplas.** Entre as mesmas opções, **Depois das barras duplas** pode começar outra linha em
 cada uma: **Quebrar a linha sem esticar** ou **Quebrar a linha e esticar**. Quebras que o canto já
@@ -162,7 +164,7 @@ e associa os arquivos `.gabc` e `.nabc`.
 | Clicar numa forma da paleta e depois na pauta | Insere onde a prévia indicar. Para inserir sem substituir a seleção, use **Inserir notas** em Início, Notação ou na paleta do perfil iniciante. Clique em **Voltar a selecionar** para terminar. |
 | Arrastar um item da paleta até a pauta | Aplica no ponto em que soltar. |
 | `Insert` ou **Inserir → Nota depois da selecionada** | Acrescenta uma nota após a selecionada. |
-| **Abrir sílaba** | Janela ampliada para compor um melisma, com as mesmas ferramentas da janela principal: paletas, NABC, aparência, borracha, teclado, atalhos e botão direito. Os comandos valem só para a sílaba aberta. |
+| **Abrir melisma** (aba Início ou Texto) | Janela ampliada para compor um melisma, com as mesmas ferramentas da janela principal: paletas, NABC, aparência, borracha, teclado, atalhos e botão direito. Os comandos valem só para a sílaba aberta. |
 | **Entrada por teclado** (`Ctrl+K`) | Escrever em GABC com a pauta à vista. |
 
 Formas simples: Punctum, Virga, Inclinatum, Quilisma, Oriscus, Stropha,
@@ -192,7 +194,9 @@ selecionada. Digite qualquer GABC: notas, formas, sinais, barras e letra. A paut
 - **Borracha:** apaga só o elemento clicado, seja nota, episema, mora, barra, clave, acidente, quebra,
   letra, tradução, texto acima da pauta, comentário, neuma NABC, arco, título ou modo. O que será
   apagado fica destacado sob o ponteiro, e `Ctrl+Z` desfaz.
-- **Retirar sinais da peça inteira:** **Editar → Retirar sinais (episemas, ij., asteriscos)…**.
+- **Retirar sinais da peça inteira:** na aba **Editar**, clique em **Retirar sinais**.
+  Para retirar os sinais rítmicos, clique em **Como na edição Vaticana**, confira as outras
+  opções e clique em **Aplicar**. O mesmo comando está no menu **Editar → Retirar sinais (episemas, ij., asteriscos)…**.
   As notas e as barras ficam, e `Ctrl+Z` desfaz. A janela abre com as últimas opções usadas, aqui ou
   na busca no GregoBase. Se a peça já não tem aqueles sinais, um aviso diz que nada mudou.
 
@@ -264,17 +268,17 @@ No GABC, são o `z` e o `Z` do Gregorio. `Ctrl+Enter` usa a esticada.
 | Editar várias | Vista **Texto** (`Ctrl+L`): a letra inteira em um texto só, em sílabas. A folha acompanha o que você escreve. Veja [Letra inteira](#letra-inteira). |
 | Formatar | Negrito, itálico, elisão, cor, sublinhado e versalete. |
 | Símbolos | ℣, ℟, Ⱥ, œ́, ǽ, † e ∗. Os três primeiros entram com ponto e têm cor própria; mude isso em **Configurações**. |
-| Texto acima da pauta | Clique em **Texto acima da pauta** na barra, aponte para o lugar e clique: o campo abre ali. Veja [Marcações acima da pauta](#marcações-acima-da-pauta). |
+| Texto acima da pauta | Clique em **Vários textos acima da pauta** na aba Texto, aponte para o lugar e clique: o campo abre ali. Veja [Marcações acima da pauta](#marcações-acima-da-pauta). |
 | Tradução | Vista **Texto**, **Inserir → Tradução da peça…**, ou clique duplo em uma tradução que já existe. Veja [Tradução](#tradução). |
 | Área sem quebra | **Editar → Anotações da sílaba…** (`Ctrl+Shift+T`). |
 | Dividir ou unir sílabas | **Editar → Dividir sílaba…** ou **Editar → Unir com a próxima sílaba**. |
-| Comentários | **Inserir → Comentário na sílaba…**, ou o botão **Comentar a sílaba**. Aparecem como balões amarelos; dê um clique duplo em um para editar. A janela lista os outros comentários da peça. Não são impressos. |
+| Comentários | **Inserir → Comentário na sílaba…**, ou **Comentário** na aba Texto. Aparecem como balões amarelos; dê um clique duplo em um para editar. A janela lista os outros comentários da peça. Não são impressos. |
 
 ### Marcações acima da pauta
 
 Para *Schola*, *Todos* e outras indicações:
 
-1. Clique em **Texto acima da pauta** na barra. Sob o ponteiro aparece onde o texto vai começar.
+1. Clique em **Vários textos acima da pauta** na aba Texto. Sob o ponteiro aparece onde o texto vai começar.
 2. Clique no lugar. Escreva e tecle `Enter`, ou escolha uma das sugestões, que incluem os textos já
    usados na peça.
 3. Clique no próximo lugar. A cor e o tamanho do último texto se repetem. `Esc` termina.
@@ -487,18 +491,20 @@ SVG, PNG e LaTeX, no menu **Arquivo**, continuam na notação quadrada.
 
 ## Impressão e exportação
 
-**Impressão** (`Ctrl+P`, ou a impressora na barra): papel A4, A5 ou de 80 a 500 mm; margem, cabeçalho,
-rodapé e numeração; várias peças e arquivos na ordem desejada; cada peça em
-nova página; quebras de página manuais. Saída para a impressora ou **PDF
-vetorial**.
+Na aba **Início**, clique em **Exportar PDF** ou pressione `Ctrl+P`. O menu
+**Arquivo → Imprimir ou exportar PDF…** abre a mesma prévia. Ajuste o papel,
+as margens, o cabeçalho, o rodapé e a numeração. Use **Imprimir…** para abrir o
+diálogo do sistema ou **Exportar PDF…** para salvar as páginas em PDF vetorial
+com as fontes incorporadas. As notas e letras continuam nítidas ao ampliar.
 
-No menu **Arquivo**, para a peça ativa:
+Para exportar a peça ativa, abra a aba **Projeto** e procure o grupo **Exportar**.
+Os mesmos formatos ficam no menu **Arquivo**.
 
 | Exportação | Resultado |
 | --- | --- |
 | SVG | Vetorial, com as fontes incorporadas. |
 | PNG | Imagem com 1840 pixels de largura. |
-| PDF contínuo | Uma página longa, em imagem. |
+| PDF | Abre a prévia com a peça ativa. |
 | LaTeX + GABC | Pasta com `main.tex` e `partitura.gabc` para o GregorioTeX. |
 
 O PDF, o PNG e o SVG levam nos metadados o título e a versão do Notker. Em **Configurações**, você pode

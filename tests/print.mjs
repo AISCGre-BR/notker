@@ -23,7 +23,6 @@ const {
   shapeNabc,
   latexSource,
   printable,
-  imagePdf,
 } = await prepare(dir, [
   'tests/visual/scores/132.gabc',
   'tests/visual/scores/9492.gabc',
@@ -266,10 +265,3 @@ writeFileSync(
 assert.match(run('pdftotext', [modernPdf, '-']), /San/)
 assert.doesNotMatch(run('pdffonts', [modernPdf]), /greciliae/i)
 run('gs', ['-q', '-dBATCH', '-dNOPAUSE', '-dPDFSTOPONERROR', '-sDEVICE=nullpage', modernPdf])
-const bitmap = await imagePdf({
-  width: 1,
-  height: 2,
-  data: new Uint8Array([0, 0, 0, 255, 255, 255, 255, 255]),
-})
-writeFileSync(dir + '/continuous.pdf', new Uint8Array(await bitmap.arrayBuffer()))
-assert.match(run('pdfimages', ['-list', dir + '/continuous.pdf']), /image\s+1\s+2/)

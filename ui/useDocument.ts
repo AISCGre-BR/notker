@@ -550,7 +550,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     })
   }
 
-  function exportScore(extension: 'svg' | 'png' | 'pdf', engraving: Engraving) {
+  function exportScore(extension: 'svg' | 'png', engraving: Engraving) {
     return run(async () => {
       const { exportData } = await import('./export')
       const data = await exportData(score.value, extension, engraving)

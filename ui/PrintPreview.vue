@@ -59,6 +59,11 @@ const nabcWarning = computed(() => {
   return messages.join(' ')
 })
 const total = computed(() => result.value.pages.length)
+const pageLabel = computed(() =>
+  total.value
+    ? translate('Página {page} de {total}').replace('{page}', String(page.value)).replace('{total}', String(total.value))
+    : translate('Sem páginas'),
+)
 watch(total, (n) => {
   page.value = Math.max(1, Math.min(page.value, n))
 })
@@ -109,15 +114,13 @@ async function perform(action: 'append' | 'pdf' | 'print') {
     const { vectorPdf, drawing } = await import('./vectorPdf')
     const { base64 } = await import('./export')
     const pages = Array.from(stack.value!.querySelectorAll('svg.paper'), drawing)
-    const data = await base64(
-      vectorPdf(pages, paper.width, paper.height, props.engraving.musicFont),
-    )
+    const data = await base64(vectorPdf(pages, paper.width, paper.height, props.engraving.musicFont))
     const pieces = items.value.map((item) => {
       const text = attached.get(item)
       return { title: item.title, text, index: text === undefined ? props.scores.indexOf(item) : undefined }
     })
     const file = await saveExport(props.name, 'pdf', data, pieces)
-    if (file) status.value = 'PDF salvo em ' + file
+    if (file) status.value = translate('PDF salvo em {file}').replace('{file}', file)
   } catch (e) {
     status.value = e instanceof Error ? e.message : String(e)
   } finally {
@@ -150,7 +153,7 @@ onMounted(() => panel.value?.focus())
       <button class="sc-btn" :title="translate('Voltar ao editor (Esc)')" :disabled="busy" @click="emit('close')">
         <X />{{ translate('Voltar') }}
       </button>
-      <strong>{{ translate('Impressão') }}</strong>
+      <strong>{{ translate('Impressão e PDF') }}</strong>
       <div class="pager">
         <button
           class="sc-btn sc-btn--icon"
@@ -158,9 +161,7 @@ onMounted(() => panel.value?.focus())
           :title="translate('Página anterior')" :disabled="page <= 1" @click="page--">
           <ChevronLeft />
         </button>
-        <span aria-live="polite">{{
-          total ? 'Página ' + page + ' de ' + total : 'Sem páginas'
-        }}</span>
+        <span aria-live="polite">{{ pageLabel }}</span>
         <button
           class="sc-btn sc-btn--icon"
           :aria-label="translate('Próxima página')"
@@ -175,7 +176,7 @@ onMounted(() => panel.value?.focus())
       >
         <Printer />{{ translate('Imprimir…') }}</button>
       <button class="sc-btn sc-btn--filled" :disabled="busy || !total" @click="perform('pdf')">
-        <Download />PDF vetorial…
+        <Download />{{ translate('Exportar PDF…') }}
       </button>
     </div>
     <fieldset :disabled="busy" class="print-options dense">
@@ -207,10 +208,10 @@ onMounted(() => panel.value?.focus())
       /></label>
       <label>{{ translate('Rodapé') }}<input v-model="paper.footer" :placeholder="translate('Opcional')" maxlength="180" /></label>
       <label class="check"><input type="checkbox" v-model="paper.numbered" />{{ translate('Numerar páginas') }}</label>
-      <h3>Peças · {{ items.length }}</h3>
+      <h3>{{ translate('Peças') }} · {{ items.length }}</h3>
       <p>{{ translate('A ordem e os anexos valem só para esta impressão.') }}</p>
       <div class="entry" v-for="(item, i) in items" :key="i">
-        <span :title="item.title">{{ i + 1 }}. {{ item.title || 'Sem título' }}</span>
+        <span :title="item.title">{{ i + 1 }}. {{ item.title || translate('Sem título') }}</span>
         <button class="sc-btn sc-btn--icon" :aria-label="translate('Mover para cima')" :title="translate('Mover para cima')" :disabled="!i" @click="move(i, -1)"><ArrowUp /></button>
         <button
           class="sc-btn sc-btn--icon"
@@ -225,14 +226,14 @@ onMounted(() => panel.value?.focus())
       </div>
       <button class="wide" @click="perform('append')"><Plus />{{ glySupport ? 'Adicionar GABC ou GLY…' : 'Adicionar GABC…' }}</button>
       <button v-if="scores.length > 1" class="wide" @click="items = [...scores]">
-        Usar só a coleção aberta ({{ scores.length }})
+        {{ translate('Usar só a coleção aberta') }} ({{ scores.length }})
       </button>
       <label class="check" v-if="items.length > 1"
         ><input type="checkbox" v-model="paper.separate" />{{ translate('Cada peça em nova página') }}</label
       >
       <h3>{{ translate('Quebras de página') }}</h3>
       <label
-        >Começar página antes de
+        >{{ translate('Começar página antes de') }}
         <select v-model="selected">
           <option value="" disabled>{{ translate('Escolher pauta…') }}</option>
           <option
@@ -246,7 +247,7 @@ onMounted(() => panel.value?.focus())
         </select>
       </label>
       <button class="wide" :disabled="!selected || !total" @click="addBreak">
-        Adicionar quebra
+        {{ translate('Adicionar quebra') }}
       </button>
       <template v-for="choice in result.choices" :key="choice.key">
         <button

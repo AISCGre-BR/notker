@@ -156,13 +156,13 @@ A validação das barras e perfis tem seu próprio [plano de trabalho](plano-bar
 - [x] Salvar no arquivo aberto, avisar se ele mudou fora do Notker e listar os recentes.
 - [x] Sugerir sintaxe GABC no editor e recuperar documento/rascunho do armazenamento local após interrupção.
 - [ ] Mostrar quais informações não cabem em GABC ou GLY antes de gravar.
-- [x] Exportar SVG, PNG, PDF contínuo e LaTeX com GABC.
+- [x] Exportar SVG, PNG e LaTeX com GABC.
 - [x] Paginar em A4, A5 e papel personalizado com margens em milímetros.
 - [x] Respeitar quebras automáticas e manuais, títulos e capitulares de duas linhas.
 - [x] Reunir e ordenar peças GABC e GLY para impressão.
 - [x] Exibir prévia com cabeçalho, rodapé e numeração opcionais.
 - [x] Imprimir e exportar PDF vetorial multipágina com fontes incorporadas.
-- [x] Gravar metadados nos arquivos exportados (PDF contínuo e vetorial, PNG e SVG):
+- [x] Gravar metadados nos arquivos exportados (PDF vetorial, PNG e SVG):
   - [x] título da peça e “Gerado com Notker”, com a versão;
   - [x] autor (o usuário), só quando ele informar o nome;
   - [x] GABC de origem, opcional, para preservar os dados: anexo no PDF, bloco `iTXt` no PNG e `<metadata>` no SVG;

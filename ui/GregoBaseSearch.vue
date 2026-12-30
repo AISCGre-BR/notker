@@ -134,9 +134,9 @@ onBeforeUnmount(() => {
       </p>
       <p v-if="error || notice" class="alert" role="alert">{{ error || notice }}</p>
       <p v-else-if="found?.warning" class="sc-note" role="alert">{{ found.warning }}</p>
-      <details class="clean">
+      <details class="clean" open>
         <summary>
-          Retirar sinais ao abrir<span v-if="chosen" class="sc-badge sc-badge--rubric">{{ chosen }}</span>
+          {{ translate('Retirar sinais ao abrir') }}<span v-if="chosen" class="sc-badge sc-badge--rubric">{{ chosen }}</span>
         </summary>
         <CleanOptions v-model="clean" />
       </details>
@@ -187,6 +187,17 @@ onBeforeUnmount(() => {
 .sc-dialog {
   width: min(720px, 100%);
   height: calc(100vh - 80px);
+}
+/* Deixe espaço para os resultados mesmo com as opções de abertura expandidas. */
+@media (max-height: 680px) {
+  .overlay { padding-block: 8px; }
+  .sc-dialog {
+    height: calc(100vh - 16px);
+    max-height: calc(100vh - 16px);
+    padding-block: 12px;
+    gap: 6px;
+  }
+  .sc-dialog__actions { padding-top: 0; }
 }
 .terms {
   display: flex;
@@ -257,8 +268,13 @@ onBeforeUnmount(() => {
 }
 .clean {
   flex: none;
+  max-height: 45vh;
+  overflow-y: auto;
 }
 .clean summary {
+  position: sticky;
+  top: 0;
+  background: var(--surface-high);
   cursor: pointer;
   padding: 4px 0 8px;
   font-size: 13px;

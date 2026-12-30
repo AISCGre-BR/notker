@@ -1,4 +1,4 @@
-// Referências e offsets de byte compartilhados pelos dois tipos de PDF.
+// Referências e offsets de byte dos objetos do PDF.
 export class PdfWriter {
   private objects: Blob[] = []
   add(body: string) {
@@ -43,24 +43,4 @@ export class PdfWriter {
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << ${resources} >> /Contents ${content} >>`,
     )
   }
-}
-
-// Uma página contínua com largura A4. O fundo branco permite descartar o canal alfa.
-export async function imagePdf({ width, height, data }: ImageData) {
-  const rgb = new Uint8Array(width * height * 3)
-  for (let i = 0, j = 0; i < data.length; i += 4) {
-    rgb[j++] = data[i]
-    rgb[j++] = data[i + 1]
-    rgb[j++] = data[i + 2]
-  }
-  const stream = new Blob([rgb]).stream().pipeThrough(new CompressionStream('deflate'))
-  const pixels = await new Response(stream).blob()
-  const pageHeight = ((595 * height) / width).toFixed(2)
-  const draw = `q 595 0 0 ${pageHeight} 0 0 cm /Score Do Q\n`
-  const pdf = new PdfWriter()
-  const image = pdf.stream(
-    pixels,
-    `/Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode`,
-  )
-  return pdf.finish([pdf.page('595', pageHeight, `/XObject << /Score ${image} >>`, draw)])
 }

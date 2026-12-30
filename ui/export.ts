@@ -4,7 +4,7 @@ import { fontPath, fontRoles } from './fonts'
 import { defaults, type Engraving } from './engraving'
 import type { Score } from './model'
 import { nabcFonts, nabcPlacement } from './nabc'
-import { imagePdf } from './pdf'
+import { t } from './i18n'
 
 export const files = import.meta.glob<string>('./fonts/*.{otf,ttf}', {
   eager: true,
@@ -39,34 +39,33 @@ export function base64(blob: Blob): Promise<string> {
   })
 }
 
-export async function exportData(
-  score: Score,
-  extension: 'svg' | 'png' | 'pdf',
-  engraving: Engraving,
-) {
+function svgData(svg: SVGSVGElement) {
+  const source = new XMLSerializer().serializeToString(svg)
+  return base64(new Blob([source], { type: 'image/svg+xml' }))
+}
+
+async function pngData(svg: SVGSVGElement) {
+  const canvas = document.createElement('canvas')
+  canvas.width = svg.width.baseVal.value * 2
+  canvas.height = Math.round(svg.height.baseVal.value * 2)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error(t('Não foi possível criar a imagem. Tente exportar em SVG.'))
+  const image = new Image()
+  image.src = 'data:image/svg+xml;base64,' + await svgData(svg)
+  await image.decode()
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+  const png = canvas.toDataURL('image/png').split(',')[1]
+  if (!png) throw new Error(t('Imagem grande demais. Tente exportar em SVG.'))
+  return png
+}
+
+export async function exportData(score: Score, extension: 'svg' | 'png', engraving: Engraving) {
   const host = document.createElement('div')
   render(printable(score, engraving), host)
-  const svg = host.querySelector('svg')!
-  const width = svg.width.baseVal.value
-  const height = svg.height.baseVal.value
-  const source = new XMLSerializer().serializeToString(svg)
-  render(null, host)
-  const data = await base64(new Blob([source], { type: 'image/svg+xml' }))
-  if (extension === 'svg') return data
-
-  const image = new Image()
-  image.src = 'data:image/svg+xml;base64,' + data
-  await image.decode()
-  const canvas = document.createElement('canvas')
-  canvas.width = width * 2
-  canvas.height = height * 2
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Não foi possível criar a imagem. Tente exportar em SVG.')
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-  if (extension === 'png') {
-    const png = canvas.toDataURL('image/png').split(',')[1]
-    if (!png) throw new Error('Imagem grande demais. Tente exportar em SVG.')
-    return png
+  try {
+    const svg = host.querySelector('svg')!
+    return await (extension === 'svg' ? svgData(svg) : pngData(svg))
+  } finally {
+    render(null, host)
   }
-  return base64(await imagePdf(ctx.getImageData(0, 0, canvas.width, canvas.height)))
 }

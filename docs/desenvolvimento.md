@@ -85,6 +85,27 @@ para ênfase, use *itálico*. O que só interessa a quem lê no repositório fic
 Depois de mudar a aparência, execute `cargo build --release` e `npm run docs:imagens` para
 refazer as capturas do README e do tutorial (Linux). O comando para se um botão usado nelas tiver sumido.
 
+### Capturas em monitor virtual
+
+Para revisar a interface sem tomar o foco da sessão de trabalho, use um
+monitor virtual do Mutter após compilar. O exemplo abaixo usa um diretório
+Wayland privado e grava as imagens em `target/`. Se o monitor virtual falhar,
+o aplicativo fica sem acesso à tela de trabalho.
+
+```sh
+(
+  set -eu
+  ambiente=$(mktemp -d)
+  trap 'rm -rf "$ambiente"' EXIT
+  unset DISPLAY WAYLAND_SOCKET DBUS_SESSION_BUS_ADDRESS
+  export XDG_RUNTIME_DIR="$ambiente" XDG_CONFIG_HOME="$ambiente/config"
+  export XDG_DATA_HOME="$ambiente/data" XDG_CACHE_HOME="$ambiente/cache"
+  export GDK_BACKEND=wayland WAYLAND_DISPLAY=notker-test
+  dbus-run-session -- mutter --headless --no-x11 --wayland-display=notker-test \
+    --virtual-monitor=1600x1000 -- npm run docs:imagens -- target/capturas-revisao
+)
+```
+
 ## Instalar no Linux a partir do código
 
 `./tools/instalar-linux.sh` instala o app para o usuário atual e associa os
@@ -429,11 +450,11 @@ GREGORIO=/caminho/para/gregorio ruby tests/reference.rb
 
 ### Exportação e comparação visual
 
-No editor, abra o menu **Arquivo** e escolha **Exportar em SVG**, **PNG** ou
-**PDF contínuo (imagem)**. A exportação usa a peça ativa com as edições atuais, independentemente
-do zoom. Não marca o documento como salvo. O SVG incorpora as fontes escolhidas. O PNG
-tem 1840 pixels de largura e o PDF usa a mesma resolução em uma página contínua
-com largura de A4. Para preservar os vetores, escolha SVG ou o PDF vetorial da prévia.
+Em **Arquivo**, SVG e PNG usam a peça ativa e as edições atuais, independentemente
+do zoom. O SVG incorpora as fontes escolhidas. O PNG tem 1840 pixels de largura.
+Em **Imprimir ou exportar PDF**, a exportação usa o desenho SVG de cada página
+da prévia para gerar um PDF vetorial com as fontes incorporadas.
+As exportações mantêm o estado de edição e usam os mesmos metadados de origem.
 
 Para comparar a peça ativa com o Gregorio, escolha **Arquivo → Exportar em
 LaTeX + GABC** e indique uma pasta nova. O editor grava a peça atual em

@@ -14,9 +14,13 @@ No app, este texto está em **Ajuda → Tutorial**, ao lado da pauta.
 ![Janela do Notker](tutorial/tela.png)
 
 A janela tem, de cima para baixo: os menus e botões principais; as vistas
-**Partitura**, **Dividido** e **Texto**; as categorias de ferramentas (Início, Notação, Texto, NABC, Aparência, Estudo e Projeto); o painel lateral à esquerda; a pauta ao centro; e o canto inferior, que indica a seleção. A aba de ferramentas Texto é diferente da vista Texto.
+**Partitura**, **Dividido** e **Texto**; as categorias de ferramentas (Início, Editar, Notação, Texto, NABC, Aparência, Estudo e Projeto); o painel lateral à esquerda; a pauta ao centro; e o canto inferior, que indica a seleção. A aba de ferramentas Texto é diferente da vista Texto.
 
 No perfil iniciante, os ícones da faixa têm nomes e o painel lateral começa aberto. Em **Exibir → Interface avançada**, os comandos continuam disponíveis, mas a faixa usa ícones e o painel recolhe. Volte pelo menu **Exibir → Interface iniciante**. A seta à direita das categorias recolhe ou expande a faixa.
+
+Para retirar episemas e pontos mora, abra a aba **Editar**, clique em **Retirar sinais** e
+escolha **Como na edição Vaticana**. Confira as opções e clique em **Aplicar**.
+Na busca do GregoBase, essas opções já aparecem em **Retirar sinais ao abrir**.
 
 > Prefere ver em vez de ler? **Ajuda → Tour pela janela** mostra cada parte em doze passos.
 
@@ -68,7 +72,7 @@ Para formar um neuma, clique várias notas na mesma sílaba. Elas se juntam
 sozinhas em pes, clivis, torculus, porrectus ou scandicus, conforme as alturas.
 Para um climacus, insira uma **Virga** e depois notas **Inclinatum** descendentes.
 
-Para um melisma longo, selecione uma nota da sílaba, clique em **Abrir sílaba**
+Para um melisma longo, selecione uma nota da sílaba. Na aba **Início**, clique em **Abrir melisma**
 e vá clicando na pauta ampliada. As paletas e o botão direito funcionam como na
 janela principal. Clique em **Concluir** ao terminar.
 
@@ -90,7 +94,7 @@ confirma, hífen passa à próxima sílaba da mesma palavra e espaço começa ou
 
 Para revisar a letra inteira de uma vez, abra a vista **Texto** (`Ctrl+L`). Ela reúne a letra, a tradução e o título.
 
-Para marcar quem canta (*Schola*, *Todos*), clique em **Texto acima da pauta**, na barra, e depois no
+Para marcar quem canta (*Schola*, *Todos*), na aba **Texto**, clique em **Vários textos acima da pauta** e depois no
 lugar. Para traduzir, abra a vista **Texto** e escreva em sílabas: `Se-nhor, ten-de`. Cada uma
 aparece sob a sua sílaba cantada.
 
@@ -108,15 +112,16 @@ edição andam juntas: mude uma e a outra acompanha.
 
 ## 9. Salvar
 
-Clique em **Salvar**, na barra principal (ou pressione `Ctrl+S`). Na primeira vez, escolha o nome; depois, o mesmo botão grava direto no arquivo. Para guardar com outro nome, use
+Na aba **Início**, clique em **Salvar** (ou pressione `Ctrl+S`). Na primeira vez, escolha o nome; depois, o mesmo botão grava direto no arquivo. Para guardar com outro nome, use
 **Arquivo → Salvar como GABC…** (`Ctrl+Shift+S`).
 
 ![Menu Arquivo](tutorial/menu-arquivo.png)
 
 ## 10. Imprimir ou gerar PDF
 
-Clique no ícone da impressora na barra principal (ou pressione `Ctrl+P`). Escolha o papel (A4, A5 ou personalizado), ajuste a margem
-e clique em **PDF vetorial…** ou **Imprimir…**. Clique em **Voltar ao editor** para fechar a prévia.
+Na aba **Início**, clique em **Exportar PDF** (ou pressione `Ctrl+P`). Escolha
+o papel, ajuste a margem e clique em **Exportar PDF…** para salvar o PDF vetorial
+ou em **Imprimir…** para imprimir. Clique em **Voltar** para fechar a prévia.
 
 Pronto. O [manual](manual.md) cobre o restante: NABC, coleções, passagens,
 exportação para LaTeX e o uso no terminal.

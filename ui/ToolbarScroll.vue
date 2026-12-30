@@ -36,7 +36,7 @@ function scroll(direction: number) {
     <button v-if="overflow" type="button" class="sc-btn sc-btn--icon" :disabled="!before"
       :title="previous" :aria-label="previous" @click="scroll(-1)"><ChevronLeft /></button>
     <div ref="viewport" class="viewport" role="group" :aria-label="label" @scroll="measure">
-      <div ref="content" class="track"><slot /></div>
+      <div ref="content" class="track" :class="{ scrollable: overflow }"><slot /></div>
     </div>
     <button v-if="overflow" type="button" class="sc-btn sc-btn--icon" :disabled="!after"
       :title="next" :aria-label="next" @click="scroll(1)"><ChevronRight /></button>
@@ -46,7 +46,10 @@ function scroll(direction: number) {
 <style scoped>
 .scroll-frame { display: flex; align-items: center; min-width: 0; flex: 1; gap: 3px; }
 .scroll-frame > button { flex: none; }
+.scroll-frame > button:enabled { background: var(--surface); box-shadow: var(--piece-shadow); }
 .viewport { min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: thin; }
+/* No WebKit a barra de rolagem pode se sobrepor às legendas dos grupos. */
+.scrollable { padding-bottom: 8px; }
 .track { display: flex; width: max-content; gap: var(--toolbar-gap, 0px); }
 @media (prefers-reduced-motion: no-preference) { .viewport { scroll-behavior: smooth; } }
 </style>

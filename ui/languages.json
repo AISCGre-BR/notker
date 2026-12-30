@@ -67,9 +67,9 @@
     "Export GABC",
     "Esporta GABC"
   ],
-  "Imprimir ou PDF vetorial…": [
-    "Print or export vector PDF…",
-    "Stampa o esporta PDF vettoriale…"
+  "Imprimir ou exportar PDF…": [
+    "Print or export PDF…",
+    "Stampa o esporta PDF…"
   ],
   "Exportar em SVG…": [
     "Export as SVG…",
@@ -79,9 +79,61 @@
     "Export as PNG…",
     "Esporta in PNG…"
   ],
-  "Exportar em PDF contínuo (imagem)…": [
-    "Export continuous PDF (image)…",
-    "Esporta PDF continuo (immagine)…"
+  "Selecione uma nota da sílaba. Na aba Início, clique em “Abrir melisma” e clique várias vezes na pauta.": [
+    "Select a note in the syllable. On the Home tab, click “Open melisma” and click several times on the staff.",
+    "Seleziona una nota della sillaba. Nella scheda Home, fai clic su “Apri melisma” e poi più volte sul rigo."
+  ],
+  "Na aba Texto, clique em “Vários textos acima da pauta”. Clique no lugar e escreva, ou escolha uma sugestão.": [
+    "On the Text tab, click “Multiple texts above the staff”. Click where you want to write and type or choose a suggestion.",
+    "Nella scheda Testo, fai clic su “Più testi sopra il rigo”. Fai clic nel punto desiderato e scrivi o scegli un suggerimento."
+  ],
+  "Na aba Início, clique em Salvar ou em Exportar PDF. Ctrl+P abre a prévia para imprimir ou salvar em PDF.": [
+    "On the Home tab, click Save or Export PDF. Ctrl+P opens a preview to print or save a PDF.",
+    "Nella scheda Home, fai clic su Salva o Esporta PDF. Ctrl+P apre l’anteprima per stampare o salvare in PDF."
+  ],
+  "Não foi possível criar a imagem. Tente exportar em SVG.": [
+    "Could not create the image. Try exporting as SVG.",
+    "Impossibile creare l’immagine. Prova a esportare in SVG."
+  ],
+  "Imagem grande demais. Tente exportar em SVG.": [
+    "Image too large. Try exporting as SVG.",
+    "Immagine troppo grande. Prova a esportare in SVG."
+  ],
+  "Impressão e PDF": [
+    "Print and PDF",
+    "Stampa e PDF"
+  ],
+  "Página {page} de {total}": [
+    "Page {page} of {total}",
+    "Pagina {page} di {total}"
+  ],
+  "PDF salvo em {file}": [
+    "PDF saved to {file}",
+    "PDF salvato in {file}"
+  ],
+  "Peças": [
+    "Pieces",
+    "Brani"
+  ],
+  "Sem páginas": [
+    "No pages",
+    "Nessuna pagina"
+  ],
+  "Usar só a coleção aberta": [
+    "Use only the open collection",
+    "Usa solo la raccolta aperta"
+  ],
+  "Começar página antes de": [
+    "Start a page before",
+    "Inizia pagina prima di"
+  ],
+  "Adicionar quebra": [
+    "Add page break",
+    "Aggiungi interruzione"
+  ],
+  "Exportar PDF…": [
+    "Export PDF…",
+    "Esporta PDF…"
   ],
   "Exportar em LaTeX + GABC…": [
     "Export LaTeX + GABC…",
@@ -2115,6 +2167,74 @@
     "Remove marks from the score",
     "Rimuovi segni dalla partitura"
   ],
+  "Exportar": [
+    "Export",
+    "Esporta"
+  ],
+  "SVG": [
+    "SVG",
+    "SVG"
+  ],
+  "PNG": [
+    "PNG",
+    "PNG"
+  ],
+  "LaTeX + GABC": [
+    "LaTeX + GABC",
+    "LaTeX + GABC"
+  ],
+  "ij. e iij.": [
+    "ij. and iij.",
+    "ij. e iij."
+  ],
+  "Retirar sinais ao abrir": [
+    "Remove marks when opening",
+    "Rimuovi segni all’apertura"
+  ],
+  "Como na edição Vaticana": [
+    "As in the Vatican edition",
+    "Come nell’edizione Vaticana"
+  ],
+  "Volte à vista Partitura ou Dividido para retirar sinais.": [
+    "Switch to Score or Split view to remove marks.",
+    "Passa alla vista Partitura o Divisa per rimuovere i segni."
+  ],
+  "tirar limpar remover apagar retirar sinais episemas epissemas pontos mora ictus tornar como na edição vaticana": [
+    "remove clear delete marks signs episemas episemata mora dots ictus make as in the vatican edition",
+    "togliere eliminare rimuovere segni episemi punti mora ictus come nell’edizione vaticana"
+  ],
+  "Episemas horizontais": [
+    "Horizontal episemata",
+    "Episemi orizzontali"
+  ],
+  "Com as alturas ajustadas à mão.": [
+    "Includes manual height adjustments.",
+    "Incluse le altezze regolate a mano."
+  ],
+  "Episemas verticais (ictus)": [
+    "Vertical episemata (ictus)",
+    "Episemi verticali (ictus)"
+  ],
+  "Pontos mora": [
+    "Mora dots",
+    "Punti mora"
+  ],
+  "Só as alturas manuais dos episemas": [
+    "Only manual episema heights",
+    "Solo le altezze manuali degli episemi"
+  ],
+  "O episema fica, na altura calculada.": [
+    "Keep the episema at its calculated height.",
+    "L’episema rimane all’altezza calcolata."
+  ],
+  "As indicações de repetição na letra.": [
+    "Repetition marks in the lyrics.",
+    "Indicazioni di ripetizione nel testo."
+  ],
+  "Asteriscos (*)": [
+    "Asterisks (*)",
+    "Asterischi (*)"
+  ],
   "Vale para a peça inteira. As notas e as barras ficam, e Ctrl+Z desfaz.": [
     "Applies to the entire piece. Notes and bars stay in place. Ctrl+Z undoes the change.",
     "Vale per tutto il brano. Note e stanghette restano. Ctrl+Z annulla la modifica."
@@ -2518,6 +2638,14 @@
   "Começar": [
     "Start",
     "Inizia"
+  ],
+  "Histórico": [
+    "History",
+    "Cronologia"
+  ],
+  "Entrada": [
+    "Input",
+    "Inserimento"
   ],
   "Trecho": [
     "Passage",
@@ -3019,9 +3147,9 @@
     "Get started",
     "Inizia a usare Notker"
   ],
-  "Imprimir ou PDF": [
-    "Print or PDF",
-    "Stampa o PDF"
+  "Exportar PDF": [
+    "Export PDF",
+    "Esporta PDF"
   ],
   "Clique em uma nota para editá-la ou use Inserir notas para acrescentar outra.": [
     "Click a note to edit it or use Insert notes to add another.",

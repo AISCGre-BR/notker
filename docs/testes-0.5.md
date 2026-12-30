@@ -1,7 +1,7 @@
 # Notker 0.5.0 — Impressão e PDF vetorial
 
-Abra a peça de exemplo com `cargo run`. Use **Ctrl+P** ou **Salvar → Impressão
-e PDF vetorial**. A prévia usa as edições atuais e as configurações de
+Abra a peça de exemplo com `cargo run`. Use **Ctrl+P** ou **Arquivo → Imprimir
+ou exportar PDF…**. A prévia usa as edições atuais e as configurações de
 **Aparência**. Para ver o nome das peças, habilite o título nesse painel
 antes de abrir a prévia.
 
@@ -40,7 +40,7 @@ antes de abrir a prévia.
 
 ## Saída
 
-- Em **PDF vetorial**, salve o documento e amplie a 400%. Confira o desenho
+- Em **Exportar PDF…**, salve o documento e amplie a 400%. Confira o desenho
   das notas, as linhas, os hífens, as cores e o texto selecionável. O PDF
   incorpora uma cópia de cada fonte utilizada e independe de TeX. Se faltar
   um caractere nas fontes de texto disponíveis, o editor avisa antes de salvar.
@@ -65,7 +65,7 @@ npm run test:visual -- --check-only
 O primeiro comando gera exemplos em `target/print/`, incluindo `A4.pdf`,
 `A5.pdf` e `custom.pdf`. Valida a ordem dos grupos, as dimensões, as
 quebras, as seis fontes gregorianas, as fontes de texto, a extração de
-Unicode e a ausência de imagens no PDF vetorial. Também verifica a saída
-contínua em imagem. O segundo monta o editor Vue sem janela e simula a
-ponte com o sistema. O terceiro compara as sete partituras de referência
-com os resultados anteriores. O diálogo da impressora requer teste manual.
+Unicode e a ausência de imagens no PDF vetorial. O segundo monta o editor
+Vue sem janela e simula a ponte com o sistema. O terceiro compara as sete
+partituras de referência com os resultados anteriores. O diálogo da impressora
+requer teste manual.

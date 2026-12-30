@@ -17,11 +17,11 @@ Em uma implementação nova, comece pela tarefa 0. Para retomar este repositóri
 - [x] 4A — Conectar escrita, letra e seleção
 - [x] 4B — Conectar NABC, aparência, estudo e projetos
 - [x] 5 — Ativar os perfis, ajustar a janela estreita e revisar os textos
-- [ ] 6 — Atualizar o tour, testar por mouse e fechar a documentação (tour, documentação e testes automatizados prontos; validação visual/usuários pendente)
+- [ ] 6 — Atualizar o tour, testar por mouse e fechar a documentação (faixa verificada no desktop, demais fluxos e sessões com usuários pendentes)
 
 ### Retomada por outro modelo
 
-**Próximo passo:** concluir somente a validação gráfica e o roteiro por mouse da tarefa 6. Não é necessário reimplementar a faixa nem o tour. Se o ambiente não permitir automação desktop, deixe a tarefa pendente e informe a limitação.
+**Próximo passo:** revisar os motivos de indisponibilidade dos comandos da faixa com seleção vazia, nota, barra, texto, neuma antigo e intervalo. Para automatizar o desktop, usar o [monitor virtual isolado](desenvolvimento.md#capturas-em-monitor-virtual).
 
 - Registro de ações: `ui/actions.ts` e `menus` em `ui/App.vue`.
 - Composição/presentação da faixa: `ui/toolbar.ts` e `ui/ContextToolbar.vue`.
@@ -42,10 +42,11 @@ tarefa 6. Registrar as observações no [roteiro](roteiro-usuario.md).
 
 Revisões prioritárias antes das sessões com usuários (parte da tarefa 6):
 
-- [ ] Hierarquia visual e organização das barras: comandos frequentes
-  facilmente localizáveis, com grupos e estados ativos claros.
-- [ ] Espaço em telas pequenas: verificar rolagem, acesso a todos os
-  comandos e área útil da pauta nas dimensões previstas na tarefa 6.
+- [x] Hierarquia visual da faixa: grupos nomeados, categoria destacada,
+  contorno nos comandos ativos e inserção em verde como na pauta. Ícones
+  distintos na mesma aba nos dois perfis. Medir a descoberta com iniciantes.
+- [x] Espaço da faixa e da pauta: verificar rolagem e acesso aos comandos
+  nas três dimensões da tarefa 6 com a partitura de exemplo.
 - [ ] Ferramentas desabilitadas: informar o motivo e o pré-requisito
   para ativar a ação.
 - [ ] Criação do zero: conferir o caminho completo da tela inicial até
@@ -58,24 +59,80 @@ Revisões prioritárias antes das sessões com usuários (parte da tarefa 6):
   com usuários.
 
 Tratar obstáculos encontrados em correções pequenas, com testes de regressão.
-A personalização livre permanece adiada. Os resultados automatizados desta
-rodada (build, drag, toolbar, docs e traducao) passaram; a validação visual
-continua pendente pelo bloqueio de conexões locais do WebKitWebDriver.
+A personalização livre permanece adiada.
+
+**Descoberta dos comandos** — A aba Editar reúne os comandos visíveis do menu
+homônimo. Retirar sinais vem primeiro e continua em Notação. A busca do GregoBase
+mostra as opções de retirada ao abrir. A busca de ações aceita “retirar episemas”
+e “tornar edição vaticana”. A revisão do menu Inserir levou entrada por teclado,
+nota após a seleção e quebra de linha a Notação, e texto acima da pauta a Texto.
+Projeto reúne também as exportações SVG, PNG, PDF e LaTeX + GABC.
+
+**Barra fixa e PDF** — Abrir, Salvar e imprimir ficam na aba Início. As ações
+de comentário e escrita acima da pauta ficam em Texto. Abrir melisma permanece
+em Início, Editar e Texto. A barra fixa mantém o teclado e as ferramentas de
+ponteiro. Início e Projeto usam `file.print` para abrir a mesma prévia paginada.
+**Exportar PDF…** salva o PDF vetorial com as fontes incorporadas. O comando
+`project.printAll` abre a prévia com o projeto completo.
+
+A revisão da exportação passou em `npm run build`, `test:toolbar`, `test:docs`,
+`test:buscas`, `test:traducao`, `test:drag`, `test:print`, `test:advanced` e
+`git diff --check`. A primeira execução do teste de arrasto falhou porque
+o rótulo do botão estava em um nó de texto filho no renderizador simulado.
+No monitor virtual, a automação inicial não pôde substituir a ponte Tauri.
+O teste seguinte usou o diálogo nativo para salvar, confirmou a mensagem e
+voltou ao editor. O Poppler encontrou uma página A4, quatro fontes incorporadas
+e nenhuma imagem no PDF. O diálogo da impressora e a descoberta dos comandos
+em sessões com usuários ainda precisam de revisão.
+
+O teste de montagem compara os rótulos do menu Editar com a faixa e abre e
+cancela a retirada de sinais. Antes da implementação, `test:drag` falhou pela
+ausência da aba Editar e `test:buscas` pelo painel fechado. O teste de busca
+passou após conferir a presença do atributo booleano `open` no DOM simulado.
+Na primeira captura em 850 × 560, o botão da edição Vaticana ficava cortado.
+Depois de movê-lo para cima, a lista ganhou 100 px nessa janela. Cliques no
+monitor virtual confirmaram a marcação dos sinais, o recolhimento e a reabertura
+do painel e a busca por “tornar edição vaticana”. A primeira tentativa de simular
+resultados do GregoBase no desktop expirou. A revisão seguinte conferiu o espaço
+da lista sem depender da resposta do serviço. Capturas em `target/revisao-editar`.
+Falta repetir a matriz completa de temas, perfis e idiomas com a oitava aba.
+
+**Revisão da faixa sobre `ea02124`** — No Linux com WebKitWebDriver e perfil
+temporário, a rolagem cobria as legendas e a reprodução passava à segunda
+linha em 850 × 560. As legendas ganharam espaço próprio e a barra fixa passou
+de 74 para 43 px nessa janela. Capturas de referência em `target/antes`.
+O novo teste de ícones falhou em Início antes da correção (14 ícones para 15
+comandos). Também havia duplicações em Aparência e Projeto.
+
+Após a correção, a automação percorreu as sete abas em 36 combinações de
+perfil, tema, idioma e tamanho (850 × 560, 1280 × 720 e 1400 × 900). Conferiu
+os limites dos botões e as duas extremidades onde havia rolagem. A barra fixa
+ficou em uma linha. Capturas em `target/revisao-final`, com inspeção visual
+por amostragem. Em monitor virtual do Mutter, cliques do WebDriver em 850 × 560
+confirmaram a navegação pelas sete abas, a rolagem, a preservação da inserção
+ao recolher e reabrir a faixa e a volta à seleção (`target/cliques-isolados`).
+A descoberta por pessoas iniciantes e a revisão das demais janelas continuam
+pendentes.
+
+Passaram `npm run build`, os oito testes da tarefa 6, `npm run test:advanced`,
+`cargo build --release --locked --offline`, `npm run docs:imagens` em diretório
+de revisão e `git diff --check`. Persistem os avisos do Vite sobre
+importação e tamanho de pacotes e o de 11 ouvintes de teclado no teste de arrasto.
 
 
 ### Resultado da implementação (30/12/2026)
 
-- Sete categorias e dois perfis implementados; as preferências antigas são migradas para Avançado, preservando o estado salvo do painel. Instalações novas começam em Iniciante.
+- Oito categorias e dois perfis implementados; as preferências antigas são migradas para Avançado, preservando o estado salvo do painel. Instalações novas começam em Iniciante.
 - Comandos compartilhados por ID, motivos de indisponibilidade, dicas e traduções. Sem alteração nos motores Rust ou formatos.
 - Verificações automatizadas: build, toolbar, docs, editor, drag, buscas, nabc, traducao e print concluíram com sucesso. O teste de arrasto agora verifica também a faixa, mudança de perfil sem editar, inserção após selecionar, mudança de forma em trecho, abertura de modelos, acesso a Triplex, criação de projeto pela tela inicial e impressão dos dois cantos de um projeto pela faixa.
 - O tour foi testado nos 12 passos, com alvos da faixa, troca temporária de categoria, restauração da aba e recolhimento, saída por botão, Esc e conclusão. O teste de catálogo verifica as traduções dos passos em inglês e italiano. Essas verificações são simuladas, não visuais.
-- Compilação desktop release concluída antes dos ajustes finais do tour; é necessário reconstruir o binário para a validação visual. A tentativa de capturar a interface real via WebKitWebDriver encontrou `connect EPERM 127.0.0.1:4490`; as capturas ilustrativas anteriores foram mantidas. Falta verificar a janela mínima, os dois temas e três idiomas em uma sessão gráfica e realizar o roteiro de descoberta com pessoas iniciantes.
+- A primeira tentativa de captura encontrou `connect EPERM 127.0.0.1:4490`. A revisão da faixa acima conseguiu executar o WebKitWebDriver com acesso local autorizado e binário recompilado. As imagens publicadas foram preservadas.
 - Avisos anteriores mantidos: tamanho dos chunks do Vite e MaxListenersExceededWarning no ambiente simulado do teste de arrasto.
 - Não foi feito commit, publicação, alteração de versão ou personalização livre.
 
 ## Escopo e decisões de produto
 
-O objetivo é que uma pessoa consiga começar um canto, encontrar as ferramentas musicais e produzir um PDF usando o mouse para navegar e o teclado apenas para preencher campos. O primeiro lançamento inclui sete abas, dois perfis, recolhimento, dicas de uso, comandos compartilhados e acesso permanente aos menus. Os perfis oferecem as mesmas funções.
+O objetivo é que uma pessoa consiga começar um canto, encontrar as ferramentas musicais e produzir um PDF usando o mouse para navegar e o teclado apenas para preencher campos. O primeiro lançamento inclui oito abas, dois perfis, recolhimento, dicas de uso, comandos compartilhados e acesso permanente aos menus. Os perfis oferecem as mesmas funções.
 
 A personalização livre de botões, abas arrastáveis, painéis destacáveis, importação de perfis e o novo painel de propriedades ficam para outra entrega. Também ficam de fora novas operações musicais, uma paleta gráfica de modelos compostos e mudanças no motor Rust, OMR, renderizador ou formatos de arquivo. Nesta entrega, facilitar o acesso aos modelos que já existem em `NoteDialog.vue`.
 
@@ -129,7 +186,7 @@ Separar a ordem dos comandos, os rótulos curtos e os ícones dos manipuladores.
 
 ```ts
 type InterfaceProfile = 'beginner' | 'advanced'
-type ToolbarTabId = 'home' | 'notation' | 'lyrics' | 'nabc' | 'appearance' | 'study' | 'project'
+type ToolbarTabId = 'home' | 'edit' | 'notation' | 'lyrics' | 'nabc' | 'appearance' | 'study' | 'project'
 type ToolbarGroup = { label: string; actions: readonly string[] }
 type ToolbarTab = { id: ToolbarTabId; label: string; groups: readonly ToolbarGroup[] }
 ```
@@ -153,7 +210,7 @@ type ToolbarTab = { id: ToolbarTabId; label: string; groups: readonly ToolbarGro
 | --- | --- |
 | Menus | Logo, Arquivo, Editar, Inserir, Exibir, Ouvir, Ajuda, título e estado da gravação |
 | Barra fixa | Vistas atuais, referência, seletor de peça quando aplicável, abrir, salvar, imprimir, desfazer, refazer, buscar ações, ferramentas de edição e reprodução atuais |
-| Faixa de abas | Início, Notação, Texto, NABC, Aparência, Estudo, Projeto, controle Recolher ferramentas |
+| Faixa de abas | Início, Editar, Notação, Texto, NABC, Aparência, Estudo, Projeto, controle Recolher ferramentas |
 | Comandos da aba | Uma linha de grupos com nomes e ícones, recolhível |
 | Área de trabalho | Painéis existentes, faixa contextual, pauta e controles de zoom |
 
@@ -173,9 +230,9 @@ type ToolbarTab = { id: ToolbarTabId; label: string; groups: readonly ToolbarGro
 
 | Aba e grupo | Rótulos curtos | IDs |
 | --- | --- | --- |
-| Início · Começar | Nova partitura, GregoBase, Título | `file.new`, `file.gregobase`, `file.metadata` |
+| Início · Começar | Nova partitura, Abrir, GregoBase, Título | `file.new`, `file.open`, `file.gregobase`, `file.metadata` |
 | Início · Escrita | Editar letra, Inserir notas, Mudar forma, Abrir melisma | `lyrics.edit`, `notation.insert`, `notation.shape`, `syllable.open` |
-| Início · Saída | Salvar, Imprimir ou PDF | `file.save`, `file.print` |
+| Início · Saída | Salvar, Exportar PDF | `file.save`, `file.print` |
 | Início · Trecho | Recortar, Copiar, Colar, Duplicar | `edit.cut`, `edit.copy`, `edit.paste`, `edit.duplicate` |
 | Início · Seleção | Selecionar neuma, Selecionar sílaba | `select.neume`, `select.syllable` |
 | Notação · Escrita | Inserir notas, Mudar forma, Neumas compostos | `notation.insert`, `notation.shape`, `notation.figures` |
@@ -291,11 +348,11 @@ Executar no aplicativo desktop com `cargo run` em um perfil de teste. Não apaga
 - [ ] Testar todos os passos do tour e atalhos já configuráveis. Verificar que clique, Enter e Espaço em botões não disparam duas operações.
 - [ ] Confirmar que nenhuma mudança de perfil altera o estilo geral, o estilo da peça, o histórico ou o GABC. Testar recuperação e cancelar uma troca de arquivo com alterações pendentes.
 
-**Critério de conclusão** — As sete abas estão ligadas a comandos reais. Os dois perfis funcionam com mouse, incluindo na janela mínima. Testes que já passavam continuam passando. Registrar verificações manuais pendentes separadamente dos resultados automatizados. Uma montagem simulada não comprova legibilidade nem descoberta por iniciantes.
+**Critério de conclusão** — As oito abas estão ligadas a comandos reais. Os dois perfis funcionam com mouse, incluindo na janela mínima. Testes que já passavam continuam passando. Registrar verificações manuais pendentes separadamente dos resultados automatizados. Uma montagem simulada não comprova legibilidade nem descoberta por iniciantes.
 
 ## Se o prazo apertar
 
-Preservar o registro de ações, o recolhimento, os dois perfis e os testes. A redução de menor risco é lançar primeiro Início, Notação e Texto, mantendo as demais operações nos caminhos atuais. Nesse caso, documentar o escopo reduzido, adaptar a tarefa 5 para depender de 4A e executar a tarefa 6 sobre as três abas entregues. Não mostrar categorias vazias. O plano principal continua sendo entregar as sete.
+Preservar o registro de ações, o recolhimento, os dois perfis e os testes. A redução de menor risco é lançar primeiro Início, Notação e Texto, mantendo as demais operações nos caminhos atuais. Nesse caso, documentar o escopo reduzido, adaptar a tarefa 5 para depender de 4A e executar a tarefa 6 sobre as três abas entregues. Não mostrar categorias vazias. O plano principal continua sendo entregar as oito.
 
 ## Depois do lançamento
 

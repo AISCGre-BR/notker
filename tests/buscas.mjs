@@ -113,6 +113,16 @@ const type = async (value) => {
 }
 
 await open()
+const cleaning = () => all(n => n.type === 'details' && n.attrs.class === 'clean')[0]
+assert(Object.hasOwn(cleaning().attrs, 'open'))
+const quick = (label) => all(n => n.type === 'button' && dump(n).trim() === label)[0]
+quick('Como na edição Vaticana').attrs.onClick()
+await tick()
+const selected = () => all(n => n.type === 'input' && n.attrs.type === 'checkbox' && n.attrs.checked)
+assert.equal(selected().length, 4) // Os três sinais rítmicos e as alturas dos episemas.
+quick('Desmarcar tudo').attrs.onClick()
+await tick()
+assert.equal(selected().length, 0)
 assert.deepEqual(past().map(dump), ['kyrie'])
 // Com texto, os resultados ocupam o lugar da lista. A pausa guarda a busca.
 await type('puer')
@@ -132,6 +142,7 @@ assert.deepEqual(saved(), ['gloria', 'puer', 'kyrie'])
 searches.value = []
 stored.set('notker.searches', '[]')
 await open()
+assert(Object.hasOwn(cleaning().attrs, 'open'))
 await type('')
 const before = asked.length
 await type('puer')

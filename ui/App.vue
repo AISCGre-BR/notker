@@ -17,23 +17,18 @@ import {
   ClipboardPaste,
   CodeXml,
   Columns2,
-  MessageSquareText,
   Palette as PaletteIcon,
   PanelLeftClose,
   PanelLeftOpen,
   Eraser,
   Hand,
-  Maximize2,
-  FolderOpen,
   Keyboard,
   Minus,
   MousePointer2,
   Pause,
   Play,
   Plus,
-  Printer,
   Redo2,
-  Save,
   Scan,
   ScanSearch,
   SkipBack,
@@ -2206,8 +2201,8 @@ const menus = computed<Menu[]>(() => {
             ]
           : []),
         {
-          id: 'file.print', label: 'Imprimir ou PDF vetorial…',
-          keywords: 'exportar várias peças juntas livreto caderno papel A4 A5',
+          id: 'file.print', label: 'Imprimir ou exportar PDF…',
+          keywords: 'vetorial várias peças juntas livreto caderno papel A4 A5',
           shortcut: keys.print,
           disabled: !ready,
           separator: true,
@@ -2222,11 +2217,6 @@ const menus = computed<Menu[]>(() => {
           id: 'file.png', label: 'Exportar em PNG…',
           disabled: !ready,
           run: () => exportScore('png', engraving.value),
-        },
-        {
-          id: 'file.pdfImage', label: 'Exportar em PDF contínuo (imagem)…',
-          disabled: !ready,
-          run: () => exportScore('pdf', engraving.value),
         },
         {
           id: 'file.latex', label: 'Exportar em LaTeX + GABC…',
@@ -2396,8 +2386,9 @@ const menus = computed<Menu[]>(() => {
         })),
         {
           id: 'edit.clean', label: 'Retirar sinais (episemas, ij., asteriscos)…',
-          keywords: 'tirar limpar mora vaticana',
+          keywords: 'tirar limpar remover apagar retirar sinais episemas epissemas pontos mora ictus tornar como na edição vaticana',
           disabled: !editing,
+          disabledReason: !onSheet ? 'Volte à vista Partitura ou Dividido para retirar sinais.' : undefined,
           separator: true,
           run: () => (cleaning.value = true),
         },
@@ -2858,32 +2849,6 @@ onMounted(() => {
       <span class="sc-toolbar__sep" />
       <button
         class="sc-btn sc-btn--icon"
-        :aria-label="localize('Abrir')"
-        :title="localize('Abrir')+' (' + shortcuts.open + ')'"
-        data-action-id="file.open" @click="invokeAction('file.open')"
-      >
-        <FolderOpen />
-      </button>
-      <button
-        class="sc-btn sc-btn--icon"
-        :aria-label="localize('Salvar')"
-        :title="localize('Salvar')+' (' + shortcuts.save + ')'"
-        :disabled="busy"
-        data-action-id="file.save" @click="invokeAction('file.save')"
-      >
-        <Save />
-      </button>
-      <button
-        class="sc-btn sc-btn--icon"
-        :aria-label="localize('Imprimir ou gerar PDF')"
-        :title="localize('Imprimir ou gerar PDF')+' (' + shortcuts.print + ')'"
-        :disabled="!editable || !score"
-        data-action-id="file.print" @click="invokeAction('file.print')"
-      >
-        <Printer />
-      </button>
-      <button
-        class="sc-btn sc-btn--icon"
         :aria-label="localize('Desfazer')"
         :title="localize('Desfazer (Ctrl+Z)')"
         :disabled="!canUndo || !editable"
@@ -2909,29 +2874,6 @@ onMounted(() => {
       >
         <Search />
       </button>
-      <span class="tool-group" data-tour="notes">
-        <template v-if="view !== 2 && !inspecting && !modern">
-          <button
-            class="sc-btn sc-btn--icon"
-            :aria-label="localize('Comentar a sílaba')"
-            :title="localize('Comentar a sílaba selecionada')"
-            :disabled="!editable || currentGroup < 0"
-            data-action-id="lyrics.comment" @click="invokeAction('lyrics.comment')"
-          >
-            <MessageSquareText />
-          </button>
-          <button
-            class="sc-btn sc-btn--icon"
-            :aria-label="localize('Texto acima da pauta')"
-            :title="localize('Texto acima da pauta: clique no lugar e escreva (Schola, Todos…)')"
-            :aria-pressed="writing"
-            :disabled="!editable || !notes.length"
-            data-action-id="lyrics.aboveMode" @click="invokeAction('lyrics.aboveMode')"
-          >
-            <AboveIcon />
-          </button>
-        </template>
-      </span>
       <template v-if="view !== 2 && !inspecting && !modern">
         <span class="sc-toolbar__sep" />
         <Teleport :to="docked ? '#syllable-actions' : 'body'" :disabled="!docked">
@@ -2945,16 +2887,6 @@ onMounted(() => {
             @click="toggleKeyboard"
           >
             <Keyboard />
-          </button>
-          <button
-            class="sc-btn sc-btn--icon"
-            v-if="!docked"
-            :aria-label="localize('Abrir sílaba')"
-            :disabled="!editable || currentGroup < 0"
-            :title="localize('Abrir a sílaba selecionada em uma janela')"
-            @click="lockSyllable"
-          >
-            <Maximize2 />
           </button>
           <button
             v-if="docked"

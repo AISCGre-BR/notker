@@ -297,9 +297,9 @@ separadamente, preserva as quebras explícitas e distribui o espaço livre da
 pauta entre os grupos. A centralização automática usa uma aproximação para
 o latim. O painel cobre ajustes visuais do GregorioTeX e não interpreta macros TeX.
 
-## Impressão e PDF vetorial
+## Impressão e PDF
 
-Use **Ctrl+P** ou **Arquivo → Imprimir ou PDF vetorial**. A prévia começa com a
+Use **Ctrl+P** ou **Arquivo → Imprimir ou exportar PDF**. A prévia começa com a
 peça ativa. Escolha A4, A5 ou dimensões personalizadas de 80 a 500 mm,
 ajuste a margem e acrescente cabeçalho, rodapé e numeração. A largura do
 papel redistribui a música mantendo a escala definida em **Aparência**.
@@ -311,8 +311,8 @@ mudar a ordem e iniciar cada peça em nova página. A lista e a paginação
 valem só enquanto a prévia estiver aberta. Mudar a largura, as margens ou
 a lista limpa as quebras manuais. O documento e seu histórico ficam intactos.
 
-Escolha **Imprimir** para abrir o diálogo do sistema ou **PDF vetorial**
-para gravar todas as páginas com as fontes incorporadas. A fonte Junicode,
+Escolha **Imprimir…** para abrir o diálogo do sistema ou **Exportar PDF…** para
+gravar as páginas em PDF vetorial com as fontes incorporadas. A fonte Junicode,
 sob [licença SIL OFL 1.1](../public/fonts/Junicode-OFL.txt), complementa as
 fontes de texto na impressão, inclusive para ℣ e ℟. Consulte o
 [roteiro da 0.5](testes-0.5.md) para reproduzir os testes.

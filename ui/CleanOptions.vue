@@ -18,8 +18,14 @@ const rhythmic: CleanKey[] = ['episemas', 'ictus', 'moras']
 
 <template>
   <div class="options">
+    <div class="quick">
+      <button type="button" class="sc-btn sc-btn--elevated" @click="set(rhythmic, true)">
+        {{ translate('Como na edição Vaticana') }}
+      </button>
+      <button type="button" class="sc-btn" @click="options = cleanNothing()">{{ translate('Desmarcar tudo') }}</button>
+    </div>
     <fieldset v-for="group in groups" :key="group.name">
-      <legend>{{ group.name }}</legend>
+      <legend>{{ translate(group.name) }}</legend>
       <label v-for="key in group.keys" :key="key" class="check">
         <input
           type="checkbox"
@@ -27,7 +33,10 @@ const rhythmic: CleanKey[] = ['episemas', 'ictus', 'moras']
           :disabled="key === 'heights' && options.episemas"
           @change="set([key], ($event.target as HTMLInputElement).checked)"
         />
-        <span>{{ cleanLabels[key][0] }}<small v-if="cleanLabels[key][1]">{{ cleanLabels[key][1] }}</small></span>
+        <span>
+          {{ translate(cleanLabels[key][0]) }}
+          <small v-if="cleanLabels[key][1]">{{ translate(cleanLabels[key][1]) }}</small>
+        </span>
       </label>
     </fieldset>
     <label class="breaks">
@@ -38,12 +47,6 @@ const rhythmic: CleanKey[] = ['episemas', 'ictus', 'moras']
         <option value="z">{{ translate('Quebrar a linha e esticar') }}</option>
       </select>
     </label>
-    <div class="quick">
-      <button type="button" class="sc-btn sc-btn--elevated" @click="set(rhythmic, true)">
-        Como na edição Vaticana
-      </button>
-      <button type="button" class="sc-btn" @click="options = cleanNothing()">{{ translate('Desmarcar tudo') }}</button>
-    </div>
   </div>
 </template>
 
@@ -62,7 +65,7 @@ fieldset {
   padding: 0;
   border: 0;
 }
-fieldset:first-child {
+fieldset:first-of-type {
   grid-row: span 2;
 }
 .breaks {

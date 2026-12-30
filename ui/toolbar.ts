@@ -1,35 +1,47 @@
 // Presentation only. The commands themselves live in the reactive menu registry.
 import type { Component } from 'vue'
 import {
-  BookOpen, BookImage, ClipboardPaste, Copy, Scissors, CopyPlus, FilePlus, FolderPlus,
+  ArrowDown, ArrowUp, BrushCleaning, Keyboard, Plus, Redo2, Settings, SquareDashed,
+  FileCode, FileImage, FolderOpen, Image, TextInitial, Trash2, Undo2, WrapText,
+  BookOpenCheck, BookOpen, BookImage, ClipboardPaste, Copy, Scissors, CopyPlus, FilePlus, FolderPlus, FolderInput,
   Save, Search, Printer, Download, Maximize2, MousePointer2, Pencil, Settings2,
   MessageSquareText, Languages, Split, Merge, Type, Heading, Eraser, LayoutTemplate,
-  Ruler, Palette, Layers, ScanSearch, Music, AudioLines, SkipBack, RotateCcw,
+  Ruler, Palette, Layers, ScanSearch, Music, AudioLines, SkipBack, RotateCcw, SwatchBook, TextCursorInput,
 } from '@lucide/vue'
 import { AboveIcon, ScoreIcon, ModernIcon, PorrectusIcon, LyricIcon, InsertIcon } from './scoreIcons'
 import { sectionIcons } from './paletteSections'
 import type { MenuAction } from './actions'
 
-export type ToolbarTabId = 'home' | 'notation' | 'lyrics' | 'nabc' | 'appearance' | 'study' | 'project'
+export type ToolbarTabId = 'home' | 'edit' | 'notation' | 'lyrics' | 'nabc' | 'appearance' | 'study' | 'project'
 export type ToolbarGroup = { label: string; actions: readonly string[] }
 export type ToolbarTab = { id: ToolbarTabId; label: string; groups: readonly ToolbarGroup[] }
 const group = (label: string, ...actions: string[]): ToolbarGroup => ({ label, actions })
 export const toolbarTabs: readonly ToolbarTab[] = [
   { id: 'home', label: 'Início', groups: [
-    group('Começar', 'file.new', 'file.gregobase', 'file.metadata'),
+    group('Começar', 'file.new', 'file.open', 'file.gregobase', 'file.metadata'),
     group('Escrita', 'lyrics.edit', 'notation.insert', 'notation.shape', 'syllable.open'),
     group('Saída', 'file.save', 'file.print'),
     group('Trecho', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate'),
     group('Seleção', 'select.neume', 'select.syllable'),
   ] },
+  { id: 'edit', label: 'Editar', groups: [
+    group('Peça', 'edit.clean'),
+    group('Histórico', 'edit.undo', 'edit.redo'),
+    group('Trecho', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate', 'edit.delete', 'edit.eraser'),
+    group('Seleção', 'select.all', 'select.neume', 'select.syllable'),
+    group('Nota', 'note.up', 'note.down', 'note.advanced'),
+    group('Sílaba', 'lyrics.edit', 'syllable.annotations', 'syllable.open', 'syllable.split', 'syllable.join'),
+    group('Geral', 'settings.general'),
+  ] },
   { id: 'notation', label: 'Notação', groups: [
     group('Escrita', 'notation.insert', 'notation.shape', 'notation.figures'),
+    group('Entrada', 'note.insertAfter', 'notation.keyboard', 'notation.break'),
     group('Sinais', 'palette.rhythm', 'palette.liquescence', 'palette.marks'),
     group('Pauta', 'palette.bars', 'palette.extraBars', 'palette.accidentals', 'palette.clefs'),
     group('Ajustes', 'note.advanced', 'edit.clean'),
   ] },
   { id: 'lyrics', label: 'Texto', groups: [
-    group('Escrita', 'lyrics.edit', 'lyrics.translate', 'lyrics.aboveMode', 'lyrics.comment'),
+    group('Escrita', 'lyrics.edit', 'lyrics.translate', 'lyrics.above', 'lyrics.aboveMode', 'lyrics.comment'),
     group('Sílaba', 'syllable.open', 'syllable.split', 'syllable.join', 'syllable.annotations'),
     group('Peça', 'file.metadata'),
   ] },
@@ -49,6 +61,7 @@ export const toolbarTabs: readonly ToolbarTab[] = [
   { id: 'project', label: 'Projeto', groups: [
     group('Organizar', 'project.new', 'project.convert', 'project.saveAs'),
     group('Saída', 'project.printAll', 'file.saveAsGabc'),
+    group('Exportar', 'file.svg', 'file.print', 'file.png', 'file.latex'),
   ] },
 ]
 
@@ -72,27 +85,40 @@ export const appearanceCommands = [
 ] as const
 
 const presentation: Record<string, [Component, string?]> = {
+  'file.open': [FolderOpen, 'Abrir'],
   'file.save': [Save],
-  'file.print': [Printer, 'Imprimir ou PDF'],
+  'file.print': [Printer, 'Exportar PDF'],
   'file.new': [FilePlus, 'Nova partitura'],
   'file.gregobase': [Search, 'GregoBase'],
   'file.metadata': [Heading, 'Título e dados'],
+  'edit.undo': [Undo2],
+  'edit.redo': [Redo2],
   'edit.cut': [Scissors],
   'edit.copy': [Copy],
   'edit.paste': [ClipboardPaste],
   'edit.duplicate': [CopyPlus],
+  'edit.delete': [Trash2],
+  'edit.eraser': [Eraser],
+  'select.all': [SquareDashed],
   'select.neume': [MousePointer2, 'Selecionar neuma'],
-  'select.syllable': [MousePointer2, 'Selecionar sílaba'],
+  'select.syllable': [TextCursorInput, 'Selecionar sílaba'],
   'syllable.open': [Maximize2, 'Abrir melisma'],
   'notation.insert': [InsertIcon, 'Inserir notas'],
   'notation.shape': [Pencil, 'Mudar forma'],
   'notation.figures': [PorrectusIcon, 'Neumas compostos'],
   ...Object.fromEntries(paletteCommands.map(([id, name]) => [id, [sectionIcons[name], name]])),
+  'note.up': [ArrowUp],
+  'note.down': [ArrowDown],
+  'note.insertAfter': [Plus, 'Nota após a selecionada'],
+  'notation.keyboard': [Keyboard],
+  'notation.break': [WrapText, 'Quebra de linha'],
+  'settings.general': [Settings, 'Configurações'],
   'note.advanced': [Settings2, 'Ajustes da nota'],
-  'edit.clean': [Eraser, 'Retirar sinais'],
+  'edit.clean': [BrushCleaning, 'Retirar sinais'],
   'lyrics.edit': [LyricIcon, 'Editar letra'],
   'lyrics.translate': [Languages, 'Tradução'],
-  'lyrics.aboveMode': [AboveIcon, 'Texto acima da pauta'],
+  'lyrics.above': [TextInitial, 'Texto acima da pauta'],
+  'lyrics.aboveMode': [AboveIcon],
   'lyrics.comment': [MessageSquareText, 'Comentário'],
   'syllable.split': [Split, 'Dividir sílaba'],
   'syllable.join': [Merge, 'Unir sílabas'],
@@ -103,7 +129,7 @@ const presentation: Record<string, [Component, string?]> = {
   'appearance.nabc': [Layers, 'Duplex e Triplex'],
   'nabc.review': [ScanSearch, 'Revisar campos'],
   'view.appearance': [Palette, 'Aparência da peça'],
-  'settings.styles': [Palette, 'Gerenciar estilos'],
+  'settings.styles': [SwatchBook, 'Gerenciar estilos'],
   'appearance.heading': [Heading, 'Título e subtítulo'],
   'appearance.text': [Type, 'Textos'],
   'appearance.music': [ScoreIcon, 'Pauta e notas'],
@@ -117,10 +143,13 @@ const presentation: Record<string, [Component, string?]> = {
   'play.resetPitch': [RotateCcw, 'Altura original'],
   'play.start': [SkipBack],
   'project.new': [FolderPlus, 'Novo projeto'],
-  'project.convert': [FolderPlus],
+  'project.convert': [FolderInput],
   'project.saveAs': [Save, 'Salvar projeto como'],
-  'project.printAll': [Printer, 'PDF do projeto'],
+  'project.printAll': [BookOpenCheck, 'PDF do projeto'],
   'file.saveAsGabc': [Download],
+  'file.svg': [FileImage, 'SVG'],
+  'file.png': [Image, 'PNG'],
+  'file.latex': [FileCode, 'LaTeX + GABC'],
 }
 
 export type ResolvedAction = { id: string; icon: Component; short?: string; action: MenuAction }

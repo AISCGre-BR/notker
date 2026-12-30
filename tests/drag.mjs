@@ -334,6 +334,7 @@ const tabAction = async (id) => {
   button.attrs.onClick()
   await tick()
 }
+const openFile = () => key('o', { ctrlKey: true })
 const ribbonAction = (id) => find((a, n) => n.type === 'button' && a['data-action-id'] === id, byClass('toolbar-groups'))
 const sheet = byClass('sheet')
 function point(index) {
@@ -359,6 +360,7 @@ function fire(type, p, steps = 0, extra = {}) {
 }
 // A barra não repete o que o teclado e os menus já fazem. O código sozinho fica no menu Exibir.
 for (const gone of [
+  'Abrir', 'Salvar', 'Imprimir ou gerar PDF', 'Comentar a sílaba', 'Texto acima da pauta', 'Abrir sílaba',
   'Código', 'Inspecionar', 'Adicionar nota', 'Subir nota', 'Descer nota', 'Excluir seleção',
   'Título e dados da peça', 'Tradução da peça', 'Editar texto',
 ])
@@ -384,9 +386,44 @@ const p = point(1)
 // O perfil iniciante começa expandido. A faixa categoria não altera a vista nem a ferramenta.
 assert(!byClass('rail'))
 assert(byClass('context-toolbar'))
+await tabAction('edit')
+// A aba Editar precisa acompanhar inclusive os comandos novos do menu.
+const editMenu = find((a, n) => a['aria-haspopup'] === 'menu' && n.text === 'Editar', byClass('menubar'))
+editMenu.attrs.onClick({ detail: 1 })
+await tick()
+const editLabels = []
+find((a, n) => {
+  if (a.class === 'sc-menu__item') editLabels.push(n.children[1].text)
+}, byClass('menubar'))
+assert(editLabels.length)
+for (const label of editLabels)
+  assert(find(a => a.title?.startsWith(label) && a['data-action-id'], byClass('toolbar-groups')), label)
+editMenu.attrs.onClick({ detail: 1 })
+await tick()
+assert.equal(byClass('toolbar-action').attrs['data-action-id'], 'edit.clean')
+await ribbonAction('edit.clean').attrs.onClick()
+await tick()
+assert(find(a => a.id === 'clean-title'))
+find((a, n) => n.type === 'button' && n.text === 'Cancelar', byClass('wide-dialog')).attrs.onClick()
+await tick()
+assert(!find(a => a.id === 'clean-title'))
+find(a => a['data-action-id'] === 'help.search').attrs.onClick()
+await tick()
+const queryInput = find(a => a.role === 'combobox', byClass('palette'))
+for (const query of ['retirar episemas', 'tornar edição vaticana']) {
+  queryInput.attrs['onUpdate:modelValue'](query)
+  await tick()
+  const result = find(a => a.role === 'option', byClass('palette'))
+  assert(result.children.some(n => n.text?.startsWith('Retirar sinais')), query)
+}
+byClass('palette').attrs.onKeydown({ key: 'Escape', preventDefault() {}, stopPropagation() {} })
+await tick()
 await tabAction('notation')
 assert(ribbonAction('notation.insert'))
+for (const id of ['note.insertAfter', 'notation.keyboard', 'notation.break'])
+  assert(ribbonAction(id), id)
 await tabAction('lyrics')
+assert(ribbonAction('lyrics.above'))
 assert(ribbonAction('lyrics.translate'))
 await tabAction('nabc')
 assert(ribbonAction('appearance.nabc'))
@@ -396,12 +433,19 @@ await tabAction('study')
 assert(ribbonAction('play.rhythm'))
 await tabAction('project')
 assert(ribbonAction('project.new'))
+for (const id of ['file.svg', 'file.png', 'file.print', 'file.latex'])
+  assert(ribbonAction(id), id)
+assert(!ribbonAction('file.pdfImage'))
 await tabAction('home')
 assert(ribbonAction('select.syllable'))
-for (const id of ['lyrics.edit', 'notation.insert', 'notation.shape', 'file.save', 'file.print'])
+for (const id of ['file.open', 'lyrics.edit', 'syllable.open', 'notation.insert', 'notation.shape', 'file.save', 'file.print'])
   assert(ribbonAction(id), id)
 // Os controles aparecem só quando há conteúdo fora da área visível.
 const toolbar = byClass('toolbar-groups')
+const writing = find(a => a.role === 'group' && a['aria-label'] === 'Escrita', toolbar)
+assert(writing)
+for (const id of ['lyrics.edit', 'notation.insert', 'notation.shape'])
+  assert(find(a => a['data-action-id'] === id, writing), id)
 const viewport = find(a => a.class === 'viewport', toolbar)
 const track = find(a => a.class === 'track', toolbar)
 const arrow = label => find(a => a['aria-label'] === label, toolbar)
@@ -443,6 +487,8 @@ assert.equal(edits.length, initialEdits)
 assert(byClass('context-strip').attrs.class.includes('insert'))
 await menuItem('Exibir', 'Interface avançada')
 assert(byClass('context-strip').attrs.class.includes('insert'))
+assert.equal(ribbonAction('notation.insert').attrs['aria-pressed'], true)
+assert.equal(ribbonAction('notation.shape').attrs['aria-pressed'], false)
 await menuItem('Exibir', 'Interface iniciante')
 assert(byClass('context-strip').attrs.class.includes('insert'))
 action('Voltar a selecionar')
@@ -620,8 +666,7 @@ await tick()
 assert.equal(byClass('selected').attrs['data-note'], 1)
 assert(point(1).clientY < p.clientY)
 
-action('Abrir (')
-await tick()
+await openFile()
 const notes = study.groups.flatMap((g) => g.symbols.filter((s) => s.kind === 'note'))
 for (const zoom of [0.75, 1, 1.25]) {
   scale = (920 / 7400) * zoom
@@ -841,8 +886,7 @@ assert(!byClass('preview'))
 
 // Item 05 do roteiro manual. No centro do pes, a virga entra entre as notas.
 opened = lab
-action('Abrir (')
-await tick()
+await openFile()
 fire('Pointerdown', point(0))
 fire('Pointerup', point(0))
 await tick()
@@ -1003,8 +1047,7 @@ await tick()
 assert.equal(field().attrs.value, source)
 opened = nabc
 source = readFileSync(sources.at(-1), 'utf8')
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 await cursor(source.indexOf('j|ta'))
 assert.equal(byClass('selected').attrs['data-note'], 3)
 await cursor(source.indexOf('gh|pe'))
@@ -1018,6 +1061,13 @@ const beforePrint = field().attrs.value
 await key('p', { ctrlKey: true })
 assert(byClass('print-preview'))
 assert(byClass('paper'))
+assert(byClass('pager'))
+assert(!find(a => a['aria-label'] === 'Disposição do PDF', byClass('print-preview')))
+const printButtons = descend(byClass('print-toolbar'), n => n.type === 'button')
+const hasLabel = (button, label) => button.text === label ||
+  button.children.some(child => child.type.trim() === label || child.text === label)
+assert.equal(printButtons.filter(button => hasLabel(button, 'Exportar PDF…')).length, 1)
+assert(printButtons.some(button => hasLabel(button, 'Imprimir…')))
 const entries = () => byClass('print-options').children.filter((n) => n.attrs.class === 'entry')
 assert.equal(entries().length, 1)
 await byClass('wide').attrs.onClick()
@@ -1080,8 +1130,7 @@ assert.deepEqual(commands.at(-1).operation, {
 const openAlignment = async () => {
   opened = aligned
   source = readFileSync(sources.at(-2), 'utf8')
-  action('Abrir (Ctrl+O)')
-  await tick()
+  await openFile()
   context(0)
   await tick()
   find((a) => a.class === 'back').attrs.onPointerdown({ target: 1, currentTarget: 1 })
@@ -1117,8 +1166,7 @@ async function openTriplex() {
   opened = structuredClone(aligned)
   opened.groups[1].segments[0].fields[0] = 'vi/ta'
   source = readFileSync(sources.at(-2), 'utf8')
-  action('Abrir (Ctrl+O)')
-  await tick()
+  await openFile()
   return find((a) => a['data-segment'] === 0 && a['data-layer'] === 0)
 }
 const hitAncient = (g, i) => ({
@@ -1215,8 +1263,7 @@ for (const count of [1, null]) {
 opened = structuredClone(aligned)
 opened.groups[1].segments[1].fields[1] = 'zz'
 source = readFileSync(sources.at(-2), 'utf8')
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 byClass('nabc-issue').attrs.onClick()
 await tick()
 assert.equal(find((a) => a['aria-label'] === 'Transcrição NABC').value, 'zz')
@@ -1311,8 +1358,7 @@ assert(!splitForm())
 // A entrada por teclado escreve no código, com só a pauta à vista e o cursor depois da nota.
 opened = lab
 source = readFileSync(labPath, 'utf8')
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 action('Partitura')
 await tick()
 assert(!field())
@@ -1371,8 +1417,7 @@ source = labText
 // Em uma sílaba com NABC, ")" sai do grupo inteiro.
 opened = nabc
 source = readFileSync(sources.at(-1), 'utf8')
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 action('Escrever em GABC pelo teclado')
 await tick()
 await tick()
@@ -1385,8 +1430,7 @@ assert.equal(ancientEntry.selectionStart, close + 1)
 await key('Escape')
 opened = lab
 source = labText
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 action('Dividido')
 await tick()
 await openTitle()
@@ -1409,12 +1453,13 @@ const clickKey = async (key, extra = {}) => {
 }
 // Texto acima: a ferramenta mostra o lugar, um clique abre o campo ali e uma sugestão já grava.
 opened = study
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 const labelled = (label) => find((a) => a['aria-label'] === label)
-labelled('Texto acima da pauta').attrs.onClick()
+await tabAction('lyrics')
+assert(ribbonAction('lyrics.comment'))
+ribbonAction('lyrics.aboveMode').attrs.onClick()
 await tick()
-assert(labelled('Texto acima da pauta').attrs['aria-pressed'])
+assert(ribbonAction('lyrics.aboveMode').attrs['aria-pressed'])
 fire('Pointermove', point(2))
 await tick()
 assert(byClass('above-ghost'))
@@ -1426,9 +1471,10 @@ await tick()
 const wrote = commands.at(-1)
 const placedAbove = wrote.changes?.[0].lyric ?? wrote.operation.value
 assert(/<alt>Schola<\/alt>|\[alt:Schola\]/.test(placedAbove), placedAbove)
-assert(!byClass('above-box') && labelled('Texto acima da pauta').attrs['aria-pressed'])
+assert(!byClass('above-box') && ribbonAction('lyrics.aboveMode').attrs['aria-pressed'])
 await key('Escape')
-assert(!labelled('Texto acima da pauta').attrs['aria-pressed'])
+assert(!ribbonAction('lyrics.aboveMode').attrs['aria-pressed'])
+await tabAction('home')
 // Tradução: a folha mostra o encaixe enquanto se escreve, e nada é gravado antes de aplicar.
 await menuItem('Inserir', 'Tradução da peça')
 assert(byClass('text-panel') && !byClass('rail'))
@@ -1480,8 +1526,7 @@ assert.match(commands.at(-1).operations[0].lyric, /red,26;green,107;blue,95/)
 await key('Escape')
 opened = nabc
 source = readFileSync(sources.at(-1), 'utf8')
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 // Busca por regex usa a seleção real da área de código.
 await key('f', { ctrlKey: true })
 const regexSearch = find((a) => a['aria-label'] === 'Localizar texto')
@@ -1492,8 +1537,7 @@ assert(/^[gh]$/.test(selection()))
 await key('Escape')
 // Um sinal vale para o trecho inteiro, na paleta e no botão direito, e o trecho continua marcado.
 opened = study
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 await key('ArrowRight', { shiftKey: true })
 await key('ArrowRight', { shiftKey: true })
 const wholeRange = (action) =>
@@ -1528,8 +1572,7 @@ assert.deepEqual(edits.at(-1), { piece: 0, index: 5, edit: { type: 'mora', value
 // As setas passam pela barra interna, e a nota nova pode entrar dos dois lados dela.
 opened = barred
 source = readFileSync(barredPath, 'utf8')
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 action('Partitura')
 await tick()
 assert.equal(byClass('selected').attrs['data-note'], 0)
@@ -1548,8 +1591,7 @@ assert.deepEqual(
   { group: 1, anchor: null, bar: 0, after: true, position: undefined, shape: 'punctum' },
 )
 opened = barred
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 await key('ArrowRight')
 await key('ArrowRight')
 await tick()
@@ -1572,16 +1614,14 @@ for (const [index, side, expected] of [
   const { anchor, after, bar } = commands.at(-1).slot
   assert.deepEqual({ anchor, after, bar }, expected)
   opened = barred
-  action('Abrir (Ctrl+O)')
-  await tick()
+  await openFile()
 }
 await key('Escape')
 // Ctrl+Enter põe a quebra depois da barra que segue a sílaba e desfaz a que já existe.
 async function openLines() {
   opened = lines
   source = readFileSync(brokenPath, 'utf8')
-  action('Abrir (Ctrl+O)')
-  await tick()
+  await openFile()
 }
 const undone = { type: 'removeSign', group: 3, ordinal: 0 }
 await openLines()
@@ -1620,8 +1660,7 @@ for (const [index, side] of [[0, -1], [0, 1], [1, -1], [1, 1]])
   assert.deepEqual(await breakAt(index, side), [0, true])
 // Longe da barra, a quebra entra depois da sílaba clicada, dos dois lados da nota.
 opened = lab
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 for (const side of [-1, 1]) {
   find((a) => a.title?.startsWith('Inserir Quebra esticada')).attrs.onClick({ shiftKey: false })
   await tick()
@@ -1633,8 +1672,7 @@ for (const side of [-1, 1]) {
   assert.equal(commands.at(-1).operation.anchor, 2)
   await key('Escape')
   opened = structuredClone(lab)
-  action('Abrir (Ctrl+O)')
-  await tick()
+  await openFile()
 }
 // A faixa, a barra e a moldura dizem o modo em uso. Um clique fora da pauta avisa.
 const pressedTool = (label) => find((a) => a['aria-label'] === label).attrs['aria-pressed']
@@ -1695,8 +1733,7 @@ const clickNote = async (index, extra) => {
 const ctrl = { ctrlKey: true }
 const shift = { shiftKey: true }
 opened = structuredClone(lab)
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 await clickKey('lyric:1')
 assert(boxes() >= 1 && !byClass('selected') && !byClass('inline-lyric'))
 // Sem nota selecionada, as setas não mudam a melodia.
@@ -1730,8 +1767,7 @@ assert.deepEqual(commands.at(-1).notes, [2])
 assert.deepEqual(commands.at(-1).operations.map((o) => [o.type, o.group]), [['eraseText', 1]])
 // Só textos: Delete apaga sem perguntar.
 opened = structuredClone(lab)
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 await clickKey('lyric:1')
 await clickKey('lyric:2', ctrl)
 await key('Delete')
@@ -1739,8 +1775,7 @@ assert(!find((a) => a.role === 'alertdialog'))
 assert.deepEqual(commands.at(-1).operations.map((o) => o.group), [2, 1])
 // Notas avulsas mudam juntas. Notas vizinhas viram um trecho comum.
 opened = structuredClone(lab)
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 await clickNote(0)
 await clickNote(2, ctrl)
 assert(ranged(0) && !ranged(1) && ranged(2))
@@ -1985,8 +2020,7 @@ const translateAs = async (text) => {
 document.body = {}
 opened = structuredClone(study)
 await key('Escape')
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 await translateAs('Es-tre-la')
 savedName = 'outro.gabc'
 unsaved = commands.length
@@ -2010,7 +2044,7 @@ await translateAs('As-tro-s')
 const leave = async (reply) => {
   answer = reply
   const before = [asked.length, commands.length]
-  action('Abrir (Ctrl+O)')
+  await openFile()
   for (let i = 0; i < 6; i++) await tick()
   return [asked.length - before[0], commands.length - before[1]]
 }
@@ -2050,7 +2084,7 @@ assert(!firstCard())
 // Com uma nota escolhida, a paleta muda a forma dela. Sem escolha, com Shift ou já inserindo, insere.
 opened = structuredClone(lab)
 answer = 'discard'
-action('Abrir (Ctrl+O)')
+await openFile()
 for (let i = 0; i < 4; i++) await tick()
 action('Partitura')
 await tick()
@@ -2148,7 +2182,7 @@ labelled('Clave').attrs.onChange({ target: { value: 'treble' } })
 await tick()
 const openInModern = async (page) => {
   opened = page
-  action('Abrir (Ctrl+O)')
+  await openFile()
   for (let i = 0; i < 4; i++) await tick()
 }
 await openInModern(bass)
@@ -2175,7 +2209,7 @@ const writeLyrics = async (value) => {
 const reopen = async () => {
   opened = structuredClone(lab)
   answer = 'discard'
-  action('Abrir (Ctrl+O)')
+  await openFile()
   for (let i = 0; i < 4; i++) await tick()
 }
 const leaveLyrics = async () => {
@@ -2262,8 +2296,7 @@ savedName = 'salvo.gabc'
 // Limpar um campo o retira do arquivo, e um nome vazio volta ao provisório. Só escrever um
 // título marca a caixa que o mostra.
 opened = { ...structuredClone(lines), headers: [['name', 'Kyrie'], ['mode', '8']] }
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 const modelOf = (test) => find((a, n) => n.type === 'input' && test(a), titleForm()).attrs
 const writeField = async (example, value) => {
   modelOf((a) => a.placeholder?.includes(example))['onUpdate:modelValue'](value)
@@ -2290,8 +2323,7 @@ assert.deepEqual(commands.at(-1).changes, [
   { name: 'mode', value: null },
 ])
 opened = { ...structuredClone(lines), headers: [['name', 'Kyrie']] }
-action('Abrir (Ctrl+O)')
-await tick()
+await openFile()
 await openTitle()
 await writeField('Kyrie', 'Gloria')
 assert(!previewOff())

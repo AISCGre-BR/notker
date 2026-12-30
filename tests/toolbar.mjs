@@ -53,8 +53,13 @@ assert.equal(changeInterfaceProfile({ ...stored, interfaceProfile: 'advanced' },
 const ids = new Set(toolbarTabs.flatMap(tab => tab.groups.flatMap(group => group.actions)))
 const index = new Map([...ids].map(id => [id, { ...action, id }]))
 const resolved = resolveToolbar(index)
-assert.equal(resolved.length, 7)
+assert.equal(resolved.length, 8)
 assert(resolved.every(tab => tab.groups.every(group => group.items.length && group.items.every(item => item.action.id === item.id))))
+// No perfil avançado, os comandos da mesma categoria são identificados só pelo ícone.
+for (const tab of resolved) {
+  const items = tab.groups.flatMap(group => group.items)
+  assert.equal(new Set(items.map(item => item.icon)).size, items.length, tab.label)
+}
 assert.throws(() => resolveToolbar(new Map()))
 assert.throws(() => resolveToolbar(index, [{ id: 'home', label: 'Início', groups: [{ label: 'A', actions: ['file.new', 'file.new'] }] }]))
 const catalog = JSON.parse(readFileSync('ui/languages.json', 'utf8'))
@@ -73,4 +78,4 @@ for (const step of mod.tourSteps) {
 }
 for (const label of ['Passo {current} de {total}', 'Começar a usar', 'Sair do tour', 'Avançar', 'Voltar'])
   assert(catalog[label]?.every(Boolean), label)
-console.log('Registro de comandos, sete abas e migração dos perfis OK.')
+console.log('Registro de comandos, oito abas e migração dos perfis OK.')
