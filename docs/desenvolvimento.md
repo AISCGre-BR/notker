@@ -66,7 +66,7 @@ compilada; no uso local, deixe-a sem definir.
 
 ## Publicar uma versão
 
-O GitHub Actions compila os instaladores, mas **não cria nem publica releases**.
+O GitHub Actions compila os instaladores e pode anexá-los a um rascunho, mas **não cria nem publica releases**.
 O mantenedor utiliza seu login pessoal do GitHub CLI para criar a versão,
 de modo que o autor mostrado no GitHub seja a conta autenticada, não um bot.
 O arquivo de notas acompanha a tag, por exemplo
@@ -97,20 +97,41 @@ bash tools/publicar-release.sh publish
   com as notas e os arquivos. Se a execução ainda não apareceu, aguarde
   alguns instantes e repita; para uma nova compilação, use o modo `build`.
 
+### Publicar depois pelo celular
+
+Com a tag correta já enviada, execute:
+
+```sh
+bash tools/publicar-release.sh commit
+bash tools/publicar-release.sh draft
+```
+
+Se as mudanças já estiverem em um commit, pule o primeiro comando.
+O modo `draft` envia somente a main, sem mudar a tag, cria o rascunho
+pela conta pessoal com as notas da tag e despacha o fluxo
+**Anexar instaladores ao rascunho**. Assim que o despacho for confirmado,
+o computador pode ser desligado. O runner aguarda a compilação da tag e
+anexa os quatro pacotes. Após o fluxo terminar com sucesso, abra a página
+de releases no navegador do celular, confira os anexos e toque em
+**Publish release**. Não use esse modo para uma tag já publicada.
+Se o despacho ou a compilação falhar, corrija a causa e repita `draft`
+(ou informe o ID de uma execução válida de Instaladores). Não é preciso
+apagar um rascunho pessoal existente.
+
 A tag local `v0.3.1` existia antes de concluir essa versão. Se ainda não
 houver release associado, o modo
 `bash tools/publicar-release.sh push --retag-unpublished` permite corrigir
 a tag após confirmação explícita, com proteção contra mudança concorrente
 na tag remota. Não use para substituir um release já publicado: nesse
 caso, prepare uma nova versão. Se houver um rascunho prévio, o script
-também para, sem apagá-lo nem mudar seu autor.
+também para no modo `push`, sem apagá-lo nem mudar seu autor.
 
 Opcionalmente, `bash tools/publicar-release.sh notes-0.3.0` atualiza apenas
 o texto da publicação anterior, se ela existir. A 0.3.1 já inclui o resumo
 das novidades da 0.3.0, portanto essa etapa não é obrigatória e não modifica o autor original do release.
 O teste `bash tests/release.sh` usa Git e GitHub CLI simulados: cobre
 verificação de versões/ref, pacote de quatro plataformas, bloqueio de
-release existente e proteção da tag antiga. Ele não acessa a rede. Nunca
+release existente, proteção da tag antiga, criação pessoal do rascunho e anexos sem publicação. Ele não acessa a rede. Nunca
 publique ou altere tags/releases a partir de uma sessão automatizada sem
 solicitação explícita do mantenedor.
 

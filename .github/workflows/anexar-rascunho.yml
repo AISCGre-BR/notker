@@ -1,0 +1,43 @@
+name: Anexar instaladores ao rascunho
+# Não cria nem publica releases. O mantenedor cria o draft com o gh pessoal.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag já enviada
+        required: true
+      sha:
+        description: Commit que gerou os instaladores
+        required: true
+      draft:
+        description: ID do rascunho pessoal
+        required: true
+      run:
+        description: ID de Instaladores (opcional; procura pela tag e commit)
+        required: false
+        default: ''
+permissions:
+  actions: read
+  checks: read
+  contents: write
+concurrency:
+  group: anexar-${{ inputs.draft }}
+  cancel-in-progress: false
+jobs:
+  anexar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Aguardar compilação e anexar os quatro arquivos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          EXPECTED_SHA: ${{ inputs.sha }}
+          DRAFT_ID: ${{ inputs.draft }}
+          RUN: ${{ inputs.run }}
+          AUTHOR: ${{ github.actor }}
+        run: bash tools/anexar-rascunho.sh

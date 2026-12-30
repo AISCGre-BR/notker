@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publicação local pela conta de quem mantém o Notker. O Actions só compila.
+# Publicação local pela conta de quem mantém o Notker. O Actions compila e pode anexar ao rascunho.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 repo='AISCGre-BR/notker'
@@ -88,6 +88,7 @@ Notker $version — publicação pessoal ($repo)
   bash tools/publicar-release.sh push                         envia main e a tag; NÃO publica release
   bash tools/publicar-release.sh push --retag-unpublished     permite corrigir a tag antiga, somente se NÃO houver release
   bash tools/publicar-release.sh build                        solicita nova compilação da tag (se necessário)
+  bash tools/publicar-release.sh draft [RUN_ID]               cria rascunho pessoal e agenda anexos no GitHub; não publica
   bash tools/publicar-release.sh publish [RUN_ID]             aguarda/baixa os instaladores e publica pela sua conta
   bash tools/publicar-release.sh notes-0.3.0                  atualiza apenas as notas históricas da 0.3.0 (opcional)
 HELP
@@ -159,6 +160,50 @@ case "$mode" in
     confirm "COMPILAR $tag"
     gh workflow run instaladores.yml --repo "$repo" --ref "$tag"
     ;;
+  draft)
+    clean_main
+    account
+    # O novo fluxo vive na main; não mudar a tag dos binários já em compilação.
+    head=$(git rev-parse --verify "$tag^{commit}") || die 'A tag local não existe.'
+    tag_matches
+    run=${2:-}
+    [[ -z "$run" || "$run" =~ ^[0-9]+$ ]] || die 'ID de execução inválido.'
+    draft_info() {
+      gh api --paginate "repos/$repo/releases?per_page=100" \
+        --jq ".[] | select(.tag_name == \"$tag\") | [.id,.draft,.author.login,.html_url] | @tsv"
+    }
+    existing=$(draft_info) || die 'Não consegui consultar os releases.'
+    if [[ -n "$existing" ]]; then
+      IFS=$'\t' read -r draft_id is_draft author url <<< "$existing"
+      [[ "$is_draft" == true && "$author" == "$login" && "$draft_id" =~ ^[0-9]+$ ]] ||
+        die 'Já existe release publicado ou rascunho de outra conta. Nada será substituído.'
+    fi
+    confirm "RASCUNHO $tag"
+    # Envia somente a main com o fluxo de anexos; a tag permanece intacta.
+    git push origin refs/heads/main:refs/heads/main
+    tag_matches
+    if [[ -z "$existing" ]]; then
+      no_release
+      tagged_notes=$(mktemp)
+      trap 'rm -f "$tagged_notes"' EXIT
+      git show "$head:$notes" > "$tagged_notes"
+      [[ -s "$tagged_notes" ]] || die 'Notas da tag vazias.'
+      gh release create "$tag" --repo "$repo" --verify-tag --draft --title "$title" --notes-file "$tagged_notes"
+      for attempt in {1..5}; do
+        existing=$(draft_info) || die 'Não consegui consultar o rascunho.'
+        [[ -n "$existing" ]] && break
+        sleep 2
+      done
+      IFS=$'\t' read -r draft_id is_draft author url <<< "$existing"
+      [[ "$is_draft" == true && "$author" == "$login" && "$draft_id" =~ ^[0-9]+$ ]] ||
+        die 'Não consegui confirmar o rascunho pessoal; confira a página de releases.'
+    fi
+    gh workflow run anexar-rascunho.yml --repo "$repo" --ref main \
+      -f tag="$tag" -f sha="$head" -f draft="$draft_id" -f run="$run"
+    echo "Rascunho: $url"
+    echo "Acompanhe https://github.com/$repo/actions/workflows/anexar-rascunho.yml"
+    echo 'Após o fluxo concluir, confira os quatro arquivos e publique manualmente na página do rascunho.'
+    ;;
   publish)
     clean_main
     account
@@ -177,27 +222,8 @@ case "$mode" in
     gh run watch "$run" --repo "$repo" --exit-status
     [[ "$(gh run view "$run" --repo "$repo" --json conclusion --jq .conclusion)" == success ]] ||
       die 'O fluxo de instaladores não terminou com sucesso.'
-    out=$(mktemp -d "${TMPDIR:-/tmp}/notker-release-$version.XXXXXX")
-    echo "Pacotes temporários: $out"
-    gh run download "$run" --repo "$repo" --dir "$out" \
-      -n notker-Linux -n notker-Windows -n notker-macOS-arm64 -n notker-macOS-x64
-    # Apoia o layout de artefatos do fluxo Instaladores, sem usar o resultado de outra execução.
-    shopt -s nullglob
-    linux=("$out"/notker-Linux/appimage/*.AppImage)
-    mac_arm=("$out"/notker-macOS-arm64/*.dmg)
-    mac_intel=("$out"/notker-macOS-x64/*.dmg)
-    [[ ${#linux[@]} == 1 && ${#mac_arm[@]} == 1 && ${#mac_intel[@]} == 1 ]] || die 'Pacotes Linux ou macOS ausentes/ambíguos.'
-    cp "${linux[0]}" "$out/Notker-Linux.AppImage"
-    cp "${mac_arm[0]}" "$out/Notker-macOS-Apple-Silicon.dmg"
-    cp "${mac_intel[0]}" "$out/Notker-macOS-Intel.dmg"
-    for file in Notker-Windows.exe gregorio-lsp.exe gregorio-lsp-LICENSE.txt; do
-      [[ -s "$out/notker-Windows/$file" ]] || die "Artefato Windows incompleto: $file"
-    done
-    zip -j "$out/Notker-Windows.zip" "$out"/notker-Windows/{Notker-Windows.exe,gregorio-lsp.exe,gregorio-lsp-LICENSE.txt}
-    unzip -t "$out/Notker-Windows.zip"
-    assets=("$out"/Notker-Linux.AppImage "$out"/Notker-Windows.zip "$out"/Notker-macOS-Apple-Silicon.dmg "$out"/Notker-macOS-Intel.dmg)
-    for asset in "${assets[@]}"; do [[ -s "$asset" ]] || die "Arquivo vazio: $asset"; done
-    ls -lh "${assets[@]}"
+    source tools/pacotes-release.sh
+    pacotes_release
     echo "Notas: $notes. O release será criado pela conta $login."
     confirm "PUBLICAR $tag"
     no_release
