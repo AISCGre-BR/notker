@@ -17,7 +17,7 @@ await build({
   },
 })
 const mod = await import('../target/toolbar/dist/test.mjs')
-const { indexActions, runAction, searchActions, parsePreferences, readPreferences, changeInterfaceProfile, resolveToolbar, toolbarTabs, preferenceDefaults } = mod
+const { indexActions, runAction, searchActions, parsePreferences, readPreferences, needsInitialSetup, changeInterfaceProfile, resolveToolbar, toolbarTabs, preferenceDefaults } = mod
 let calls = 0
 const action = { id: 'syllable.open', label: 'Abrir sílaba', keywords: 'melisma', run: () => calls++ }
 const menu = { label: 'Editar', actions: [action] }
@@ -39,12 +39,23 @@ for (const sidebar of [false, true]) {
   assert.equal(old.sidebar, sidebar)
   assert.equal(old.tempo, 120)
   assert.equal(old.author, 'A')
+  assert.equal(old.displayName, '')
+  assert.equal(old.embedSource, false)
 }
 assert.equal(parsePreferences('{}').sidebar, false)
 assert.equal(parsePreferences('{"interfaceProfile":"bad","tempo":151}').tempo, 151)
 assert.deepEqual(parsePreferences('broken'), preferenceDefaults)
+assert.equal(parsePreferences('{"displayName":"  Cantor  ","author":"Autor","embedSource":true}').displayName,'Cantor')
+assert.equal(parsePreferences('{"displayName":42,"embedSource":true}').displayName,'')
+assert.equal(parsePreferences('{"author":"Autor","embedSource":true}').embedSource,true)
 assert.deepEqual(parsePreferences('null'), preferenceDefaults)
 assert.deepEqual(readPreferences(), preferenceDefaults)
+for (const [saved, tour, first] of [[null, null, true], ['broken', null, true], ['null', null, true], ['{}', null, false], ['{"sidebar":false}', null, false], [null, 'visto', false]]) {
+  globalThis.localStorage = { getItem: key => key === 'notker.preferences' ? saved : tour }
+  assert.equal(needsInitialSetup(), first, String(saved))
+}
+delete globalThis.localStorage
+
 const stored = { ...preferenceDefaults, sidebar: false, toolbarCollapsed: true }
 assert.deepEqual(parsePreferences(JSON.stringify(stored)), stored)
 assert.equal(changeInterfaceProfile(stored, 'beginner'), stored)

@@ -27,6 +27,7 @@ jobs:
       - run: npm run build
       - run: npm run test:editor
       - run: npm run test:toolbar
+      - run: bash tests/release.sh
       - run: cargo test --workspace --locked
       - run: npm run test:drag
       - run: npm run test:buscas

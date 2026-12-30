@@ -36,6 +36,18 @@ const barredPath = dir + '/barras.gabc'
 writeFileSync(barredPath, '%%\n(c4) A(g,h) (::)')
 const brokenPath = dir + '/quebra.gabc'
 writeFileSync(brokenPath, '%%\n(c4) A(g) (,) B(hz) C(g) (::)')
+// Exercício original: estados sucessivos da criação, projetados pelo Rust.
+const freshSources = [
+  'name: Sem título;\n%%\n(c4) A(g) (::)\n',
+  'name: Sem título;\n%%\n(c4) Ky(g)ri(g)e(g) (::)\n',
+  'name: Sem título;\n%%\n(c4) Ky(gh)ri(g)e(g) (::)\n',
+  'name: Sem título;\n%%\n(c4) Ky(gvh)ri(g)e(g) (::)\n',
+]
+const freshPaths = freshSources.map((text, i) => {
+  const path = dir + '/criacao-' + i + '.gabc'
+  writeFileSync(path, text)
+  return path
+})
 const sources = [
   ...files,
   'examples/glifos.gabc',
@@ -44,6 +56,7 @@ const sources = [
   barredPath,
   brokenPath,
   'examples/quilisma-porrectus.gabc',
+  ...freshPaths,
   'examples/edicao-07-nabc.gabc',
   'examples/edicao-02-nabc.gabc',
 ]
@@ -56,7 +69,7 @@ const pages = execFileSync(
   .split('\n')
   .map((line) => JSON.parse(line))
 
-const [original, up, down, ledger, study, lab, inserted, barred, lines, bass, aligned, nabc] = pages.map(
+const [original, up, down, ledger, study, lab, inserted, barred, lines, bass, emptyScore, startedScore, addedScore, shapedScore, aligned, nabc] = pages.map(
   ([page]) => page,
 )
 const positions = new Map(sources.map((path, i) => [readFileSync(path, 'utf8'), pages[i][1]]))
@@ -296,9 +309,9 @@ const renderer = createRenderer({
     )
     return [child, child]
   },
-  createElement: node,
-  createText: node,
-  createComment: node,
+  createElement: (tag) => Object.assign(node(tag), {domKind:1}),
+  createText: (text) => Object.assign(node(text), {domKind:3}),
+  createComment: (text) => Object.assign(node(text), {domKind:8}),
   parentNode: (n) => n.parent,
   nextSibling: (n) => n.parent?.children[n.parent.children.indexOf(n) + 1],
   setText: (n, t) => (n.text = t),
@@ -310,6 +323,10 @@ const renderer = createRenderer({
   remove: (n) => n.parent.children.splice(n.parent.children.indexOf(n), 1),
   patchProp: (n, key, old, v) => (n.attrs[key] = v),
 })
+globalThis.localStorage = {
+  getItem: key => key === 'notker.preferences' ? JSON.stringify({ interfaceProfile: 'beginner' }) : null,
+  setItem() {},
+}
 const { default: App } = await import('../target/drag/app.mjs')
 const root = node('root')
 const app = renderer.createApp(App)
@@ -1732,6 +1749,103 @@ const clickNote = async (index, extra) => {
 }
 const ctrl = { ctrlKey: true }
 const shift = { shiftKey: true }
+// A faixa, os menus e a busca leem o mesmo registro. A faixa nunca pode
+// aplicar a uma nota oculta um comando incompatível com o elemento escolhido.
+const checkAvailability = async (tab, id, disabled, reason) => {
+  await tabAction(tab)
+  const button = ribbonAction(id)
+  assert(button, id)
+  assert.equal(!!button.attrs.disabled, disabled, id)
+  if (disabled) {
+    assert(button.attrs['aria-description'], id)
+    assert.equal(button.parent.attrs.title, button.attrs.title, id)
+    if (reason) assert.equal(button.attrs['aria-description'], reason, id)
+    const before = [commands.length, edits.length]
+    button.attrs.onClick() // mesmo um evento sintético não executa um comando desabilitado
+    await tick()
+    assert.deepEqual([commands.length, edits.length], before, id)
+  }
+}
+const blockedNoteActions = async () => {
+  for (const id of ['note.up', 'note.down', 'edit.copy', 'edit.cut', 'edit.duplicate', 'note.advanced'])
+    await checkAvailability('edit', id, true)
+  await checkAvailability('notation', 'notation.shape', true, 'Selecione uma nota na pauta.')
+}
+opened = structuredClone(lab)
+await openFile()
+await clickNote(1)
+await checkAvailability('edit', 'note.up', false)
+await checkAvailability('notation', 'notation.shape', false)
+await clickNote(2, shift)
+await checkAvailability('edit', 'edit.copy', false)
+await checkAvailability('notation', 'notation.shape', false)
+await clickKey(null)
+await blockedNoteActions()
+await checkAvailability('edit', 'edit.delete', true, 'Selecione um elemento para excluir.')
+assert(!byClass('selected'))
+await checkAvailability('notation', 'notation.insert', false)
+// O mesmo motivo e bloqueio chegam ao menu e à busca, sem novos manipuladores.
+const reason = 'Selecione uma nota na pauta.'
+const menuTrigger = find((a, n) => a['aria-haspopup'] === 'menu' && n.text === 'Editar', byClass('menubar'))
+menuTrigger.attrs.onClick({ detail: 1 })
+await tick()
+const menuUp = find(a => a.title === reason && a['aria-description'] === reason, byClass('menubar'))
+assert(menuUp?.attrs.disabled)
+menuTrigger.attrs.onClick({ detail: 1 })
+await tick()
+find(a => a['data-action-id'] === 'help.search').attrs.onClick()
+await tick()
+find(a => a.role === 'combobox', byClass('palette')).attrs['onUpdate:modelValue']('Subir a altura')
+await tick()
+const unavailable = find(a => a.role === 'option' && a['aria-disabled'], byClass('palette'))
+assert.equal(unavailable?.attrs['aria-description'], reason)
+unavailable.attrs.onClick()
+await tick()
+assert(byClass('palette'))
+byClass('palette').attrs.onKeydown({ key: 'Escape', preventDefault() {}, stopPropagation() {} })
+await tick()
+const noSelection = [commands.length, edits.length]
+for (const code of ['ArrowUp', 'Insert', 'Delete']) await key(code)
+await key('c', ctrl)
+await key('x', ctrl)
+assert.deepEqual([commands.length, edits.length], noSelection)
+await clickKey('lyric:1')
+await blockedNoteActions()
+await checkAvailability('lyrics', 'lyrics.edit', false)
+await checkAvailability('edit', 'edit.delete', false)
+await checkAvailability('notation', 'note.insertAfter', true)
+await checkAvailability('nabc', 'nabc.edit', true)
+const textOnly = [commands.length, edits.length]
+await key('c', ctrl)
+await key('d', ctrl)
+await key('v', ctrl)
+assert.deepEqual([commands.length, edits.length], textOnly)
+opened = barred
+await openFile()
+await clickNote(0)
+await key('ArrowRight')
+assert(byClass('bar-selected'))
+await blockedNoteActions()
+await checkAvailability('edit', 'edit.delete', false)
+await checkAvailability('notation', 'note.insertAfter', false)
+await checkAvailability('lyrics', 'lyrics.edit', true)
+assert(byClass('bar-selected'))
+opened = nabc
+await openFile()
+const ancientKey = find(a => a['data-erase']?.startsWith('nabc:'))?.attrs['data-erase']
+assert(ancientKey, 'neuma visível na pauta')
+await clickKey(ancientKey)
+await blockedNoteActions()
+await checkAvailability('nabc', 'nabc.edit', false)
+ribbonAction('nabc.edit').attrs.onClick()
+await tick()
+assert(byClass('nabc-mode'))
+await checkAvailability('edit', 'edit.delete', false)
+assert(!byClass('selected'))
+await clickKey(null)
+assert(find((a, n) => n.text === 'Selecione um neuma antigo na pauta para editar.'))
+await checkAvailability('nabc', 'nabc.edit', true)
+await tabAction('home')
 opened = structuredClone(lab)
 await openFile()
 await clickKey('lyric:1')
@@ -2454,6 +2568,233 @@ assert(find((a, n) => n.type === 'pre' && n.text?.includes('Último erro: disco 
 assert(byText('Abrir no e-mail'))
 saveError = undefined
 app.unmount()
+// A criação a partir da tela inicial usa projeções reais, não a partitura de
+// exemplo devolvida pelo mock genérico. O comando PDF usa o mesmo registro.
+const genericInvoke = window.__TAURI_INTERNALS__.invoke
+let createdPage = emptyScore
+let createdSource = freshSources[0]
+let createdFile
+let createdDirty = false
+let creationState = 0
+let cancelExport = true
+const creationOperations = []
+const exportRequests = []
+const creationView = () => ({pages:[createdPage], dirty:createdDirty, canUndo:createdDirty})
+window.__TAURI_INTERNALS__.invoke = async (command, args) => {
+  switch (command) {
+    case 'start_document':
+      createdPage = emptyScore; createdSource = freshSources[0]; createdDirty = false; creationState = 0
+      return creationView()
+    case 'gabc_source': return [createdSource, false, positions.get(createdSource)]
+    case 'apply_gabc':
+      assert.equal(args.text, freshSources[1])
+      assert.equal(creationState, 0)
+      creationOperations.push(args)
+      createdPage = startedScore; createdSource = freshSources[1]; creationState = 1; createdDirty = true
+      return [creationView(), positions.get(createdSource)]
+    case 'insert_note':
+      assert.equal(creationState, 1)
+      assert.equal(args.slot.group, 1)
+      assert.equal(args.slot.anchor, 0)
+      assert.equal(args.slot.after, true)
+      assert.equal(args.slot.position, 'h')
+      creationOperations.push(args)
+      createdPage = addedScore; createdSource = freshSources[2]; creationState = 2; createdDirty = true
+      return [creationView(), 1]
+    case 'edit_note':
+      assert.equal(creationState, 2)
+      assert.equal(args.index, 0)
+      assert.deepEqual(args.edit, {type:'shape',value:{shape:'virga'}})
+      creationOperations.push(args)
+      createdPage = shapedScore; createdSource = freshSources[3]; creationState = 3; createdDirty = true
+      return creationView()
+    case 'save_score':
+      assert.equal(args.format, 'gabc')
+      creationOperations.push(args)
+      createdFile = createdSource; createdDirty = false
+      writeFileSync(dir + '/criacao-salva.gabc', createdFile)
+      return {name:'Criacao.gabc',count:1}
+    case 'open_file':
+      if (createdFile) {
+        createdPage = shapedScore; createdSource = createdFile; createdDirty = false
+        return {name:'Criacao.gabc',format:'gabc',view:creationView()}
+      }
+      // Um GABC legítimo com a mesma música do modelo não é uma peça nova.
+      return {name:'Sem título.gabc',format:'gabc',view:{pages:[emptyScore],dirty:false,canUndo:false}}
+    case 'export_score':
+      assert.equal(args.extension,'pdf')
+      assert(args.data.startsWith('JVBER'))
+      exportRequests.push(args)
+      if (cancelExport) return null
+      writeFileSync(dir+'/criacao.pdf', Buffer.from(args.data,'base64'))
+      return 'Criacao.pdf'
+    case 'export_latex':
+      exportRequests.push(args)
+      assert.equal(args.piece,0)
+      assert.match(args.latex,/\\gregorioscore/)
+      writeFileSync(dir+'/criacao.tex',args.latex)
+      return 'Criacao-gregorio'
+    default: return genericInvoke(command, args)
+  }
+}
+incomingFile = null
+const creationRoot = node('root')
+const creationApp = renderer.createApp(App)
+creationApp.mount(creationRoot)
+const creationFind = (predicate) => find(predicate, creationRoot)
+const newCreation = () => creationFind(a => a.class === 'card primary')
+const starterField = () => creationFind(a => a.id === 'starter')
+const createForm = () => creationFind(a => a.class === 'starter')
+const creationTab = async id => {
+  creationFind(a => a['data-toolbar-tab'] === id).attrs.onClick()
+  await tick()
+}
+const creationAction = id => creationFind((a,n) => n.type === 'button' && a['data-action-id'] === id)
+const runCreationAction = async id => {
+  assert(!creationAction(id).attrs.disabled,id)
+  creationAction(id).attrs.onClick()
+  await tick(); await tick()
+}
+await tick()
+assert(newCreation())
+newCreation().attrs.onClick()
+await tick(); await tick()
+assert(starterField())
+assert.equal(creationFind(a=>a.class==='starter').children.some(n=>n.type==='button' && n.attrs.disabled),true)
+// Cancelar a troca mantém o texto inicial que ainda não foi enviado ao Rust.
+starterField().attrs['onUpdate:modelValue']('Ky-ri-e')
+await tick()
+answer = 'cancel'
+await runCreationAction('file.open')
+assert(starterField())
+assert(!createForm().children.find(n=>n.type==='button').attrs.disabled)
+assert.equal(creationState,0)
+answer = 'discard'
+await createForm().attrs.onSubmit({preventDefault(){}})
+await tick()
+assert(!starterField())
+assert.equal(creationState,1)
+assert.equal(descend(creationRoot,n=>n.attrs['data-note']!==undefined).length,3)
+const creationSheet = () => creationFind(a=>a.class?.split(' ').includes('sheet'))
+const creationPoint = index => {
+  const glyph=creationFind(a=>a['data-note']===index).parent
+  const coords=n=>n.attrs.transform.match(/-?[\d.]+/g).map(Number)
+  const [x,y]=coords(glyph),[left,,stretch]=coords(glyph.parent),[,top]=coords(glyph.parent.parent)
+  return {clientX:93+scale*(left+x*stretch),clientY:-44+scale*(top+y)}
+}
+const creationFire=(type,p,extras={})=>creationSheet().attrs['on'+type]({
+  target:creationSheet(),pointerId:11,button:0,isPrimary:true,preventDefault(){},stopPropagation(){},...p,...extras
+})
+await runCreationAction('notation.insert')
+const nextNote = creationPoint(0)
+nextNote.clientX += 22*scale
+nextNote.clientY -= 50*scale
+creationFire('Pointermove',nextNote)
+await tick()
+assert(creationFind(a=>a.class==='preview'))
+creationFire('ClickCapture',nextNote)
+await tick()
+assert.equal(creationState,2)
+creationFind(a=>a.title?.startsWith('Voltar a selecionar')).attrs.onClick()
+await tick()
+creationFire('Pointerdown',creationPoint(0))
+creationFire('Pointerup',creationPoint(0))
+await tick()
+await creationTab('notation')
+await runCreationAction('notation.shape')
+creationFind(a=>/^Mudar .* para Virga/.test(a.title??'')).attrs.onClick({shiftKey:false})
+await tick()
+assert.equal(creationState,3)
+assert.equal(descend(creationRoot,n=>n.attrs['data-note']!==undefined).length,4)
+await creationTab('home')
+await runCreationAction('file.save')
+assert.equal(createdFile,freshSources[3])
+// Exportação pelo comando da faixa: o renderizador Vue simulado entrega ao
+// gerador real de PDF a árvore SVG produzida por PrintPage. Só o diálogo é mock.
+await runCreationAction('file.print')
+assert(creationFind(a=>a.class?.split(' ').includes('print-preview')))
+const svgTags=new Set(['svg','g','text','tspan','line','path','circle','rect','defs','style','title','polygon','polyline'])
+function domSvg(n) {
+  if(n.domKind===3) return {nodeType:3,textContent:n.text??n.type}
+  if(n.domKind!==1 || !svgTags.has(n.type)) return {nodeType:8}
+  const attributes=Object.entries(n.attrs).filter(([k,v])=>typeof v==='string'||typeof v==='number').map(([name,value])=>({name,value:String(value)}))
+  const childNodes=[...(n.text?[{nodeType:3,textContent:n.text}]:[]),...n.children.map(domSvg)]
+  return {nodeType:1,localName:n.type,attributes,childNodes}
+}
+const stack=creationFind(a=>a.class?.split(' ').includes('paper-stack'))
+stack.querySelectorAll=selector=>{
+  assert.equal(selector,'svg.paper')
+  return descend(stack,n=>n.type==='svg'&&n.attrs.class?.split(' ').includes('paper')).map(domSvg)
+}
+globalThis.FileReader=class {
+  async readAsDataURL(blob) {
+    this.result='data:'+blob.type+';base64,'+Buffer.from(await blob.arrayBuffer()).toString('base64')
+    this.onload()
+  }
+}
+const pdfButton=()=>creationFind((a,n)=>n.type==='button'&&hasLabel(n,'Exportar PDF…'))
+const waitExport=async n=>{
+  for(let i=0;i<100&&exportRequests.length<n;i++) {
+    await new Promise(resolve=>setTimeout(resolve,10));await tick()
+  }
+  assert.equal(exportRequests.length,n, dump(creationRoot).slice(-1200))
+  await tick()
+}
+const previousExportStorage = globalThis.localStorage
+globalThis.localStorage = {
+  getItem: key => key === 'notker.preferences'
+    ? JSON.stringify({ interfaceProfile: 'beginner', displayName: 'Nome local', embedSource: true })
+    : previousExportStorage?.getItem(key) ?? null,
+  setItem: (key, value) => previousExportStorage?.setItem(key, value),
+}
+pdfButton().attrs.onClick()
+await waitExport(1)
+assert(!creationFind((a,n)=>a.role==='status'&&n.text?.includes('PDF salvo')))
+cancelExport=false
+pdfButton().attrs.onClick()
+await waitExport(2)
+assert(creationFind((a,n)=>a.role==='status'&&n.text?.includes('Criacao.pdf')))
+assert.equal(exportRequests[1].origin.pieces[0].index,0)
+assert.deepEqual(exportRequests[0],exportRequests[1])
+assert.equal(exportRequests[1].origin.embedSource,true)
+assert.equal(exportRequests[1].origin.author,'')
+assert(!Object.hasOwn(exportRequests[1].origin,'displayName'))
+globalThis.localStorage = previousExportStorage
+creationFind(a=>a.title?.startsWith('Voltar ao editor')).attrs.onClick()
+await tick()
+assert(!creationFind(a=>a.class?.split(' ').includes('print-preview')))
+await creationTab('project')
+await runCreationAction('file.latex')
+assert.equal(exportRequests.length,3)
+await creationTab('home')
+await runCreationAction('file.open')
+assert(!starterField())
+assert.equal(descend(creationRoot,n=>n.attrs['data-note']!==undefined).length,4)
+// Nova peça sem salvar: "A(g)" aberto do disco não deve reativar o formulário.
+createdFile=undefined
+await runCreationAction('file.open')
+assert(!starterField())
+// Exportar antes de clicar Criar sílabas valida e aplica o rascunho,
+// nunca a letra provisória A, nem um texto inválido.
+await runCreationAction('file.new')
+assert(starterField())
+starterField().attrs['onUpdate:modelValue']('Ky--ri')
+await tick()
+await runCreationAction('file.print')
+assert(!creationFind(a=>a.class?.split(' ').includes('print-preview')))
+assert.equal(creationState,0)
+assert(creationFind(a=>a.role==='alert'))
+starterField().attrs['onUpdate:modelValue']('Ky-ri-e')
+await tick()
+await runCreationAction('file.print')
+assert.equal(creationState,1)
+assert(creationFind(a=>a.class?.split(' ').includes('print-preview')))
+creationFind(a=>a.title?.startsWith('Voltar ao editor')).attrs.onClick()
+await tick()
+assert(!starterField())
+creationApp.unmount()
+delete globalThis.FileReader
+window.__TAURI_INTERNALS__.invoke=genericInvoke
 // Sem arquivo, a tela inicial vem antes do editor e só libera o que faz sentido nela.
 incomingFile = null
 const welcomeRoot = node('root')
@@ -2599,6 +2940,163 @@ await tick()
 assert.equal(kept, null)
 assert(!choice('Descartar'))
 crashed.unmount()
+// Primeiro uso: as escolhas permanecem em rascunho até concluir, então
+// a mesma instalação não pergunta de novo. A configuração não abre
+// o exemplo nem substitui a partitura recebida.
+const initialStore = new Map()
+globalThis.localStorage = {
+  getItem: key => initialStore.get(key) ?? null,
+  setItem: (key, value) => initialStore.set(key, value),
+  removeItem: key => initialStore.delete(key),
+}
+document.documentElement = { dataset: {} }
+incomingFile = null
+const setupRoot = node('root')
+const setupApp = renderer.createApp(App)
+setupApp.mount(setupRoot)
+await tick(); await tick()
+const setup = () => find(a => a['aria-labelledby'] === 'first-run-title', setupRoot)
+assert(setup())
+assert.equal(find(a => a.class === 'app-head', setupRoot).attrs.inert, true)
+const selectOption = (value, option) => {
+  const field = find((a,n) => n.type === 'select' && n.children.some(c => c.attrs.value === value), setup())
+  assert(field, value)
+  if (field.attrs['onUpdate:modelValue']) field.attrs['onUpdate:modelValue'](option)
+  else field.attrs.onChange({ target: { value: option } })
+}
+selectOption('pt-BR', 'en')
+await tick()
+assert(dump(setup()).includes('Welcome to Notker'))
+selectOption('pt-BR', 'it')
+await tick()
+assert(dump(setup()).includes('Benvenuto in Notker'))
+selectOption('pt-BR', 'pt-BR')
+await tick()
+find(a=>a.name==='display-name',setup()).attrs.onChange({target:{value:'  Cantor  '}})
+await tick()
+selectOption('beginner', 'advanced')
+await tick()
+selectOption('blank', 'blank')
+await tick()
+selectOption('score', 'split')
+await tick()
+find((a,n) => n.type === 'input' && a.type === 'checkbox', setup()).attrs.onChange({ target: { checked: false } })
+find((a,n) => n.type === 'button' && dump(n).includes('Vigília'), setup()).attrs.onClick()
+await tick()
+assert.equal(document.documentElement.dataset.theme, 'dark')
+find(a=>a['data-embed-source']==='true',setup()).attrs.onClick()
+await tick()
+assert.equal(find(a=>a['data-embed-source']==='true',setup()).attrs['aria-pressed'],true)
+assert.equal(initialStore.has('notker.preferences'), false)
+find((a,n) => n.type === 'button' && dump(n).includes('Começar a usar'), setup()).attrs.onClick()
+await tick(); await tick()
+assert(!setup())
+assert(!find(a => a.class === 'card primary', setupRoot))
+const initialPrefs = JSON.parse(initialStore.get('notker.preferences'))
+assert.equal(initialPrefs.interfaceProfile, 'advanced')
+assert.equal(initialPrefs.start, 'blank')
+assert.equal(initialPrefs.view, 'split')
+assert.equal(initialPrefs.audition, false)
+assert.equal(initialPrefs.displayName, 'Cantor')
+assert.equal(initialPrefs.embedSource, true)
+assert.equal(initialPrefs.author, '')
+assert.equal(initialStore.get('notker.theme'), 'dark')
+setupApp.unmount()
+const againRoot = node('root')
+const againApp = renderer.createApp(App)
+againApp.mount(againRoot)
+await tick(); await tick()
+assert(!find(a => a['aria-labelledby'] === 'first-run-title', againRoot))
+assert(!find(a => a.class === 'card primary', againRoot))
+assert.deepEqual(JSON.parse(initialStore.get('notker.preferences')), initialPrefs)
+againApp.unmount()
+// Os padrões também são confirmados explicitamente, sem precisar alterar nenhum campo.
+initialStore.clear()
+const recentFixture = [
+  { path: '/tmp/livro/arquivo-com-nome-muito-longo-para-a-linha.pdf', name: 'arquivo-com-nome-muito-longo-para-a-linha.pdf', folder: 'livro' },
+  { path: '/tmp/outra/peca.gabc', name: 'peca.gabc', folder: 'outra' },
+  { path: '/tmp/peca.png', name: 'peca.png', folder: 'tmp' },
+]
+let recentOpened
+const previousRecentInvoke = window.__TAURI_INTERNALS__.invoke
+window.__TAURI_INTERNALS__.invoke = async (command,args) => {
+  if (command==='recent_files') return recentFixture
+  if (command==='open_recent') {
+    recentOpened = args.path
+    return { name: 'peca.gabc', format: 'gabc', view: view(lab) }
+  }
+  return previousRecentInvoke(command,args)
+}
+const defaultsRoot = node('root')
+const defaultsApp = renderer.createApp(App)
+defaultsApp.mount(defaultsRoot)
+await tick(); await tick()
+const defaultsDialog = find(a => a['aria-labelledby'] === 'first-run-title', defaultsRoot)
+assert(defaultsDialog)
+find((a,n) => n.type === 'button' && dump(n).includes('Começar a usar'), defaultsDialog).attrs.onClick()
+await tick()
+assert(initialStore.has('notker.preferences'))
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).embedSource,false)
+assert(find(a => a.class === 'card primary', defaultsRoot))
+const recentRows = descend(defaultsRoot,n=>n.attrs.class==='recent-file')
+assert.equal(recentRows.length,3)
+for (const [i,row] of recentRows.entries()) {
+  assert.equal(row.attrs['data-action-id'],'recent:'+recentFixture[i].path)
+  assert.equal(row.attrs.title,recentFixture[i].path)
+  assert.equal(row.children.filter(n=>n.domKind===1).length,3)
+  assert(dump(row).includes(recentFixture[i].name))
+  assert(dump(row).includes(recentFixture[i].folder))
+}
+assert(!find(a=>a.class==='sc-list__row',find(a=>a.class==='recent-list',defaultsRoot)))
+const openSettingsFromWelcome = find((a,n) => n.type === 'button' && a['data-action-id'] === 'settings.general' && n.parent?.attrs.class === 'welcome-head', defaultsRoot)
+assert(openSettingsFromWelcome)
+openSettingsFromWelcome.attrs.onClick()
+await tick()
+const generalSettings = find(a => a['aria-labelledby'] === 'settings-title', defaultsRoot)
+assert(generalSettings && find((a,n) => n.type === 'select' && n.children.some(c => c.attrs.value === 'beginner'), generalSettings))
+assert(!find(a=>a['data-embed-source']==='true',generalSettings))
+find(a=>a.name==='display-name',generalSettings).attrs.onChange({target:{value:'  Cecilia  '}})
+await tick()
+const settingSection = async id => {
+  find(a=>a['data-settings-section']===id,generalSettings).attrs.onClick()
+  await tick()
+  assert.equal(find(a=>a['data-settings-section']===id,generalSettings).attrs['aria-current'],'page')
+}
+for (const id of ['editing','styles','shortcuts','memory','export']) await settingSection(id)
+assert(!find(a=>a.name==='display-name',generalSettings))
+assert.equal(find(a=>a['data-embed-source']==='false',generalSettings).attrs['aria-pressed'],true)
+find(a=>a['data-embed-source']==='true',generalSettings).attrs.onClick()
+await tick()
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).embedSource,true)
+find(a=>a['data-embed-source']==='false',generalSettings).attrs.onClick()
+await tick()
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).embedSource,false)
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).author,'')
+find((a,n)=>n.type==='button'&&hasLabel(n,'Fechar'),generalSettings).attrs.onClick()
+await tick()
+assert(dump(defaultsRoot).includes('Olá, Cecilia!'))
+recentRows[1].attrs.onClick()
+await tick(); await tick()
+assert.equal(recentOpened,recentFixture[1].path)
+assert(!find(a=>a.class==='recent-list',defaultsRoot))
+defaultsApp.unmount()
+window.__TAURI_INTERNALS__.invoke = previousRecentInvoke
+// Um arquivo recebido na primeira abertura permanece aberto após a configuração.
+initialStore.clear()
+incomingFile = { name: 'arquivo-recebido.gabc', format: 'gabc', view: view(lab) }
+const incomingRoot = node('root')
+const incomingApp = renderer.createApp(App)
+incomingApp.mount(incomingRoot)
+await tick(); await tick()
+const incomingDialog = find(a => a['aria-labelledby'] === 'first-run-title', incomingRoot)
+assert(incomingDialog)
+find((a,n) => n.type === 'button' && dump(n).includes('Começar a usar'), incomingDialog).attrs.onClick()
+await tick()
+assert(!find(a => a.class === 'card primary', incomingRoot))
+assert(dump(incomingRoot).includes('arquivo-recebido.gabc'))
+incomingApp.unmount()
+incomingFile = null
+console.log('Primeiro uso, nome local, exportação editável, navegação das configurações e arquivos recentes verificados.')
 // Nas barras a reprodução respira. A mínima não para, e depois da última nota não há espera.
 const breathing = await import('../target/drag/playback.mjs')
 const sung = (...signs) => [
@@ -2633,6 +3131,7 @@ await player.toggle({ first: 1, last: 1 })
 assert(Math.abs(tones.at(-1) - 146.83) < 0.1)
 player.stop()
 
+console.log('Criação da partitura, rascunho inicial, PDF (cancelar e gravar), LaTeX e reabertura verificados.')
 console.log('Também verificados: entrada em GABC, quebras, sinais em trechos, modos, metadados, anotações e busca regex.')
 console.log(
   'Arrasto, prévia, cancelamento, áudio e seleção de ' +

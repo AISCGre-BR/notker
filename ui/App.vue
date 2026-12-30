@@ -84,7 +84,7 @@ import { markTour, tourSeen } from './tour'
 import { useStyles } from './useStyles'
 import { sectionIcons } from './paletteSections'
 import SettingsDialog, { type SettingsSection } from './SettingsDialog.vue'
-import { changeInterfaceProfile, clampTempo, readPreferences, type InterfaceProfile, startViews, symbolDot, breakSide, staffLetters } from './preferences'
+import { changeInterfaceProfile, clampTempo, readPreferences, needsInitialSetup, type Preferences, type InterfaceProfile, startViews, symbolDot, breakSide, staffLetters } from './preferences'
 import { readShortcuts, shortcutChord, type ShortcutAction, type Shortcuts } from './shortcuts'
 import InlineLyric from './InlineLyric.vue'
 import { styleHeader, styleText } from './presets'
@@ -156,6 +156,7 @@ import SyllableWindow from './SyllableWindow.vue'
 import ReferencePanel from './ReferencePanel.vue'
 import GregoBaseSearch from './GregoBaseSearch.vue'
 import WelcomeScreen from './WelcomeScreen.vue'
+import FirstRun from './FirstRun.vue'
 import HelpDialog from './HelpDialog.vue'
 import AboutDialog from './AboutDialog.vue'
 import FeedbackDialog from './FeedbackDialog.vue'
@@ -170,6 +171,7 @@ import { appearanceCommands, paletteCommands, resolveToolbar, type ToolbarTabId 
 import { applyTheme, readTheme, themes, type Theme } from './theme'
 
 const preferences = ref(readPreferences())
+const firstRunPending = ref(needsInitialSetup())
 const toolbarTab = ref<ToolbarTabId>('home')
 const tourToolbar = ref(false)
 const tourTab = ref<ToolbarTabId>()
@@ -188,6 +190,8 @@ const codeVisible = computed(() => view.value === 1 || view.value === 2)
 // Na entrada por teclado o código também fica carregado, mesmo com só a pauta à vista.
 const keyboardEntry = ref(false)
 const codeLoaded = computed(() => codeVisible.value || keyboardEntry.value)
+const starter = ref('')
+const starterDraft = computed(() => !!starter.value.trim())
 const {
   code,
   recovery,
@@ -223,6 +227,7 @@ const {
   openGregobase,
   welcome,
   startWithLyrics,
+  starting,
   save: write,
   recent,
   openRecent,
@@ -246,7 +251,7 @@ const {
   fail,
   dismiss,
 } = useDocument(codeLoaded, preferences.value.start === 'welcome', {
-  unsaved: () => lyricsChanged.value || translationChanged.value,
+  unsaved: () => starterDraft.value || lyricsChanged.value || translationChanged.value,
   save: async () => {
     if (!(await save())) return false
     if (translationChanged.value)
@@ -471,13 +476,29 @@ async function save(target = format.value, choose = false) {
   if (saving || (busy.value && !applying.value)) return false
   saving = true
   try {
-    if (!(await applyCode('Não foi salvo')) || !(await applyTexts())) return false
-    await styles.flush()
+    if (!(await prepareOutput('Não foi salvo'))) return false
     if (project.value && target === 'gabc') return !!(await exportCollection())
     return !!(await write(target, choose))
   } finally {
     saving = false
   }
+}
+async function prepareOutput(consequence: string, exporting = false) {
+  if (!(await applyCode(consequence))) return false
+  if (starterDraft.value && !(await createSyllables())) return false
+  if (!(await applyTexts())) return false
+  if (exporting && translationChanged.value) {
+    view.value = 4
+    fail('Conclua a tradução antes de exportar.')
+    return false
+  }
+  await styles.flush()
+  return true
+}
+async function exportCurrent(extension: 'svg' | 'png' | 'latex') {
+  if (!(await prepareOutput('Não foi exportado', true))) return
+  if (extension === 'latex') await exportLatex(engraving.value)
+  else await exportScore(extension, engraving.value)
 }
 function idle() {
   if (!busy.value) return
@@ -514,13 +535,15 @@ async function insertNabc(op: NabcInsertion, index?: number) {
   if (await change(op) && index !== undefined) select(index)
 }
 watch(panel, () => {
-  if (panel.value === 'nabc' || nabcTool.value) chooseTool()
+  if (panel.value === 'nabc' || nabcTool.value) chooseTool(undefined, true)
 })
 /**
  * Alguém escolheu a nota selecionada. Ao abrir a peça, inserir ou usar Esc há sempre uma nota em
  * vista, mas ninguém a escolheu: aí a paleta insere em vez de mudar a forma dela.
  */
 const noteChosen = ref(false)
+// O cursor de navegação permanece quando se clica no vazio, mas deixa de ser alvo de edição.
+const selectionCleared = ref(false)
 function chooseTool(shape?: Tool, keepRange = false) {
   nabcTool.value = undefined
   viewTool.value = undefined
@@ -602,9 +625,18 @@ const splitGroup = ref<number>()
 const tour = ref(false)
 const invite = ref(!tourSeen())
 const settings = ref<SettingsSection>()
+const firstRunVisible = computed(() => firstRunPending.value && !busy.value && !scanning.value && !recovery.value)
+function finishFirstRun(value: Preferences) {
+  preferences.value = { ...value }
+  view.value = Object.keys(startViews).indexOf(value.view)
+  // Um documento recebido ao abrir o aplicativo não é substituído pela escolha.
+  if (welcome.value && value.start === 'blank') welcome.value = false
+  firstRunPending.value = false
+}
 const shortcuts = ref(readShortcuts())
 const dialog = computed(
   () =>
+    firstRunPending.value ||
     !!scanning.value ||
     !!metadata.value ||
     commentGroup.value !== undefined ||
@@ -895,7 +927,7 @@ function switchPiece(index:number) {
   anchor.value=picked.value=undefined
 }
 async function openPrint(indices?:number[]) {
-  if (pending.value && !(await applyCode('A impressão não foi aberta'))) return
+  if (!(await prepareOutput('A impressão não foi aberta', true))) return
   if (!editable.value || !score.value) return
   stop()
   if (modern.value && !indices) return modernPages.value?.print()
@@ -935,7 +967,7 @@ function currentKeys() {
   if (elements.value.length) return elements.value
   const bar = selectedBar.value
   if (bar) return [eraseKey('control', bar.group, bar.ordinal)]
-  if (!note.value) return []
+  if (selectionCleared.value || !note.value) return []
   const { first, last } = range.value ?? { first: selected.value, last: selected.value }
   return Array.from({ length: last - first + 1 }, (_, i) => noteKey(first + i))
 }
@@ -953,6 +985,7 @@ function setElements(keys: string[]) {
   selectedBar.value = picked.value = undefined
   const chosen = pickedNotes(keys)
   noteChosen.value = chosen.length > 0
+  selectionCleared.value = !keys.length
   // Um trecho de notas continua a ser o trecho de sempre.
   if (consecutive(chosen)) {
     select(chosen[0])
@@ -1014,11 +1047,23 @@ async function changeChosen(type: Passage, delta = 0, details: object = {}) {
 // Com uma sílaba aberta, os comandos não alcançam as notas das outras.
 const activeNote = computed(() => {
   // Só a letra ou um neuma está selecionado: os comandos de nota não têm alvo.
-  if (elements.value.length && !elementNotes.value.length) return
+  if (selectionCleared.value || selectedBar.value || (elements.value.length && !elementNotes.value.length)) return
   return lockedGroup.value === undefined || currentGroup.value === lockedGroup.value
     ? note.value
     : undefined
 })
+const syllableTarget = computed(() => {
+  if (selectionCleared.value || selectedBar.value) return -1
+  if (elements.value.length && !elementNotes.value.length) {
+    const group = elements.value.length === 1
+      ? groupOf(readEraseKey(elements.value[0]), score.value?.groups ?? [])
+      : undefined
+    return group ?? -1
+  }
+  return currentGroup.value
+})
+const pasteTarget = computed(() => !!activeNote.value ||
+  (!notes.value.length && !selectedBar.value && !elements.value.length && lockedGroup.value === undefined))
 const chosenNotes = computed(() => {
   if (!activeNote.value) return []
   if (scattered.value) return scattered.value.map((index) => notes.value[index])
@@ -1032,7 +1077,7 @@ const lockedRange = computed<Range | undefined>(() => {
 
 // O leitor de tela não percorre a pauta em SVG. Anuncie a nota ou o trecho selecionado.
 const announcement = ref('')
-watch([note, range, () => elements.value, playing, view], () => {
+watch([note, range, () => elements.value, selectionCleared, playing, view], () => {
   if (playing.value) return
   if (view.value === 2 || document.activeElement instanceof HTMLTextAreaElement) {
     announcement.value = ''
@@ -1040,7 +1085,7 @@ watch([note, range, () => elements.value, playing, view], () => {
     announcement.value = `${elements.value.length} elemento(s) selecionado(s)`
   } else if (range.value) {
     announcement.value = `Trecho selecionado: notas ${range.value.first + 1} a ${range.value.last + 1}`
-  } else if (note.value) {
+  } else if (note.value && activeNote.value) {
     const lyric = plainText(score.value.groups[currentGroup.value]?.lyric ?? '')
     announcement.value =
       `Nota ${selected.value + 1} de ${notes.value.length}: ` +
@@ -1184,11 +1229,22 @@ function runMenu(command: string) {
       return apply('remove')
   }
 }
-// A edição NABC segue a nota atual. Um neuma antigo pedido por clique duplo vale até ela mudar.
-const detail = shallowRef<{ target: ContextTarget; selected: number; score: Score }>()
+// O editor NABC usa o neuma escolhido, inclusive quando a nota do cursor não mudou.
+const detail = shallowRef<{ target: ContextTarget; selected: number; keys: string; score: Score }>()
+const pickedNabcTarget = computed<ContextTarget | undefined>(() => {
+  if (elements.value.length !== 1) return
+  const picked = readEraseKey(elements.value[0])
+  if (picked.kind !== 'nabc') return
+  const { group, segment, layer, unit } = picked
+  return { group, nabc: { segment, layer, unit }, x: 0, y: 0 }
+})
 const optionsTarget = computed<ContextTarget | undefined>(() => {
+  if (selectionCleared.value || selectedBar.value) return
   const asked = detail.value
-  if (asked && asked.selected === selected.value && asked.score === score.value) return asked.target
+  if (asked && asked.selected === selected.value && asked.score === score.value &&
+      asked.keys === elements.value.join()) return asked.target
+  if (pickedNabcTarget.value) return pickedNabcTarget.value
+  if (!activeNote.value && (elements.value.length || lockedGroup.value === undefined)) return
   const group = lockedGroup.value ?? currentGroup.value
   if (group < 0 || !score.value?.groups[group]) return
   return { group, index: group === currentGroup.value ? selected.value : undefined, x: 0, y: 0 }
@@ -1201,40 +1257,25 @@ const optionsKey = computed(() => {
   return [++revision, t?.group, t?.index, range.value?.first, range.value?.last].join()
 })
 function editSelectedNabc() {
-  if (elements.value.length === 1) {
-    const picked = readEraseKey(elements.value[0])
-    if (picked.kind === 'nabc') {
-      const { group, segment, layer, unit } = picked
-      return editNabc({ group, nabc: { segment, layer, unit }, x: 0, y: 0 })
-    }
-  }
-  editNabc()
+  const target = pickedNabcTarget.value ?? (activeNote.value
+    ? { group: currentGroup.value, index: selected.value, x: 0, y: 0 }
+    : undefined)
+  if (target) editNabc(target)
 }
 function editNabc(target?: ContextTarget) {
   if (!editable.value || !score.value) return
   closeMenu()
   if (target?.index !== undefined && !inRange(target.index)) move(target.index)
-  detail.value = target && { target, selected: selected.value, score: score.value }
+  detail.value = target && { target, selected: selected.value, keys: elements.value.join(), score: score.value }
   nabcEditing.value = true
   showPanel('nabc')
 }
 /** Com a aba NABC aberta, um clique em um neuma antigo já mostra a transcrição dele. */
-watch(
-  () => elements.value.join(),
-  () => {
-    if (panel.value !== 'nabc' || !sidebar.value || nabcTool.value || elements.value.length !== 1)
-      return
-    const picked = readEraseKey(elements.value[0])
-    if (picked.kind !== 'nabc' || !score.value) return
-    const { group, segment, layer, unit } = picked
-    detail.value = {
-      target: { group, nabc: { segment, layer, unit }, x: 0, y: 0 },
-      selected: selected.value,
-      score: score.value,
-    }
-    nabcEditing.value = true
-  },
-)
+watch(pickedNabcTarget, (target) => {
+  if (!target || panel.value !== 'nabc' || !sidebar.value || nabcTool.value) return
+  detail.value = undefined
+  nabcEditing.value = true
+})
 function openAdjust(index?: number, figures = false) {
   if (!editable.value || !activeNote.value) return
   closeMenu()
@@ -1289,6 +1330,7 @@ function selectBar(bar: NonNullable<typeof selectedBar.value>) {
   stop()
   anchor.value = picked.value = undefined
   noteChosen.value = false
+  selectionCleared.value = false
   selectedBar.value = bar
   if (erasing.value) apply('remove')
 }
@@ -1305,7 +1347,7 @@ function breakAfter(from: number) {
   }
   return next < 0 ? undefined : { group: next, ordinal: undefined }
 }
-const lineBreak = computed(() => breakAfter(selectedBar.value?.group ?? currentGroup.value))
+const lineBreak = computed(() => breakAfter(selectedBar.value?.group ?? syllableTarget.value))
 /** O que o menu oferece vale para a sílaba clicada, e não para a selecionada. */
 const menuBreak = computed(() => {
   if (!context.value || lockedGroup.value !== undefined) return
@@ -1314,7 +1356,7 @@ const menuBreak = computed(() => {
 })
 function toggleBreak(group?: number) {
   const place = group === undefined ? lineBreak.value : breakAfter(group)
-  if (!editable.value || lockedGroup.value !== undefined) return
+  if (!editable.value || lockedGroup.value !== undefined || (group === undefined && !selectedBar.value && syllableTarget.value < 0)) return
   if (!place) return notify('Não há música depois desta sílaba para começar outra linha.')
   // A barra e o asterisco que seguem a sílaba ficam na mesma linha que ela.
   void operate(
@@ -1329,16 +1371,20 @@ async function chooseChant(id: number, clean: Clean) {
 }
 // Nada é desenhado até o Rust dizer se há um arquivo a abrir.
 const editorOpen = computed(() => !welcome.value && opened.value > 0)
-const starter = ref('')
-const blank = computed(
-  () =>
-    !pending.value &&
-    name.value === untitled + '.gabc' &&
-    notes.value.length === 1 &&
-    notes.value[0].position === 'g' &&
-    fields.value.length === 1 &&
-    fields.value[0].lyric === 'A',
-)
+const blank = computed(() => starting.value && !pending.value &&
+  notes.value.length === 1 && notes.value[0].position === 'g' &&
+  notes.value[0].shape === 'Punctum' && fields.value.length === 1 && fields.value[0].lyric === 'A')
+watch([opened, piece], () => (starter.value = ''))
+const starterInput = ref<HTMLInputElement>()
+async function newScore() {
+  const before = opened.value
+  await load('new')
+  if (opened.value === before || preferences.value.interfaceProfile !== 'beginner') return
+  view.value = 0
+  chooseMode('select')
+  await nextTick()
+  starterInput.value?.focus()
+}
 /** Descartar a cópia não tem volta: o primeiro clique só pergunta. */
 const discarding = ref(false)
 function declineRecovery() {
@@ -1346,7 +1392,16 @@ function declineRecovery() {
   if (blank.value && !dirty.value && preferences.value.start === 'welcome') welcome.value = true
 }
 async function createSyllables() {
-  if (starter.value.trim() && (await startWithLyrics(starter.value))) starter.value = ''
+  if (!starterDraft.value) return true
+  if (!blank.value) {
+    view.value = 0
+    chooseMode('select')
+    fail('A partitura já foi editada. Limpe o campo de letra inicial para continuar.')
+    return false
+  }
+  if (!(await startWithLyrics(starter.value))) return false
+  starter.value = ''
+  return true
 }
 // Diz o que dá para fazer com o que está selecionado agora.
 const guidance = computed(() => {
@@ -1397,10 +1452,11 @@ async function erase(target: EraseTarget) {
   else await change(found.operation)
 }
 function lockSyllable() {
-  if (!editable.value || currentGroup.value < 0) return
+  const group = syllableTarget.value
+  if (!editable.value || group < 0) return
   chooseTool()
   closeMenu()
-  lockedGroup.value = currentGroup.value
+  lockedGroup.value = group
   // A janela abre pronta para compor o melisma.
   if (engraving.value.notes) chooseTool('punctum')
 }
@@ -1501,10 +1557,12 @@ function navigateCode({ first, last }: Range, typed: boolean) {
   } else span(first, last)
 }
 function span(first: number, last: number) {
+  selectedBar.value = undefined
   closeMenu()
   chooseTool()
   select(first)
   select(last, true)
+  selectionCleared.value = false
   noteChosen.value = true
 }
 function dragFromPalette(action: Action) {
@@ -1573,8 +1631,9 @@ async function saveInline(text: string, joined?: boolean) {
 }
 function selectionAction(type: Passage, delta = 0) {
   stop()
-  if (lockedGroup.value !== undefined && !activeNote.value) return
   if (type === 'delete' && elements.value.length) return removeElements()
+  // Colar em uma peça vazia é válido; em outra seleção, nunca use a última nota oculta.
+  if (type === 'paste' ? !copied.value || !pasteTarget.value : !activeNote.value) return
   if (elements.value.length && !range.value && ['copy', 'cut', 'duplicate'].includes(type))
     if (elementNotes.value.length !== 1)
       return notify('Copiar, recortar e duplicar valem para notas seguidas.')
@@ -1623,6 +1682,13 @@ watch([view, piece], () => {
   if (inspecting.value) anchor.value = undefined
 })
 async function editLyric(group: number) {
+  if (blank.value && lockedGroup.value === undefined) {
+    view.value = 0
+    chooseMode('select')
+    await nextTick()
+    starterInput.value?.focus()
+    return
+  }
   if (!editable.value || !fields.value.length) return
   chooseTool()
   leaveKeyboard()
@@ -1633,7 +1699,9 @@ async function editLyric(group: number) {
 
 // Na janela da sílaba, a letra é escrita ali mesmo.
 function openLyrics() {
-  if (lockedGroup.value === undefined) void editLyric(currentGroup.value)
+  if (lockedGroup.value === undefined) {
+    if (syllableTarget.value >= 0) void editLyric(syllableTarget.value)
+  }
   else void editInline(lockedGroup.value)
 }
 
@@ -1712,6 +1780,7 @@ function move(index: number, extend = false) {
   stop()
   selectedBar.value = picked.value = undefined
   select(index, extend)
+  selectionCleared.value = false
   noteChosen.value = true
 }
 function goToStart() {
@@ -1727,13 +1796,13 @@ function shiftNote(index: number, delta: number) {
 function apply(action: Action, value?: number) {
   stop()
   const bar = selectedBar.value
-  selectedBar.value = undefined
   if (bar && (action === 'step' || (action === 'insert' && bar.symbol.kind === 'break'))) {
     // Uma barra não tem altura, e a quebra não recebe nota. A seleção continua nela.
     selectedBar.value = bar
     return
   }
   if (bar && action === 'insert') {
+    selectedBar.value = undefined
     if (editable.value)
       hear(
         insert({
@@ -1748,10 +1817,12 @@ function apply(action: Action, value?: number) {
     return
   }
   if (bar && action === 'remove') {
+    selectedBar.value = undefined
     if (editable.value)
       void operate({ type: 'removeSign', group: bar.group, ordinal: bar.ordinal })
     return
   }
+  if (bar) return
   if (action === 'remove' && elements.value.length) return removeElements()
   if (!activeNote.value) return
   if ((range.value || scattered.value) && action === 'step') return selectionAction('transpose', value)
@@ -1774,7 +1845,10 @@ function place(slot: Insertion) {
   if (!editable.value) return
   stop()
   const { shape, group, anchor, after } = slot
-  if (shape in simpleShapes) hear(insert(slot))
+  if (shape in simpleShapes) hear(insert(slot).then((note) => {
+    if (note) selectionCleared.value = false
+    return note
+  }))
   else {
     const sign =
       shape === 'c' || shape === 'f' || shape === 'cb'
@@ -1829,7 +1903,9 @@ watch(incoming, async (value) => {
   if (incoming.value) notify('Um arquivo espera para ser aberto. Conclua ou feche a janela atual.')
 })
 // Salvar com outro nome não troca de peça.
+watch(selected, () => (selectionCleared.value = false))
 watch([piece, opened], () => {
+  selectionCleared.value = false
   // A altura escolhida é a daquela peça.
   if (modernOptions.value.transpose) setTranspose(0)
   aboveTarget.value = undefined
@@ -1914,7 +1990,7 @@ function keydown(event: KeyboardEvent) {
     const editing = !inspecting.value && !modern.value && view.value !== 2 && editable.value
     const commands: Record<ShortcutAction, () => void> = {
       new: () => {
-        void load('new')
+        void newScore()
       },
       open: () => {
         void load()
@@ -1938,7 +2014,7 @@ function keydown(event: KeyboardEvent) {
         if (editable.value && score.value) metadata.value = 'data'
       },
       annotations: () => {
-        if (editing) editAnnotations(lockedGroup.value ?? currentGroup.value)
+        if (editing) editAnnotations(lockedGroup.value ?? syllableTarget.value)
       },
     }
     event.preventDefault()
@@ -2052,7 +2128,7 @@ function keydown(event: KeyboardEvent) {
     ArrowLeft: () => step(-1, event.shiftKey),
     ArrowRight: () => step(1, event.shiftKey),
     F2: () => {
-      const group = lockedGroup.value ?? currentGroup.value
+      const group = lockedGroup.value ?? syllableTarget.value
       if (group >= 0) editInline(group)
     },
     Delete: () => apply('remove'),
@@ -2097,7 +2173,7 @@ const rhythmActions: [Action, string, string][] = [
   ['vertical', 'Episema V', 'vertical ictus sinal rítmico'],
 ]
 const splittable = computed(() => {
-  const group = score.value?.groups[currentGroup.value]
+  const group = score.value?.groups[syllableTarget.value]
   return !!group && !group.nabc && group.symbols.filter((s) => s.kind === 'note').length > 1
 })
 function selectSyllable() {
@@ -2130,40 +2206,42 @@ const menus = computed<Menu[]>(() => {
   const ready = editable.value && !!score.value
   const onSheet = view.value !== 2 && !inspecting.value && !modern.value
   const editing = ready && onSheet
-  const noNote = !editing || !note.value
-  const noNoteTarget = !editing || !activeNote.value || !!selectedBar.value
-  const noShapeTarget = noNoteTarget || !noteChosen.value
-  const needsNote = 'Selecione uma nota na pauta.'
-  const needsScore = 'Abra uma partitura editável primeiro.'
-  // Um título ou um elemento de uma sílaba sem notas não deve dirigir a ação
-  // a uma nota anteriormente escolhida.
-  const pickedGroup = elements.value.length === 1
-    ? groupOf(readEraseKey(elements.value[0]), score.value?.groups ?? [])
-    : undefined
-  const noGroup = !editing || currentGroup.value < 0 ||
-    (!!elements.value.length && !elementNotes.value.length && pickedGroup !== currentGroup.value) ||
-    (!!selectedBar.value && selectedBar.value.group !== currentGroup.value)
-  const noPassage = noNoteTarget || (!!elements.value.length && !range.value && elementNotes.value.length !== 1)
-  const joinBlocked = noGroup || currentGroup.value + 1 >= (score.value?.groups.length ?? 0) ||
-    !!score.value?.groups[currentGroup.value]?.nabc || !!score.value?.groups[currentGroup.value + 1]?.nabc
-  const pickedNabc = elements.value.length === 1 ? readEraseKey(elements.value[0]) : undefined
-  const nabcGroup = pickedNabc?.kind === 'nabc' ? pickedNabc.group : currentGroup.value
   const locked = pending.value || applying.value
+  const needsScore = 'Abra uma partitura editável primeiro.'
+  const blockedDocument = locked ? 'Aplique ou corrija o rascunho primeiro.'
+    : busy.value ? 'Aguarde a operação atual terminar.'
+    : !score.value ? needsScore
+    : undefined
+  const blockedEditing = blockedDocument ?? (!onSheet ? 'Volte à vista Partitura ou Dividido.' : undefined)
+  const needsNote = blockedEditing ?? 'Selecione uma nota na pauta.'
+  const noNote = !editing || !activeNote.value
+  const noShapeTarget = noNote || !noteChosen.value
+  const noGroup = !editing || syllableTarget.value < 0
+  const needsGroup = blockedEditing ?? 'Selecione uma sílaba na pauta.'
+  const noPassage = noNote || (!!elements.value.length && !range.value && elementNotes.value.length !== 1)
+  const noPaste = !editing || !copied.value || !pasteTarget.value
+  const joinBlocked = noGroup || syllableTarget.value + 1 >= (score.value?.groups.length ?? 0) ||
+    !!score.value?.groups[syllableTarget.value]?.nabc || !!score.value?.groups[syllableTarget.value + 1]?.nabc
+  const nabcGroup = pickedNabcTarget.value?.group ?? (activeNote.value ? currentGroup.value : -1)
+  const noInsertAfter = !editing || (selectedBar.value ? selectedBar.value.symbol.kind !== 'division' : !activeNote.value)
+  const noDelete = !editing || (!activeNote.value && !selectedBar.value && !elements.value.length)
+  const hiddenNotesReason = blockedEditing ?? 'Ative as notas na aparência da peça.'
   const keys = shortcuts.value
   const list: Menu[] = [
     {
       label: 'Arquivo',
       actions: [
-        { id: 'file.new', label: 'Nova partitura', shortcut: keys.new, anytime: true, run: () => load('new') },
+        { id: 'file.new', label: 'Nova partitura', shortcut: keys.new, anytime: true, run: newScore },
         { id: 'file.open', label: 'Abrir…', shortcut: keys.open, anytime: true, run: () => load() },
+        { id: 'file.importMedia', label: 'Copiar de um PDF ou imagem', anytime: true, searchOnly: true, disabled: busy.value, run: () => load('media') },
         {id: 'project.new', label:'Novo projeto…',anytime:true,disabled:busy.value,run:async()=>{
           const before=opened.value
-          await load('new')
+          await newScore()
           if (before!==opened.value) await projectChange({type:'convert'})
         }},
-        {id: 'project.convert', label:'Transformar em projeto',disabled:!editable.value || !!project.value || !score.value,run:()=>projectChange({type:'convert'})},
-        { id: 'project.printAll', label: 'PDF do projeto', searchOnly: true, disabled: !ready || !project.value, disabledReason: 'Abra ou crie um projeto.', run: () => openPrint(pages.value.map((_, i) => i)) },
-        {id: 'project.saveAs', label:'Salvar projeto como…',disabled:!ready || !project.value,run:()=>save('notker',true)},
+        {id: 'project.convert', label:'Transformar em projeto',disabled:!editable.value || !!project.value || !score.value,disabledReason: project.value ? 'A peça já faz parte de um projeto.' : blockedEditing ?? needsScore,run:()=>projectChange({type:'convert'})},
+        { id: 'project.printAll', label: 'PDF do projeto', searchOnly: true, disabled: !ready || !project.value, disabledReason: locked || busy.value ? blockedEditing : 'Abra ou crie um projeto.', run: () => openPrint(pages.value.map((_, i) => i)) },
+        {id: 'project.saveAs', label:'Salvar projeto como…',disabled:!ready || !project.value,disabledReason: locked || busy.value ? blockedEditing : 'Abra ou crie um projeto.',run:()=>save('notker',true)},
         {
           id: 'file.gregobase', label: 'Buscar no GregoBase…',
           keywords: 'baixar canto antífona introito gradual kyrie internet',
@@ -2211,17 +2289,17 @@ const menus = computed<Menu[]>(() => {
         {
           id: 'file.svg', label: 'Exportar em SVG…',
           disabled: !ready,
-          run: () => exportScore('svg', engraving.value),
+          run: () => exportCurrent('svg'),
         },
         {
           id: 'file.png', label: 'Exportar em PNG…',
           disabled: !ready,
-          run: () => exportScore('png', engraving.value),
+          run: () => exportCurrent('png'),
         },
         {
           id: 'file.latex', label: 'Exportar em LaTeX + GABC…',
           disabled: !ready,
-          run: () => exportLatex(engraving.value),
+          run: () => exportCurrent('latex'),
         },
         {
           id: 'file.metadata', label: 'Título e dados da peça…',
@@ -2249,19 +2327,21 @@ const menus = computed<Menu[]>(() => {
           id: 'edit.undo', label: 'Desfazer',
           shortcut: 'Ctrl+Z',
           disabled: !canUndo.value || !editable.value,
+          disabledReason: locked ? 'Aplique ou corrija o rascunho primeiro.' : busy.value ? 'Aguarde a operação atual terminar.' : 'Não há alterações para desfazer.',
           run: () => undo(),
         },
         {
           id: 'edit.redo', label: 'Refazer',
           shortcut: 'Ctrl+Shift+Z',
           disabled: !canRedo.value || !editable.value,
+          disabledReason: locked ? 'Aplique ou corrija o rascunho primeiro.' : busy.value ? 'Aguarde a operação atual terminar.' : 'Não há alterações para refazer.',
           run: () => undo(true),
         },
         {
           id: 'edit.cut', label: 'Recortar',
           shortcut: 'Ctrl+X',
           disabled: noPassage,
-          disabledReason: 'Selecione notas consecutivas na pauta.',
+          disabledReason: blockedEditing ?? 'Selecione notas consecutivas na pauta.',
           separator: true,
           run: () => selectionAction('cut'),
         },
@@ -2269,27 +2349,29 @@ const menus = computed<Menu[]>(() => {
           id: 'edit.copy', label: 'Copiar',
           shortcut: 'Ctrl+C',
           disabled: noPassage,
-          disabledReason: 'Selecione notas consecutivas na pauta.',
+          disabledReason: blockedEditing ?? 'Selecione notas consecutivas na pauta.',
           run: () => selectionAction('copy'),
         },
         {
           id: 'edit.paste', label: 'Colar',
           shortcut: 'Ctrl+V',
-          disabled: !editing || !copied.value,
+          disabled: noPaste,
+          disabledReason: blockedEditing ?? (!copied.value ? 'Copie ou recorte notas primeiro.' : 'Selecione uma nota na pauta.'),
           run: () => selectionAction('paste'),
         },
         {
           id: 'edit.duplicate', label: 'Duplicar',
           shortcut: 'Ctrl+D',
           disabled: noPassage,
-          disabledReason: 'Selecione notas consecutivas na pauta.',
+          disabledReason: blockedEditing ?? 'Selecione notas consecutivas na pauta.',
           run: () => selectionAction('duplicate'),
         },
         {
           id: 'edit.delete', label: 'Excluir',
           keywords: 'apagar deletar remover nota',
           shortcut: 'Delete',
-          disabled: noNote,
+          disabled: noDelete,
+          disabledReason: blockedEditing ?? 'Selecione um elemento para excluir.',
           run: () => apply('remove'),
         },
         {
@@ -2297,13 +2379,15 @@ const menus = computed<Menu[]>(() => {
           keywords: 'apagar remover limpar elemento',
           checked: erasing.value,
           disabled: !editing,
+          disabledReason: blockedEditing,
           run: toggleEraser,
         },
         {
           id: 'select.all', label: 'Selecionar tudo',
           shortcut: 'Ctrl+A',
-          disabled: noNote,
-          run: () => span(0, notes.value.length - 1),
+          disabled: !editing || !notes.value.length || (lockedGroup.value !== undefined && !lockedRange.value),
+          disabledReason: blockedEditing ?? 'Insira notas primeiro.',
+          run: () => span(lockedRange.value?.first ?? 0, lockedRange.value?.last ?? notes.value.length - 1),
         },
         {
           id: 'select.neume', label: 'Selecionar o neuma',
@@ -2313,7 +2397,7 @@ const menus = computed<Menu[]>(() => {
         },
         {
           id: 'select.syllable', label: 'Selecionar a sílaba',
-          disabled: noNoteTarget,
+          disabled: noNote,
           disabledReason: needsNote,
           run: selectSyllable,
         },
@@ -2321,50 +2405,52 @@ const menus = computed<Menu[]>(() => {
           id: 'note.up', label: 'Subir a altura',
           shortcut: '↑',
           disabled: noNote,
+          disabledReason: needsNote,
           separator: true,
           run: () => apply('step', 1),
         },
-        { id: 'note.down', label: 'Descer a altura', shortcut: '↓', disabled: noNote, run: () => apply('step', -1) },
+        { id: 'note.down', label: 'Descer a altura', shortcut: '↓', disabled: noNote, disabledReason: needsNote, run: () => apply('step', -1) },
         {
           id: 'lyrics.edit', label: 'Editar letra…',
           shortcut: keys.lyrics,
           disabled: noGroup || !fields.value.length,
-          disabledReason: 'Selecione uma sílaba na pauta.',
+          disabledReason: needsGroup,
           separator: true,
-          run: () => editLyric(currentGroup.value),
+          run: () => editLyric(syllableTarget.value),
         },
         {
           id: 'syllable.annotations', label: 'Anotações da sílaba…',
           shortcut: keys.annotations,
           disabled: noGroup,
-          run: () => editAnnotations(currentGroup.value),
+          disabledReason: needsGroup,
+          run: () => editAnnotations(syllableTarget.value),
         },
         {
           id: 'syllable.open', label: 'Abrir sílaba em uma janela',
           keywords: 'melisma ampliar muitas notas',
           disabled: noGroup || lockedGroup.value !== undefined,
-          disabledReason: 'Selecione uma sílaba fora da janela de melisma.',
+          disabledReason: blockedEditing ?? (lockedGroup.value !== undefined ? 'Feche a janela de melisma primeiro.' : needsGroup),
           run: lockSyllable,
         },
         {
           id: 'syllable.split', label: 'Dividir sílaba…',
           keywords: 'separar',
           disabled: noGroup || !splittable.value,
-          disabledReason: 'Escolha uma sílaba com duas ou mais notas e sem NABC.',
-          run: () => openSplit(currentGroup.value),
+          disabledReason: noGroup ? needsGroup : 'Escolha uma sílaba com duas ou mais notas e sem NABC.',
+          run: () => openSplit(syllableTarget.value),
         },
         {
           id: 'syllable.join', label: 'Unir com a próxima sílaba',
           keywords: 'juntar',
           disabled: joinBlocked,
-          disabledReason: 'Selecione duas sílabas consecutivas sem NABC para unir.',
-          run: () => operate({ type: 'join', group: currentGroup.value }),
+          disabledReason: noGroup ? needsGroup : 'Escolha uma sílaba seguida de outra, ambas sem NABC.',
+          run: () => operate({ type: 'join', group: syllableTarget.value }),
         },
         {
           id: 'note.advanced', label: 'Ajustes avançados da nota…',
           keywords:
             'fusão fundir espaço arco chave polifonia segunda voz sinal coral linha suplementar custos orientação modelo trocar neuma pes clivis torculus porrectus scandicus climacus',
-          disabled: noNoteTarget,
+          disabled: noNote,
           disabledReason: needsNote,
           run: () => openAdjust(),
         },
@@ -2372,6 +2458,7 @@ const menus = computed<Menu[]>(() => {
           id: 'rhythm.' + action, label,
           keywords,
           disabled: noNote,
+          disabledReason: needsNote,
           searchOnly: true,
           run: () => editFromPalette(action),
         })),
@@ -2381,6 +2468,7 @@ const menus = computed<Menu[]>(() => {
             ? 'liquescência liquescente cephalicus epiphonus'
             : 'marca da nota',
           disabled: noNote,
+          disabledReason: needsNote,
           searchOnly: true,
           run: () => markFromPalette(sign),
         })),
@@ -2388,7 +2476,7 @@ const menus = computed<Menu[]>(() => {
           id: 'edit.clean', label: 'Retirar sinais (episemas, ij., asteriscos)…',
           keywords: 'tirar limpar remover apagar retirar sinais episemas epissemas pontos mora ictus tornar como na edição vaticana',
           disabled: !editing,
-          disabledReason: !onSheet ? 'Volte à vista Partitura ou Dividido para retirar sinais.' : undefined,
+          disabledReason: blockedEditing,
           separator: true,
           run: () => (cleaning.value = true),
         },
@@ -2407,13 +2495,15 @@ const menus = computed<Menu[]>(() => {
         {
           id: 'note.insertAfter', label: 'Nota depois da selecionada',
           shortcut: 'Insert',
-          disabled: noNote,
+          disabled: noInsertAfter,
+          disabledReason: blockedEditing ?? 'Selecione uma nota ou uma barra de divisão.',
           run: () => apply('insert'),
         },
         {
           id: 'notation.keyboard', label: 'Entrada por teclado',
           shortcut: keys.keyboard,
           disabled: !editing,
+          disabledReason: blockedEditing,
           checked: keyboardEntry.value,
           run: toggleKeyboard,
         },
@@ -2421,7 +2511,8 @@ const menus = computed<Menu[]>(() => {
           id: 'notation.break', label: 'Quebra de linha depois da sílaba',
           keywords: 'nova pauta sistema',
           shortcut: 'Ctrl+Enter',
-          disabled: noGroup || !lineBreak.value,
+          disabled: !editing || selectionCleared.value || (!selectedBar.value && noGroup) || !lineBreak.value || lockedGroup.value !== undefined,
+          disabledReason: blockedEditing ?? (lockedGroup.value !== undefined ? 'Feche a janela de melisma primeiro.' : noGroup && !selectedBar.value ? needsGroup : 'Não há música depois desta sílaba para começar outra linha.'),
           checked: lineBreak.value?.ordinal !== undefined,
           separator: true,
           run: () => toggleBreak(),
@@ -2430,11 +2521,13 @@ const menus = computed<Menu[]>(() => {
           id: 'lyrics.above', label: 'Texto acima da pauta…',
           keywords: 'schola todos solo rubrica',
           disabled: noGroup,
-          run: () => editAbove(currentGroup.value),
+          disabledReason: needsGroup,
+          run: () => editAbove(syllableTarget.value),
         },
         {
           id: 'lyrics.aboveMode', label: 'Vários textos acima da pauta',
           disabled: !editing || !notes.value.length,
+          disabledReason: blockedEditing ?? 'Insira notas primeiro.',
           checked: writing.value,
           run: () => (writing.value ? chooseTool() : chooseMode('above')),
         },
@@ -2442,16 +2535,19 @@ const menus = computed<Menu[]>(() => {
           id: 'lyrics.translate', label: 'Tradução da peça…',
           keywords: 'traduzir português',
           disabled: !editing || !notes.value.length,
+          disabledReason: blockedEditing ?? 'Insira notas primeiro.',
           run: () => translate(),
         },
         {
           id: 'lyrics.comment', label: 'Comentário na sílaba…',
           disabled: noGroup,
-          run: () => editComment(currentGroup.value),
+          disabledReason: needsGroup,
+          run: () => editComment(syllableTarget.value),
         },
         {
           id: 'nabc.insert', label: 'Neumas NABC…',
           disabled: !ready || inspecting.value,
+          disabledReason: blockedEditing ?? needsScore,
           keywords: 'são galo laon notação antiga adiastemática',
           run: openNabcCatalog,
         },
@@ -2459,17 +2555,18 @@ const menus = computed<Menu[]>(() => {
           id: 'nabc.edit', label: 'Editar neuma NABC…',
           keywords: 'transcrição são galo laon letras significativas alinhamento',
           disabled: !editing || !score.value?.groups[nabcGroup]?.nabc,
-          disabledReason: 'Selecione uma sílaba com NABC.',
+          disabledReason: blockedEditing ?? 'Selecione uma nota de uma sílaba com NABC ou um neuma NABC.',
           searchOnly: true,
           run: editSelectedNabc,
         },
-        { id: 'notation.insert', label: 'Inserir notas', checked: editing && !!tool.value && Object.hasOwn(simpleShapes, tool.value), keywords: 'escrever nota punctum', searchOnly: true, disabled: !editing || !engraving.value.notes, disabledReason: needsScore, run: insertNotes },
-        { id: 'notation.shape', label: 'Mudar forma', checked: !noShapeTarget && mode.value === 'select' && engraving.value.notes, keywords: 'substituir nota virga', searchOnly: true, disabled: noShapeTarget || !engraving.value.notes, disabledReason: needsNote, run: changeNoteShape },
-        { id: 'notation.figures', label: 'Neumas compostos', keywords: 'pes clivis torculus porrectus scandicus climacus modelos', searchOnly: true, disabled: noShapeTarget, disabledReason: 'Selecione uma nota para montar o neuma.', run: () => openAdjust(undefined, true) },
-        ...paletteCommands.map(([id, label]) => ({ id, label, searchOnly: true, disabled: !editing || !engraving.value.notes, disabledReason: needsScore, run: () => showSection(label) })),
+        { id: 'notation.insert', label: 'Inserir notas', checked: editing && !!tool.value && Object.hasOwn(simpleShapes, tool.value), keywords: 'escrever nota punctum', searchOnly: true, disabled: !editing || !engraving.value.notes, disabledReason: hiddenNotesReason, run: insertNotes },
+        { id: 'notation.shape', label: 'Mudar forma', checked: !noShapeTarget && mode.value === 'select' && engraving.value.notes, keywords: 'substituir nota virga', searchOnly: true, disabled: noShapeTarget || !engraving.value.notes, disabledReason: !engraving.value.notes ? hiddenNotesReason : needsNote, run: changeNoteShape },
+        { id: 'notation.figures', label: 'Neumas compostos', keywords: 'pes clivis torculus porrectus scandicus climacus modelos', searchOnly: true, disabled: noShapeTarget, disabledReason: blockedEditing ?? 'Selecione uma nota para montar o neuma.', run: () => openAdjust(undefined, true) },
+        ...paletteCommands.map(([id, label]) => ({ id, label, searchOnly: true, disabled: !editing || !engraving.value.notes, disabledReason: hiddenNotesReason, run: () => showSection(label) })),
         ...(Object.keys(tools) as Tool[]).map((id) => ({
           id: 'tool.' + id, label: { ...tools, ...shapeLabels }[id],
           disabled: !editing || !engraving.value.notes,
+          disabledReason: hiddenNotesReason,
           checked: tool.value === id,
           searchOnly: true,
           run: () => chooseTool(id),
@@ -2482,8 +2579,8 @@ const menus = computed<Menu[]>(() => {
         { id: 'interface.beginner', label: 'Interface iniciante', anytime: true, checked: preferences.value.interfaceProfile === 'beginner', run: () => chooseProfile('beginner') },
         { id: 'interface.advanced', label: 'Interface avançada', anytime: true, checked: preferences.value.interfaceProfile === 'advanced', run: () => chooseProfile('advanced') },
         { id: 'interface.toolbar', label: 'Mostrar ferramentas', checked: !preferences.value.toolbarCollapsed, run: () => collapseToolbar(!preferences.value.toolbarCollapsed) },
-        ...appearanceCommands.map(([id, label]) => ({ id, label: id === 'appearance.nabc' ? 'Duplex e Triplex' : label, searchOnly: true, disabled: !ready || inspecting.value || locked, disabledReason: needsScore, run: () => showAppearanceSection(label) })),
-        { id: 'nabc.review', label: 'Revisar campos NABC', searchOnly: true, disabled: !ready || !issues.value.length, disabledReason: issues.value.length ? needsScore : 'Não há campos sem desenho.', run: reviewNabc },
+        ...appearanceCommands.map(([id, label]) => ({ id, label: id === 'appearance.nabc' ? 'Duplex e Triplex' : label, searchOnly: true, disabled: !ready || inspecting.value || locked, disabledReason: blockedEditing ?? needsScore, run: () => showAppearanceSection(label) })),
+        { id: 'nabc.review', label: 'Revisar campos NABC', searchOnly: true, disabled: !ready || !issues.value.length, disabledReason: locked || busy.value || !score.value ? blockedEditing : 'Não há campos sem desenho.', run: reviewNabc },
         {id: 'settings.language', label:'Idioma · English · Italiano',anytime:true,run:()=>openSettings()},
         {id: 'nabc.catalog', label:'Neumas…',anytime:true,run:()=>neumesOpen.value=true},
         {id: 'view.staffLetters', label:'Letras GABC na pauta',checked:preferences.value.staffLetters,run:()=>preferences.value={...preferences.value,staffLetters:!preferences.value.staffLetters}},
@@ -2502,7 +2599,7 @@ const menus = computed<Menu[]>(() => {
           run: () => (sidebar.value = !sidebar.value),
         },
         { id: 'view.palettes', label: 'Paletas', disabled: inspecting.value, run: () => showPanel('notes') },
-        { id: 'view.appearance', label: 'Aparência…', keywords: 'estilo fonte cor tamanho margem capitular livretos do vaticano', disabled: inspecting.value, run: () => showPanel('style') },
+        { id: 'view.appearance', label: 'Aparência…', keywords: 'estilo fonte cor tamanho margem capitular livretos do vaticano', disabled: inspecting.value, disabledReason: blockedEditing, run: () => showPanel('style') },
         {
           id: 'view.reference', label: 'Referência (PDF ou imagem)',
           keywords: 'copiar de um livro foto escaneado ao lado',
@@ -2566,12 +2663,14 @@ const menus = computed<Menu[]>(() => {
           id: 'play.toggle', label: playing.value ? 'Pausar' : 'Reproduzir',
           shortcut: 'Espaço',
           disabled: !notes.value.length,
+          disabledReason: 'Insira notas primeiro.',
           run: togglePlayback,
         },
-        { id: 'play.start', label: 'Voltar ao início', disabled: !notes.value.length, run: goToStart },
+        { id: 'play.start', label: 'Voltar ao início', disabled: !notes.value.length, disabledReason: 'Insira notas primeiro.', run: goToStart },
         {
           id: 'play.resetPitch', label: 'Voltar à altura original',
           disabled: !modernOptions.value.transpose,
+          disabledReason: 'A reprodução já está na altura original.',
           run: () => setTranspose(0),
         },
       ],
@@ -2591,7 +2690,7 @@ const menus = computed<Menu[]>(() => {
           keywords: 'resetar restaurar padrão fábrica configurações zerar',
           searchOnly: true,
           anytime: true,
-          run: () => openSettings(),
+          run: () => openSettings('memory'),
         },
         { id: 'settings.styles', label: 'Configurar estilos…', searchOnly: true, anytime: true, run: () => openSettings('styles') },
         {
@@ -2612,7 +2711,7 @@ const menus = computed<Menu[]>(() => {
       heading: a.heading && localize(a.heading),
       disabled: a.disabled || (welcome.value && !a.anytime),
       keywords: [a.keywords, localize(a.keywords ?? '')].filter(Boolean).join(' '),
-      disabledReason: welcome.value && !a.anytime ? localize('Abra uma partitura primeiro.') : a.disabled ? localize(a.disabledReason ?? (locked ? 'Aplique ou corrija o rascunho primeiro.' : 'Indisponível nesta seleção ou vista.')) : undefined,
+      disabledReason: welcome.value && !a.anytime ? localize('Abra uma partitura primeiro.') : a.disabled ? localize(a.disabledReason ?? blockedDocument ?? 'Indisponível nesta seleção ou vista.') : undefined,
     })),
   }))
 })
@@ -2713,6 +2812,7 @@ onMounted(() => {
       </div>
     </section>
   </div>
+  <FirstRun v-if="firstRunVisible" :preferences="preferences" :theme="theme" @theme="chooseTheme" @complete="finishFirstRun" />
   <NeumesDialog v-if="neumesOpen" @close="neumesOpen=false"/>
   <SettingsDialog
     v-if="settings"
@@ -3011,21 +3111,16 @@ onMounted(() => {
   <main v-if="welcome" class="sc-workspace" :inert="modal">
     <WelcomeScreen
       :recent="recent"
+      :display-name="preferences.displayName"
       :busy="busy"
       :notice="notice || recoveryWarning"
       :error="failed"
       :invite="invite"
-      @tour="startTour"
+      :actions="actionsById"
+      @action="invokeAction"
       @skip-tour="endTour"
       @dismiss="dismiss"
       @report="feedback = 'problem'"
-      @create="invokeAction('file.new')"
-      @project="invokeAction('project.new')"
-      @open="load()"
-      @search="gregobase = true"
-      @reference="load('media')"
-      @example="load('example')"
-      @recent="openRecent"
     />
     <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
   </main>
@@ -3318,16 +3413,17 @@ onMounted(() => {
               <X />
             </button>
           </template>
-          <form v-else-if="blank && !docked" class="starter" @submit.prevent="createSyllables">
+          <form v-else-if="(blank || starterDraft) && !docked" class="starter" @submit.prevent="createSyllables">
             <label for="starter">{{ localize('Comece pela letra') }}</label>
             <input
               id="starter"
+              ref="starterInput"
               v-model="starter"
               class="sc-input sc-serif"
               placeholder="Ky-ri-e e-le-i-son"
               autocomplete="off"
             />
-            <button class="sc-btn sc-btn--elevated" :disabled="!editable || !starter.trim()">
+            <button class="sc-btn sc-btn--elevated" :disabled="!editable || !blank || !starterDraft" :title="!blank ? localize('A partitura já foi editada. Limpe o campo de letra inicial para continuar.') : undefined">
               {{ localize('Criar sílabas') }}
             </button>
           </form>
@@ -3336,8 +3432,8 @@ onMounted(() => {
             <button
               v-if="copied"
               class="sc-btn"
-              :disabled="!editable"
-              :title="pasteTitle"
+              :disabled="actionsById.get('edit.paste')?.disabled"
+              :title="actionsById.get('edit.paste')?.disabledReason ?? pasteTitle"
               @click="selectionAction('paste')"
             >
               <ClipboardPaste />{{ localize('Colar') }}
@@ -3375,7 +3471,7 @@ onMounted(() => {
               :score="shownScore"
               :engraving="engraving"
               :inspect="inspecting"
-              :selected="selectedBar || elements.length ? -1 : selected"
+              :selected="selectionCleared || selectedBar || elements.length ? -1 : selected"
               :elements="elements"
               @pick="pick"
               :selected-bar="selectedBar?.symbol"
@@ -3534,7 +3630,7 @@ onMounted(() => {
     :score="score"
     :group="lockedGroup"
     :engraving="engraving"
-    :selected="selected"
+    :selected="selectionCleared ? -1 : selected"
     :selected-bar="selectedBar?.symbol"
     :elements="elements"
     @pick="pick"

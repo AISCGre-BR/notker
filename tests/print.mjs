@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { renderToString } from 'vue/server-renderer'
 import { prepare } from './print-render.mjs'
 const dir = 'target/print'
+mkdirSync(dir, {recursive:true})
+const newSource = dir + '/criacao.gabc'
+writeFileSync(newSource,'name: Exercício de criação;\n%%\n(c4) Ky(gvh)ri(g)e(g) (::)\n')
 const {
   scores,
   run,
@@ -26,9 +29,11 @@ const {
 } = await prepare(dir, [
   'tests/visual/scores/132.gabc',
   'tests/visual/scores/9492.gabc',
+  newSource,
   'examples/edicao-06-nabc.gabc',
 ])
 const nabc = scores.pop()
+const created = scores.pop()
 const style = {
   ...defaults,
   title: true,
@@ -225,6 +230,15 @@ assert.match(embedded, /grelaon/)
 
 assert((await check('A5', a5, style, scores)) > 1)
 await check('A4', a4, style, scores)
+await check('criacao', a4, style, [created])
+// O SSR emite atributos de escopo no formato HTML; o XMLSerializer do
+// navegador escreve valores vazios neles. Remova-os como em print-render.mjs.
+const createdSvg = (await renderToString(printable(created, style))).replace(/ data-v-[a-f0-9]+(?=[ >])/g, '')
+assert(createdSvg.includes('data:font/'))
+assert.doesNotMatch(createdSvg, /NaN|Infinity/)
+parse(createdSvg) // a saída SVG é XML válido
+writeFileSync(dir+'/criacao.svg',createdSvg)
+assert.match(run('pdftotext',[dir+'/criacao.pdf','-']),/Exercício de criação/)
 await check('custom', custom, style, scores)
 for (const [i, musicFont] of musicFonts.entries()) {
   await check(musicFont, a4, { ...style, musicFont, textFont: textFonts[i % textFonts.length] }, [

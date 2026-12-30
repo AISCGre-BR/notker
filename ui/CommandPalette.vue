@@ -63,6 +63,7 @@ function key(event: KeyboardEvent) {
           :aria-selected="i === active"
           :aria-disabled="!!item.action.disabled"
           :title="item.action.disabled ? (item.action.disabledReason ?? translate('Indisponível agora')) : undefined"
+          :aria-description="item.action.disabled ? item.action.disabledReason : undefined"
           @pointermove="active = i"
           @click="run(item.action)"
         >

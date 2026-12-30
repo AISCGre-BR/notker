@@ -21,6 +21,8 @@ export type Preferences = {
   /** Põe o ponto depois de ℣, ℟ e Ⱥ ao inseri-los. */
   symbolDot: boolean
   breakSide: BreakSide
+  /** Nome de tratamento local, não entra nos arquivos. */
+  displayName: string
   /** Nome gravado nos arquivos exportados. Vazio, nada é gravado. */
   author: string
   /** Leva o GABC dentro do PDF, PNG ou SVG exportado. */
@@ -38,6 +40,7 @@ export const preferenceDefaults: Preferences = {
   sidebar: true,
   symbolDot: true,
   breakSide: 'after',
+  displayName: '',
   author: '',
   embedSource: false,
 }
@@ -68,6 +71,7 @@ export function parsePreferences(raw: string | null): Preferences {
     if (Object.hasOwn(breakSides, saved.breakSide)) next.breakSide = saved.breakSide
     for (const key of ['staffLetters', 'rhythm', 'audition', 'sidebar', 'symbolDot', 'embedSource', 'toolbarCollapsed'] as const)
       if (typeof saved[key] === 'boolean') next[key] = saved[key]
+    if (typeof saved.displayName === 'string') next.displayName = saved.displayName.trim().slice(0, 80)
     if (typeof saved.author === 'string') next.author = saved.author
     if (Number.isFinite(saved.tempo)) next.tempo = clampTempo(saved.tempo)
   } catch {
@@ -81,5 +85,22 @@ export function readPreferences(): Preferences {
     return parsePreferences(localStorage.getItem('notker.preferences'))
   } catch {
     return { ...preferenceDefaults }
+  }
+}
+
+/** Não confunde uma instalação nova com preferências de versões anteriores.
+ * O aceite grava o próprio objeto de preferências, mesmo sem alterações. */
+export function needsInitialSetup(): boolean {
+  try {
+    const raw = localStorage.getItem('notker.preferences')
+    if (raw !== null) {
+      try {
+        const saved = JSON.parse(raw)
+        if (saved && typeof saved === 'object' && !Array.isArray(saved)) return false
+      } catch { /* Preferências ilegíveis: ofereça a configuração. */ }
+    }
+    return localStorage.getItem('notker.tour') !== 'visto'
+  } catch {
+    return true
   }
 }

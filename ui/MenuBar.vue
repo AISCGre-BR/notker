@@ -74,6 +74,7 @@ onBeforeUnmount(() => open.value !== undefined && listen(false))
             :aria-checked="action.checked"
             :disabled="action.disabled"
             :title="action.disabled ? action.disabledReason : undefined"
+            :aria-description="action.disabled ? action.disabledReason : undefined"
             @click="run(action)"
           >
             <span class="sc-menu__check"><Check v-if="action.checked" /></span>

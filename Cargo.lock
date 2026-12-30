@@ -2382,7 +2382,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "notker"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -2390,7 +2390,7 @@ dependencies = [
 
 [[package]]
 name = "notker-desktop"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.23.1",
  "crc32fast",
@@ -2415,7 +2415,7 @@ dependencies = [
 
 [[package]]
 name = "notker-omr"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "base64 0.23.1",
  "image",
@@ -2426,7 +2426,7 @@ dependencies = [
 
 [[package]]
 name = "notker-render"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "notker",
  "serde",
@@ -2434,7 +2434,7 @@ dependencies = [
 
 [[package]]
 name = "notker-wasm"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "notker",
  "notker-render",

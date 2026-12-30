@@ -450,6 +450,41 @@ mod tests {
     }
 
     #[test]
+    fn new_score_lyrics_insert_shape_save_and_reopen() {
+        let mut editor = Editor::default();
+        let blank = "name: Sem título;\n%%\n(c4) A(g) (::)\n";
+        let lyrics = "name: Sem título;\n%%\n(c4) Ky(g)ri(g)e(g) (::)\n";
+        let expected = "name: Sem título;\n%%\n(c4) Ky(gvh)ri(g)e(g) (::)\n";
+        editor.load(Revision::parse(Format::Gabc, blank).unwrap());
+        let next = editor.revision().with_gabc(0, lyrics).unwrap();
+        editor.replace(next);
+        let slot: Insertion = serde_json::from_str(
+            r#"{"group":1,"anchor":0,"after":true,"position":"h","shape":"punctum"}"#,
+        )
+        .unwrap();
+        editor.edit(0, |score| {
+            assert_eq!(insert(score, slot)?, 1);
+            Ok(())
+        }).unwrap();
+        editor.edit(0, |score| edit_group(score, 0, Edit::Shape { shape: Shape::Virga })).unwrap();
+        let written = editor.revision();
+        let text = written.write(Format::Gabc).unwrap().files.remove(0);
+        let reopened = Revision::parse(Format::Gabc, &text).unwrap();
+        assert_eq!(
+            crate::editor::normalize(reopened.document),
+            crate::editor::normalize(Revision::parse(Format::Gabc, expected).unwrap().document)
+        );
+        let path = std::env::temp_dir().join(format!("notker-criacao-{}.gabc", std::process::id()));
+        notker::save(&path, &text).unwrap();
+        let reopened = Revision::parse(Format::Gabc, &std::fs::read_to_string(&path).unwrap()).unwrap();
+        std::fs::remove_file(path).unwrap();
+        editor.mark_saved(written.clone());
+        assert_eq!(serde_json::to_value(editor.history(false)).unwrap()["dirty"], true);
+        assert_eq!(serde_json::to_value(editor.history(true)).unwrap()["dirty"], false);
+        assert_eq!(crate::editor::normalize(reopened.document), crate::editor::normalize(written.document.clone()));
+    }
+
+    #[test]
     fn pitch_change_preserves_nabc_segments() {
         let mut doc = Format::Gabc
             .parse("nabc-lines: 1;\n%%\n(c4) Ky(gh|vi|i|ta)ri(j)")

@@ -66,11 +66,53 @@ compilada; no uso local, deixe-a sem definir.
 
 ## Publicar uma versão
 
-Antes de enviar a tag, inclua no mesmo commit o texto em `docs/releases/<tag>.md`,
-como [v0.3.0.md](releases/v0.3.0.md). Comece pelo resumo: o GitHub já mostra o título
-“Notker 0.3.0”. Depois que **Instaladores** terminar com sucesso, o fluxo
-[Publicar](../.github/workflows/publicar.yml) lê o arquivo da tag, anexa os pacotes e
-publica a versão. Se já houver um rascunho no GitHub, o texto do rascunho prevalece.
+O GitHub Actions compila os instaladores, mas **não cria nem publica releases**.
+O mantenedor utiliza seu login pessoal do GitHub CLI para criar a versão,
+de modo que o autor mostrado no GitHub seja a conta autenticada, não um bot.
+O arquivo de notas acompanha a tag, por exemplo
+[v0.3.1.md](releases/v0.3.1.md).
+
+Na raiz do projeto, o script [publicar-release.sh](../tools/publicar-release.sh)
+reúne as etapas (execute-o localmente; não use um token de automação):
+
+```sh
+bash tools/publicar-release.sh check
+bash tools/publicar-release.sh login
+bash tools/publicar-release.sh commit
+bash tools/publicar-release.sh push
+bash tools/publicar-release.sh publish
+```
+
+- `check` verifica as versões no Cargo, npm, Tauri e lockfiles e mostra as mudanças.
+- `login` autentica a sua conta no navegador e prepara a credencial Git, com
+  permissão para atualizar workflows.
+- `commit` exige confirmação explícita antes de incluir **todas** as mudanças
+  não ignoradas que aparecem na lista. Revise a árvore antes desse modo; se
+  já tiver feito seu próprio commit, pule esta etapa.
+- `push` envia a main e a tag, nessa ordem. A remoção do antigo workflow
+  Publicar precisa estar na branch padrão antes de enviar a tag.
+- `publish` escolhe a execução de Instaladores da tag e do commit corretos
+  (ou recebe seu ID como argumento), aguarda o sucesso, baixa os quatro
+  artefatos, monta o ZIP do Windows, e pede confirmação antes de publicar
+  com as notas e os arquivos. Se a execução ainda não apareceu, aguarde
+  alguns instantes e repita; para uma nova compilação, use o modo `build`.
+
+A tag local `v0.3.1` existia antes de concluir essa versão. Se ainda não
+houver release associado, o modo
+`bash tools/publicar-release.sh push --retag-unpublished` permite corrigir
+a tag após confirmação explícita, com proteção contra mudança concorrente
+na tag remota. Não use para substituir um release já publicado: nesse
+caso, prepare uma nova versão. Se houver um rascunho prévio, o script
+também para, sem apagá-lo nem mudar seu autor.
+
+Opcionalmente, `bash tools/publicar-release.sh notes-0.3.0` atualiza apenas
+o texto da publicação anterior, se ela existir. A 0.3.1 já inclui o resumo
+das novidades da 0.3.0, portanto essa etapa não é obrigatória e não modifica o autor original do release.
+O teste `bash tests/release.sh` usa Git e GitHub CLI simulados: cobre
+verificação de versões/ref, pacote de quatro plataformas, bloqueio de
+release existente e proteção da tag antiga. Ele não acessa a rede. Nunca
+publique ou altere tags/releases a partir de uma sessão automatizada sem
+solicitação explícita do mantenedor.
 
 ## Manter a documentação em dia
 

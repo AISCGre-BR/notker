@@ -3166,5 +3166,185 @@
   "Escolha uma forma e clique na pauta para inserir uma nota.": [
     "Choose a shape and click the staff to insert a note.",
     "Scegli una forma e fai clic sul tetragramma per inserire una nota."
+  ],
+  "Aguarde a operação atual terminar.": [
+    "Wait for the current operation to finish.",
+    "Attendi il termine dell’operazione in corso."
+  ],
+  "Volte à vista Partitura ou Dividido.": [
+    "Return to Score or Split view.",
+    "Torna alla vista Partitura o Divisa."
+  ],
+  "Ative as notas na aparência da peça.": [
+    "Enable notes in the score appearance settings.",
+    "Attiva le note nelle impostazioni di aspetto della partitura."
+  ],
+  "Copie ou recorte notas primeiro.": [
+    "Copy or cut notes first.",
+    "Copia o taglia prima delle note."
+  ],
+  "Selecione um elemento para excluir.": [
+    "Select an element to delete.",
+    "Seleziona un elemento da eliminare."
+  ],
+  "Insira notas primeiro.": [
+    "Insert notes first.",
+    "Inserisci prima delle note."
+  ],
+  "Feche a janela de melisma primeiro.": [
+    "Close the melisma window first.",
+    "Chiudi prima la finestra del melisma."
+  ],
+  "Escolha uma sílaba seguida de outra, ambas sem NABC.": [
+    "Choose a syllable followed by another, both without NABC.",
+    "Scegli una sillaba seguita da un’altra, entrambe senza NABC."
+  ],
+  "Selecione uma nota ou uma barra de divisão.": [
+    "Select a note or a division bar.",
+    "Seleziona una nota o una barra di divisione."
+  ],
+  "Selecione uma nota de uma sílaba com NABC ou um neuma NABC.": [
+    "Select a note in a syllable with NABC or an NABC neume.",
+    "Seleziona una nota di una sillaba con NABC o un neuma NABC."
+  ],
+  "Não há alterações para desfazer.": [
+    "There are no changes to undo.",
+    "Non ci sono modifiche da annullare."
+  ],
+  "Não há alterações para refazer.": [
+    "There are no changes to redo.",
+    "Non ci sono modifiche da ripristinare."
+  ],
+  "A reprodução já está na altura original.": [
+    "Playback is already at the original pitch.",
+    "La riproduzione è già all’altezza originale."
+  ],
+  "A peça já faz parte de um projeto.": [
+    "The score is already part of a project.",
+    "La partitura fa già parte di un progetto."
+  ],
+  "Não há música depois desta sílaba para começar outra linha.": [
+    "There is no music after this syllable to start another line.",
+    "Non c’è musica dopo questa sillaba per iniziare un’altra riga."
+  ],
+  "A partitura já foi editada. Limpe o campo de letra inicial para continuar.": [
+    "The score has already been edited. Clear the initial lyrics field to continue.",
+    "La partitura è già stata modificata. Svuota il campo del testo iniziale per continuare."
+  ],
+  "Conclua a tradução antes de exportar.": [
+    "Finish the translation before exporting.",
+    "Completa la traduzione prima di esportare."
+  ],
+  "Use hífen só entre sílabas, sem parênteses nem %.": [
+    "Use hyphens only between syllables, without parentheses or %.",
+    "Usa il trattino solo tra sillabe, senza parentesi né %."
+  ],
+  "Escolha como prefere trabalhar. Você pode mudar tudo depois em Configurações.": [
+    "Choose how you prefer to work. You can change everything later in Settings.",
+    "Scegli come preferisci lavorare. Puoi modificare tutto in seguito nelle Impostazioni."
+  ],
+  "Comandos com nomes e orientações para começar.": [
+    "Labeled commands and guidance to get started.",
+    "Comandi con nomi e indicazioni per iniziare."
+  ],
+  "Ferramentas compactas para quem já conhece o editor.": [
+    "Compact tools for users familiar with the editor.",
+    "Strumenti compatti per chi conosce già l’editor."
+  ],
+  "Como na primeira vez que o app foi aberto, com a configuração inicial.": [
+    "Like the first time you opened the app, with initial setup.",
+    "Come alla prima apertura dell’app, con la configurazione iniziale."
+  ],
+  "Editor de canto gregoriano": [
+    "Gregorian chant editor",
+    "Editor di canto gregoriano"
+  ],
+  "GABC, projeto, PDF ou imagem": [
+    "GABC, project, PDF or image",
+    "GABC, progetto, PDF o immagine"
+  ],
+  "Reúna várias partituras em um arquivo.": [
+    "Keep several scores in one file.",
+    "Riunisci più partiture in un file."
+  ],
+  "Encontre um canto pelo nome.": [
+    "Find a chant by name.",
+    "Trova un canto per nome."
+  ],
+  "Experimente a edição com uma peça pronta.": [
+    "Try editing a ready-made score.",
+    "Prova a modificare una partitura già pronta."
+  ],
+  "Escreva a letra e insira as notas.": [
+    "Write the lyrics and insert the notes.",
+    "Scrivi il testo e inserisci le note."
+  ],
+  "Nenhum arquivo recente.": [
+    "No recent files.",
+    "Nessun file recente."
+  ],
+  "As partituras que você abrir aparecerão aqui.": [
+    "Scores you open will appear here.",
+    "Le partiture aperte appariranno qui."
+  ],
+  "Aprenda a usar o Notker": [
+    "Learn to use Notker",
+    "Impara a usare Notker"
+  ],
+  "Como podemos chamar você?": [
+    "What should we call you?",
+    "Come possiamo chiamarti?"
+  ],
+  "Só aparece na interface do Notker.": [
+    "Only shown in the Notker interface.",
+    "Compare solo nell’interfaccia di Notker."
+  ],
+  "Nome ou apelido (opcional)": [
+    "Name or nickname (optional)",
+    "Nome o soprannome (facoltativo)"
+  ],
+  "Olá, {name}!": [
+    "Hello, {name}!",
+    "Ciao, {name}!"
+  ],
+  "Quer reabrir seus PDFs e imagens para continuar editando?": [
+    "Would you like to reopen PDFs and images and keep editing?",
+    "Vuoi riaprire PDF e immagini per continuare a modificarli?"
+  ],
+  "Guarde a partitura editável dentro dos próprios arquivos PDF, PNG e SVG. Assim, você pode abri-los no Notker e continuar de onde parou, sem precisar transcrever tudo de novo.": [
+    "Keep an editable copy of the score inside PDF, PNG and SVG files. You can reopen them in Notker and pick up where you left off, without transcribing the score again.",
+    "Conserva una copia modificabile della partitura nei file PDF, PNG e SVG. Potrai riaprirli in Notker e riprendere da dove eri rimasto, senza trascrivere tutto di nuovo."
+  ],
+  "Guardar a partitura editável": [
+    "Keep the score editable",
+    "Conserva la partitura modificabile"
+  ],
+  "Sim, guardar": [
+    "Yes, keep it",
+    "Sì, conserva"
+  ],
+  "Não, só exportar": [
+    "No, just export",
+    "No, solo esporta"
+  ],
+  "Quem receber o arquivo também poderá acessar o código da partitura e seus comentários.": [
+    "Anyone receiving the file can also access the score source and its comments.",
+    "Chi riceve il file potrà accedere anche al codice della partitura e ai suoi commenti."
+  ],
+  "Edição e som": [
+    "Editing and sound",
+    "Modifica e suono"
+  ],
+  "Exportação": [
+    "Export",
+    "Esportazione"
+  ],
+  "Saem as configurações, os atalhos, os estilos e as cores salvos, os últimos arquivos abertos, as últimas buscas e a cópia de recuperação. Não há como desfazer. Os seus arquivos de partitura continuam onde estão.": [
+    "Settings, shortcuts, saved styles and colors, recent files, recent searches and recovery data will be cleared. This cannot be undone. Your score files will stay where they are.",
+    "Le impostazioni, le scorciatoie, gli stili e i colori salvati, i file e le ricerche recenti e la copia di recupero saranno cancellati. L’operazione è irreversibile. I file delle partiture resteranno dove sono."
+  ],
+  "Apagar também a base do GregoBase, que será baixada de novo na próxima busca": [
+    "Also clear the GregoBase database, which will be downloaded again on the next search",
+    "Cancella anche la banca dati GregoBase, che sarà scaricata di nuovo alla prossima ricerca"
   ]
 }

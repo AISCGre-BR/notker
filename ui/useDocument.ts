@@ -55,6 +55,14 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
   const project = ref<[string,number][] | null>(null)
   const piece = ref(0)
   const score = computed(() => pages.value[piece.value])
+  // A letra inicial substitui apenas o modelo de uma peça nova, nunca
+  // uma peça aberta com conteúdo coincidentemente igual ao desse modelo.
+  const starting = ref(false)
+  watch(score, (next, before) => {
+    if (starting.value && JSON.stringify(next?.groups) !== JSON.stringify(before?.groups))
+      starting.value = false
+  }, { flush: 'sync' })
+  watch(piece, () => (starting.value = false), { flush: 'sync' })
   const selected = ref(0)
   const anchor = ref<number>()
   const range = computed<Range | undefined>(() =>
@@ -103,6 +111,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     return run(async () => {
       const view = await invoke<View>('restore_recovery', { format: copy.format, text: copy.text })
       imported.value = undefined
+      starting.value = false
       code.reset()
       name.value = copy.name
       format.value = copy.format === 'notker' || glySupport ? copy.format : 'gabc'
@@ -391,6 +400,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
   const imported = shallowRef<ReferenceSource>()
   const scanning = ref<{ page: number; total: number; cancelled: boolean }>()
   function adopt(file: Opened, reference?: ReferenceSource) {
+    starting.value = false
     code.reset()
     recoveredDirty.value = false
     recoveredDraft.value = null
@@ -466,11 +476,13 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     return replace(async () => {
       if (kind === 'new' || kind === 'example') {
         const example = kind === 'example'
-        return adopt({
+        adopt({
           name: example ? 'Omnes qui in Christo.gabc' : 'Sem título.gabc',
           format: 'gabc',
           view: await invoke<View>('start_document', { example }),
         })
+        starting.value = !example
+        return
       }
       const file = await invoke<OpenFile | null>('open_file', { mediaOnly: kind === 'media' })
       if (file) await open(file)
@@ -486,6 +498,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
 
   // Uma nota em cada sílaba da letra digitada; a melodia é ajustada depois.
   function startWithLyrics(text: string) {
+    if (!starting.value) return
     return run(async () => {
       const words = text.trim().split(/\s+/)
       const syllables = words.map((word) => word.split('-'))
@@ -504,6 +517,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
       code.reset()
       selected.value = 0
       show(view)
+      starting.value = false
       return true
     })
   }
@@ -571,6 +585,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
       })
       if (!result) return
       changed.value = false
+      starting.value = false
       recoveredDirty.value = false
       recoveredDraft.value = null
       name.value = result.name
@@ -599,6 +614,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
       fail(String(error))
     }
     show(await invoke<View>('start_document', { example: false }))
+    starting.value = true
     opened.value++
     void refreshRecent()
   })
@@ -637,6 +653,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     load,
     openGregobase,
     startWithLyrics,
+    starting,
     welcome,
     save,
     recent,

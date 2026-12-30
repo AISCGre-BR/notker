@@ -21,7 +21,7 @@ Em uma implementação nova, comece pela tarefa 0. Para retomar este repositóri
 
 ### Retomada por outro modelo
 
-**Próximo passo:** revisar os motivos de indisponibilidade dos comandos da faixa com seleção vazia, nota, barra, texto, neuma antigo e intervalo. Para automatizar o desktop, usar o [monitor virtual isolado](desenvolvimento.md#capturas-em-monitor-virtual).
+**Próximo passo:** revisar a consistência entre janelas e painéis. Quando o desktop estiver disponível, validar as dicas de indisponibilidade e repetir o roteiro de criação do zero e exportação (incluindo PNG e diálogo da impressora); os testes automáticos já cobrem criação, salvamento, PDF e LaTeX. Não marcar o aceite manual como concluído sem essa revisão. Para automatizar o desktop, usar o [monitor virtual isolado](desenvolvimento.md#capturas-em-monitor-virtual).
 
 - Registro de ações: `ui/actions.ts` e `menus` em `ui/App.vue`.
 - Composição/presentação da faixa: `ui/toolbar.ts` e `ui/ContextToolbar.vue`.
@@ -48,18 +48,153 @@ Revisões prioritárias antes das sessões com usuários (parte da tarefa 6):
 - [x] Espaço da faixa e da pauta: verificar rolagem e acesso aos comandos
   nas três dimensões da tarefa 6 com a partitura de exemplo.
 - [ ] Ferramentas desabilitadas: informar o motivo e o pré-requisito
-  para ativar a ação.
+  para ativar a ação (implementação e regressão simulada concluídas;
+  validação desktop das dicas pendente).
 - [ ] Criação do zero: conferir o caminho completo da tela inicial até
-  a letra, a inserção de notas, a mudança de forma e o salvamento.
+  a letra, a inserção de notas, a mudança de forma e o salvamento
+  (implementação e testes automáticos concluídos; aceite desktop pendente).
 - [ ] Consistência entre janelas e painéis: revisar rótulos, botões
-  primários, foco, confirmação e cancelamento.
+  primários, foco, confirmação e cancelamento. Configuração inicial e
+  tela de boas-vindas revisadas automaticamente (aceite visual pendente).
 - [ ] Impressão e exportação: conferir a descoberta do PDF, a prévia,
-  a escolha de destino e o retorno à edição.
+  a escolha de destino e o retorno à edição (PDF e LaTeX exercitados na
+  montagem simulada; SVG e metadados testados; PNG pelo navegador e
+  diálogos nativos pendentes nesta revisão).
 - [ ] Revisão visual nos dois temas e três idiomas, seguida do roteiro
   com usuários.
 
 Tratar obstáculos encontrados em correções pequenas, com testes de regressão.
 A personalização livre permanece adiada.
+
+**Revisão de disponibilidade sobre `fe86d64`** (30/12/2026) — A nota do
+cursor interno não é mais considerada alvo quando uma barra, texto ou
+neuma NABC está selecionado ou quando a seleção é limpa por clique no
+vazio. O cursor inicial visível continua permitindo navegação e edição
+por teclado, sem tornar Mudar forma ativo até a escolha explícita de
+notas. Excluir e inserir depois de uma divisão mantêm os alvos próprios;
+copiar, recortar, duplicar, transpor e colar não usam uma nota oculta.
+As ações de sílaba seguem o grupo selecionado, inclusive uma letra sem
+notas. O painel NABC acompanha o neuma selecionado e não mantém edição
+de um alvo antigo ao limpar a seleção. Motivos de bloqueio ficam no
+registro compartilhado, com descrição acessível e tradução nos três
+idiomas; menu, busca e faixa recebem os mesmos motivos.
+
+O teste `test:drag` cobre os seis estados, compara as descrições do menu,
+da busca e da faixa, tenta executar botões desabilitados e verifica que
+nenhuma operação musical indevida chega ao backend simulado. A mesma
+regressão com `App.vue` de `fe86d64` falhou em `note.up` após clique no
+vazio (habilitado em vez de desabilitado); com a correção passou. Passaram `npm run build`,
+`test:toolbar`, `test:docs`, `test:editor`, `test:drag`, `test:buscas`,
+`test:nabc`, `test:traducao`, `test:print` e `git diff --check`.
+A compilação de release offline também passou durante a revisão;
+a tentativa de monitor virtual falhou antes de iniciar o aplicativo
+(`dbus-daemon: Failed to bind socket ... Operation not permitted`).
+Ainda falta verificar visualmente as dicas e os cliques no desktop.
+Mantidos os avisos do Vite e de ouvintes de teclado no teste simulado.
+
+**Criação do zero e saída sobre `fe86d64`** (30/12/2026) — Uma nova
+peça no perfil iniciante abre na pauta, com o campo de letra inicial em
+foco. O comando de edição de letra usa o mesmo campo enquanto o modelo
+estiver intacto. O estado de criação é explícito: abrir uma peça igual
+ao modelo não permite substituir sua música por engano. Rascunhos
+iniciais participam da confirmação de descarte e são aplicados antes
+de salvar, imprimir ou exportar; rascunho inválido ou incompatível
+bloqueia a saída sem perder seu conteúdo. Mantidos os comandos de
+arquivo existentes e as traduções PT/EN/IT.
+
+A regressão em `test:drag` cobre tela inicial, cancelamento de abertura
+com letra pendente, criação de três sílabas, inserção de nota, virga,
+salvamento, reabertura, prévia, cancelamento e gravação do PDF, retorno à
+edição e exportação LaTeX. Usa projeções reais do Rust, montagem Vue e
+ponte Tauri simulada; o PDF e o LaTeX são produzidos pelo código de saída
+real. A regressão Rust cobre edição, gravação, reabertura e histórico.
+O primeiro teste detectou a marcação de nova peça depois de um retorno
+antecipado; corrigido. O primeiro teste XML do SVG detectou atributos
+de escopo Vue sem valor na serialização SSR; removidos somente na
+montagem de teste, não no exportador.
+
+Passaram `npm run build`, `test:toolbar`, `test:docs`, `test:editor`,
+`test:drag`, `test:buscas`, `test:traducao`, `test:print` (14 casos),
+`test:advanced`, `cargo test -p notker-desktop --locked --offline`
+(88 passaram, 4 ignorados) e `git diff --check`. O PDF
+`target/drag/criacao.pdf` tem uma página A4, duas fontes incorporadas
+e nenhuma imagem; o SVG independente `target/print/criacao.svg` é XML
+válido e contém fontes. O LaTeX exportado foi compilado com Gregorio e
+LuaLaTeX em `target/criacao-exportacao/latex/main.pdf` (uma página A4;
+aviso do Gregorio indicando nova compilação para estabilizar dimensões).
+Os PDFs passaram pelo Ghostscript. A primeira compilação de LaTeX
+coincidiu com a regeneração dos arquivos temporários pelo teste de
+arrasto e foi repetida após sua conclusão. O teste de proveniência
+com arquivos de saída reais e uma amostra PNG rasterizada pelo Poppler
+confirmou os anexos GABC do PDF, XML do SVG e metadados do PNG
+(validado pelo Pillow). Isso não testa o canvas do exportador PNG.
+O monitor virtual continua indisponível por falha de permissão do
+D-Bus; falta validar os diálogos nativos, descoberta pelo mouse e
+exportação PNG de ponta a ponta. Permanecem os avisos de tamanho de
+bundle e de ouvintes no teste simulado.
+
+**Primeiro uso e boas-vindas sobre `fe86d64`** (30/12/2026) — A
+configuração inicial solicita idioma, perfil, tema, vista, tela de
+abertura e som ao editar. Usa `InitialPreferences.vue`, o mesmo
+componente de controles de `SettingsDialog.vue`; idioma e tema
+permitem prévia imediata e as demais preferências são confirmadas
+em conjunto, inclusive quando todos os padrões são mantidos.
+Preferências válidas de instalações existentes e a marca de tour
+anterior dispensam o assistente; a limpeza de memória já remove
+essas chaves. A recuperação de rascunho tem prioridade e a peça
+recebida na abertura não é substituída. Nome de autor, incorporação
+do GABC e opções avançadas continuam na janela de configurações.
+
+A tela inicial destaca Nova partitura, agrupa as outras entradas,
+mostra recentes (inclusive estado vazio) e oferece configurações,
+tutorial, manual e tour. Todos esses comandos usam o registro
+compartilhado, incluindo `file.importMedia`, que reutiliza a
+importação existente com o filtro de PDF/imagem. Textos novos
+traduzidos para PT/EN/IT.
+
+Passaram `npm run build`, `test:toolbar`, `test:drag`, `test:docs`,
+`test:buscas` e `git diff --check`. A regressão simulada cobre
+migração, os três idiomas, perfil, tema, som, vista dividida,
+abertura em branco, confirmação sem alterações, reabertura sem
+assistente, acesso às configurações e preservação de arquivo
+recebido. A primeira execução de `test:drag` falhou porque o teste
+alterava controles consecutivos sem aguardar a atualização do Vue;
+com uma espera entre as escolhas, passou. O D-Bus continua
+bloqueado por permissão ao criar o socket; falta revisar visualmente
+o primeiro uso e a tela inicial nos dois temas, três idiomas e
+janelas estreitas. Avisos anteriores de bundle e ouvintes mantidos.
+
+**Refinamento das boas-vindas e configurações** (30/12/2026) — A
+captura do usuário mostrou que os três filhos do botão de recentes
+herdavam as duas colunas de `sc-list__row` (nome deslocado e seta
+em outra linha), além da aparência nativa do botão. A lista agora
+tem uma superfície única, linhas compactas em três colunas
+(ícone por tipo de arquivo, nome/pasta e seta), truncamento e
+caminho completo na dica. Continua usando os IDs `recent:<path>`.
+
+A configuração inicial e as preferências gerais compartilham o
+nome de tratamento opcional, com saudação localizada na tela
+inicial. A nova propriedade `displayName` não substitui `author`
+nem é exportada. A escolha de guardar a partitura editável nos
+PDFs, PNGs e SVGs está no primeiro uso e na seção Exportação,
+com explicação do benefício e do acesso ao código/comentários
+por quem receber o arquivo. Mantido `embedSource` desligado por
+padrão, sem reativar em instalações existentes. A janela de
+configurações agora tem navegação por Geral, Edição e som,
+Exportação, Estilos, Atalhos e Memória; o atalho de busca de
+memória aponta à seção correta. Rótulos novos em PT/EN/IT.
+
+Passaram `npm run build`, `test:toolbar`, `test:drag`, `test:docs`,
+`test:print` (14 casos), `cargo test -p notker-desktop --locked --offline
+provenance::tests` (3 passaram) e `git diff --check`. A montagem simulada
+testa saudação, migração, persistência da escolha, as seis seções e
+abertura de recente pelo caminho, inclusive nome longo. O PDF
+gerado no roteiro simulado entrega `embedSource: true` ao backend,
+sem gravar o nome local como autor; o teste Rust verifica a
+incorporação e recuperação em PDF, PNG e SVG. O D-Bus segue
+bloqueado no ambiente; conferir no desktop a nova lista, as
+preferências em janelas estreitas e os dois temas. Mantidos os
+avisos do Vite e de ouvintes no teste simulado.
 
 **Descoberta dos comandos** — A aba Editar reúne os comandos visíveis do menu
 homônimo. Retirar sinais vem primeiro e continua em Notação. A busca do GregoBase

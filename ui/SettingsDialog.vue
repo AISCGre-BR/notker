@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { language,t as translate } from './i18n'
-import { onMounted, ref } from 'vue'
+import { t as translate } from './i18n'
+import { onMounted, ref, watch } from 'vue'
+import { Settings, PenLine, FileOutput, Palette, Keyboard, Database } from '@lucide/vue'
 import ColorField from './ColorField.vue'
 import PresetManager from './PresetManager.vue'
 import ShortcutEditor from './ShortcutEditor.vue'
 import type { Engraving } from './engraving'
 import type { Preset } from './presets'
-import { changeInterfaceProfile, breakSides, clampTempo, startScreens, startViews, type Preferences } from './preferences'
+import { breakSides, clampTempo, type Preferences } from './preferences'
 import type { Shortcuts } from './shortcuts'
-import { themes, type Theme } from './theme'
+import type { Theme } from './theme'
+import InitialPreferences from './InitialPreferences.vue'
 
-export type SettingsSection = 'general' | 'styles' | 'shortcuts'
+export type SettingsSection = 'general' | 'editing' | 'export' | 'styles' | 'shortcuts' | 'memory'
 const props = defineProps<{
   section: SettingsSection
   theme: Theme
@@ -33,14 +35,26 @@ const emit = defineEmits<{
 const style = defineModel<Engraving>('style', { required: true })
 const preferences = defineModel<Preferences>('preferences', { required: true })
 const shortcuts = defineModel<Shortcuts>('shortcuts', { required: true })
-const sections = { general: 'Geral', styles: 'Estilos', shortcuts: 'Atalhos' } as const
+const sections = {
+  general: { label: 'Geral', icon: Settings },
+  editing: { label: 'Edição e som', icon: PenLine },
+  export: { label: 'Exportação', icon: FileOutput },
+  styles: { label: 'Estilos', icon: Palette },
+  shortcuts: { label: 'Atalhos', icon: Keyboard },
+  memory: { label: 'Memória do Notker', icon: Database },
+} as const
 const section = ref(props.section)
 const dialog = ref<HTMLElement>()
+const content = ref<HTMLElement>()
 onMounted(() => dialog.value?.focus())
 
 /** Não tem volta: o primeiro clique só mostra o que será apagado. */
 const resetting = ref(false)
 const chants = ref(false)
+watch(section, () => {
+  resetting.value = false
+  content.value?.scrollTo(0, 0)
+})
 function set(change: Partial<Preferences>) {
   preferences.value = { ...preferences.value, ...change }
 }
@@ -53,211 +67,147 @@ function setTempo(event: Event) {
 </script>
 
 <template>
-  <div class="overlay sc-backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
+  <div class="overlay sc-backdrop settings-backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
     <section
       ref="dialog"
       tabindex="-1"
-      class="sc-dialog wide-dialog"
+      class="sc-dialog settings-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
     >
       <h2 id="settings-title" class="sc-dialog__title">{{ translate('Configurações') }}</h2>
-      <div class="sc-seg tabs">
-        <button
-          v-for="(label, id) in sections"
-          :key="id"
-          :aria-pressed="section === id"
-          @click="section = id"
-        >
-          {{ translate(label) }}
-        </button>
-      </div>
-      <div v-if="section === 'general'" class="dialog-body">
-        <h3>{{ translate('Interface') }}</h3>
-        <label class="row">
-          <span>{{ translate('Perfil da interface') }}</span>
-          <select class="sc-select" :value="preferences.interfaceProfile"
-            @change="preferences = changeInterfaceProfile(preferences, ($event.target as HTMLSelectElement).value === 'advanced' ? 'advanced' : 'beginner')">
-            <option value="beginner">{{ translate('Iniciante') }}</option>
-            <option value="advanced">{{ translate('Avançado') }}</option>
-          </select>
-        </label>
-        <label class="row">
-          <span>{{ translate('Idioma') }}</span>
-          <select class="sc-select" v-model="language">
-            <option value="pt-BR">Português (Brasil)</option>
-            <option value="en">English</option>
-            <option value="it">Italiano</option>
-          </select>
-        </label>
-        <div class="row">
-          <span>{{ translate('Tema') }}</span>
-          <div class="sc-seg" role="group" :aria-label="translate('Tema')">
-            <button
-              v-for="(label, id) in themes"
-              :key="id"
-              :aria-pressed="theme === id"
-              @click="emit('theme', id)"
-            >
-              {{ translate(label) }}
-            </button>
+      <div class="settings-layout">
+        <nav class="settings-nav" :aria-label="translate('Configurações')">
+          <button v-for="(item, id) in sections" :key="id" class="sc-btn nav-item"
+            :data-settings-section="id" :aria-current="section === id ? 'page' : undefined" @click="section = id">
+            <component :is="item.icon" /><span>{{ translate(item.label) }}</span>
+          </button>
+        </nav>
+        <div ref="content" class="settings-content">
+          <h2 class="section-title">{{ translate(sections[section].label) }}</h2>
+          <div v-if="section === 'general'" class="settings-fields">
+            <h3>{{ translate('Interface') }}</h3>
+            <InitialPreferences v-model="preferences" section="interface" :theme="theme" @theme="emit('theme', $event)" />
+            <div class="row">
+              <span>{{ translate('Aparência da partitura') }}<small>{{ translate('Fontes, cores, espaços e NABC, ao lado da pauta.') }}</small></span>
+              <button
+                class="sc-btn sc-btn--elevated"
+                :disabled="!score"
+                :title="score ? undefined : translate('Abra uma partitura para ver o efeito')"
+                @click="emit('appearance')"
+              >{{ translate('Abrir painel') }}</button>
+            </div>
+            <h3>{{ translate('Ao abrir o Notker') }}</h3>
+            <InitialPreferences v-model="preferences" section="startup" :theme="theme" />
+          </div>
+          <div v-else-if="section === 'editing'" class="settings-fields">
+            <h3>{{ translate('Escrita') }}</h3>
+            <label class="row">
+              <span
+                >{{ translate('Quebra de linha ao clicar') }}<small
+                  >{{ translate('Perto de uma barra, a quebra fica sempre depois dela.') }}</small
+                ></span
+              >
+              <select
+                class="sc-select"
+                :value="preferences.breakSide"
+                @change="
+                  set({
+                    breakSide: ($event.target as HTMLSelectElement).value as Preferences['breakSide'],
+                  })
+                "
+              >
+                <option v-for="(label, id) in breakSides" :key="id" :value="id">{{ translate(label) }}</option>
+              </select>
+            </label>
+            <label class="row">
+              <span
+                >{{ translate('Ponto depois de ℣, ℟ e Ⱥ') }}<small
+                  >{{ translate('Ao inserir o símbolo na letra. O ponto recebe a mesma cor.') }}</small
+                ></span
+              >
+              <input
+                type="checkbox"
+                :checked="preferences.symbolDot"
+                @change="set({ symbolDot: ($event.target as HTMLInputElement).checked })"
+              />
+            </label>
+            <label class="row">
+              <span>{{ translate('Cor de ℣, ℟ e Ⱥ') }}<small>{{ translate('No estilo geral das partituras.') }}</small></span>
+              <ColorField v-model="style.symbolColor" label="Cor de ℣, ℟ e Ⱥ" />
+            </label>
+            <h3>{{ translate('Som') }}</h3>
+            <InitialPreferences v-model="preferences" section="sound" :theme="theme" />
+            <label class="row">
+              <span>{{ translate('Andamento padrão, em BPM') }}</span>
+              <input
+                class="sc-input tempo-input"
+                type="number"
+                min="30"
+                max="240"
+                :value="preferences.tempo"
+                @change="setTempo"
+              />
+            </label>
+          </div>
+          <div v-else-if="section === 'export'" class="settings-fields">
+            <label class="row">
+              <span
+                >{{ translate('Autor') }}<small
+                  >{{ translate('Gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado.') }}</small
+                ></span
+              >
+              <input
+                class="sc-input author-input"
+                maxlength="180"
+                :placeholder="translate('Opcional')"
+                :value="preferences.author"
+                @change="set({ author: ($event.target as HTMLInputElement).value.trim() })"
+              />
+            </label>
+            <InitialPreferences v-model="preferences" section="export" :theme="theme" />
+          </div>
+          <div v-else-if="section === 'memory'" class="settings-fields">
+            <div v-if="!resetting" class="row">
+              <span
+                >{{ translate('Voltar ao estado de fábrica') }}<small
+                  >{{ translate('Como na primeira vez que o app foi aberto, com a configuração inicial.') }}</small
+                ></span
+              >
+              <button class="sc-btn sc-btn--elevated" @click="resetting = true">{{ translate('Apagar memória…') }}</button>
+            </div>
+            <div v-else class="reset" role="alertdialog" :aria-label="translate('Apagar a memória do Notker?')">
+              <strong>{{ translate('Apagar a memória do Notker?') }}</strong>
+              <p>
+                {{ translate('Saem as configurações, os atalhos, os estilos e as cores salvos, os últimos arquivos abertos, as últimas buscas e a cópia de recuperação. Não há como desfazer. Os seus arquivos de partitura continuam onde estão.') }}
+              </p>
+              <label
+                ><input v-model="chants" type="checkbox" /> {{ translate('Apagar também a base do GregoBase, que será baixada de novo na próxima busca') }}</label
+              >
+              <div class="reset-actions">
+                <button class="sc-btn sc-btn--elevated" @click="resetting = false">{{ translate('Cancelar') }}</button>
+                <button class="sc-btn sc-btn--filled" @click="emit('reset', chants)">
+                  {{ translate('Apagar e reiniciar') }}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div v-else-if="section === 'styles'" class="settings-fields">
+            <PresetManager
+              v-model="style"
+              :presets="presets"
+              :own="own"
+              @choose="emit('choosePreset', $event)"
+              @save="emit('savePreset', $event)"
+              @rename="(old, name) => emit('renamePreset', old, name)"
+              @remove="emit('removePreset', $event)"
+            />
+          </div>
+          <div v-else class="settings-fields">
+            <ShortcutEditor v-model="shortcuts" />
           </div>
         </div>
-        <div class="row">
-          <span>{{ translate('Aparência da partitura') }}<small>{{ translate('Fontes, cores, espaços e NABC, ao lado da pauta.') }}</small></span>
-          <button
-            class="sc-btn sc-btn--elevated"
-            :disabled="!score"
-            :title="score ? undefined : 'Abra uma partitura para ver o efeito'"
-            @click="emit('appearance')"
-          >{{ translate('Abrir painel') }}</button>
-        </div>
-        <h3>{{ translate('Escrita') }}</h3>
-        <label class="row">
-          <span
-            >{{ translate('Quebra de linha ao clicar') }}<small
-              >{{ translate('Perto de uma barra, a quebra fica sempre depois dela.') }}</small
-            ></span
-          >
-          <select
-            class="sc-select"
-            :value="preferences.breakSide"
-            @change="
-              set({
-                breakSide: ($event.target as HTMLSelectElement).value as Preferences['breakSide'],
-              })
-            "
-          >
-            <option v-for="(label, id) in breakSides" :key="id" :value="id">{{ translate(label) }}</option>
-          </select>
-        </label>
-        <label class="row">
-          <span
-            >{{ translate('Ponto depois de ℣, ℟ e Ⱥ') }}<small
-              >{{ translate('Ao inserir o símbolo na letra. O ponto recebe a mesma cor.') }}</small
-            ></span
-          >
-          <input
-            type="checkbox"
-            :checked="preferences.symbolDot"
-            @change="set({ symbolDot: ($event.target as HTMLInputElement).checked })"
-          />
-        </label>
-        <label class="row">
-          <span>{{ translate('Cor de ℣, ℟ e Ⱥ') }}<small>{{ translate('No estilo geral das partituras.') }}</small></span>
-          <ColorField v-model="style.symbolColor" label="Cor de ℣, ℟ e Ⱥ" />
-        </label>
-        <h3>{{ translate('Arquivos exportados') }}</h3>
-        <label class="row">
-          <span
-            >{{ translate('Autor') }}<small
-              >{{ translate('Gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado.') }}</small
-            ></span
-          >
-          <input
-            class="sc-input author-input"
-            maxlength="180"
-            :placeholder="translate('Opcional')"
-            :value="preferences.author"
-            @change="set({ author: ($event.target as HTMLInputElement).value.trim() })"
-          />
-        </label>
-        <label class="row">
-          <span
-            >{{ translate('Incluir o GABC de origem') }}<small
-              >Permite recuperar a partitura a partir do arquivo exportado. Quem o receber também terá o
-              GABC, com os comentários.</small
-            ></span
-          >
-          <input
-            type="checkbox"
-            :checked="preferences.embedSource"
-            @change="set({ embedSource: ($event.target as HTMLInputElement).checked })"
-          />
-        </label>
-        <h3>{{ translate('Ao abrir o Notker') }}</h3>
-        <label class="row">
-          <span>{{ translate('Vista inicial') }}</span>
-          <select
-            class="sc-select"
-            :value="preferences.view"
-            @change="set({ view: ($event.target as HTMLSelectElement).value as Preferences['view'] })"
-          >
-            <option v-for="(label, id) in startViews" :key="id" :value="id">{{ translate(label) }}</option>
-          </select>
-        </label>
-        <label class="row">
-          <span>{{ translate('Começar com') }}<small>{{ translate('Quando nenhum arquivo é aberto.') }}</small></span>
-          <select
-            class="sc-select"
-            :value="preferences.start"
-            @change="set({ start: ($event.target as HTMLSelectElement).value as Preferences['start'] })"
-          >
-            <option v-for="(label, id) in startScreens" :key="id" :value="id">{{ translate(label) }}</option>
-          </select>
-        </label>
-        <h3>{{ translate('Som') }}</h3>
-        <label class="row">
-          <span>{{ translate('Ouvir a nota ao editar') }}<small>{{ translate('Ao inserir uma nota ou mudar a altura.') }}</small></span>
-          <input
-            type="checkbox"
-            :checked="preferences.audition"
-            @change="set({ audition: ($event.target as HTMLInputElement).checked })"
-          />
-        </label>
-        <label class="row">
-          <span>{{ translate('Andamento padrão, em BPM') }}</span>
-          <input
-            class="sc-input tempo-input"
-            type="number"
-            min="30"
-            max="240"
-            :value="preferences.tempo"
-            @change="setTempo"
-          />
-        </label>
-        <h3>{{ translate('Memória do Notker') }}</h3>
-        <div v-if="!resetting" class="row">
-          <span
-            >{{ translate('Voltar ao estado de fábrica') }}<small
-              >{{ translate('Como na primeira vez que o app foi aberto, com o convite para o tour.') }}</small
-            ></span
-          >
-          <button class="sc-btn sc-btn--elevated" @click="resetting = true">{{ translate('Apagar memória…') }}</button>
-        </div>
-        <div v-else class="reset" role="alertdialog" :aria-label="translate('Apagar a memória do Notker?')">
-          <strong>{{ translate('Apagar a memória do Notker?') }}</strong>
-          <p>
-            Saem as configurações, os atalhos, os estilos e as cores salvos, os últimos arquivos abertos,
-            as últimas buscas e a cópia de recuperação. Não há como desfazer. Os seus arquivos de partitura continuam onde
-            estão.
-          </p>
-          <label
-            ><input v-model="chants" type="checkbox" /> Apagar também a base do GregoBase, que será
-            baixada de novo na próxima busca</label
-          >
-          <div class="reset-actions">
-            <button class="sc-btn sc-btn--elevated" @click="resetting = false">{{ translate('Cancelar') }}</button>
-            <button class="sc-btn sc-btn--filled" @click="emit('reset', chants)">
-              {{ translate('Apagar e reiniciar') }}
-            </button>
-          </div>
-        </div>
-      </div>
-      <div v-else-if="section === 'styles'" class="dialog-body">
-        <PresetManager
-          v-model="style"
-          :presets="presets"
-          :own="own"
-          @choose="emit('choosePreset', $event)"
-          @save="emit('savePreset', $event)"
-          @rename="(old, name) => emit('renamePreset', old, name)"
-          @remove="emit('removePreset', $event)"
-        />
-      </div>
-      <div v-else class="dialog-body">
-        <ShortcutEditor v-model="shortcuts" />
       </div>
       <div class="sc-dialog__actions">
         <small class="hint saved">{{ translate('As mudanças valem na hora e ficam neste computador.') }}</small>
@@ -268,55 +218,35 @@ function setTempo(event: Event) {
 </template>
 
 <style scoped>
-.reset {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--rubric);
-  border-radius: var(--radius-sm);
+.settings-backdrop { padding: 24px 16px; align-content: center; }
+.settings-dialog { width: min(870px, 100%); height: min(680px, calc(100vh - 48px)); max-height: calc(100vh - 48px); outline: none; padding: 24px 24px 18px; gap: 18px; }
+.settings-layout { display: grid; grid-template-columns: 180px minmax(0, 1fr); flex: 1; min-height: 0; gap: 24px; }
+.settings-nav { display: flex; flex-direction: column; gap: 5px; border-right: 1px solid var(--rule-soft); padding: 4px 12px 4px 0; overflow-y: auto; }
+.nav-item { justify-content: flex-start; text-align: left; min-height: 40px; padding: 9px 10px; gap: 10px; height: auto; }
+.nav-item span { white-space: normal; overflow-wrap: anywhere; }
+.nav-item[aria-current="page"] { color: var(--rubric); background: var(--rubric-wash); font-weight: 600; }
+.settings-content { min-width: 0; min-height: 0; overflow: auto; padding: 0 10px 12px 4px; }
+.section-title { font-size: 20px; line-height: 1.3; font-weight: 600; margin: 0 0 20px; }
+.settings-fields { display: grid; gap: 16px; }
+h3 { margin: 8px 0 -4px; color: var(--ink-soft); font-size: 13px; font-weight: 600; line-height: 1.3; }
+h3:first-child { margin-top: 0; }
+h3:not(:first-child) { border-top: 1px solid var(--rule-soft); padding-top: 18px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 34px; }
+.row > span { min-width: 0; }
+.row small { display: block; color: var(--ink-muted); font-size: 12px; line-height: 1.45; margin-top: 3px; }
+.row .sc-select, .author-input { width: 210px; max-width: 48%; flex-shrink: 0; }
+.tempo-input { width: 80px; }
+.reset { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--rubric); border-radius: var(--radius-md); }
+.reset p { margin: 0; line-height: 1.45; }
+.reset-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.sc-dialog__actions { flex: none; border-top: 1px solid var(--rule-soft); padding-top: 14px; }
+.saved { margin-right: auto; align-self: center; }
+@media (max-width: 690px) {
+  .settings-dialog { padding: 16px; gap: 10px; }
+  .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+  .settings-nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--rule-soft); padding: 0 0 8px; overflow: visible; }
+  .nav-item { min-height: 32px; padding: 7px 9px; gap: 6px; }
+  .settings-content { padding: 0 6px 8px; }
 }
-.reset p {
-  margin: 0;
-}
-.reset-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.sc-dialog {
-  outline: none;
-}
-.tabs {
-  align-self: start;
-}
-h3 {
-  margin: 8px 0 -4px;
-  color: var(--ink-soft);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 16px;
-}
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 32px;
-}
-.row small {
-  display: block;
-}
-.row .sc-select {
-  width: 210px;
-}
-.author-input {
-  width: 210px;
-}
-.tempo-input {
-  width: 80px;
-}
-.saved {
-  margin-right: auto;
-  align-self: center;
-}
+@media (max-width: 450px) { .row { flex-wrap: wrap; gap: 8px; } .row .sc-select, .author-input { max-width: 100%; width: auto; } }
 </style>

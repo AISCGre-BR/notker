@@ -2,6 +2,32 @@
 
 O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
 
+## 0.3.1 (30/12/2026)
+
+### Novidades
+
+- **Nova interface:** oito abas de ferramentas — Início, Editar, Notação, Texto, NABC, Aparência,
+  Estudo e Projeto — com os mesmos comandos dos menus e da busca. A faixa é recolhível.
+- **Perfis iniciante e avançado:** comandos com nomes e orientações ou ferramentas compactas.
+  A escolha fica guardada e não limita os recursos disponíveis.
+- **Primeiro uso:** escolha idioma, nome de tratamento, perfil, tema, vista, tela inicial, som e
+  se deseja guardar uma cópia editável da partitura nos PDFs e imagens exportados.
+- **Boas-vindas:** nova organização para criar, abrir ou buscar partituras, lista compacta de recentes
+  e acesso ao exemplo, tutorial, manual e tour.
+- **Configurações:** navegação por Geral, Edição e som, Exportação, Estilos, Atalhos e Memória do Notker.
+  O nome de tratamento fica apenas na interface, separado do autor dos arquivos.
+- **Impressão e PDF:** acesso pela aba Início ou Projeto à mesma prévia paginada e exportação do PDF
+  vetorial com fontes incorporadas.
+
+### Melhorias e correções
+
+- A interface distingue a inserção da mudança de forma; ações indisponíveis explicam o requisito
+  para ativá-las, sem editar uma nota que não está selecionada.
+- Uma nova peça no perfil iniciante abre na pauta, com foco na letra inicial. Rascunhos são protegidos
+  e validados antes de salvar, imprimir ou exportar.
+- Tour, tutorial e manual acompanham a organização das ferramentas; traduções da interface em
+  português, inglês e italiano.
+
 ## 0.3.0 (29/12/2026)
 
 ### Novidades
@@ -28,6 +54,9 @@ O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
   viram uma nota de recitação.
 - **Últimas buscas no GregoBase:** ao abrir a busca, as oito mais recentes ficam à mão. Um clique repete a
   busca, com o modo escolhido.
+- **Reconhecimento óptico (OMR, beta):** abra um PDF ou imagem sem GABC incorporado para gerar um
+  rascunho editável da notação quadrada e do texto, com revisão ao lado do original. O NABC automático
+  é experimental no terminal.
 - **Metadados na exportação:** o PDF, o PNG e o SVG guardam o título e a versão do Notker e, se você quiser,
   o seu nome e o GABC de origem. Um arquivo exportado com o GABC pode ser aberto no Notker para recuperar a
   partitura. As duas opções ficam em **Configurações**.

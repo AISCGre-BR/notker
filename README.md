@@ -13,12 +13,12 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
 
 **[Tutorial](docs/tutorial.md)** · **[Manual](docs/manual.md)** · **[Desenvolvimento](docs/desenvolvimento.md)**
 
-> **Versão 0.3.0**, para testes com usuários. Neumas complexos e sinais especiais
+> **Versão 0.3.1**, para testes com usuários. Neumas complexos e sinais especiais
 > podem sair simplificados em relação ao GregorioTeX. Veja os [limites](docs/manual.md#limites).
 
 ## O que ele faz
 
-- **Barras de ferramentas:** sete categorias, com perfis iniciante (ícones e nomes) e avançado
+- **Barras de ferramentas:** oito categorias, com perfis iniciante (ícones e nomes) e avançado
   (compacto). As mesmas ações continuam nos menus ou na busca de ações.
 - **Edição na pauta:** arraste notas, insira neumas pela paleta ou pelo teclado e escreva a
   letra na própria partitura.
@@ -106,7 +106,7 @@ experimental.
 
 - [Giovanni Del Chiaro](https://github.com/gigiodelchiaro)
 - [Gabriel Bernardo](https://github.com/htbg), autor do [primeiro Notker](https://github.com/AISCGre-BR/notker-old) da AISCGre Brasil
-- [Laércio de Sousa](https://github.com/lbssousa)
+- [Laércio de Sousa](https://github.com/lbssousa), autor do [gregorio-lsp](https://github.com/AISCGre-BR/gregorio-lsp) da AISCGre Brasil
 
 ## Licença
 

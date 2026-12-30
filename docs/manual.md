@@ -78,7 +78,9 @@ Usar **Abrir PDF ou imagem** dentro do painel troca apenas a referência e mant�
 
 ## Arquivos
 
-Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
+Na primeira abertura, escolha idioma, nome ou apelido para a saudação, perfil da interface, tema, vista e tela inicial, se deseja ouvir cada nota ao editar e se deseja guardar a partitura editável dentro de PDFs e imagens exportados. Confirme em **Começar a usar**. As mesmas opções ficam em **Configurações**, sem precisar refazer a configuração inicial. Instalações que já guardaram preferências não precisam responder novamente.
+
+Ao abrir sem arquivo (com a tela inicial selecionada nas preferências), a tela inicial oferece **Nova partitura**, **Novo projeto**, **Abrir…**,
 **Buscar no GregoBase**, **Copiar de um PDF ou imagem**, **Partitura de exemplo** e os últimos arquivos abertos. O exemplo
 é a comunhão *Omnes qui in Christo*, conforme o Graduale Novum, com os neumas de Laon e de São Galo.
 
@@ -508,7 +510,7 @@ Os mesmos formatos ficam no menu **Arquivo**.
 | LaTeX + GABC | Pasta com `main.tex` e `partitura.gabc` para o GregorioTeX. |
 
 O PDF, o PNG e o SVG levam nos metadados o título e a versão do Notker. Em **Configurações**, você pode
-acrescentar o seu nome e o GABC de origem. Com o GABC, **Abrir** recupera a partitura a partir do próprio
+acrescentar o nome de autor (independente do nome da saudação) e guardar a partitura editável, incluindo o GABC de origem. Com o GABC, **Abrir** recupera a partitura a partir do próprio
 arquivo. Se ele reunir várias peças, o Notker pede uma pasta nova,
 grava um GABC para cada uma e abre a primeira. Em outros programas, o GABC aparece como anexo do PDF.
 
@@ -559,17 +561,18 @@ para consultar as posições de cada linha e espaço durante a edição. A impre
 Em **Ouvir**, marque **Interpretação rítmica** para variar a duração das notas conforme a divisão,
 a sílaba e os sinais GABC e NABC. O andamento continua a ser ajustado em BPM.
 
-**Editar → Configurações…** (`Ctrl+,`). As mudanças valem na hora e ficam neste computador.
+**Editar → Configurações…** (`Ctrl+,`). A navegação separa **Geral**, **Edição e som**, **Exportação**, **Estilos**, **Atalhos** e **Memória do Notker**. As mudanças valem na hora e ficam neste computador.
 
 | Opção | Efeito |
 | --- | --- |
+| **Como podemos chamar você?** | Nome ou apelido opcional da saudação na tela inicial. Não entra nos arquivos exportados. |
 | **Tema** | **Automático** segue o sistema; **Pergaminho** é claro e **Vigília** é escuro. A folha continua branca. |
 | **Quebra de linha ao clicar** | Depois ou antes da sílaba clicada. Perto de uma barra, a quebra fica sempre depois dela. |
 | **Ponto depois de ℣, ℟ e Ⱥ** | Põe o ponto ao inserir o símbolo na letra. |
 | **Cor de ℣, ℟ e Ⱥ** | Cor desses símbolos no estilo geral. |
 | **Estilos** | Escolhe e ajusta o estilo geral; cria, renomeia e exclui os seus. |
 | **Autor** | Nome gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado. |
-| **Incluir o GABC de origem** | Guarda o GABC, com os comentários, dentro do arquivo exportado. Vem desligado. |
+| **Guardar a partitura editável** | Em **Exportação**, escolha **Sim, guardar** para reabrir o PDF, PNG ou SVG no Notker e editar a partitura. O GABC e os comentários ficam acessíveis a quem receber o arquivo. Vem desligado. |
 | **Vista inicial** | Partitura, Dividido ou Código ao abrir o app. |
 | **Começar com** | Tela inicial ou partitura em branco, quando nenhum arquivo é aberto. |
 | **Ouvir a nota ao editar** | Toca a nota inserida ou movida. |
