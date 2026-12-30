@@ -1,6 +1,8 @@
 // Uma única lista alimenta a barra de menus e a busca de ações.
 export type MenuAction = {
+  id: string
   label: string
+  disabledReason?: string
   run: () => void
   shortcut?: string
   disabled?: boolean
@@ -42,4 +44,19 @@ export function searchActions(menus: Menu[], query: string) {
     ...ready.filter((item) => !named(item)),
     ...(words.length ? found.filter(({ action }) => action.disabled) : []),
   ]
+}
+
+/** Stable identity independent of language, shortcut and dynamic labels. */
+export function indexActions(menus: Menu[]) {
+  const index = new Map<string, MenuAction>()
+  for (const menu of menus)
+    for (const action of menu.actions) {
+      if (!action.id || index.has(action.id))
+        throw new Error('ID de ação ausente ou repetido: ' + action.id)
+      index.set(action.id, action)
+    }
+  return index
+}
+export function runAction(action: MenuAction) {
+  if (!action.disabled) action.run()
 }

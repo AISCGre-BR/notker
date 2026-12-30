@@ -2,7 +2,8 @@
 import { t as translate } from './i18n'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { tourSteps } from './tour'
-const emit = defineEmits<{ close: [] }>()
+import type { ToolbarTabId } from './toolbar'
+const emit = defineEmits<{ close: []; tab: [value: ToolbarTabId | undefined] }>()
 const at = ref(0)
 const step = computed(() => tourSteps[at.value])
 const last = computed(() => at.value === tourSteps.length - 1)
@@ -13,7 +14,11 @@ const place = ref<Record<string, string>>({})
 const margin = 12
 
 async function locate() {
+  // A categoria é temporária: não altera a aba nem as preferências do editor.
+  emit('tab', step.value.tab)
+  await nextTick()
   const target = step.value.target && document.querySelector(step.value.target)
+  if (target && step.value.tab) target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   const rect = target ? target.getBoundingClientRect() : undefined
   spot.value = rect && {
     left: rect.left - 6 + 'px',
@@ -79,14 +84,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', relocate))
       aria-describedby="tour-text"
       :style="place"
     >
-      <h2 id="tour-title" class="sc-dialog__title">{{ step.title }}</h2>
-      <p id="tour-text" class="sc-dialog__body" aria-live="polite">{{ step.text }}</p>
+      <h2 id="tour-title" class="sc-dialog__title">{{ translate(step.title) }}</h2>
+      <p id="tour-text" class="sc-dialog__body" aria-live="polite">{{ translate(step.text) }}</p>
       <div class="sc-dialog__actions">
-        <small>{{ at + 1 }} de {{ tourSteps.length }}</small>
+        <small>{{ translate('Passo {current} de {total}').replace('{current}', String(at + 1)).replace('{total}', String(tourSteps.length)) }}</small>
         <button v-if="!last" type="button" class="sc-btn" @click="emit('close')">{{ translate('Sair do tour') }}</button>
         <button v-if="at" type="button" class="sc-btn sc-btn--elevated" @click="go(-1)">{{ translate('Voltar') }}</button>
         <button ref="next" type="button" class="sc-btn sc-btn--filled" @click="go(1)">
-          {{ last ? 'Começar a usar' : 'Avançar' }}
+          {{ translate(last ? 'Começar a usar' : 'Avançar') }}
         </button>
       </div>
     </section>

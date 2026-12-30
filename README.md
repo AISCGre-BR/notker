@@ -18,6 +18,8 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
 
 ## O que ele faz
 
+- **Barras de ferramentas:** sete categorias, com perfis iniciante (ícones e nomes) e avançado
+  (compacto). As mesmas ações continuam nos menus ou na busca de ações.
 - **Edição na pauta:** arraste notas, insira neumas pela paleta ou pelo teclado e escreva a
   letra na própria partitura.
 - **Pauta e código juntos:** na vista **Dividido**, mudar a pauta atualiza o GABC, e vice-versa.
@@ -94,6 +96,7 @@ experimental.
 | [Manual](docs/manual.md) | Cada função do editor, atalhos e limites. |
 | [Referência detalhada](docs/referencia-do-editor.md) | Comportamento do editor em detalhe. |
 | [Desenvolvimento](docs/desenvolvimento.md) | Compilação, arquitetura, biblioteca e testes. |
+| [Continuidade](docs/continuidade.md) | Ponto de entrada para colaboradores, planos, testes por módulo e retomada de tarefas. |
 | [Renderização](docs/renderizacao.md) | Comparação dos caminhos de renderização. |
 | [Checklist](docs/checklist.md) | O que está pronto, o que falta e os roteiros de teste por etapa. |
 | [Teste com usuário](docs/roteiro-usuario.md) | Roteiro para sessões de teste. |

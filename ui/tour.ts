@@ -1,19 +1,22 @@
 // Passos do tour. Cada um aponta para um lugar da janela, na partitura de exemplo.
-export type TourStep = { target?: string; title: string; text: string }
+import type { ToolbarTabId } from './toolbar'
+
+export type TourStep = { target?: string; tab?: ToolbarTabId; title: string; text: string }
 export const tourSteps: TourStep[] = [
   {
     title: 'Bem-vindo ao Notker',
-    text: 'Em menos de um minuto você conhece a janela. Use Enter ou → para avançar e Esc para sair. Nada do que está aberto é alterado.',
+    text: 'Em menos de um minuto você conhece a janela. Clique em Avançar para continuar ou em Sair do tour para terminar. Nada do que está aberto é alterado.',
   },
   {
-    target: '[data-tour="tools"]',
-    title: 'As ferramentas',
-    text: 'Selecionar escolhe qualquer elemento: nota, letra, neuma ou barra. Arraste um retângulo para vários, ou use Ctrl e Shift + clique. Mão só move a folha, sem mudar nada. Zoom amplia onde você clicar ou a área que você arrastar; com Shift, afasta.',
+    target: '[data-tour="toolbar"]',
+    title: 'Barras de ferramentas',
+    text: 'Escolha uma categoria para encontrar comandos. A seta à direita recolhe a faixa. Em Exibir, alterne entre Interface iniciante e Interface avançada: os comandos são os mesmos. Selecionar, Mão e Zoom ficam na barra principal.',
   },
   {
-    target: '[data-tour="insert"]',
+    target: '.context-toolbar [data-action-id="notation.insert"]',
+    tab: 'notation',
     title: 'Inserir é um modo',
-    text: 'Com uma nota selecionada, clicar em uma forma da paleta muda a nota. Sem nenhuma, a forma escolhida entra a cada clique na pauta, e a mesa ganha uma moldura verde. Para voltar a selecionar, use Esc, o botão direito ou a ferramenta Selecionar.',
+    text: 'Na aba Notação, use Inserir notas para acrescentar ou Mudar forma para substituir uma nota selecionada. A moldura verde indica inserção. Clique em Voltar a selecionar para terminar.',
   },
   {
     target: '.workspace .sheet .note',
@@ -33,7 +36,7 @@ export const tourSteps: TourStep[] = [
   {
     target: '[data-tour="eraser"]',
     title: 'A borracha',
-    text: 'Com ela ligada, clique em qualquer elemento da folha: nota, episema, letra, barra ou título. Ctrl+Z desfaz.',
+    text: 'Com ela ligada, clique em qualquer elemento da folha: nota, episema, letra, barra ou título. Clique em Desfazer para recuperar o que apagou.',
   },
   {
     target: '[data-tour="keyboard"]',
@@ -41,7 +44,8 @@ export const tourSteps: TourStep[] = [
     text: 'Ctrl+K abre uma faixa com o código GABC, já no ponto da nota escolhida. Digite notas, sinais e letra: a pauta acompanha. Esc sai.',
   },
   {
-    target: '[data-tour="notes"]',
+    target: '.context-toolbar [data-action-id="lyrics.aboveMode"]',
+    tab: 'lyrics',
     title: 'Comentários e textos acima',
     text: 'Estes botões abrem o comentário da sílaba e o texto acima da pauta: clique no lugar e escreva Schola, Todos…',
   },
@@ -58,7 +62,7 @@ export const tourSteps: TourStep[] = [
   {
     target: '[data-tour="search"]',
     title: 'Não achou? Busque',
-    text: 'Ctrl+Shift+P encontra qualquer comando pelo nome. O tutorial, o manual e este tour estão no menu Ajuda.',
+    text: 'Clique na lupa Buscar ações e digite o nome de um comando. O tutorial, o manual e este tour estão no menu Ajuda.',
   },
 ]
 const key = 'notker.tour'

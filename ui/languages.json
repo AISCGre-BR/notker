@@ -2510,5 +2510,533 @@
   "Camada": [
     "Layer",
     "Livello"
+  ],
+  "Início": [
+    "Home",
+    "Home"
+  ],
+  "Começar": [
+    "Start",
+    "Inizia"
+  ],
+  "Trecho": [
+    "Passage",
+    "Passaggio"
+  ],
+  "Seleção": [
+    "Selection",
+    "Selezione"
+  ],
+  "Notação": [
+    "Notation",
+    "Notazione"
+  ],
+  "Ajustes": [
+    "Adjustments",
+    "Regolazioni"
+  ],
+  "NABC": [
+    "NABC",
+    "NABC"
+  ],
+  "Disposição": [
+    "Layout",
+    "Disposizione"
+  ],
+  "Seções": [
+    "Sections",
+    "Sezioni"
+  ],
+  "Estudo": [
+    "Study",
+    "Studio"
+  ],
+  "Leitura": [
+    "Reading",
+    "Lettura"
+  ],
+  "Organizar": [
+    "Organize",
+    "Organizza"
+  ],
+  "Saída": [
+    "Output",
+    "Uscita"
+  ],
+  "GregoBase": [
+    "GregoBase",
+    "GregoBase"
+  ],
+  "Selecionar neuma": [
+    "Select neume",
+    "Seleziona neuma"
+  ],
+  "Selecionar sílaba": [
+    "Select syllable",
+    "Seleziona sillaba"
+  ],
+  "Abrir melisma": [
+    "Open melisma",
+    "Apri melisma"
+  ],
+  "Inserir notas": [
+    "Insert notes",
+    "Inserisci note"
+  ],
+  "Mudar forma": [
+    "Change shape",
+    "Cambia forma"
+  ],
+  "Neumas compostos": [
+    "Compound neumes",
+    "Neumi composti"
+  ],
+  "Ajustes da nota": [
+    "Note adjustments",
+    "Regolazioni della nota"
+  ],
+  "Comentário": [
+    "Comment",
+    "Commento"
+  ],
+  "Unir sílabas": [
+    "Join syllables",
+    "Unisci sillabe"
+  ],
+  "Anotações": [
+    "Annotations",
+    "Annotazioni"
+  ],
+  "Inserir neumas NABC": [
+    "Insert NABC neumes",
+    "Inserisci neumi NABC"
+  ],
+  "Editar neuma NABC": [
+    "Edit NABC neume",
+    "Modifica neuma NABC"
+  ],
+  "Catálogo e nomes": [
+    "Catalog and names",
+    "Catalogo e nomi"
+  ],
+  "Duplex e Triplex": [
+    "Duplex and Triplex",
+    "Duplex e Triplex"
+  ],
+  "Revisar campos": [
+    "Review fields",
+    "Controlla campi"
+  ],
+  "Aparência da peça": [
+    "Score appearance",
+    "Aspetto della partitura"
+  ],
+  "Gerenciar estilos": [
+    "Manage styles",
+    "Gestisci stili"
+  ],
+  "Título e subtítulo": [
+    "Title and subtitle",
+    "Titolo e sottotitolo"
+  ],
+  "Textos": [
+    "Texts",
+    "Testi"
+  ],
+  "Altura original": [
+    "Original pitch",
+    "Altezza originale"
+  ],
+  "Novo projeto": [
+    "New project",
+    "Nuovo progetto"
+  ],
+  "Salvar projeto como": [
+    "Save project as",
+    "Salva progetto come"
+  ],
+  "Acidentes e custos": [
+    "Accidentals and custos",
+    "Alterazioni e custos"
+  ],
+  "Claves e quebras": [
+    "Clefs and line breaks",
+    "Chiavi e interruzioni"
+  ],
+  "Divisões": [
+    "Divisions",
+    "Divisioni"
+  ],
+  "Divisões complementares": [
+    "Additional divisions",
+    "Divisioni supplementari"
+  ],
+  "Liquescência": [
+    "Liquescence",
+    "Liquescenza"
+  ],
+  "Marcas da nota": [
+    "Note marks",
+    "Segni della nota"
+  ],
+  "Neumas simples": [
+    "Simple neumes",
+    "Neumi semplici"
+  ],
+  "Barras de ferramentas": [
+    "Toolbars",
+    "Barre degli strumenti"
+  ],
+  "Categorias anteriores": [
+    "Previous categories",
+    "Categorie precedenti"
+  ],
+  "Categorias de ferramentas": [
+    "Tool categories",
+    "Categorie degli strumenti"
+  ],
+  "Comandos da categoria": [
+    "Category commands",
+    "Comandi della categoria"
+  ],
+  "Expandir ferramentas": [
+    "Expand tools",
+    "Espandi strumenti"
+  ],
+  "Ferramentas anteriores": [
+    "Previous tools",
+    "Strumenti precedenti"
+  ],
+  "Indisponível agora": [
+    "Unavailable now",
+    "Non disponibile ora"
+  ],
+  "Mais categorias": [
+    "More categories",
+    "Altre categorie"
+  ],
+  "Mais ferramentas": [
+    "More tools",
+    "Altri strumenti"
+  ],
+  "Recolher ferramentas": [
+    "Collapse tools",
+    "Comprimi strumenti"
+  ],
+  "Iniciante": [
+    "Beginner",
+    "Principiante"
+  ],
+  "Avançado": [
+    "Advanced",
+    "Avanzato"
+  ],
+  "Perfil da interface": [
+    "Interface profile",
+    "Profilo dell’interfaccia"
+  ],
+  "Interface avançada": [
+    "Advanced interface",
+    "Interfaccia avanzata"
+  ],
+  "Interface iniciante": [
+    "Beginner interface",
+    "Interfaccia per principianti"
+  ],
+  "Mostrar ferramentas": [
+    "Show tools",
+    "Mostra strumenti"
+  ],
+  "Revisar campos NABC": [
+    "Review NABC fields",
+    "Controlla campi NABC"
+  ],
+  "Abra ou crie um projeto.": [
+    "Open or create a project.",
+    "Apri o crea un progetto."
+  ],
+  "Abra uma partitura editável primeiro.": [
+    "Open an editable score first.",
+    "Apri prima una partitura modificabile."
+  ],
+  "Abra uma partitura primeiro.": [
+    "Open a score first.",
+    "Apri prima una partitura."
+  ],
+  "Aplique ou corrija o rascunho primeiro.": [
+    "Apply or correct the draft first.",
+    "Applica o correggi prima la bozza."
+  ],
+  "Indisponível nesta seleção ou vista.": [
+    "Unavailable in this selection or view.",
+    "Non disponibile in questa selezione o vista."
+  ],
+  "Não há campos sem desenho.": [
+    "There are no fields without glyphs.",
+    "Non ci sono campi senza glifi."
+  ],
+  "Escolha uma sílaba com duas ou mais notas e sem NABC.": [
+    "Choose a syllable with two or more notes and no NABC.",
+    "Scegli una sillaba con almeno due note e senza NABC."
+  ],
+  "Selecione duas sílabas consecutivas sem NABC para unir.": [
+    "Select consecutive syllables without NABC to join.",
+    "Seleziona sillabe consecutive senza NABC da unire."
+  ],
+  "Selecione uma nota na pauta.": [
+    "Select a note on the staff.",
+    "Seleziona una nota sul tetragramma."
+  ],
+  "Selecione uma sílaba com NABC.": [
+    "Select a syllable with NABC.",
+    "Seleziona una sillaba con NABC."
+  ],
+  "Selecione uma sílaba fora da janela de melisma.": [
+    "Select a syllable outside the melisma window.",
+    "Seleziona una sillaba fuori dalla finestra del melisma."
+  ],
+  "Arraste a nota para mudar a altura. Na aba Notação, insira notas ou mude a forma.": [
+    "Drag the note to change pitch. In Notation, insert notes or change their shape.",
+    "Trascina la nota per cambiarne l’altezza. In Notazione, inserisci note o cambia forma."
+  ],
+  "Arraste ou clique na pauta. Use Voltar a selecionar para editar.": [
+    "Drag or click the score. Use Return to selection to edit.",
+    "Trascina o fai clic sulla partitura. Usa Torna alla selezione per modificare."
+  ],
+  "Clique na pauta para inserir. Para terminar, clique em Voltar a selecionar.": [
+    "Click the staff to insert. To finish, click Return to selection.",
+    "Fai clic sul tetragramma per inserire. Per terminare, fai clic su Torna alla selezione."
+  ],
+  "Clique no elemento que deseja apagar. Use Desfazer para recuperar.": [
+    "Click the element to erase. Use Undo to recover it.",
+    "Fai clic sull’elemento da cancellare. Usa Annulla per recuperarlo."
+  ],
+  "Clique onde o texto deve começar. Use Voltar a selecionar para terminar.": [
+    "Click where the text should begin. Use Return to selection to finish.",
+    "Fai clic dove deve iniziare il testo. Usa Torna alla selezione per terminare."
+  ],
+  "Elemento selecionado. Clique duas vezes para editar ou use a borracha para apagar.": [
+    "Element selected. Double-click to edit or use the eraser to delete.",
+    "Elemento selezionato. Fai doppio clic per modificare o usa la gomma per cancellare."
+  ],
+  "Escolha Inserir notas na aba Notação ou clique na pauta para selecionar.": [
+    "Choose Insert notes in Notation or click the staff to select.",
+    "Scegli Inserisci note in Notazione o fai clic sul tetragramma per selezionare."
+  ],
+  "Clique em uma forma para mudar a seleção. Para inserir, use Inserir notas na aba Notação.": [
+    "Click a shape to change the selection. To insert, use Insert notes in Notation.",
+    "Fai clic su una forma per cambiare la selezione. Per inserire usa Inserisci note in Notazione."
+  ],
+  "Selecione uma nota para montar o neuma.": [
+    "Select a note to build a neume.",
+    "Seleziona una nota per comporre un neuma."
+  ],
+  "Para inserir, tecle Esc antes ou use Shift + clique.": [
+    "To insert, first press Esc or use Shift + click.",
+    "Per inserire, premi prima Esc o usa Maiusc + clic."
+  ],
+  "Trecho selecionado. Mudar forma altera todas as notas selecionadas.": [
+    "Passage selected. Change shape affects all selected notes.",
+    "Passaggio selezionato. Cambia forma modifica tutte le note selezionate."
+  ],
+  "Arraste para mover a folha. Nada nela é alterado · Esc sai": [
+    "Drag to move the page without editing · Esc exits",
+    "Trascina per spostare il foglio senza modificarlo · Esc per uscire"
+  ],
+  "Clique para ampliar ou arraste sobre um trecho · Shift + clique afasta · Esc sai": [
+    "Click to zoom in or drag over a passage · Shift + click zooms out · Esc exits",
+    "Fai clic per ingrandire o trascina su un passaggio · Maiusc + clic riduce · Esc per uscire"
+  ],
+  "Clique em qualquer elemento da folha para apagar só ele · Esc sai": [
+    "Click any element to erase only that element · Esc exits",
+    "Fai clic su un elemento per cancellare solo quello · Esc per uscire"
+  ],
+  "Clique onde o texto deve começar · clique em um texto que já existe para mudá-lo · Esc sai": [
+    "Click where the text should begin · click existing text to change it · Esc exits",
+    "Fai clic dove inizia il testo · fai clic su un testo esistente per modificarlo · Esc per uscire"
+  ],
+  "Cada clique na pauta insere. Para selecionar, use Esc ou o botão direito": [
+    "Each click inserts on the staff. Use Esc or right-click to select.",
+    "Ogni clic inserisce sul tetragramma. Usa Esc o il tasto destro per selezionare."
+  ],
+  "Clique em uma nota da pauta para inserir o neuma. Para selecionar, use Esc": [
+    "Click a note to insert the neume. Press Esc to select.",
+    "Fai clic su una nota per inserire il neuma. Premi Esc per selezionare."
+  ],
+  "Quebra de linha selecionada · Delete ou Ctrl+Enter desfaz": [
+    "Line break selected · Delete or Ctrl+Enter removes it",
+    "Interruzione di riga selezionata · Canc o Ctrl+Invio la rimuove"
+  ],
+  "Barra selecionada · Delete apaga · Insert põe uma nota depois · ← → continua": [
+    "Bar selected · Delete erases · Insert adds a note after it · ← → moves",
+    "Barra selezionata · Canc elimina · Ins aggiunge una nota dopo · ← → prosegue"
+  ],
+  "Delete apaga · clique duplo edita · Ctrl + clique acrescenta ou tira · Shift + clique estende": [
+    "Delete erases · double-click edits · Ctrl + click adds or removes · Shift + click extends",
+    "Canc elimina · doppio clic modifica · Ctrl + clic aggiunge o toglie · Maiusc + clic estende"
+  ],
+  "Trecho selecionado · Ctrl+C copia · ↑ ↓ transpõe · Delete apaga": [
+    "Passage selected · Ctrl+C copies · ↑ ↓ transposes · Delete erases",
+    "Passaggio selezionato · Ctrl+C copia · ↑ ↓ traspone · Canc elimina"
+  ],
+  "Escolha uma forma na paleta e clique na pauta": [
+    "Choose a shape in the palette and click the staff",
+    "Scegli una forma nella tavolozza e fai clic sul tetragramma"
+  ],
+  "Arraste a nota ou use ↑ ↓ para mudar a altura · Delete apaga · clique duplo na sílaba para escrever": [
+    "Drag the note or use ↑ ↓ to change pitch · Delete erases · double-click the syllable to type",
+    "Trascina la nota o usa ↑ ↓ per cambiare altezza · Canc elimina · doppio clic sulla sillaba per scrivere"
+  ],
+  "Escolha uma categoria para encontrar comandos. A seta à direita recolhe a faixa. Em Exibir, alterne entre Interface iniciante e Interface avançada: os comandos são os mesmos. Selecionar, Mão e Zoom ficam na barra principal.": [
+    "Choose a category to find commands. The arrow on the right collapses the toolbar. In View, switch between Beginner and Advanced interface: the commands are the same. Select, Hand and Zoom stay on the main toolbar.",
+    "Scegli una categoria per trovare i comandi. La freccia a destra comprime la barra. In Visualizza, passa tra l’interfaccia per principianti e quella avanzata: i comandi sono gli stessi. Seleziona, Mano e Zoom restano nella barra principale."
+  ],
+  "Na aba Notação, use Inserir notas para acrescentar ou Mudar forma para substituir uma nota selecionada. A moldura verde indica inserção. Clique em Voltar a selecionar para terminar.": [
+    "In Notation, use Insert notes to add notes or Change shape to replace a selected note's shape. The green border indicates insertion mode. Click Return to selection to finish.",
+    "In Notazione, usa Inserisci note per aggiungere note o Cambia forma per modificare una nota selezionata. Il bordo verde indica l’inserimento. Fai clic su Torna alla selezione per terminare."
+  ],
+  "Em menos de um minuto você conhece a janela. Clique em Avançar para continuar ou em Sair do tour para terminar. Nada do que está aberto é alterado.": [
+    "Get to know the window in under a minute. Click Next to continue or Exit tour to finish. Your open score is not changed.",
+    "Conosci la finestra in meno di un minuto. Fai clic su Avanti per continuare o Esci dal tour per terminare. La partitura aperta non viene modificata."
+  ],
+  "Mudar o perfil da interface": [
+    "Change the interface profile",
+    "Cambia il profilo dell’interfaccia"
+  ],
+  "Em Exibir, escolha Interface iniciante ou Interface avançada. A seta junto às categorias recolhe a faixa.": [
+    "In View, choose Beginner interface or Advanced interface. The arrow beside the categories collapses the toolbar.",
+    "In Visualizza, scegli l’interfaccia per principianti o avanzata. La freccia accanto alle categorie comprime la barra."
+  ],
+  "Escolha uma categoria de ferramentas, use os menus ou clique em Buscar ações e digite o que quer fazer.": [
+    "Choose a tool category, use the menus or click Search actions and type what you want to do.",
+    "Scegli una categoria di strumenti, usa i menu o fai clic su Cerca azioni e digita ciò che vuoi fare."
+  ],
+  "Na aba Notação, clique em Inserir notas, escolha a forma e clique na pauta. Use Voltar a selecionar para terminar.": [
+    "In Notation, click Insert notes, choose the shape and click the staff. Use Return to selection to finish.",
+    "In Notazione, fai clic su Inserisci note, scegli la forma e fai clic sul tetragramma. Usa Torna alla selezione per terminare."
+  ],
+  "Selecione a nota, escolha Notação, clique em Mudar forma e depois em Punctum, Virga, Quilisma… Vale também para várias notas.": [
+    "Select the note, choose Notation, click Change shape and then Punctum, Virga, Quilisma… This also works for several notes.",
+    "Seleziona la nota, scegli Notazione, fai clic su Cambia forma e poi su Punctum, Virga, Quilisma… Vale anche per più note."
+  ],
+  "Na aba Notação, clique em Ajustes da nota ou Neumas compostos.": [
+    "In Notation, click Note adjustments or Compound neumes.",
+    "In Notazione, fai clic su Regolazioni della nota o Neumi composti."
+  ],
+  "Clique em Desfazer ou Refazer, na barra principal.": [
+    "Click Undo or Redo on the main toolbar.",
+    "Fai clic su Annulla o Ripristina nella barra principale."
+  ],
+  "Selecione notas consecutivas na pauta.": [
+    "Select consecutive notes on the staff.",
+    "Seleziona note consecutive sul tetragramma."
+  ],
+  "Selecione uma sílaba na pauta.": [
+    "Select a syllable on the staff.",
+    "Seleziona una sillaba sul tetragramma."
+  ],
+  "Bem-vindo ao Notker": [
+    "Welcome to Notker",
+    "Benvenuto in Notker"
+  ],
+  "Inserir é um modo": [
+    "Insertion is a mode",
+    "L’inserimento è una modalità"
+  ],
+  "As notas": [
+    "Notes",
+    "Le note"
+  ],
+  "Clique em uma nota para escolhê-la. Arraste, ou use ↑ e ↓, para mudar a altura. O botão direito mostra o mais usado e leva aos ajustes avançados.": [
+    "Click a note to select it. Drag it, or use ↑ and ↓, to change its pitch. Right-click to access common commands and advanced settings.",
+    "Fai clic su una nota per selezionarla. Trascinala oppure usa ↑ e ↓ per cambiarne l’altezza. Il tasto destro mostra i comandi più usati e le impostazioni avanzate."
+  ],
+  "A letra": [
+    "Lyrics",
+    "Il testo"
+  ],
+  "Dê um clique duplo em uma sílaba e escreva na própria pauta. O hífen passa à próxima sílaba e o espaço começa outra palavra.": [
+    "Double-click a syllable to write directly on the staff. A hyphen moves to the next syllable; a space starts another word.",
+    "Fai doppio clic su una sillaba per scrivere direttamente sul tetragramma. Il trattino passa alla sillaba successiva; lo spazio inizia un’altra parola."
+  ],
+  "O painel lateral": [
+    "Side panel",
+    "Il pannello laterale"
+  ],
+  "Aqui ficam as notas, os episemas, a liquescência, as barras, as claves, o NABC e a aparência. Clique em um ícone para abrir o grupo. O painel recolhe, mas nunca some.": [
+    "Here you find notes, episemas, liquescence, bars, clefs, NABC and appearance. Click an icon to open a group. The panel collapses but never disappears.",
+    "Qui trovi note, episemi, liquescenza, barre, chiavi, NABC e aspetto. Fai clic su un’icona per aprire il gruppo. Il pannello si riduce ma non scompare."
+  ],
+  "A borracha": [
+    "Eraser",
+    "La gomma"
+  ],
+  "Com ela ligada, clique em qualquer elemento da folha: nota, episema, letra, barra ou título. Clique em Desfazer para recuperar o que apagou.": [
+    "With it enabled, click any element on the page: note, episema, lyrics, bar or title. Click Undo to restore what you erased.",
+    "Quando è attiva, fai clic su qualsiasi elemento del foglio: nota, episema, testo, barra o titolo. Fai clic su Annulla per ripristinarlo."
+  ],
+  "Escrever pelo teclado": [
+    "Keyboard entry",
+    "Scrivere con la tastiera"
+  ],
+  "Ctrl+K abre uma faixa com o código GABC, já no ponto da nota escolhida. Digite notas, sinais e letra: a pauta acompanha. Esc sai.": [
+    "Ctrl+K opens a GABC input strip at the selected note. Enter notes, marks and lyrics: the staff follows. Esc exits.",
+    "Ctrl+K apre una fascia con il codice GABC in corrispondenza della nota scelta. Inserisci note, segni e testo: il tetragramma si aggiorna. Esc per uscire."
+  ],
+  "Comentários e textos acima": [
+    "Comments and text above the staff",
+    "Commenti e testo sopra il tetragramma"
+  ],
+  "Estes botões abrem o comentário da sílaba e o texto acima da pauta: clique no lugar e escreva Schola, Todos…": [
+    "These buttons open syllable comments and text above the staff: click where you want and type Schola, All…",
+    "Questi pulsanti aprono i commenti della sillaba e il testo sopra il tetragramma: fai clic nel punto desiderato e scrivi Schola, Tutti…"
+  ],
+  "As vistas": [
+    "Views",
+    "Le viste"
+  ],
+  "Partitura mostra a pauta. Dividido põe o código GABC ao lado dela, e um acompanha o outro. Texto reúne a letra, a tradução em sílabas e o título. O botão ao lado, Referência, abre um PDF ou uma imagem para copiar.": [
+    "Score shows the staff. Split places GABC beside it and keeps both synchronized. Text gathers lyrics, syllable translations and the title. The adjacent Reference button opens a PDF or an image for copying.",
+    "Partitura mostra il tetragramma. Divisa affianca il codice GABC e mantiene entrambi sincronizzati. Testo riunisce il testo, la traduzione per sillabe e il titolo. Il pulsante Riferimento apre un PDF o un’immagine da copiare."
+  ],
+  "Toca a peça a partir da nota escolhida, ou só o trecho selecionado. Espaço faz o mesmo.": [
+    "Play from the selected note, or play only the selected passage. Space does the same.",
+    "Riproduce il brano dalla nota scelta oppure solo il passaggio selezionato. La barra spaziatrice fa lo stesso."
+  ],
+  "Não achou? Busque": [
+    "Can’t find something? Search",
+    "Non trovi qualcosa? Cerca"
+  ],
+  "Clique na lupa Buscar ações e digite o nome de um comando. O tutorial, o manual e este tour estão no menu Ajuda.": [
+    "Click Search actions and type a command name. The tutorial, manual and this tour are in the Help menu.",
+    "Fai clic su Cerca azioni e digita il nome di un comando. Il tutorial, il manuale e questo tour sono nel menu Aiuto."
+  ],
+  "Passo {current} de {total}": [
+    "Step {current} of {total}",
+    "Passo {current} di {total}"
+  ],
+  "Começar a usar": [
+    "Get started",
+    "Inizia a usare Notker"
+  ],
+  "Imprimir ou PDF": [
+    "Print or PDF",
+    "Stampa o PDF"
+  ],
+  "Clique em uma nota para editá-la ou use Inserir notas para acrescentar outra.": [
+    "Click a note to edit it or use Insert notes to add another.",
+    "Fai clic su una nota per modificarla oppure usa Inserisci note per aggiungerne un’altra."
+  ],
+  "O próximo clique muda a forma de todas as notas selecionadas.": [
+    "The chosen shape will apply to every selected note.",
+    "La forma scelta verrà applicata a tutte le note selezionate."
+  ],
+  "O próximo clique muda a forma da nota selecionada.": [
+    "The chosen shape will replace the selected note’s shape.",
+    "La forma scelta sostituirà quella della nota selezionata."
+  ],
+  "Escolha uma forma e clique na pauta para inserir uma nota.": [
+    "Choose a shape and click the staff to insert a note.",
+    "Scegli una forma e fai clic sul tetragramma per inserire una nota."
   ]
 }

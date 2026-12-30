@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {language,t as translate} from './i18n'
-import { BookImage, Compass, FolderOpen, Plus, Search } from '@lucide/vue'
+import { BookImage, Compass, FolderOpen, FolderPlus, Plus, Search } from '@lucide/vue'
 import { ScoreIcon } from './scoreIcons'
 import NoticeToast from './NoticeToast.vue'
 import type { Recent } from './useDocument'
@@ -15,6 +15,7 @@ defineProps<{
 }>()
 const emit = defineEmits<{
   create: []
+  project: []
   open: []
   search: []
   reference: []
@@ -50,6 +51,9 @@ const emit = defineEmits<{
       <div class="cards">
         <button class="card primary" :disabled="busy" @click="emit('create')">
           <Plus />{{ translate('Nova partitura') }}
+        </button>
+        <button class="card" :disabled="busy" @click="emit('project')">
+          <FolderPlus />{{ translate('Novo projeto') }}
         </button>
         <button class="card" :title="translate('Abrir GABC, PDF ou imagem')" :disabled="busy" @click="emit('open')">
           <FolderOpen />{{ translate('Abrir…') }}

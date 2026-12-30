@@ -545,3 +545,9 @@ aside > .sc-panel__head > .sc-panel__title {
     font-size: 12px;
   }
 }
+
+/* A faixa de estudo não deve perder os controles de som em janelas estreitas. */
+@media (max-width: 1000px) {
+  .app-head .sc-toolbar .tempo { display: flex; }
+  .app-head .sc-toolbar .first-note { flex: none; }
+}

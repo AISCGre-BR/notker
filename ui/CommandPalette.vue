@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t as translate } from './i18n'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { searchActions, type Menu, type MenuAction } from './actions'
+import { runAction, searchActions, type Menu, type MenuAction } from './actions'
 
 const props = defineProps<{ menus: Menu[] }>()
 const emit = defineEmits<{ close: [] }>()
@@ -25,7 +25,7 @@ async function run(action?: MenuAction) {
   emit('close')
   // A ação precisa encontrar a interface já liberada pela busca.
   await nextTick()
-  action.run()
+  runAction(action)
 }
 function key(event: KeyboardEvent) {
   if (event.isComposing) return
@@ -57,12 +57,12 @@ function key(event: KeyboardEvent) {
         <button
           v-for="(item, i) in found"
           class="sc-menu__item"
-          :key="item.menu + item.action.label"
+          :key="item.action.id"
           role="option"
           tabindex="-1"
           :aria-selected="i === active"
           :aria-disabled="!!item.action.disabled"
-          :title="item.action.disabled ? 'Indisponível agora' : undefined"
+          :title="item.action.disabled ? (item.action.disabledReason ?? translate('Indisponível agora')) : undefined"
           @pointermove="active = i"
           @click="run(item.action)"
         >

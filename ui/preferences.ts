@@ -5,7 +5,10 @@ export const startScreens = { welcome: 'Tela inicial', blank: 'Partitura em bran
 /** De que lado da sílaba clicada entra a quebra de linha. */
 export const breakSides = { after: 'Depois da sílaba clicada', before: 'Antes da sílaba clicada' } as const
 export type BreakSide = keyof typeof breakSides
+export type InterfaceProfile = 'beginner' | 'advanced'
 export type Preferences = {
+  interfaceProfile: InterfaceProfile
+  toolbarCollapsed: boolean
   view: keyof typeof startViews
   start: keyof typeof startScreens
   /** Ouvir a nota ao inserir ou mudar a altura. */
@@ -24,13 +27,15 @@ export type Preferences = {
   embedSource: boolean
 }
 export const preferenceDefaults: Preferences = {
+  interfaceProfile: 'beginner',
+  toolbarCollapsed: false,
   view: 'score',
   start: 'welcome',
   staffLetters: false,
   rhythm: false,
   audition: true,
   tempo: 90,
-  sidebar: false,
+  sidebar: true,
   symbolDot: true,
   breakSide: 'after',
   author: '',
@@ -43,19 +48,38 @@ export const staffLetters: InjectionKey<Readonly<Ref<boolean>>> = Symbol('letras
 export const breakSide: InjectionKey<Readonly<Ref<BreakSide>>> = Symbol('quebra')
 export const clampTempo = (value: number) => Math.max(30, Math.min(240, Math.round(value) || 90))
 
-export function readPreferences(): Preferences {
+export function changeInterfaceProfile(current: Preferences, profile: InterfaceProfile): Preferences {
+  return current.interfaceProfile === profile ? current : {
+    ...current, interfaceProfile: profile, sidebar: profile === 'beginner',
+  }
+}
+
+export function parsePreferences(raw: string | null): Preferences {
   const next = { ...preferenceDefaults }
+  if (raw === null) return next
   try {
-    const saved = JSON.parse(localStorage.getItem('notker.preferences') ?? '{}')
+    const saved = JSON.parse(raw)
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return next
+    next.interfaceProfile = saved.interfaceProfile === 'beginner' || saved.interfaceProfile === 'advanced'
+      ? saved.interfaceProfile : 'advanced'
+    next.sidebar = next.interfaceProfile === 'beginner'
     if (Object.hasOwn(startViews, saved.view)) next.view = saved.view
     if (Object.hasOwn(startScreens, saved.start)) next.start = saved.start
     if (Object.hasOwn(breakSides, saved.breakSide)) next.breakSide = saved.breakSide
-    for (const key of ['staffLetters','rhythm','audition', 'sidebar', 'symbolDot', 'embedSource'] as const)
+    for (const key of ['staffLetters', 'rhythm', 'audition', 'sidebar', 'symbolDot', 'embedSource', 'toolbarCollapsed'] as const)
       if (typeof saved[key] === 'boolean') next[key] = saved[key]
     if (typeof saved.author === 'string') next.author = saved.author
     if (Number.isFinite(saved.tempo)) next.tempo = clampTempo(saved.tempo)
   } catch {
-    // Sem preferências legíveis, valem os padrões.
+    // Dados ilegíveis usam os padrões.
   }
   return next
+}
+
+export function readPreferences(): Preferences {
+  try {
+    return parsePreferences(localStorage.getItem('notker.preferences'))
+  } catch {
+    return { ...preferenceDefaults }
+  }
 }

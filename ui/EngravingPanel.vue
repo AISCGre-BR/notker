@@ -18,6 +18,7 @@ import { nabcFonts, nabcPlacement, otherTradition, tradition, traditions } from 
 const props = defineProps<{ score?: Score; busy?: boolean }>()
 const emit = defineEmits<{ heading: [changes: HeaderChange[]]; data: [] }>()
 const section = (name: string) => ({
+  'data-appearance-section': name,
   open: openSections.value.includes(name),
   onToggle: (event: Event) => setSection(name, (event.target as HTMLDetailsElement).open),
 })

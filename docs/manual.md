@@ -37,7 +37,8 @@ O que o editor faz e onde encontrar cada função. Para começar do zero, siga o
 | Texto | Pauta com a letra, a tradução e o título ao lado, no lugar do painel lateral. |
 | Moderna | A peça na pauta de cinco linhas, só para ver, imprimir e salvar em PDF. Veja [Notação moderna](#notação-moderna). |
 | Inspecionar | Mostra as caixas e medidas de cada elemento do desenho, em **Exibir → Inspecionar**. |
-| Painel lateral | **Paletas**, **NABC** e **Aparência**. Começa recolhido em uma faixa de ícones; cada ícone abre o seu grupo. **Recolher painel** volta à faixa, que nunca some. |
+| Painel lateral | **Paletas**, **NABC** e **Aparência**. Começa aberto no perfil iniciante e recolhido no avançado; cada ícone abre o seu grupo. **Recolher painel** volta à faixa, que nunca some. |
+| Barras de ferramentas | Início, Notação, Texto, NABC, Aparência, Estudo e Projeto. A seta à direita recolhe a faixa; clicar em uma categoria a expande. Mudar de categoria não muda a vista nem a ferramenta ativa. As setas laterais aparecem quando há mais comandos ou categorias do que cabem na janela. |
 | Canto inferior da mesa | Avisos de NABC, nota sob o ponteiro e zoom. O estado de gravação fica ao lado do título. |
 
 ![Busca de ações](tutorial/busca-acoes.png)
@@ -50,6 +51,10 @@ O zoom escolhido fica até você abrir outra peça. **Exibir → Ajustar à larg
 No trackpad, a pinça amplia a partitura no ponto em que estão os dedos, e arrastar com dois dedos
 move a folha em qualquer direção. Os painéis e os botões não mudam de tamanho.
 Arraste com o botão central para mover a página.
+
+### Perfis da interface
+
+Em **Editar → Configurações → Geral**, escolha o perfil da interface. Também é possível alternar por **Exibir → Interface iniciante** ou **Exibir → Interface avançada**. O perfil iniciante mostra ícones com nomes e dicas mais detalhadas; o avançado usa uma faixa compacta. Ambos têm os mesmos comandos. O perfil, o estado do painel e o recolhimento da faixa são salvos localmente, sem modificar a partitura.
 
 ### Ferramentas
 
@@ -154,7 +159,7 @@ e associa os arquivos `.gabc` e `.nabc`.
 
 | Como | O que faz |
 | --- | --- |
-| Clicar numa forma da paleta e depois na pauta | Insere onde a prévia indicar. `Esc` termina. Com uma nota selecionada, o clique muda a forma dela: tecle `Esc` antes, ou use `Shift` + clique. |
+| Clicar numa forma da paleta e depois na pauta | Insere onde a prévia indicar. Para inserir sem substituir a seleção, use **Inserir notas** em Início, Notação ou na paleta do perfil iniciante. Clique em **Voltar a selecionar** para terminar. |
 | Arrastar um item da paleta até a pauta | Aplica no ponto em que soltar. |
 | `Insert` ou **Inserir → Nota depois da selecionada** | Acrescenta uma nota após a selecionada. |
 | **Abrir sílaba** | Janela ampliada para compor um melisma, com as mesmas ferramentas da janela principal: paletas, NABC, aparência, borracha, teclado, atalhos e botão direito. Os comandos valem só para a sílaba aberta. |
@@ -179,7 +184,7 @@ selecionada. Digite qualquer GABC: notas, formas, sinais, barras e letra. A paut
 ### Alterar
 
 - **Altura:** arraste, ou `↑` e `↓`. `Esc` cancela o arrasto.
-- **Forma:** clique na nota e depois em outra forma da paleta. A forma atual fica marcada.
+- **Forma:** selecione a nota, clique em **Mudar forma** na aba Notação e depois em outra forma da paleta. A forma atual fica marcada. **Neumas compostos** abre diretamente os modelos dos ajustes avançados.
 - **Várias notas:** com um trecho selecionado, a forma, a mora, os episemas e as marcas valem para
   todas. Se alguma já tem o sinal, o primeiro clique o tira de todas; o seguinte o põe em todas. O
   botão direito sobre o trecho faz o mesmo.
@@ -418,7 +423,7 @@ Exemplos: [duas camadas](../examples/edicao-06-nabc.gabc),
 
 ## Aparência
 
-**Exibir → Aparência…**, ou o ícone da paleta no painel lateral. Vale também para a exportação.
+A aba Aparência oferece acesso direto às seções do painel. Também em **Exibir → Aparência…**, ou pelo ícone da paleta no painel lateral. Vale também para a exportação.
 
 **Estilos.** No alto do painel, escolha um estilo pronto (**Padrão do Notker**, **Vermelho do
 Gregorio**, **Livretos do Vaticano** ou **Leitura ampliada**) ou use **Salvar como novo…** para dar nome aos ajustes atuais.

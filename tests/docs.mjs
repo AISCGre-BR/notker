@@ -41,6 +41,10 @@ globalThis.document = {
 globalThis.window = { __TAURI_INTERNALS__: { invoke: async () => null, transformCallback: () => 1, metadata: { currentWindow: { label: 'main' } } } }
 const { default: App } = await import(pathToFileURL(dir + '/app.mjs').href)
 await renderToString(createSSRApp(App))
+// IDs não dependem do idioma nem de rótulos dinâmicos.
+const registered = globalThis.menus.flatMap(menu => menu.actions)
+assert(registered.every(action => typeof action.id === 'string' && action.id.length))
+assert.equal(new Set(registered.map(action => action.id)).size, registered.length)
 // Ações que só a busca mostra não contam como itens de menu.
 const menus = globalThis.menus?.map((menu) => ({
   ...menu,
@@ -162,8 +166,27 @@ for (const file of files)
     failed = true
     console.error(file + ':' + problem)
   }
+// Os guias de retomada não usam negrito para nomes da interface.
+// Verifique seus caminhos e os scripts npm sem aplicar a gramática do manual.
+const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts
+for (const file of ['AGENTS.md', 'docs/continuidade.md']) {
+  const source = readFileSync(file, 'utf8')
+  for (const [, path] of source.matchAll(/\]\(([^)#\s]+)(?:#[^)]+)?\)/g)) {
+    if (/^\w+:/.test(path)) continue
+    if (!existsSync(resolve(dirname(file), path))) {
+      failed = true
+      console.error(file + ': caminho inexistente: ' + path)
+    }
+  }
+  for (const [, script] of source.matchAll(/npm run ([\w:-]+)/g)) {
+    if (!Object.hasOwn(scripts, script)) {
+      failed = true
+      console.error(file + ': script npm inexistente: ' + script)
+    }
+  }
+}
 if (failed) {
   console.error('\nAtualize o texto, ou a interface, e confira se as imagens ainda valem.')
   process.exit(1)
 }
-console.log('Tutorial e manual citam só menus, controles e atalhos existentes.')
+console.log('Tutorial e manual citam só menus, controles e atalhos existentes; guias de retomada apontam para caminhos e scripts válidos.')

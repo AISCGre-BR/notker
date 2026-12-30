@@ -26,7 +26,8 @@
     "test:visual": "python3 tests/visual/run.py",
     "tauri": "tauri",
     "dev": "vite --port 1420 --strictPort",
-    "build": "node tools/build.mjs"
+    "build": "node tools/build.mjs",
+    "test:toolbar": "node tests/toolbar.mjs"
   },
   "dependencies": {
     "@fontsource-variable/source-sans-3": "^5.3.2",

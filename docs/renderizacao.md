@@ -3,7 +3,7 @@
 **Decisão para o editor** — O Notker usa renderização própria com Greciliae.
 O Rust interpreta os glifos e elementos e o Vue desenha a pauta em SVG.
 A [pauta atual](tutorial/tela.png) e o [checklist](checklist.md) registram o andamento.
-A [aparência](referencia-do-editor.md#aparência-da-partitura) usa a entrelinha como unidade de medida. O editor exporta SVG vetorial, PNG e PDF rasterizado. O estudo abaixo descreve os protótipos anteriores à decisão.
+A [aparência](referencia-do-editor.md#aparência-da-partitura) usa a entrelinha como unidade de medida. O editor exporta SVG, PNG, PDF contínuo e PDF vetorial multipágina. O estudo abaixo descreve os protótipos anteriores à decisão; suas limitações e medições são históricas, não o estado atual do motor.
 
 **Recomendação do estudo original** — usar um motor próprio com Greciliae para editar a pauta e Gregorio + LuaLaTeX para a prévia de impressão e o PDF. O Scribio é a melhor alternativa se a prioridade imediata for visualizar repertório variado, sobretudo com NABC.
 

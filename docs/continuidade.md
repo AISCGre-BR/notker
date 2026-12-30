@@ -1,0 +1,109 @@
+# Continuidade do desenvolvimento
+
+Ponto de entrada para colaboradores e modelos de programação. As regras
+permanentes estão no [AGENTS.md](../AGENTS.md); este documento indica onde
+trabalhar sem precisar ler o repositório inteiro nem recapitular conversas.
+
+## 1. Escolher o escopo
+
+| Se o pedido envolve… | Comece por | Consulte também |
+| --- | --- | --- |
+| Modelo, GABC, GLY, conversão | [src/document.rs](../src/document.rs), [src/music.rs](../src/music.rs), [src/gabc.rs](../src/gabc.rs), [src/gly.rs](../src/gly.rs) | [Desenvolvimento](desenvolvimento.md), [checklist](checklist.md) |
+| Histórico, edição, arquivos, projetos | [editor.rs](../src-tauri/src/editor.rs), [edit.rs](../src-tauri/src/edit.rs), [project.rs](../src-tauri/src/project.rs), [useDocument.ts](../ui/useDocument.ts) | [Desenvolvimento](desenvolvimento.md), [edição com mouse](edicao-com-mouse.md) |
+| Pauta e gravura própria, exportação | [render/src](../render/src), [layout.ts](../ui/layout.ts), [Sheet.vue](../ui/Sheet.vue), [vectorPdf.ts](../ui/vectorPdf.ts) | [Renderização](renderizacao.md), [Desenvolvimento](desenvolvimento.md) |
+| NABC, código, autocompletar, nomenclatura | [GabcEditor.vue](../ui/GabcEditor.vue), [gabcCompletion.ts](../ui/gabcCompletion.ts), [nabc.ts](../ui/nabc.ts), [NeumesDialog.vue](../ui/NeumesDialog.vue) | [Portabilidade do editor antigo](port-notker-old.md), [referência do editor](referencia-do-editor.md) |
+| Menus, faixa, perfis e usabilidade | [App.vue](../ui/App.vue), [actions.ts](../ui/actions.ts), [toolbar.ts](../ui/toolbar.ts), [preferences.ts](../ui/preferences.ts) | [Plano de barras e perfis](plano-barras-e-perfis.md), [roteiro de usuário](roteiro-usuario.md) |
+| Imagem/PDF sem GABC incorporado, reconhecimento óptico | [omr/src](../omr/src), [integração Tauri](../src-tauri/src/omr.rs), [ReferencePanel.vue](../ui/ReferencePanel.vue) | [OMR](omr.md) |
+| Publicação, instalação e ferramentas | [Cargo.toml](../Cargo.toml), [package.json](../package.json), [workflows](../.github/workflows) | [Desenvolvimento](desenvolvimento.md), [CHANGELOG](../CHANGELOG.md) |
+
+Leia apenas a linha correspondente ao pedido e siga os símbolos relevantes.
+O mapa localiza os pontos de entrada, não substitui a leitura do código.
+
+## 2. Localizar o próximo trabalho
+
+O [plano de implementação](plano-implementacoes.md) reúne as cinco frentes, suas dependências e os critérios de aceite.
+
+Não existe uma única fila que obrigue a terminar um módulo antes de começar
+outro. A prioridade vem do pedido atual.
+
+| Área | Fonte do estado e próximos passos |
+| --- | --- |
+| Barras e perfis | A seção Progresso de [plano-barras-e-perfis.md](plano-barras-e-perfis.md). Os itens manuais não devem ser marcados como concluídos por testes simulados. |
+| OMR | As seções de estado, corpus e próximos passos de [omr.md](omr.md). Faça uma intervenção mensurável por vez, sem iniciar novo modelo neural por padrão. |
+| Interoperabilidade, gravura e editor | Itens abertos do [checklist.md](checklist.md), conferidos no código e nos testes atuais. Os roteiros numerados de 0.2 a 0.9 são históricos. |
+| Usabilidade | [roteiro-usuario.md](roteiro-usuario.md) e [sugestoes.md](sugestoes.md). Diferencie observações anteriores de uma regressão atual. |
+
+Quando surgir uma divergência entre textos, consulte o código e os testes,
+depois corrija apenas a documentação relevante. Não trate os números dos
+roteiros anteriores como versões de lançamento atuais.
+
+## 3. Testes por área
+
+Use dependências locais já instaladas. A tabela indica a verificação mínima
+além de `git diff --check`. Para mudanças transversais, combine as linhas
+correspondentes. Os comandos completos e opcionais ficam em
+[desenvolvimento.md](desenvolvimento.md).
+
+| Alteração | Testes direcionados |
+| --- | --- |
+| Modelo, GABC, GLY | `cargo test -p notker` |
+| Edição/backend Tauri | `cargo test -p notker-desktop`; `npm run test:drag` |
+| Barra, menus, perfis, tour | `npm run test:toolbar`; `npm run test:drag`; `npm run test:docs` |
+| Código, NABC e sugestões | `npm run test:editor`; `npm run test:nabc`; `npm run test:buscas` |
+| Renderizador e gravura | `cargo test -p notker-render`; `npm run test:render` |
+| Texto, tradução, interface | `npm run test:traducao`; `npm run test:drag`; `npm run test:docs` |
+| Exportação e impressão | `npm run test:print`; `npm run test:advanced` |
+| OMR, reconhecimento quadrado | `cargo test -p notker-omr`; `npm run test:omr:square`; `npm run test:omr:square:advanced` |
+| OMR, reconhecimento NABC | `cargo test -p notker-omr`; `npm run test:omr`; ensaios complementares em [omr.md](omr.md) |
+| WebAssembly | `cargo check -p notker-wasm --target wasm32-unknown-unknown` (alvo instalado) |
+| Documentação do usuário | `npm run test:docs` |
+
+Para toda mudança Vue/TS, rode `npm run build`. Antes de uma entrega ampla,
+use `cargo test --workspace --locked` e confira
+[o fluxo de testes](../.github/workflows/testes.yml).
+A comparação Triplex, testes visuais e referências externas podem depender
+do Gregorio, LaTeX, Poppler, clones locais e de uma sessão gráfica; consulte
+os pré-requisitos no documento de cada teste antes de executá-lo. Não instale
+ou modifique o ambiente do usuário automaticamente.
+
+Para testar a interface final em uma sessão gráfica Linux, gere o binário
+com `cargo build --release` e execute
+`npm run docs:imagens -- target/capturas-revisao`. Inspecione as imagens
+antes de atualizar as do tutorial. O teste automatizado de arrasto é
+simulado e não substitui a validação por mouse, legibilidade e usabilidade.
+
+## 4. Modelo para dividir uma mudança
+
+Use este formato em planos de trabalhos que não cabem em uma única intervenção.
+Não crie um documento novo para uma correção pequena.
+
+```md
+### Tarefa ID — resultado observável
+
+- Estado: pendente / em andamento / implementado / validado / bloqueado
+- Dependências: nenhuma ou IDs concretos
+- Escopo: comportamento e arquivos prováveis; localizar símbolos atuais antes de editar
+- Fora do escopo: o que não deve mudar
+- Critério de aceite: resultado verificável, incluindo regressões a evitar
+- Verificação: comandos e testes manuais
+- Resultado: preencher depois da execução com evidências e limitações
+```
+
+Uma tarefa pode estar implementada sem estar validada. Só marque o aceite
+quando as verificações exigidas tiverem sido feitas; caso contrário,
+identifique precisamente o que falta.
+
+### Prompt curto para retomar
+
+> Leia AGENTS.md e docs/continuidade.md. Consulte o plano do módulo solicitado
+> e execute somente a primeira tarefa pendente aplicável. Confira o estado
+> do Git, preserve as alterações locais, faça os testes direcionados e
+> atualize o progresso desse plano. Informe o resultado e o próximo passo.
+> Não publique nem altere versões.
+
+### Registro de saída de uma tarefa
+
+- Alterações e arquivos: o que mudou e por quê.
+- Verificações: comando, resultado e falhas encontradas.
+- Limitações: dependências, ambiente e validação manual que falta.
+- Retomada: uma próxima ação concreta, sem reabrir tarefas concluídas.

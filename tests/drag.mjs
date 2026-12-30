@@ -66,6 +66,8 @@ const edits = [],
 const view = (page) => ({ pages: [page], dirty: page !== original, canUndo: page !== original })
 const commands = []
 let opened = study
+let openedProject = false
+let projectConversions = 0
 // Sem resposta, o app começa no editor; null leva à tela inicial.
 let incomingFile
 let source = readFileSync(insertedPath, 'utf8')
@@ -134,7 +136,7 @@ window.__TAURI_INTERNALS__ = {
         return [view(inserted), 1]
       case 'history':
         source = readFileSync(files[args.redo ? 1 : 0], 'utf8')
-        return view(args.redo ? up : original)
+        return { ...view(args.redo ? up : original), canRedo: !args.redo }
       case 'edit_passage':
         commands.push(args)
         return [view(study), args.first, args.last]
@@ -153,7 +155,12 @@ window.__TAURI_INTERNALS__ = {
         const style = (args.changes ?? args.headers)?.find((h) => h.name === 'notker-style' && h.value)
         return view(style ? { ...study, headers: [...(study.headers ?? []), ['notker-style', style.value]] } : study)
       }
+      case 'project_change':
+        assert.equal(args.operation.type, 'convert')
+        projectConversions++
+        return { ...view(original), project: [['Missa', 1]] }
       case 'open_file':
+        if (openedProject) return { name: 'missa.notker', format: 'notker', view: { ...view(original), pages: [original, lab], project: [['Missa', 2]] } }
         return { name: opened.title + '.gabc', format: 'gabc', view: view(opened) }
       case 'save_score':
         if (saveError) throw saveError
@@ -320,7 +327,14 @@ function find(test, n = root) {
   }
 }
 const byClass = (name) => find((a) => a.class?.split(' ').includes(name))
-const action = (title) => find((a) => a.title?.startsWith(title)).attrs.onClick()
+const action = (title) => find((a, n) => n.type === 'button' && a.title?.startsWith(title) && !a['data-toolbar-tab']).attrs.onClick()
+const tabAction = async (id) => {
+  const button = find(a => a['data-toolbar-tab'] === id)
+  assert(button, id)
+  button.attrs.onClick()
+  await tick()
+}
+const ribbonAction = (id) => find((a, n) => n.type === 'button' && a['data-action-id'] === id, byClass('toolbar-groups'))
 const sheet = byClass('sheet')
 function point(index) {
   const glyph = find((a) => a['data-note'] === index).parent
@@ -348,7 +362,7 @@ for (const gone of [
   'Código', 'Inspecionar', 'Adicionar nota', 'Subir nota', 'Descer nota', 'Excluir seleção',
   'Título e dados da peça', 'Tradução da peça', 'Editar texto',
 ])
-  assert(!find((a) => a['aria-label'] === gone), gone)
+  assert(!find((a) => a['aria-label'] === gone, byClass('sc-toolbar')), gone)
 const order = []
 find((a, n) => {
   if (n.type === 'button' && a['aria-label']) order.push(a['aria-label'])
@@ -367,7 +381,146 @@ async function menuItem(menu, item) {
 const viewCode = () => menuItem('Exibir', 'Código')
 const openTitle = () => menuItem('Arquivo', 'Título e dados')
 const p = point(1)
-// O painel lateral começa recolhido, com um ícone para cada grupo, e nunca some.
+// O perfil iniciante começa expandido. A faixa categoria não altera a vista nem a ferramenta.
+assert(!byClass('rail'))
+assert(byClass('context-toolbar'))
+await tabAction('notation')
+assert(ribbonAction('notation.insert'))
+await tabAction('lyrics')
+assert(ribbonAction('lyrics.translate'))
+await tabAction('nabc')
+assert(ribbonAction('appearance.nabc'))
+await tabAction('appearance')
+assert(ribbonAction('appearance.spacing'))
+await tabAction('study')
+assert(ribbonAction('play.rhythm'))
+await tabAction('project')
+assert(ribbonAction('project.new'))
+await tabAction('home')
+assert(ribbonAction('select.syllable'))
+for (const id of ['lyrics.edit', 'notation.insert', 'notation.shape', 'file.save', 'file.print'])
+  assert(ribbonAction(id), id)
+// Os controles aparecem só quando há conteúdo fora da área visível.
+const toolbar = byClass('toolbar-groups')
+const viewport = find(a => a.class === 'viewport', toolbar)
+const track = find(a => a.class === 'track', toolbar)
+const arrow = label => find(a => a['aria-label'] === label, toolbar)
+assert(!arrow('Mais ferramentas'))
+track.scrollWidth = viewport.scrollWidth = 1200
+viewport.scrollLeft = 0
+viewport.attrs.onScroll()
+await tick()
+assert(arrow('Ferramentas anteriores').attrs.disabled)
+assert(!arrow('Mais ferramentas').attrs.disabled)
+let distanceScrolled
+viewport.scrollBy = ({ left }) => { distanceScrolled = left }
+arrow('Mais ferramentas').attrs.onClick()
+assert(distanceScrolled > 0)
+viewport.scrollLeft = 1200 - viewport.clientWidth
+viewport.attrs.onScroll()
+await tick()
+assert(arrow('Mais ferramentas').attrs.disabled)
+assert(!arrow('Ferramentas anteriores').attrs.disabled)
+track.scrollWidth = viewport.scrollWidth = 620
+viewport.scrollLeft = 0
+viewport.attrs.onScroll()
+await tick()
+assert(!arrow('Mais ferramentas'))
+const initialCommands = commands.length
+const initialEdits = edits.length
+await menuItem('Exibir', 'Interface avançada')
+assert(byClass('rail') && byClass('advanced'))
+await menuItem('Exibir', 'Interface iniciante')
+assert(!byClass('rail') && byClass('beginner'))
+assert.equal(commands.length, initialCommands)
+assert.equal(edits.length, initialEdits)
+await tabAction('notation')
+assert(ribbonAction('notation.shape').attrs.disabled)
+await ribbonAction('notation.insert').attrs.onClick()
+await tick()
+assert.equal(commands.length, initialCommands)
+assert.equal(edits.length, initialEdits)
+assert(byClass('context-strip').attrs.class.includes('insert'))
+await menuItem('Exibir', 'Interface avançada')
+assert(byClass('context-strip').attrs.class.includes('insert'))
+await menuItem('Exibir', 'Interface iniciante')
+assert(byClass('context-strip').attrs.class.includes('insert'))
+action('Voltar a selecionar')
+await tick()
+assert(!byClass('context-strip').attrs.class.includes('insert'))
+await tabAction('home')
+action('Recolher ferramentas')
+await tick()
+assert(!byClass('toolbar-groups'))
+await tabAction('home')
+assert(byClass('toolbar-groups'))
+// O tour troca a categoria apenas para mostrar o comando certo e não grava
+// a expansão. Exercita os 12 alvos, saída por botão, Esc e conclusão.
+await tabAction('study')
+action('Recolher ferramentas')
+await tick()
+const oldStorage = globalThis.localStorage
+const tourWrites = []
+globalThis.localStorage = {
+  getItem: () => null,
+  setItem: (key, value) => tourWrites.push([key, value]),
+}
+const matchTourSelector = (node, selector) => {
+  if (selector.startsWith('.')) return node.attrs.class?.split(' ').includes(selector.slice(1))
+  const match = selector.match(/^\[([^=]+)="([^"]+)"\]$/)
+  return match && node.attrs[match[1]] === match[2]
+}
+const targets = []
+document.querySelector = selector => {
+  const parts = selector.split(' ')
+  const target = find((_, n) => {
+    if (!matchTourSelector(n, parts.at(-1))) return false
+    let ancestor = n.parent
+    for (const part of parts.slice(0, -1).reverse()) {
+      while (ancestor && !matchTourSelector(ancestor, part)) ancestor = ancestor.parent
+      if (!ancestor) return false
+      ancestor = ancestor.parent
+    }
+    return true
+  })
+  targets.push(selector)
+  assert(target, 'Alvo do tour ausente: ' + selector)
+  return target
+}
+const tourButton = label => find((a, n) => n.type === 'button' && n.text?.trim() === label, byClass('tour'))
+const assertTourClosed = () => {
+  assert(!byClass('tour'))
+  assert(!byClass('toolbar-groups'))
+  assert.equal(find(a => a['data-toolbar-tab'] === 'study').attrs['aria-pressed'], true)
+  assert(!tourWrites.some(([key]) => key === 'notker.preferences'))
+}
+for (const exit of ['button', 'escape', 'finish']) {
+  await menuItem('Ajuda', 'Tour pela janela')
+  assert(byClass('tour') && byClass('toolbar-groups'))
+  for (let step = 1; step <= (exit === 'finish' ? 11 : 2); step++) {
+    tourButton('Avançar').attrs.onClick()
+    await tick()
+    assert(byClass('spot'), 'Passo ' + (step + 1))
+    if (step === 2) assert(ribbonAction('notation.insert'))
+    if (step === 8) assert(ribbonAction('lyrics.aboveMode'))
+  }
+  if (exit === 'button') tourButton('Sair do tour').attrs.onClick()
+  else if (exit === 'escape') byClass('tour').attrs.onKeydown({
+    key: 'Escape', preventDefault() {}, stopPropagation() {},
+  })
+  else tourButton('Começar a usar').attrs.onClick()
+  await tick()
+  assertTourClosed()
+}
+assert.equal(new Set(targets).size, 11)
+assert.equal(commands.length, initialCommands)
+assert.equal(edits.length, initialEdits)
+delete document.querySelector
+if (oldStorage) globalThis.localStorage = oldStorage
+else delete globalThis.localStorage
+await tabAction('home')
+action('Recolher painel')
+await tick()
 assert(byClass('rail'))
 assert(!find((a) => a.title?.startsWith('Inserir Virga')))
 action('Divisões')
@@ -488,7 +641,7 @@ async function key(key, extra = {}) {
   window.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key, ...extra }))
   await tick()
 }
-const byText = (text) => find((a, n) => n.type === 'button' && n.text?.trim().startsWith(text))
+const byText = (text) => find((a, n) => n.type === 'button' && !a['data-toolbar-tab'] && !a['data-action-id'] && n.text?.trim().startsWith(text))
 const ranged = (index) => find((a) => a['data-note'] === index).attrs.class.includes('ranged')
 // A clave inicial está escrita no GABC. As demais são repetições da diagramação.
 const systems = sheet.children.filter((n) => n.attrs['data-box']?.startsWith('Sistema '))
@@ -594,7 +747,7 @@ async function adjust(index) {
   assert(!byClass('popup') && noteDialog())
 }
 const noteDialog = () => find((a) => a['aria-labelledby'] === 'note-title')
-const inDialog = (text) => find((a, n) => n.type === 'button' && n.text?.trim().startsWith(text), noteDialog())
+const inDialog = (text) => find((a, n) => n.type === 'button' && !a['data-toolbar-tab'] && !a['data-action-id'] && n.text?.trim().startsWith(text), noteDialog())
 async function finish() {
   inDialog('Concluir').attrs.onClick()
   await tick()
@@ -690,7 +843,24 @@ assert(!byClass('preview'))
 opened = lab
 action('Abrir (')
 await tick()
+fire('Pointerdown', point(0))
+fire('Pointerup', point(0))
+await tick()
+const beforeRibbonInsert = commands.length
+const beforeRibbonEdits = edits.length
+await tabAction('home')
+assert(ribbonAction('notation.shape').attrs['aria-pressed'])
+const insertFromPalette = find(a => a['data-action-id'] === 'notation.insert', byClass('shape-guide'))
+assert(insertFromPalette)
+await insertFromPalette.attrs.onClick()
+await tick()
+assert(ribbonAction('notation.insert').attrs['aria-pressed'])
+assert(!ribbonAction('notation.shape').attrs['aria-pressed'])
+await tabAction('notation')
+assert(ribbonAction('notation.insert').attrs['aria-pressed'])
 find((a) => a.title?.startsWith('Inserir Virga')).attrs.onClick({ shiftKey: false })
+assert.equal(commands.length, beforeRibbonInsert)
+assert.equal(edits.length, beforeRibbonEdits)
 await tick()
 const ky = point(0)
 const beforeInsert = tones.length
@@ -869,7 +1039,9 @@ const choose = async (label, value) => {
   await tick()
 }
 const layerY = () => Number(byClass('nabc').attrs.transform.split(' ')[1].slice(0, -1))
-byText('Aparência').attrs.onClick()
+await tabAction('nabc')
+assert(!ribbonAction('appearance.nabc').attrs.disabled)
+await ribbonAction('appearance.nabc').attrs.onClick()
 await tick()
 assert(layerY() < 0)
 await choose('Exibição de NABC', 'below')
@@ -887,6 +1059,7 @@ assert(!byClass('nabc'))
 await choose('Exibição de NABC', 'auto')
 assert(layerY() < 0)
 assert.equal(field().attrs.value, beforePrint)
+await tabAction('home')
 const ancient = find((a) => a['data-segment'] === 1 && a['data-layer'] === 0)
 assert(ancient)
 ancient.attrs.onDblclick({ type: 'dblclick', preventDefault() {}, stopPropagation() {}, clientX: 180, clientY: 270 })
@@ -1106,7 +1279,18 @@ find((a, n) => n.type === 'button' && n.text === 'Inserir', find((a) => a['aria-
 await tick()
 assert.deepEqual(lastOp(), { type: 'sign', group: lastOp().group, anchor: 0, after: true, sign: 'Z-' })
 await finish()
-await adjust(0)
+// A categoria Notação abre diretamente os modelos, mesmo após outro ajuste.
+fire('Pointerdown', point(0))
+fire('Pointerup', point(0))
+await tick()
+await tabAction('notation')
+const beforeFigure = commands.length
+assert(!ribbonAction('notation.figures').attrs.disabled)
+await ribbonAction('notation.figures').attrs.onClick()
+await tick()
+assert(noteDialog())
+assert.equal(find((a) => a['aria-label'] === 'Modelo de neuma', noteDialog()).parent.attrs.open, true)
+assert.equal(commands.length, beforeFigure)
 await choose('Modelo de neuma', 'gwig>.')
 inDialog('Aplicar modelo').attrs.onClick()
 await tick()
@@ -1319,6 +1503,11 @@ await tick()
 wholeRange({ type: 'edit', edit: { type: 'horizontal' } })
 assert(ranged(0) && ranged(2) && !ranged(3))
 const shapeButton = (label) => find((a) => new RegExp('^(Inserir|Mudar .* para) ' + label).test(a.title ?? ''))
+await tabAction('notation')
+assert(!ribbonAction('notation.shape').attrs.disabled)
+await ribbonAction('notation.shape').attrs.onClick()
+await tick()
+assert(ranged(0) && ranged(2) && !ranged(3))
 shapeButton('Virga').attrs.onClick({ shiftKey: false })
 await tick()
 wholeRange({ type: 'edit', edit: { type: 'shape', value: { shape: 'virga' } } })
@@ -2261,6 +2450,30 @@ newCard().attrs.onClick()
 await tick()
 await tick()
 assert(!newCard() && sheetShown())
+// A tela inicial cria projeto pela mesma ação do menu.
+await home().attrs.onClick()
+await tick()
+const projectCard = find((a, n) => n.type === 'button' && a.class === 'card' && dump(n).includes('Novo projeto'), welcomeRoot)
+assert(projectCard)
+projectCard.attrs.onClick()
+await tick()
+await tick()
+assert.equal(projectConversions, 1)
+assert(sheetShown())
+// Abrir um projeto de duas peças e imprimir todas pela faixa.
+openedProject = true
+find((a, n) => n.type === 'button' && a['data-action-id'] === 'file.open', welcomeRoot).attrs.onClick()
+await tick()
+await tick()
+openedProject = false
+find(a => a['data-toolbar-tab'] === 'project', welcomeRoot).attrs.onClick()
+await tick()
+const printProject = find((a, n) => n.type === 'button' && a['data-action-id'] === 'project.printAll', welcomeRoot)
+assert(!printProject.attrs.disabled)
+printProject.attrs.onClick()
+await tick()
+const printOptions = find(a => a.class?.split(' ').includes('print-options'), welcomeRoot)
+assert.equal(printOptions.children.filter(n => n.attrs.class === 'entry').length, 2)
 fresh.unmount()
 // O editor só troca de documento ao concluir a leitura. O código incorporado dispensa o OMR.
 globalThis.FileReader = class {

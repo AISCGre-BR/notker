@@ -1,6 +1,7 @@
 <script lang="ts">
 // A janela é refeita a cada mudança; a seção aberta continua.
 let lastOpen = 'patterns'
+let lastRequest = 0
 </script>
 <script setup lang="ts">
 import { t as translate } from './i18n'
@@ -20,6 +21,7 @@ import {
 } from './model'
 import { computed, nextTick, onMounted, ref } from 'vue'
 const props = defineProps<{
+  figureRequest?: number
   score: Score
   group: number
   note: Note
@@ -41,6 +43,10 @@ const first =
   notes.find((n) => n.glyph && n.index <= index && n.index + n.glyph.count > index) ?? note
 const count = first.glyph?.count ?? 1
 const following = notes[notes.findIndex((n) => n.index === index) + 1]
+if (props.figureRequest && props.figureRequest !== lastRequest) {
+  lastRequest = props.figureRequest
+  lastOpen = 'patterns'
+}
 const open = ref(lastOpen)
 async function toggle(id: string) {
   open.value = lastOpen = open.value === id ? '' : id

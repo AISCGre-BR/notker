@@ -1,6 +1,7 @@
 # Desenvolvimento do Notker
 
 Compilação, arquitetura, biblioteca, terminal e testes. A apresentação do projeto está no [README](../README.md).
+Para iniciar ou retomar uma tarefa, consulte [AGENTS.md](../AGENTS.md) e o [mapa de continuidade](continuidade.md).
 
 ## Compilar e executar
 

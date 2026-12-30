@@ -713,10 +713,72 @@ alinhamento silábico. A página 47 ficou fora do treino.
 
 ## Próximos passos
 
-1. Testar outras páginas digitalizadas com transcrições da mesma edição.
-2. Melhorar o reconhecimento de traços finos e sinais fragmentados em baixa resolução.
-3. Validar a geometria NABC em outras peças e edições; recuperar variantes, prefixos, sufixos e alinhamento dentro dos melismas.
-4. Destacar na imagem as figuras de leitura incerta durante a revisão no editor.
+O estado acima é um registro de 29/12/2026, não uma medição executada a cada
+mudança. Para retomar, siga [AGENTS.md](../AGENTS.md) e o
+[mapa de continuidade](continuidade.md), e execute uma das tarefas abaixo
+por vez. A prioridade é aumentar a qualidade da visão computacional e das
+regras antes de introduzir redes neurais. Não altere o formato de saída
+para melhorar artificialmente uma métrica.
+
+Para o processamento de livros, consulte [OMR-5 a OMR-8](plano-implementacoes.md#3-omr-e-livros).
+
+### OMR-1 — Medir generalização fora das amostras de ajuste
+
+- [ ] Pendente. Depende de digitalizações e transcrições confiáveis da mesma
+  edição, fornecidas ou autorizadas para uso. Não reutilize páginas de ajuste
+  como teste independente.
+- Escopo: ampliar o avaliador de `omr/examples/novum.rs` ou reutilizar a
+  infraestrutura existente; separar os conjuntos de ajuste e avaliação, e
+  guardar relatórios/overlays em `target/omr`. Não versionar fotos privadas.
+- Aceite: publicar no relatório local, por página, contagens de pautas,
+  alturas, claves, barras, sílabas e campos NABC com seus denominadores.
+  Distinguir avaliação literal de avaliação parcial. Identificar
+  sobreposições entre corpora e casos sem referência.
+- Verificação: rodar `cargo test -p notker-omr` e os avaliadores sobre os
+  dados disponíveis. Sem novos dados, registrar o bloqueio; não inventar
+  uma taxa de acerto.
+
+### OMR-2 — Traços finos e sinais fragmentados
+
+- [ ] Pendente. Pode começar com o corpus sintético existente; a avaliação
+  independente de fotografias fica condicionada à OMR-1.
+- Escopo: localizar separadamente erros de segmentação e classificação em
+  `omr/src/symbols.rs`, `omr/src/refine.rs` e etapas anteriores. Escolher
+  um tipo de falha de cada vez; criar caso de teste que reproduza o erro.
+- Aceite: o caso escolhido melhora com as mesmas entradas; comparar
+  antes/depois no corpus padrão e avançado, sem ocultar regressões de alturas,
+  sinais e claves. Revisar a sobreposição, não só a contagem agregada.
+- Verificação: `cargo test -p notker-omr`,
+  `npm run test:omr:square` e `npm run test:omr:square:advanced`.
+
+### OMR-3 — Geometria e leitura de NABC
+
+- [ ] Pendente. A avaliação completa em livros depende da OMR-1.
+- Escopo: `omr/src/layers.rs`, `omr/src/align.rs` e módulos relacionados.
+  Separar em intervenções pequenas: alturas relativas, reconhecimento de
+  componentes (prefixo/sufixo/letras), e alinhamento dentro de melismas.
+  Não mexer na classificação quadrada sem uma justificativa mensurável.
+- Aceite: relatar cada tradição separadamente com os mesmos denominadores
+  e controles; não inserir alturas extras nos controles negativos. Distinguir
+  código literal, forma e alinhamento. A notação quadrada não pode perder
+  qualidade sem que a regressão seja investigada e explicitada.
+- Verificação: `cargo test -p notker-omr`, `npm run test:omr` e os ensaios
+  NABC de alturas descritos acima, incluindo o conjunto holdout disponível.
+
+### OMR-4 — Destacar leitura incerta na revisão do editor
+
+- [ ] Pendente.
+- Escopo: expor a informação de incerteza que a biblioteca já calcula,
+  conferindo seus limites, na integração `src-tauri/src/omr.rs` e em
+  `ui/ReferencePanel.vue`. Manter o reconhecimento independente da UI.
+  Sem alterar automaticamente a música por uma hipótese incerta.
+- Aceite: a pessoa distingue sinais omitidos, detecções e hipóteses de menor
+  similaridade; consegue consultar a imagem original e corrigir o rascunho
+  sem perder o conteúdo. Não apresentar similaridade como probabilidade
+  calibrada de acerto.
+- Verificação: `cargo test -p notker-omr`, `cargo test -p notker-desktop`,
+  `npm run build` e `npm run test:drag`, complementados por revisão visual
+  de imagens com casos conhecidos.
 
 A revisão das figuras em `refine.rs` só atua em pautas com pelo menos 16 pixels
 entre as linhas. Abaixo disso, ela corrigia algumas figuras e estragava outras.

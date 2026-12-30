@@ -14,12 +14,13 @@ No app, este texto está em **Ajuda → Tutorial**, ao lado da pauta.
 ![Janela do Notker](tutorial/tela.png)
 
 A janela tem, de cima para baixo: os menus e botões principais; as vistas
-**Partitura**, **Dividido** e **Texto**; o painel lateral à
-esquerda, recolhido em uma faixa de ícones; a pauta ao centro; e o canto inferior, que diz o que está selecionado.
+**Partitura**, **Dividido** e **Texto**; as categorias de ferramentas (Início, Notação, Texto, NABC, Aparência, Estudo e Projeto); o painel lateral à esquerda; a pauta ao centro; e o canto inferior, que indica a seleção. A aba de ferramentas Texto é diferente da vista Texto.
+
+No perfil iniciante, os ícones da faixa têm nomes e o painel lateral começa aberto. Em **Exibir → Interface avançada**, os comandos continuam disponíveis, mas a faixa usa ícones e o painel recolhe. Volte pelo menu **Exibir → Interface iniciante**. A seta à direita das categorias recolhe ou expande a faixa.
 
 > Prefere ver em vez de ler? **Ajuda → Tour pela janela** mostra cada parte em doze passos.
 
-> Se você não lembrar onde fica um comando, pressione `Ctrl+Shift+P` e digite
+> Se você não lembrar onde fica um comando, clique na lupa **Buscar ações** e digite
 > o que quer fazer.
 
 ## 1. Criar a partitura
@@ -51,16 +52,17 @@ Há duas maneiras de mudar a altura de uma nota:
 - arraste a nota para cima ou para baixo;
 - clique nela e use `↑` ou `↓`.
 
-Ao passar o ponteiro, o canto inferior mostra a altura e a sílaba. Errou? `Ctrl+Z`.
+Ao passar o ponteiro, o canto inferior mostra a altura e a sílaba. Errou? Clique em **Desfazer**.
 
 ## 4. Acrescentar notas
 
-1. Tecle `Esc`, para nenhuma nota ficar selecionada. No painel lateral, clique no ícone da virga,
-   **Neumas simples**, e escolha **Punctum**.
+1. Na aba **Início** ou **Notação**, clique em **Inserir notas**. O punctum está pronto para inserir; escolha outra forma na paleta se desejar.
 2. Aponte para a pauta. A prévia verde mostra onde a nota vai entrar.
-3. Clique. A ferramenta continua ativa; `Esc` termina.
+3. Clique. A ferramenta continua ativa; clique em **Voltar a selecionar** para terminar.
 
-Para trocar a forma de uma nota, clique nela e depois na forma desejada, como **Virga**.
+No perfil iniciante, a paleta indica se o próximo clique em uma forma altera a seleção. Para acrescentar outra nota mantendo a anterior, clique em **Inserir notas** na própria paleta.
+
+Para trocar a forma de uma nota, clique nela, use **Mudar forma** na aba Notação e escolha a forma desejada, como **Virga**. Para aplicar um modelo, selecione uma nota e clique em **Neumas compostos**.
 
 Para formar um neuma, clique várias notas na mesma sílaba. Elas se juntam
 sozinhas em pes, clivis, torculus, porrectus ou scandicus, conforme as alturas.
@@ -106,16 +108,15 @@ edição andam juntas: mude uma e a outra acompanha.
 
 ## 9. Salvar
 
-Pressione `Ctrl+S`. Na primeira vez, escolha o nome; depois, o mesmo atalho
-grava direto no arquivo. Para guardar com outro nome, use
+Clique em **Salvar**, na barra principal (ou pressione `Ctrl+S`). Na primeira vez, escolha o nome; depois, o mesmo botão grava direto no arquivo. Para guardar com outro nome, use
 **Arquivo → Salvar como GABC…** (`Ctrl+Shift+S`).
 
 ![Menu Arquivo](tutorial/menu-arquivo.png)
 
 ## 10. Imprimir ou gerar PDF
 
-Pressione `Ctrl+P`. Escolha o papel (A4, A5 ou personalizado), ajuste a margem
-e clique em **PDF vetorial…** ou **Imprimir…**. `Esc` volta ao editor.
+Clique no ícone da impressora na barra principal (ou pressione `Ctrl+P`). Escolha o papel (A4, A5 ou personalizado), ajuste a margem
+e clique em **PDF vetorial…** ou **Imprimir…**. Clique em **Voltar ao editor** para fechar a prévia.
 
 Pronto. O [manual](manual.md) cobre o restante: NABC, coleções, passagens,
 exportação para LaTeX e o uso no terminal.

@@ -6,7 +6,7 @@ import PresetManager from './PresetManager.vue'
 import ShortcutEditor from './ShortcutEditor.vue'
 import type { Engraving } from './engraving'
 import type { Preset } from './presets'
-import { breakSides, clampTempo, startScreens, startViews, type Preferences } from './preferences'
+import { changeInterfaceProfile, breakSides, clampTempo, startScreens, startViews, type Preferences } from './preferences'
 import type { Shortcuts } from './shortcuts'
 import { themes, type Theme } from './theme'
 
@@ -75,6 +75,14 @@ function setTempo(event: Event) {
       </div>
       <div v-if="section === 'general'" class="dialog-body">
         <h3>{{ translate('Interface') }}</h3>
+        <label class="row">
+          <span>{{ translate('Perfil da interface') }}</span>
+          <select class="sc-select" :value="preferences.interfaceProfile"
+            @change="preferences = changeInterfaceProfile(preferences, ($event.target as HTMLSelectElement).value === 'advanced' ? 'advanced' : 'beginner')">
+            <option value="beginner">{{ translate('Iniciante') }}</option>
+            <option value="advanced">{{ translate('Avançado') }}</option>
+          </select>
+        </label>
         <label class="row">
           <span>{{ translate('Idioma') }}</span>
           <select class="sc-select" v-model="language">

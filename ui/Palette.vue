@@ -18,6 +18,7 @@ import { accidentals, custos, fontSize } from './greciliae'
 import { simpleShapes, type Action, type Liquescence, type Note, tools, type Tool as InsertionTool } from './model'
 
 const props = defineProps<{
+  beginner?: boolean
   note?: Note
   /** Todas as notas selecionadas. Os sinais valem para elas em conjunto. */
   notes: Note[]
@@ -31,6 +32,7 @@ const props = defineProps<{
 /** Seções abertas. As outras mostram só o título. */
 const open = defineModel<string[]>('open', { required: true })
 const emit = defineEmits<{
+  insertNotes: []
   edit: [action: Action]
   drag: [action: Action]
   dropEnd: []
@@ -212,8 +214,10 @@ const sections: { name: string; tools: Tool[]; signs?: readonly Sign[]; words?: 
   { name: 'Marcas da nota', tools: [], signs: attachments, words: 'nota vazada' },
 ]
 const query = ref('')
+defineExpose({ clearQuery: () => (query.value = '') })
 const filtered = computed(() => {
-  const match = (s: string) => fold(s).includes(fold(query.value).trim())
+  const term = fold(query.value).trim()
+  const match = (s: string) => fold(s).includes(term) || fold(translate(s)).includes(term)
   return sections
     .map((section) => ({
       ...section,
@@ -267,8 +271,16 @@ function toggle(name: string) {
       <ChevronRight :class="{ expanded: query || open.includes(section.name) }" /><component
         :is="sectionIcons[section.name]"
         class="icon"
-      />{{ section.name }}
+      />{{ translate(section.name) }}
     </button>
+    <div v-if="beginner && canInsert && section.name === 'Neumas simples' && (query || open.includes(section.name))"
+      class="shape-guide">
+      <span role="status">{{ changing && note
+        ? translate(notes.length > 1 ? 'O próximo clique muda a forma de todas as notas selecionadas.' : 'O próximo clique muda a forma da nota selecionada.')
+        : translate('Escolha uma forma e clique na pauta para inserir uma nota.') }}</span>
+      <button v-if="changing && note" type="button" class="sc-btn sc-btn--elevated"
+        data-action-id="notation.insert" @click="emit('insertNotes')">{{ translate('Inserir notas') }}</button>
+    </div>
     <div
       class="grid"
       v-if="query || open.includes(section.name)"
@@ -336,7 +348,7 @@ function toggle(name: string) {
             <Glyph :shape="simpleShapes[action as keyof typeof simpleShapes]" />
           </g>
         </svg>
-        {{ label }}
+        {{ translate(label) }}
       </button>
       <button
         v-for="[sign, label] in section.signs"
@@ -360,13 +372,13 @@ function toggle(name: string) {
             stroke-linecap="round"
           />
         </svg>
-        {{ label }}
+        {{ translate(label) }}
       </button>
     </div>
-    <p v-if="changing && note && section.name === 'Neumas simples' && (query || open.includes(section.name))" class="hint">
-      Clique em uma forma para mudar {{ chosenLabel }}. Para inserir, tecle Esc antes ou use Shift + clique.
+    <p v-if="!beginner && changing && note && section.name === 'Neumas simples' && (query || open.includes(section.name))" class="hint">
+      {{ translate('Para inserir, tecle Esc antes ou use Shift + clique.') }}
     </p>
-    <p v-else-if="hint && section.name === 'Neumas simples'" class="hint">{{ joinHint }}</p>
+    <p v-else-if="hint && !changing && section.name === 'Neumas simples'" class="hint">{{ joinHint }}</p>
   </section>
   <p v-if="hint && !filtered.some((s) => s.name === 'Neumas simples')" class="hint">
     {{ joinHint }}
@@ -375,6 +387,17 @@ function toggle(name: string) {
 </template>
 
 <style scoped>
+.shape-guide {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 8px 10px;
+  margin: 0 10px 6px;
+  border-left: 3px solid var(--rubric);
+  background: var(--rubric-wash);
+  font-size: 13px;
+  line-height: 1.3;
+}
 .search {
   position: relative;
   margin: 4px 10px 8px;

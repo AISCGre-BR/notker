@@ -89,7 +89,7 @@ import { markTour, tourSeen } from './tour'
 import { useStyles } from './useStyles'
 import { sectionIcons } from './paletteSections'
 import SettingsDialog, { type SettingsSection } from './SettingsDialog.vue'
-import { clampTempo, readPreferences, startViews, symbolDot, breakSide, staffLetters } from './preferences'
+import { changeInterfaceProfile, clampTempo, readPreferences, type InterfaceProfile, startViews, symbolDot, breakSide, staffLetters } from './preferences'
 import { readShortcuts, shortcutChord, type ShortcutAction, type Shortcuts } from './shortcuts'
 import InlineLyric from './InlineLyric.vue'
 import { styleHeader, styleText } from './presets'
@@ -169,10 +169,25 @@ import type { FeedbackKind } from './feedback'
 import type { Guide } from './GuidePanel.vue'
 import MenuBar from './MenuBar.vue'
 import CommandPalette from './CommandPalette.vue'
-import type { Menu } from './actions'
+import { indexActions, runAction, type Menu } from './actions'
+import ContextToolbar from './ContextToolbar.vue'
+import { appearanceCommands, paletteCommands, resolveToolbar, type ToolbarTabId } from './toolbar'
 import { applyTheme, readTheme, themes, type Theme } from './theme'
 
 const preferences = ref(readPreferences())
+const toolbarTab = ref<ToolbarTabId>('home')
+const tourToolbar = ref(false)
+const tourTab = ref<ToolbarTabId>()
+function chooseProfile(profile: InterfaceProfile) {
+  preferences.value = changeInterfaceProfile(preferences.value, profile)
+}
+function collapseToolbar(collapsed: boolean) {
+  preferences.value = { ...preferences.value, toolbarCollapsed: collapsed }
+}
+function chooseToolbarTab(tab: ToolbarTabId) {
+  toolbarTab.value = tab
+  if (preferences.value.toolbarCollapsed) collapseToolbar(false)
+}
 const view = ref(Object.keys(startViews).indexOf(preferences.value.view))
 const codeVisible = computed(() => view.value === 1 || view.value === 2)
 // Na entrada por teclado o código também fica carregado, mesmo com só a pauta à vista.
@@ -350,9 +365,13 @@ const nabcEditing = ref(false)
 const nabcTool = ref<NabcTool>()
 const paletteOpen = ref(Object.keys(sectionIcons).filter((name) => name !== 'Marcas da nota'))
 const paletteScroll = ref<HTMLElement>()
+const palettePanel = ref<InstanceType<typeof Palette>>()
+const appearanceScroll = ref<HTMLElement>()
 async function showSection(name: string) {
   showPanel('notes')
   if (!paletteOpen.value.includes(name)) paletteOpen.value = [...paletteOpen.value, name]
+  await nextTick()
+  palettePanel.value?.clearQuery()
   await nextTick()
   paletteScroll.value
     ?.querySelector('[data-section="' + name + '"]')
@@ -499,7 +518,7 @@ async function insertNabc(op: NabcInsertion, index?: number) {
   stop()
   if (await change(op) && index !== undefined) select(index)
 }
-watch([panel,sidebar], () => {
+watch(panel, () => {
   if (panel.value === 'nabc' || nabcTool.value) chooseTool()
 })
 /**
@@ -582,6 +601,8 @@ const neumesOpen = ref(false)
 const cleaning = ref(false)
 /** Janela dos ajustes raros da nota atual. */
 const adjusting = ref(false)
+const figureRequest = ref(0)
+const openFigures = ref(false)
 const splitGroup = ref<number>()
 const tour = ref(false)
 const invite = ref(!tourSeen())
@@ -863,9 +884,12 @@ async function startTour() {
   view.value = 0
   workspace.value?.scrollTo(0, 0)
   await nextTick()
+  tourToolbar.value = true
   tour.value = true
 }
 function endTour() {
+  tourToolbar.value = false
+  tourTab.value = undefined
   tour.value = invite.value = false
   markTour()
 }
@@ -1181,6 +1205,16 @@ const optionsKey = computed(() => {
   const t = optionsTarget.value
   return [++revision, t?.group, t?.index, range.value?.first, range.value?.last].join()
 })
+function editSelectedNabc() {
+  if (elements.value.length === 1) {
+    const picked = readEraseKey(elements.value[0])
+    if (picked.kind === 'nabc') {
+      const { group, segment, layer, unit } = picked
+      return editNabc({ group, nabc: { segment, layer, unit }, x: 0, y: 0 })
+    }
+  }
+  editNabc()
+}
 function editNabc(target?: ContextTarget) {
   if (!editable.value || !score.value) return
   closeMenu()
@@ -1206,11 +1240,13 @@ watch(
     nabcEditing.value = true
   },
 )
-function openAdjust(index?: number) {
+function openAdjust(index?: number, figures = false) {
   if (!editable.value || !activeNote.value) return
   closeMenu()
   dismiss()
   if (index !== undefined) move(index)
+  openFigures.value = figures
+  if (figures) figureRequest.value++
   adjusting.value = true
 }
 function openSplit(group: number) {
@@ -1319,6 +1355,16 @@ async function createSyllables() {
 }
 // Diz o que dá para fazer com o que está selecionado agora.
 const guidance = computed(() => {
+  if (preferences.value.interfaceProfile === 'beginner') {
+    if (viewTool.value === 'hand' || viewTool.value === 'zoom') return 'Arraste ou clique na pauta. Use Voltar a selecionar para editar.'
+    if (erasing.value) return 'Clique no elemento que deseja apagar. Use Desfazer para recuperar.'
+    if (writing.value) return 'Clique onde o texto deve começar. Use Voltar a selecionar para terminar.'
+    if (tool.value || nabcTool.value) return 'Clique na pauta para inserir. Para terminar, clique em Voltar a selecionar.'
+    if (range.value) return 'Trecho selecionado. Mudar forma altera todas as notas selecionadas.'
+    if (elements.value.length || selectedBar.value) return 'Elemento selecionado. Clique duas vezes para editar ou use a borracha para apagar.'
+    if (!noteChosen.value) return 'Clique em uma nota para editá-la ou use Inserir notas para acrescentar outra.'
+    return 'Arraste a nota para mudar a altura. Na aba Notação, insira notas ou mude a forma.'
+  }
   if (viewTool.value === 'hand') return 'Arraste para mover a folha. Nada nela é alterado · Esc sai'
   if (viewTool.value === 'zoom')
     return 'Clique para ampliar ou arraste sobre um trecho · Shift + clique afasta · Esc sai'
@@ -2063,6 +2109,24 @@ function selectSyllable() {
   const own = score.value.groups[currentGroup.value].symbols.filter((s) => s.kind === 'note')
   if (own.length) span(own[0].index, own.at(-1)!.index)
 }
+async function showAppearanceSection(name: string) {
+  showPanel('style')
+  setSection(name, true)
+  await nextTick()
+  appearanceScroll.value?.querySelector('[data-appearance-section="' + name + '"]')
+    ?.scrollIntoView({ block: 'start' })
+}
+async function insertNotes() {
+  await showSection('Neumas simples')
+  chooseTool('punctum')
+}
+async function changeNoteShape() {
+  if (!activeNote.value || selectedBar.value) return
+  leaveKeyboard()
+  chooseTool(undefined, true)
+  noteChosen.value = true
+  await showSection('Neumas simples')
+}
 function openNabcCatalog() {
   nabcEditing.value = false
   showPanel('nabc')
@@ -2072,44 +2136,61 @@ const menus = computed<Menu[]>(() => {
   const onSheet = view.value !== 2 && !inspecting.value && !modern.value
   const editing = ready && onSheet
   const noNote = !editing || !note.value
-  const noGroup = !editing || currentGroup.value < 0
+  const noNoteTarget = !editing || !activeNote.value || !!selectedBar.value
+  const noShapeTarget = noNoteTarget || !noteChosen.value
+  const needsNote = 'Selecione uma nota na pauta.'
+  const needsScore = 'Abra uma partitura editável primeiro.'
+  // Um título ou um elemento de uma sílaba sem notas não deve dirigir a ação
+  // a uma nota anteriormente escolhida.
+  const pickedGroup = elements.value.length === 1
+    ? groupOf(readEraseKey(elements.value[0]), score.value?.groups ?? [])
+    : undefined
+  const noGroup = !editing || currentGroup.value < 0 ||
+    (!!elements.value.length && !elementNotes.value.length && pickedGroup !== currentGroup.value) ||
+    (!!selectedBar.value && selectedBar.value.group !== currentGroup.value)
+  const noPassage = noNoteTarget || (!!elements.value.length && !range.value && elementNotes.value.length !== 1)
+  const joinBlocked = noGroup || currentGroup.value + 1 >= (score.value?.groups.length ?? 0) ||
+    !!score.value?.groups[currentGroup.value]?.nabc || !!score.value?.groups[currentGroup.value + 1]?.nabc
+  const pickedNabc = elements.value.length === 1 ? readEraseKey(elements.value[0]) : undefined
+  const nabcGroup = pickedNabc?.kind === 'nabc' ? pickedNabc.group : currentGroup.value
   const locked = pending.value || applying.value
   const keys = shortcuts.value
   const list: Menu[] = [
     {
       label: 'Arquivo',
       actions: [
-        { label: 'Nova partitura', shortcut: keys.new, anytime: true, run: () => load('new') },
-        { label: 'Abrir…', shortcut: keys.open, anytime: true, run: () => load() },
-        {label:'Novo projeto…',anytime:true,disabled:busy.value,run:async()=>{
+        { id: 'file.new', label: 'Nova partitura', shortcut: keys.new, anytime: true, run: () => load('new') },
+        { id: 'file.open', label: 'Abrir…', shortcut: keys.open, anytime: true, run: () => load() },
+        {id: 'project.new', label:'Novo projeto…',anytime:true,disabled:busy.value,run:async()=>{
           const before=opened.value
           await load('new')
           if (before!==opened.value) await projectChange({type:'convert'})
         }},
-        {label:'Transformar em projeto',disabled:!editable.value || !!project.value || !score.value,run:()=>projectChange({type:'convert'})},
-        {label:'Salvar projeto como…',disabled:!ready || !project.value,run:()=>save('notker',true)},
+        {id: 'project.convert', label:'Transformar em projeto',disabled:!editable.value || !!project.value || !score.value,run:()=>projectChange({type:'convert'})},
+        { id: 'project.printAll', label: 'PDF do projeto', searchOnly: true, disabled: !ready || !project.value, disabledReason: 'Abra ou crie um projeto.', run: () => openPrint(pages.value.map((_, i) => i)) },
+        {id: 'project.saveAs', label:'Salvar projeto como…',disabled:!ready || !project.value,run:()=>save('notker',true)},
         {
-          label: 'Buscar no GregoBase…',
+          id: 'file.gregobase', label: 'Buscar no GregoBase…',
           keywords: 'baixar canto antífona introito gradual kyrie internet',
           anytime: true,
           disabled: !editable.value,
           run: () => (gregobase.value = true),
         },
         {
-          label: 'Tela inicial',
+          id: 'file.home', label: 'Tela inicial',
           keywords: 'voltar início menu inicial fechar partitura recentes boas-vindas',
           disabled: busy.value,
           run: goHome,
         },
         {
-          label: 'Salvar',
+          id: 'file.save', label: 'Salvar',
           shortcut: keys.save,
           disabled: busy.value || !pages.value.length,
           separator: true,
           run: () => save(),
         },
         {
-          label: project.value ? 'Exportar todos os GABC…' : pages.value.length > 1 ? 'Salvar como pasta de GABCs…' : 'Salvar como GABC…',
+          id: 'file.saveAsGabc', label: project.value ? 'Exportar todos os GABC…' : pages.value.length > 1 ? 'Salvar como pasta de GABCs…' : 'Salvar como GABC…',
           shortcut: format.value === 'gabc' ? keys.saveAs : undefined,
           disabled: !editable.value || !pages.value.length,
           run: () => save('gabc', true),
@@ -2117,7 +2198,7 @@ const menus = computed<Menu[]>(() => {
         ...(glySupport
           ? [
               {
-                label: 'Salvar como GLY…',
+                id: 'file.saveAsGly', label: 'Salvar como GLY…',
                 shortcut: format.value === 'gly' ? keys.saveAs : undefined,
                 disabled: !editable.value,
                 run: () => save('gly', true),
@@ -2125,7 +2206,7 @@ const menus = computed<Menu[]>(() => {
             ]
           : []),
         {
-          label: 'Imprimir ou PDF vetorial…',
+          id: 'file.print', label: 'Imprimir ou PDF vetorial…',
           keywords: 'exportar várias peças juntas livreto caderno papel A4 A5',
           shortcut: keys.print,
           disabled: !ready,
@@ -2133,27 +2214,27 @@ const menus = computed<Menu[]>(() => {
           run: openPrint,
         },
         {
-          label: 'Exportar em SVG…',
+          id: 'file.svg', label: 'Exportar em SVG…',
           disabled: !ready,
           run: () => exportScore('svg', engraving.value),
         },
         {
-          label: 'Exportar em PNG…',
+          id: 'file.png', label: 'Exportar em PNG…',
           disabled: !ready,
           run: () => exportScore('png', engraving.value),
         },
         {
-          label: 'Exportar em PDF contínuo (imagem)…',
+          id: 'file.pdfImage', label: 'Exportar em PDF contínuo (imagem)…',
           disabled: !ready,
           run: () => exportScore('pdf', engraving.value),
         },
         {
-          label: 'Exportar em LaTeX + GABC…',
+          id: 'file.latex', label: 'Exportar em LaTeX + GABC…',
           disabled: !ready,
           run: () => exportLatex(engraving.value),
         },
         {
-          label: 'Título e dados da peça…',
+          id: 'file.metadata', label: 'Título e dados da peça…',
           keywords: 'nome autor modo subtítulo metadados cabeçalho',
           shortcut: keys.metadata,
           disabled: !ready,
@@ -2161,7 +2242,7 @@ const menus = computed<Menu[]>(() => {
           run: () => (metadata.value = 'data'),
         },
         ...recent.value.map((file, i) => ({
-          label: file.name + (file.folder ? ' — ' + file.folder : ''),
+          id: 'recent:' + file.path, label: file.name + (file.folder ? ' — ' + file.folder : ''),
           disabled: busy.value,
           anytime: true,
           separator: !i,
@@ -2175,129 +2256,137 @@ const menus = computed<Menu[]>(() => {
       label: 'Editar',
       actions: [
         {
-          label: 'Desfazer',
+          id: 'edit.undo', label: 'Desfazer',
           shortcut: 'Ctrl+Z',
           disabled: !canUndo.value || !editable.value,
           run: () => undo(),
         },
         {
-          label: 'Refazer',
+          id: 'edit.redo', label: 'Refazer',
           shortcut: 'Ctrl+Shift+Z',
           disabled: !canRedo.value || !editable.value,
           run: () => undo(true),
         },
         {
-          label: 'Recortar',
+          id: 'edit.cut', label: 'Recortar',
           shortcut: 'Ctrl+X',
-          disabled: noNote,
+          disabled: noPassage,
+          disabledReason: 'Selecione notas consecutivas na pauta.',
           separator: true,
           run: () => selectionAction('cut'),
         },
         {
-          label: 'Copiar',
+          id: 'edit.copy', label: 'Copiar',
           shortcut: 'Ctrl+C',
-          disabled: noNote,
+          disabled: noPassage,
+          disabledReason: 'Selecione notas consecutivas na pauta.',
           run: () => selectionAction('copy'),
         },
         {
-          label: 'Colar',
+          id: 'edit.paste', label: 'Colar',
           shortcut: 'Ctrl+V',
           disabled: !editing || !copied.value,
           run: () => selectionAction('paste'),
         },
         {
-          label: 'Duplicar',
+          id: 'edit.duplicate', label: 'Duplicar',
           shortcut: 'Ctrl+D',
-          disabled: noNote,
+          disabled: noPassage,
+          disabledReason: 'Selecione notas consecutivas na pauta.',
           run: () => selectionAction('duplicate'),
         },
         {
-          label: 'Excluir',
+          id: 'edit.delete', label: 'Excluir',
           keywords: 'apagar deletar remover nota',
           shortcut: 'Delete',
           disabled: noNote,
           run: () => apply('remove'),
         },
         {
-          label: 'Borracha',
+          id: 'edit.eraser', label: 'Borracha',
           keywords: 'apagar remover limpar elemento',
           checked: erasing.value,
           disabled: !editing,
           run: toggleEraser,
         },
         {
-          label: 'Selecionar tudo',
+          id: 'select.all', label: 'Selecionar tudo',
           shortcut: 'Ctrl+A',
           disabled: noNote,
           run: () => span(0, notes.value.length - 1),
         },
         {
-          label: 'Selecionar o neuma',
-          disabled: noNote || !activeNeume.value,
-          searchOnly: true,
+          id: 'select.neume', label: 'Selecionar o neuma',
+          disabled: noShapeTarget || !activeNeume.value,
+          disabledReason: needsNote,
           run: () => span(activeNeume.value!.first.index, activeNeume.value!.last.index),
         },
         {
-          label: 'Selecionar a sílaba',
-          disabled: noNote,
-          searchOnly: true,
+          id: 'select.syllable', label: 'Selecionar a sílaba',
+          disabled: noNoteTarget,
+          disabledReason: needsNote,
           run: selectSyllable,
         },
         {
-          label: 'Subir a altura',
+          id: 'note.up', label: 'Subir a altura',
           shortcut: '↑',
           disabled: noNote,
           separator: true,
           run: () => apply('step', 1),
         },
-        { label: 'Descer a altura', shortcut: '↓', disabled: noNote, run: () => apply('step', -1) },
+        { id: 'note.down', label: 'Descer a altura', shortcut: '↓', disabled: noNote, run: () => apply('step', -1) },
         {
-          label: 'Editar letra…',
+          id: 'lyrics.edit', label: 'Editar letra…',
           shortcut: keys.lyrics,
-          disabled: !editing || !fields.value.length,
+          disabled: noGroup || !fields.value.length,
+          disabledReason: 'Selecione uma sílaba na pauta.',
           separator: true,
           run: () => editLyric(currentGroup.value),
         },
         {
-          label: 'Anotações da sílaba…',
+          id: 'syllable.annotations', label: 'Anotações da sílaba…',
           shortcut: keys.annotations,
           disabled: noGroup,
           run: () => editAnnotations(currentGroup.value),
         },
         {
-          label: 'Abrir sílaba em uma janela',
+          id: 'syllable.open', label: 'Abrir sílaba em uma janela',
           keywords: 'melisma ampliar muitas notas',
           disabled: noGroup || lockedGroup.value !== undefined,
+          disabledReason: 'Selecione uma sílaba fora da janela de melisma.',
           run: lockSyllable,
         },
         {
-          label: 'Dividir sílaba…',
+          id: 'syllable.split', label: 'Dividir sílaba…',
           keywords: 'separar',
           disabled: noGroup || !splittable.value,
+          disabledReason: 'Escolha uma sílaba com duas ou mais notas e sem NABC.',
           run: () => openSplit(currentGroup.value),
         },
         {
-          label: 'Unir com a próxima sílaba',
+          id: 'syllable.join', label: 'Unir com a próxima sílaba',
           keywords: 'juntar',
-          disabled: noGroup || currentGroup.value + 1 >= (score.value?.groups.length ?? 0),
+          disabled: joinBlocked,
+          disabledReason: 'Selecione duas sílabas consecutivas sem NABC para unir.',
           run: () => operate({ type: 'join', group: currentGroup.value }),
         },
         {
-          label: 'Ajustes avançados da nota…',
+          id: 'note.advanced', label: 'Ajustes avançados da nota…',
           keywords:
             'fusão fundir espaço arco chave polifonia segunda voz sinal coral linha suplementar custos orientação modelo trocar neuma pes clivis torculus porrectus scandicus climacus',
-          disabled: noNote,
+          disabled: noNoteTarget,
+          disabledReason: needsNote,
           run: () => openAdjust(),
         },
         ...rhythmActions.map(([action, label, keywords]) => ({
-          label,
+          id: 'rhythm.' + action, label,
           keywords,
           disabled: noNote,
           searchOnly: true,
           run: () => editFromPalette(action),
         })),
         ...[...liquescences, ...attachments].map(([sign, label]) => ({
-          label,
+          id: 'mark.' + sign, label,
           keywords: liquescences.some(([s]) => s === sign)
             ? 'liquescência liquescente cephalicus epiphonus'
             : 'marca da nota',
@@ -2306,14 +2395,14 @@ const menus = computed<Menu[]>(() => {
           run: () => markFromPalette(sign),
         })),
         {
-          label: 'Retirar sinais (episemas, ij., asteriscos)…',
+          id: 'edit.clean', label: 'Retirar sinais (episemas, ij., asteriscos)…',
           keywords: 'tirar limpar mora vaticana',
           disabled: !editing,
           separator: true,
           run: () => (cleaning.value = true),
         },
         {
-          label: 'Configurações…',
+          id: 'settings.general', label: 'Configurações…',
           shortcut: 'Ctrl+,',
           anytime: true,
           separator: true,
@@ -2325,20 +2414,20 @@ const menus = computed<Menu[]>(() => {
       label: 'Inserir',
       actions: [
         {
-          label: 'Nota depois da selecionada',
+          id: 'note.insertAfter', label: 'Nota depois da selecionada',
           shortcut: 'Insert',
           disabled: noNote,
           run: () => apply('insert'),
         },
         {
-          label: 'Entrada por teclado',
+          id: 'notation.keyboard', label: 'Entrada por teclado',
           shortcut: keys.keyboard,
           disabled: !editing,
           checked: keyboardEntry.value,
           run: toggleKeyboard,
         },
         {
-          label: 'Quebra de linha depois da sílaba',
+          id: 'notation.break', label: 'Quebra de linha depois da sílaba',
           keywords: 'nova pauta sistema',
           shortcut: 'Ctrl+Enter',
           disabled: noGroup || !lineBreak.value,
@@ -2347,43 +2436,48 @@ const menus = computed<Menu[]>(() => {
           run: () => toggleBreak(),
         },
         {
-          label: 'Texto acima da pauta…',
+          id: 'lyrics.above', label: 'Texto acima da pauta…',
           keywords: 'schola todos solo rubrica',
           disabled: noGroup,
           run: () => editAbove(currentGroup.value),
         },
         {
-          label: 'Vários textos acima da pauta',
+          id: 'lyrics.aboveMode', label: 'Vários textos acima da pauta',
           disabled: !editing || !notes.value.length,
           checked: writing.value,
           run: () => (writing.value ? chooseTool() : chooseMode('above')),
         },
         {
-          label: 'Tradução da peça…',
+          id: 'lyrics.translate', label: 'Tradução da peça…',
           keywords: 'traduzir português',
           disabled: !editing || !notes.value.length,
           run: () => translate(),
         },
         {
-          label: 'Comentário na sílaba…',
+          id: 'lyrics.comment', label: 'Comentário na sílaba…',
           disabled: noGroup,
           run: () => editComment(currentGroup.value),
         },
         {
-          label: 'Neumas NABC…',
+          id: 'nabc.insert', label: 'Neumas NABC…',
           disabled: !ready || inspecting.value,
           keywords: 'são galo laon notação antiga adiastemática',
           run: openNabcCatalog,
         },
         {
-          label: 'Editar neuma NABC…',
+          id: 'nabc.edit', label: 'Editar neuma NABC…',
           keywords: 'transcrição são galo laon letras significativas alinhamento',
-          disabled: noGroup || !score.value?.groups[currentGroup.value]?.nabc,
+          disabled: !editing || !score.value?.groups[nabcGroup]?.nabc,
+          disabledReason: 'Selecione uma sílaba com NABC.',
           searchOnly: true,
-          run: () => editNabc(),
+          run: editSelectedNabc,
         },
+        { id: 'notation.insert', label: 'Inserir notas', checked: editing && !!tool.value && Object.hasOwn(simpleShapes, tool.value), keywords: 'escrever nota punctum', searchOnly: true, disabled: !editing || !engraving.value.notes, disabledReason: needsScore, run: insertNotes },
+        { id: 'notation.shape', label: 'Mudar forma', checked: !noShapeTarget && mode.value === 'select' && engraving.value.notes, keywords: 'substituir nota virga', searchOnly: true, disabled: noShapeTarget || !engraving.value.notes, disabledReason: needsNote, run: changeNoteShape },
+        { id: 'notation.figures', label: 'Neumas compostos', keywords: 'pes clivis torculus porrectus scandicus climacus modelos', searchOnly: true, disabled: noShapeTarget, disabledReason: 'Selecione uma nota para montar o neuma.', run: () => openAdjust(undefined, true) },
+        ...paletteCommands.map(([id, label]) => ({ id, label, searchOnly: true, disabled: !editing || !engraving.value.notes, disabledReason: needsScore, run: () => showSection(label) })),
         ...(Object.keys(tools) as Tool[]).map((id) => ({
-          label: { ...tools, ...shapeLabels }[id],
+          id: 'tool.' + id, label: { ...tools, ...shapeLabels }[id],
           disabled: !editing || !engraving.value.notes,
           checked: tool.value === id,
           searchOnly: true,
@@ -2394,33 +2488,38 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Exibir',
       actions: [
-        {label:'Idioma · English · Italiano',anytime:true,run:()=>openSettings()},
-        {label:'Neumas…',anytime:true,run:()=>neumesOpen.value=true},
-        {label:'Letras GABC na pauta',checked:preferences.value.staffLetters,run:()=>preferences.value={...preferences.value,staffLetters:!preferences.value.staffLetters}},
+        { id: 'interface.beginner', label: 'Interface iniciante', anytime: true, checked: preferences.value.interfaceProfile === 'beginner', run: () => chooseProfile('beginner') },
+        { id: 'interface.advanced', label: 'Interface avançada', anytime: true, checked: preferences.value.interfaceProfile === 'advanced', run: () => chooseProfile('advanced') },
+        { id: 'interface.toolbar', label: 'Mostrar ferramentas', checked: !preferences.value.toolbarCollapsed, run: () => collapseToolbar(!preferences.value.toolbarCollapsed) },
+        ...appearanceCommands.map(([id, label]) => ({ id, label: id === 'appearance.nabc' ? 'Duplex e Triplex' : label, searchOnly: true, disabled: !ready || inspecting.value || locked, disabledReason: needsScore, run: () => showAppearanceSection(label) })),
+        { id: 'nabc.review', label: 'Revisar campos NABC', searchOnly: true, disabled: !ready || !issues.value.length, disabledReason: issues.value.length ? needsScore : 'Não há campos sem desenho.', run: reviewNabc },
+        {id: 'settings.language', label:'Idioma · English · Italiano',anytime:true,run:()=>openSettings()},
+        {id: 'nabc.catalog', label:'Neumas…',anytime:true,run:()=>neumesOpen.value=true},
+        {id: 'view.staffLetters', label:'Letras GABC na pauta',checked:preferences.value.staffLetters,run:()=>preferences.value={...preferences.value,staffLetters:!preferences.value.staffLetters}},
         ...viewMenu.map(([i, item]) => ({
-          label: item.label,
+          id: 'view.' + ['score', 'split', 'code', 'inspect', 'text', 'modern'][i], label: item.label,
           keywords: item.keywords,
           checked: view.value === i,
           disabled: locked && i !== 1 && i !== 2,
           run: () => (view.value = i),
         })),
         {
-          label: 'Painel lateral',
+          id: 'view.sidebar', label: 'Painel lateral',
           checked: sidebar.value,
           disabled: inspecting.value || texting.value || modern.value || view.value === 2,
           separator: true,
           run: () => (sidebar.value = !sidebar.value),
         },
-        { label: 'Paletas', disabled: inspecting.value, run: () => showPanel('notes') },
-        { label: 'Aparência…', keywords: 'estilo fonte cor tamanho margem capitular livretos do vaticano', disabled: inspecting.value, run: () => showPanel('style') },
+        { id: 'view.palettes', label: 'Paletas', disabled: inspecting.value, run: () => showPanel('notes') },
+        { id: 'view.appearance', label: 'Aparência…', keywords: 'estilo fonte cor tamanho margem capitular livretos do vaticano', disabled: inspecting.value, run: () => showPanel('style') },
         {
-          label: 'Referência (PDF ou imagem)',
+          id: 'view.reference', label: 'Referência (PDF ou imagem)',
           keywords: 'copiar de um livro foto escaneado ao lado',
           checked: reference.value,
           run: () => (reference.value = !reference.value),
         },
         {
-          label: 'Selecionar',
+          id: 'view.select', label: 'Selecionar',
           shortcut: 'Esc',
           checked: mode.value === 'select',
           disabled: !onSheet,
@@ -2428,39 +2527,39 @@ const menus = computed<Menu[]>(() => {
           run: () => chooseMode('select'),
         },
         {
-          label: 'Mão',
+          id: 'view.hand', label: 'Mão',
           checked: mode.value === 'hand',
           disabled: !onSheet,
           run: () => chooseMode('hand'),
         },
         {
-          label: 'Zoom',
+          id: 'view.zoom', label: 'Zoom',
           checked: mode.value === 'zoom',
           disabled: !onSheet,
           run: () => chooseMode('zoom'),
         },
         {
-          label: 'Aumentar zoom',
+          id: 'view.zoomIn', label: 'Aumentar zoom',
           shortcut: 'Ctrl++',
           disabled: view.value === 2,
           separator: true,
           run: () => zoomTo(zoom.value + 10),
         },
         {
-          label: 'Diminuir zoom',
+          id: 'view.zoomOut', label: 'Diminuir zoom',
           shortcut: 'Ctrl+-',
           disabled: view.value === 2,
           run: () => zoomTo(zoom.value - 10),
         },
         {
-          label: 'Zoom em 100%',
+          id: 'view.zoomReset', label: 'Zoom em 100%',
           shortcut: 'Ctrl+0',
           disabled: view.value === 2,
           run: () => magnify(100),
         },
-        { label: 'Ajustar à largura', disabled: view.value === 2, run: fit },
+        { id: 'view.fit', label: 'Ajustar à largura', disabled: view.value === 2, run: fit },
         ...(Object.keys(themes) as Theme[]).map((id) => ({
-          label: localize('Tema')+' '+localize(themes[id]),
+          id: 'theme.' + id, label: localize('Tema')+' '+localize(themes[id]),
           checked: theme.value === id,
           searchOnly: true,
           anytime: true,
@@ -2471,16 +2570,16 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Ouvir',
       actions: [
-        {label:'Interpretação rítmica',checked:preferences.value.rhythm,run:()=>preferences.value={...preferences.value,rhythm:!preferences.value.rhythm}},
+        {id: 'play.rhythm', label:'Interpretação rítmica',checked:preferences.value.rhythm,run:()=>preferences.value={...preferences.value,rhythm:!preferences.value.rhythm}},
         {
-          label: playing.value ? 'Pausar' : 'Reproduzir',
+          id: 'play.toggle', label: playing.value ? 'Pausar' : 'Reproduzir',
           shortcut: 'Espaço',
           disabled: !notes.value.length,
           run: togglePlayback,
         },
-        { label: 'Voltar ao início', disabled: !notes.value.length, run: goToStart },
+        { id: 'play.start', label: 'Voltar ao início', disabled: !notes.value.length, run: goToStart },
         {
-          label: 'Voltar à altura original',
+          id: 'play.resetPitch', label: 'Voltar à altura original',
           disabled: !modernOptions.value.transpose,
           run: () => setTranspose(0),
         },
@@ -2489,28 +2588,28 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Ajuda',
       actions: [
-        { label: 'Buscar ações…', shortcut: 'Ctrl+Shift+P', anytime: true, run: openSearch },
-        { label: 'Tutorial', separator: true, anytime: true, run: () => (guide.value = 'tutorial') },
-        { label: 'Manual', anytime: true, run: () => (guide.value = 'manual') },
-        { label: 'Partitura de exemplo', anytime: true, run: () => load('example') },
-        { label: 'Tour pela janela', anytime: true, run: startTour },
-        { label: 'Como fazer', anytime: true, run: () => (help.value = true) },
-        { label: 'Configurar atalhos…', searchOnly: true, anytime: true, run: () => openSettings('shortcuts') },
+        { id: 'help.search', label: 'Buscar ações…', shortcut: 'Ctrl+Shift+P', anytime: true, run: openSearch },
+        { id: 'help.tutorial', label: 'Tutorial', separator: true, anytime: true, run: () => (guide.value = 'tutorial') },
+        { id: 'help.manual', label: 'Manual', anytime: true, run: () => (guide.value = 'manual') },
+        { id: 'help.example', label: 'Partitura de exemplo', anytime: true, run: () => load('example') },
+        { id: 'help.tour', label: 'Tour pela janela', anytime: true, run: startTour },
+        { id: 'help.how', label: 'Como fazer', anytime: true, run: () => (help.value = true) },
+        { id: 'settings.shortcuts', label: 'Configurar atalhos…', searchOnly: true, anytime: true, run: () => openSettings('shortcuts') },
         {
-          label: 'Apagar a memória do Notker…',
+          id: 'settings.reset', label: 'Apagar a memória do Notker…',
           keywords: 'resetar restaurar padrão fábrica configurações zerar',
           searchOnly: true,
           anytime: true,
           run: () => openSettings(),
         },
-        { label: 'Configurar estilos…', searchOnly: true, anytime: true, run: () => openSettings('styles') },
+        { id: 'settings.styles', label: 'Configurar estilos…', searchOnly: true, anytime: true, run: () => openSettings('styles') },
         {
-          label: 'Enviar sugestão ou problema…',
+          id: 'help.feedback', label: 'Enviar sugestão ou problema…',
           separator: true,
           anytime: true,
           run: () => (feedback.value = 'suggestion'),
         },
-        { label: 'Sobre o Notker', anytime: true, run: () => (about.value = true) },
+        { id: 'help.about', label: 'Sobre o Notker', anytime: true, run: () => (about.value = true) },
       ],
     },
   ]
@@ -2521,9 +2620,17 @@ const menus = computed<Menu[]>(() => {
       label: localize(a.label),
       heading: a.heading && localize(a.heading),
       disabled: a.disabled || (welcome.value && !a.anytime),
+      keywords: [a.keywords, localize(a.keywords ?? '')].filter(Boolean).join(' '),
+      disabledReason: welcome.value && !a.anytime ? localize('Abra uma partitura primeiro.') : a.disabled ? localize(a.disabledReason ?? (locked ? 'Aplique ou corrija o rascunho primeiro.' : 'Indisponível nesta seleção ou vista.')) : undefined,
     })),
   }))
 })
+const actionsById = computed(() => indexActions(menus.value))
+const resolvedToolbar = computed(() => resolveToolbar(actionsById.value))
+function invokeAction(id: string) {
+  const action = actionsById.value.get(id)
+  if (action) runAction(action)
+}
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', keydown)
   for (const type of ['keydown', 'pointerdown']) window.removeEventListener(type, trackFocus, true)
@@ -2688,7 +2795,7 @@ onMounted(() => {
     @close="cleaning = false"
     @apply="cleanScore"
   />
-  <TourGuide v-if="tour" @close="endTour" />
+  <TourGuide v-if="tour" @tab="tourTab = $event" @close="endTour" />
   <CommandPalette v-if="searching" :menus="menus" @close="searching = false" />
   <header class="app-head" :inert="printing || modal">
     <div class="sc-menubar">
@@ -2734,7 +2841,7 @@ onMounted(() => {
         :title="localize('Referência: copiar de um PDF ou imagem ao lado da pauta')"
         data-tour="reference"
         :aria-pressed="reference"
-        @click="reference = !reference"
+        data-action-id="view.reference" @click="invokeAction('view.reference')"
       >
         <BookImage />
       </button>
@@ -2753,7 +2860,7 @@ onMounted(() => {
         class="sc-btn sc-btn--icon"
         :aria-label="localize('Abrir')"
         :title="localize('Abrir')+' (' + shortcuts.open + ')'"
-        @click="load()"
+        data-action-id="file.open" @click="invokeAction('file.open')"
       >
         <FolderOpen />
       </button>
@@ -2762,7 +2869,7 @@ onMounted(() => {
         :aria-label="localize('Salvar')"
         :title="localize('Salvar')+' (' + shortcuts.save + ')'"
         :disabled="busy"
-        @click="save()"
+        data-action-id="file.save" @click="invokeAction('file.save')"
       >
         <Save />
       </button>
@@ -2771,7 +2878,7 @@ onMounted(() => {
         :aria-label="localize('Imprimir ou gerar PDF')"
         :title="localize('Imprimir ou gerar PDF')+' (' + shortcuts.print + ')'"
         :disabled="!editable || !score"
-        @click="openPrint()"
+        data-action-id="file.print" @click="invokeAction('file.print')"
       >
         <Printer />
       </button>
@@ -2780,7 +2887,7 @@ onMounted(() => {
         :aria-label="localize('Desfazer')"
         :title="localize('Desfazer (Ctrl+Z)')"
         :disabled="!canUndo || !editable"
-        @click="undo()"
+        data-action-id="edit.undo" @click="invokeAction('edit.undo')"
       >
         <Undo2 />
       </button>
@@ -2789,7 +2896,7 @@ onMounted(() => {
         :aria-label="localize('Refazer')"
         :title="localize('Refazer (Ctrl+Shift+Z)')"
         :disabled="!canRedo || !editable"
-        @click="undo(true)"
+        data-action-id="edit.redo" @click="invokeAction('edit.redo')"
       >
         <Redo2 />
       </button>
@@ -2798,7 +2905,7 @@ onMounted(() => {
         data-tour="search"
         :aria-label="localize('Buscar ações')"
         :title="localize('Buscar ações (Ctrl+Shift+P)')"
-        @click="openSearch"
+        data-action-id="help.search" @click="invokeAction('help.search')"
       >
         <Search />
       </button>
@@ -2809,7 +2916,7 @@ onMounted(() => {
             :aria-label="localize('Comentar a sílaba')"
             :title="localize('Comentar a sílaba selecionada')"
             :disabled="!editable || currentGroup < 0"
-            @click="editComment(currentGroup)"
+            data-action-id="lyrics.comment" @click="invokeAction('lyrics.comment')"
           >
             <MessageSquareText />
           </button>
@@ -2819,7 +2926,7 @@ onMounted(() => {
             :title="localize('Texto acima da pauta: clique no lugar e escreva (Schola, Todos…)')"
             :aria-pressed="writing"
             :disabled="!editable || !notes.length"
-            @click="writing ? chooseTool() : chooseMode('above')"
+            data-action-id="lyrics.aboveMode" @click="invokeAction('lyrics.aboveMode')"
           >
             <AboveIcon />
           </button>
@@ -2947,7 +3054,7 @@ onMounted(() => {
         class="sc-btn sc-btn--icon to-start"
         :aria-label="localize('Voltar ao início')"
         :title="localize('Voltar ao início')"
-        @click="goToStart"
+        data-action-id="play.start" @click="invokeAction('play.start')"
         :disabled="!notes.length"
       >
         <SkipBack />
@@ -2957,13 +3064,17 @@ onMounted(() => {
         data-tour="play"
         :aria-label="playing ? 'Pausar' : 'Reproduzir'"
         :title="playing ? 'Pausar (Espaço)' : 'Reproduzir (Espaço)'"
-        @click="togglePlayback"
+        data-action-id="play.toggle" @click="invokeAction('play.toggle')"
         :disabled="!notes.length"
       >
         <component :is="playing ? Pause : Play" /><span class="play-label">{{ playing ? 'Pausar' : 'Reproduzir' }}</span>
       </button>
     </div>
-  </header>
+    <ContextToolbar v-if="editorOpen && !printing && !docked" :tabs="resolvedToolbar"
+      :active="tourTab ?? toolbarTab" :collapsed="preferences.toolbarCollapsed && !tourToolbar"
+      :profile="preferences.interfaceProfile" :project="!!project"
+      @tab="chooseToolbarTab" @collapse="collapseToolbar" />
+</header>
 
   <main v-if="welcome" class="sc-workspace" :inert="modal">
     <WelcomeScreen
@@ -2976,7 +3087,8 @@ onMounted(() => {
       @skip-tour="endTour"
       @dismiss="dismiss"
       @report="feedback = 'problem'"
-      @create="load('new')"
+      @create="invokeAction('file.new')"
+      @project="invokeAction('project.new')"
       @open="load()"
       @search="gregobase = true"
       @reference="load('media')"
@@ -3070,6 +3182,9 @@ onMounted(() => {
         </div>
         <div ref="paletteScroll" class="scroll" v-show="panel==='notes'">
           <Palette
+            ref="palettePanel"
+            :beginner="preferences.interfaceProfile === 'beginner'"
+            @insert-notes="invokeAction('notation.insert')"
             v-model:open="paletteOpen"
             :note="editable ? activeNote : undefined"
             :notes="editable ? chosenNotes : []"
@@ -3105,7 +3220,7 @@ onMounted(() => {
           />
           <p v-else class="empty">{{ localize('Selecione um neuma antigo na pauta para editar.') }}</p>
         </div>
-        <div class="scroll" v-if="panel==='style'">
+        <div ref="appearanceScroll" class="scroll" v-if="panel==='style'">
           <EngravingPanel
             v-model="engraving"
             :score="score ?? undefined"
@@ -3181,7 +3296,7 @@ onMounted(() => {
           </template>
           <template v-else-if="mode !== 'select'">
             <strong class="mode"><component :is="modeIcons[mode]" />{{ modeLabel }}</strong>
-            <span class="guidance" aria-live="polite">{{ guidance }}</span>
+            <span class="guidance" aria-live="polite">{{ localize(guidance) }}</span>
             <button
               class="sc-btn sc-btn--elevated"
               :title="localize('Voltar a selecionar (Esc)')"
@@ -3199,7 +3314,7 @@ onMounted(() => {
               :disabled="!editable"
               @change="changeInk"
             />
-            <span class="guidance" aria-live="polite">{{ guidance }}</span>
+            <span class="guidance" aria-live="polite">{{ localize(guidance) }}</span>
             <button
               class="sc-btn sc-btn--icon sc-btn--danger"
               :aria-label="localize('Excluir seleção')"
@@ -3285,7 +3400,7 @@ onMounted(() => {
             </button>
           </form>
           <template v-else>
-            <span class="guidance" aria-live="polite">{{ guidance }}</span>
+            <span class="guidance" aria-live="polite">{{ localize(guidance) }}</span>
             <button
               v-if="copied"
               class="sc-btn"
@@ -3551,6 +3666,7 @@ onMounted(() => {
   <NoteDialog
     v-if="adjusting && score && activeNote && currentGroup >= 0"
     :key="optionsKey"
+    :figure-request="openFigures ? figureRequest : 0"
     :score="score"
     :group="currentGroup"
     :note="activeNote"

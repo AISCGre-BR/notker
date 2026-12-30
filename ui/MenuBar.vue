@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Check } from '@lucide/vue'
-import type { Menu, MenuAction } from './actions'
+import { runAction, type Menu, type MenuAction } from './actions'
 
 const props = defineProps<{ menus: Menu[] }>()
 const open = ref<number>()
@@ -17,7 +17,7 @@ async function show(index: number, focus = false) {
 }
 function run(action: MenuAction) {
   open.value = undefined
-  action.run()
+  runAction(action)
 }
 function outside(event: PointerEvent) {
   if (!root.value?.contains(event.target as Node)) open.value = undefined
@@ -65,7 +65,7 @@ onBeforeUnmount(() => open.value !== undefined && listen(false))
         {{ menu.label }}
       </button>
       <div v-if="open === i" class="drop sc-menu" role="menu" :aria-label="menu.label">
-        <template v-for="action in menu.actions.filter((a) => !a.searchOnly)" :key="action.label">
+        <template v-for="action in menu.actions.filter((a) => !a.searchOnly)" :key="action.id">
           <div v-if="action.separator" class="sc-menu__sep" role="separator" />
           <div v-if="action.heading" class="heading" role="presentation">{{ action.heading }}</div>
           <button
@@ -73,6 +73,7 @@ onBeforeUnmount(() => open.value !== undefined && listen(false))
             :role="action.checked === undefined ? 'menuitem' : 'menuitemcheckbox'"
             :aria-checked="action.checked"
             :disabled="action.disabled"
+            :title="action.disabled ? action.disabledReason : undefined"
             @click="run(action)"
           >
             <span class="sc-menu__check"><Check v-if="action.checked" /></span>

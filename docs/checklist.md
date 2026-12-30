@@ -4,10 +4,11 @@ O objetivo é editar canto gregoriano no modelo Rust, interpretar a notação
 quadrada de acordo com o Gregorio e desenhar a pauta com as fontes Gregorio.
 O Gregorio serve de referência nos testes. O editor funciona sem TeX ou Scribio.
 
-**Versão 0.2.0**, a primeira para testes com usuários. As etapas de desenvolvimento
-anteriores foram numeradas de 0.2 a 0.9 e mantêm esses nomes nos roteiros.
-Nesta versão o aplicativo trabalha só com GABC. O GLY continua na biblioteca, sem
-compromisso de suporte, e os itens abaixo que o citam se referem a ela.
+A versão 0.2.0 foi a primeira para testes com usuários. As etapas anteriores
+foram numeradas de 0.2 a 0.9 e mantêm esses nomes nos roteiros históricos.
+Na versão 0.3.0 o editor continua usando GABC e oferece projetos
+`.notker`. O GLY permanece experimental na biblioteca e no terminal.
+Para escolher uma tarefa atual, consulte o [mapa de continuidade](continuidade.md).
 
 Na etapa 0.9, o [estudo de sinais](../examples/edicao-09-nabc.gabc) e
 o [roteiro da 0.9](testes-0.9.md) cobrem arrasto individual, edição de
@@ -35,9 +36,9 @@ painéis. O [roteiro da 0.4](testes-0.4.md) cobre seleção, busca, substituiç�
 diagnósticos por linha e coluna.
 
 A aba **Código** e o modo **Dividido** usam GABC. Essa é a
-preferência do projeto também para as próximas versões. Só voltaremos a
-discutir um formato `.notker` se surgir uma necessidade concreta que o GABC
-e o GLY não atendam. O [roteiro da 0.3](testes-0.3.md) cobre a sincronização
+preferência do projeto também para as próximas versões. O formato `.notker`
+organiza projetos com grupos e textos GABC; não substitui o modelo musical
+nem a sintaxe GABC. O [roteiro da 0.3](testes-0.3.md) cobre a sincronização
 e a gravura. Os [testes da 0.2](testes-0.2.md) continuam válidos para a pauta.
 
 ## 1. Leitura e edição
@@ -141,6 +142,8 @@ verificação e as regras de preservação da música.
 - [x] Editar cabeçalhos, traduções, textos auxiliares e sinais avançados na interface.
 - [x] Inserir sequencialmente notas pelas posições GABC e configurar oito atalhos.
 - [ ] Verificar o roteiro avançado na janela Tauri em diferentes plataformas.
+
+A validação das barras e perfis tem seu próprio [plano de trabalho](plano-barras-e-perfis.md).
 
 ## 6. Código e interoperabilidade
 
