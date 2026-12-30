@@ -31,7 +31,11 @@ impl Page<'_> {
     /// as pontas do losango saem junto com ela, por isso a medida fica perto das extremidades.
     fn is_diamond(&self, left: usize, right: usize, degree: i32) -> bool {
         let y = self.y(degree);
-        let d = if ((right-left) as f32) < 0.52 * self.s.gap { 0.25 } else { 0.2 } * self.s.gap;
+        let d = if ((right - left) as f32) < 0.52 * self.s.gap {
+            0.25
+        } else {
+            0.2
+        } * self.s.gap;
         let ends = self.width(left, right, y - d) + self.width(left, right, y + d);
         ends < 1.64 * self.width(left, right, y)
     }
@@ -120,7 +124,17 @@ fn figure(old: &Mark, left: usize, right: usize, name: &str, degree: i32) -> Opt
 }
 
 fn review(page: &Page, mark: &Mark) -> Option<Vec<Mark>> {
-    if page.s.gap < MIN_GAP || mark.similarity >= CLEAR || mark.matched.as_ref().is_none_or(|m| templates()[m.index].whole_only) {
+    if page.s.gap < MIN_GAP
+        || mark
+            .signs
+            .iter()
+            .any(|sign| matches!(sign, crate::rhythm::Sign::Stroke { .. }))
+        || mark.similarity >= CLEAR
+        || mark
+            .matched
+            .as_ref()
+            .is_none_or(|m| templates()[m.index].whole_only)
+    {
         return None;
     }
     let (left, right) = (mark.left, mark.right);
@@ -191,7 +205,12 @@ fn join_parentheses(marks: &mut Vec<Mark>, gap: f32) {
     while i + 2 < marks.len() {
         let [a, b, c] = &marks[i..i + 3] else { break };
         let near = |x: &Mark, y: &Mark| y.middle() - x.middle() < 0.65 * gap;
-        if a.code == "," && c.code == "," && b.is_bar() && near(a, b) && near(b, c) {
+        if a.code == "," && b.code == "," && c.code == "," && near(a, b) && near(b, c) {
+            let left = a.left;
+            let right = c.right;
+            marks[i + 1].code = ",?".into();
+            marks[i + 1].left = left;
+            marks[i + 1].right = right;
             marks.remove(i + 2);
             marks.remove(i);
         }

@@ -1,4 +1,4 @@
-use notker_omr::{Image, Lyrics, NabcModel, Options, recognize_with};
+use notker_omr::{Image, Lyrics, NabcHeights, NabcModel, Options, recognize_with};
 use std::{
     env, fs,
     io::{self, Write},
@@ -8,7 +8,7 @@ use std::{
 
 const HELP: &str = "Uso: notker-omr <imagem.png|.jpg> [opções]
 
-Lê uma partitura gregoriana impressa em pautas horizontais de quatro linhas.
+Lê uma partitura gregoriana impressa em pautas de quatro linhas.
 Produz um rascunho GABC para revisão, sem enviar a imagem pela internet.
 Cria sempre um SVG com a imagem original e, por cima, a leitura em vermelho.
 
@@ -20,6 +20,7 @@ Cria sempre um SVG com a imagem original e, por cima, a leitura em vermelho.
   --split PASTA           cria uma pasta nova com um GABC por peça ou fragmento
   --nabc-model ARQUIVO    acrescenta amostras treinadas às fontes NABC
   --nabc                  exporta hipóteses NABC do Triplex (experimental)
+  --nabc-heights MODO     auto (padrão), off ou novum (Laon acima)
   --laon-below            considera Laon embaixo e São Galo em cima
   --verbose               mostra coordenadas e semelhanças em stderr
   -h, --help              mostra esta ajuda";
@@ -82,6 +83,14 @@ fn run() -> Result<(), String> {
             "--split" => split = Some(value()?),
             "--nabc-model" => model_path = Some(value()?),
             "--nabc" => options.export_nabc = true,
+            "--nabc-heights" => {
+                options.nabc_heights = match value()?.to_str() {
+                    Some("auto") => NabcHeights::Auto,
+                    Some("off") => NabcHeights::Off,
+                    Some("novum") => NabcHeights::Novum,
+                    _ => return Err("Alturas NABC: use auto, off ou novum.".into()),
+                }
+            }
             "--laon-below" => options.laon_below = true,
             "--verbose" => verbose = true,
             s if s.starts_with('-') => return Err(format!("Opção desconhecida: {s}")),
@@ -165,16 +174,25 @@ fn run() -> Result<(), String> {
                 );
                 for a in &s.ancient {
                     eprintln!(
-                        "  {} x={} {} {:.2} {} {}",
+                        "  {} x={}-{} y={}-{} {} {:.2} {} {}",
                         a.tradition.label(),
                         a.region.left,
-                        a.code,
+                        a.region.right,
+                        a.region.top,
+                        a.region.bottom,
+                        a.export_code(),
                         a.similarity,
                         a.group.map_or_else(
                             || "apenas visual".to_string(),
                             |i| format!("grupo {}", i + 1)
                         ),
-                        if a.trained { "amostra" } else { "fonte" }
+                        if a.contextual {
+                            "contexto da faixa"
+                        } else if a.trained {
+                            "amostra"
+                        } else {
+                            "fonte"
+                        }
                     );
                 }
             }

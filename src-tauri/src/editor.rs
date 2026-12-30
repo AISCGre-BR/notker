@@ -50,18 +50,29 @@ impl Default for Editor {
 
 impl Editor {
     pub fn load(&mut self, document: Revision) -> View {
-        self.current = Arc::new(document);
+        self.reset(document);
         self.saved = Some(self.current.clone());
+        self.view()
+    }
+
+    fn reset(&mut self, document: Revision) {
+        self.current = Arc::new(document);
+        self.saved = None;
         self.past.clear();
         self.future.clear();
         self.file = None;
         self.converted = false;
         self.accepted.clear();
-        self.view()
     }
 
     pub fn revision(&self) -> Arc<Revision> {
         self.current.clone()
+    }
+
+    /// Uma recuperação ou leitura óptica ainda precisa ser salva em um arquivo próprio.
+    pub fn load_draft(&mut self, document: Revision) -> View {
+        self.reset(document);
+        self.view()
     }
 
     pub fn mark_saved(&mut self, written: Arc<Revision>) {
@@ -226,12 +237,7 @@ pub fn restore_recovery(
 ) -> Result<View, String> {
     let format = Format::from_extension(&format).ok_or("Formato de recuperação inválido.")?;
     let current = Revision::parse(format, &text)?;
-    let mut editor = editor.lock().unwrap();
-    editor.load(current);
-    // Marque a cópia como não salva, mesmo que tenha sido recuperada de um
-    // arquivo que representa um documento completo.
-    editor.saved = None;
-    Ok(editor.view())
+    Ok(editor.lock().unwrap().load_draft(current))
 }
 
 #[tauri::command]

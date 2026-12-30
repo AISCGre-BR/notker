@@ -23,10 +23,17 @@ pub(crate) struct Match {
 }
 impl Mark {
     pub fn is_bar(&self) -> bool {
-        matches!(self.code.as_str(), "," | ";" | ":" | "::")
+        matches!(self.code.as_str(), "," | ",?" | ";" | ":" | "::")
+    }
+    /// Mudança de clave dentro de uma pauta.
+    pub fn is_clef(&self) -> bool {
+        matches!(
+            self.code.as_bytes(),
+            [b'c' | b'f', b'1'..=b'4'] | [b'c' | b'f', b'b', b'1'..=b'4']
+        )
     }
     pub fn is_note(&self) -> bool {
-        !self.is_bar() && !self.code.ends_with(['x', 'y', '#'])
+        !self.is_bar() && !self.is_clef() && !self.code.ends_with(['x', 'y', '#'])
     }
     pub(crate) fn middle(&self) -> f32 {
         (self.left + self.right) as f32 / 2.
@@ -50,23 +57,31 @@ fn column(im: &Image, s: &Staff, x: usize, bottom: usize) -> u128 {
 fn remove_ledgers(cols: &mut [u128], gap: f32, bottom: usize) {
     let mut end_of_music = vec![bottom; cols.len()];
     for row in [16, 96] {
-        let line = 0b111u128 << (row-1);
-        let margin = 0b11111u128 << (row-2);
+        let line = 0b111u128 << (row - 1);
+        let margin = 0b11111u128 << (row - 2);
         let mut i = 0;
         while i < cols.len() {
             let start = i;
-            while i < cols.len() && cols[i] & line != 0 { i += 1; }
+            while i < cols.len() && cols[i] & line != 0 {
+                i += 1;
+            }
             let run = &mut cols[start..i];
             if (0.8..=1.25).contains(&(run.len() as f32 / gap)) {
                 let wing = (gap * 0.12).ceil() as usize;
-                let near = 0x7ffu128 << (row-5);
-                let outside = if row == 16 { row-8 } else { row+8 };
-                let crosses = |c: &u128| (c & (1 << (row-3)) != 0 && c & (1 << (row+3)) != 0)
-                    || c & (1 << outside) != 0;
-                if run[..wing].iter().chain(&run[run.len()-wing..]).all(|c| c & near & !margin == 0)
-                    && run.iter().filter(|c| crosses(c)).count() as f32 >= gap * 0.3 {
+                let near = 0x7ffu128 << (row - 5);
+                let outside = if row == 16 { row - 8 } else { row + 8 };
+                let crosses = |c: &u128| {
+                    (c & (1 << (row - 3)) != 0 && c & (1 << (row + 3)) != 0)
+                        || c & (1 << outside) != 0
+                };
+                if run[..wing]
+                    .iter()
+                    .chain(&run[run.len() - wing..])
+                    .all(|c| c & near & !margin == 0)
+                    && run.iter().filter(|c| crosses(c)).count() as f32 >= gap * 0.3
+                {
                     for c in run {
-                        if *c & (1 << (row-3)) == 0 || *c & (1 << (row+3)) == 0 {
+                        if *c & (1 << (row - 3)) == 0 || *c & (1 << (row + 3)) == 0 {
                             *c &= !margin;
                         }
                     }
@@ -106,17 +121,38 @@ pub(crate) fn identify(cols: &[u128], width: f32, whole: bool) -> Option<(String
             match t.pitches.len() {
                 1 if t.suffix == "~" && width <= 5.5 => 0.76,
                 1 => 0.915,
+                2 | 3
+                    if !t.second.is_empty()
+                        || !t.prefix.is_empty()
+                        || matches!(t.first, "o" | "o0" | "o1" | "O" | "O1" | "q" | "W") =>
+                {
+                    0.89
+                }
                 2 | 3 => 0.86,
                 _ => 0.825,
             }
         } else {
             0.
         };
-        if 2. * expected.min(total as f32) <= f32::max(best, threshold) * (total as f32 + expected) {
+        if 2. * expected.min(total as f32) <= f32::max(best, threshold) * (total as f32 + expected)
+        {
             continue;
         }
+        // Uma diferença de um pixel na borda não basta para distinguir
+        // uma ligadura comum da sua variante liquescente aumentada.
+        let variant_penalty = match (t.pitches.len(), t.suffix) {
+            (1, suffix) if t.whole_only && !suffix.is_empty() && width > 5.5 => 0.035,
+            (2.., "<" | ">") => 1. / total.max(1) as f32,
+            _ => 0.,
+        };
+        let unusual = if t.name.starts_with("PesQuassusInusitatus") {
+            0.035
+        } else {
+            0.
+        };
         let penalty = 0.24 * (ratio - 1.).abs()
-            + if t.whole_only && !t.suffix.is_empty() && t.pitches.len() == 1 && width > 5.5 { 0.035 } else { 0. }
+            + unusual
+            + variant_penalty
             + match t.first {
                 "x" | "y" | "#" => 0.09,
                 "v" | "V" => 0.055,
@@ -163,7 +199,33 @@ fn classify(cols: &[u128], left: usize, s: &Staff, marks: &mut Vec<Mark>) {
     let (a, b) = bounds(cols);
     let h = b - a;
     let right = left + cols.len();
-    if width <= 4.5 && let Some(m) = marks.last_mut() && crate::rhythm::dots(cols, left, s, m) {
+    if width <= 4.5
+        && let Some(m) = marks.last_mut()
+        && crate::rhythm::dots(cols, left, s, m)
+    {
+        return;
+    }
+    // Uma liquescência diminutiva isolada pode ser tão estreita quanto
+    // uma mora. A mora já foi avaliada acima: compare agora a pequena
+    // cabeça com os contornos deminuti antes de descartá-la.
+    if (2.4..=4.5).contains(&width)
+        && (3..=8).contains(&h)
+        && marks
+            .last()
+            .is_none_or(|m| !m.is_note() || (left - m.right) as f32 > s.gap * 0.55)
+        && let Some((code, similarity, matched)) = identify(cols, width, true)
+        && templates()[matched.index].pitches.len() == 1
+        && templates()[matched.index].suffix == "~"
+        && similarity >= 0.76
+    {
+        marks.push(Mark {
+            left,
+            right,
+            code,
+            similarity,
+            matched: Some(matched),
+            signs: vec![],
+        });
         return;
     }
     if width <= 4.5 && !(width >= 3.4 && (5..=8).contains(&h)) {
@@ -317,9 +379,7 @@ pub(crate) fn read(im: &Image, s: &Staff, original: &Image) -> (Option<String>, 
                 .clamp(92., 110.) as usize
         })
         .unwrap_or(110);
-    let mut cols: Vec<_> = (s.left..s.right)
-        .map(|x| column(im, s, x, 110))
-        .collect();
+    let mut cols: Vec<_> = (s.left..s.right).map(|x| column(im, s, x, 110)).collect();
     remove_ledgers(&mut cols, s.gap, bottom);
     let mut runs = vec![];
     let mut i = 0;
@@ -371,16 +431,105 @@ pub(crate) fn read(im: &Image, s: &Staff, original: &Image) -> (Option<String>, 
             *r > *l
         });
     }
-    let mut marks = vec![];
-    for &(l, r) in &runs[first..] {
+    let mut marks: Vec<Mark> = vec![];
+    let mut skip_until = first;
+    for (index, &(l, r)) in runs.iter().enumerate().skip(first) {
+        if index < skip_until {
+            continue;
+        }
+        // Com a clave interna, o renderizador imprime um custos de
+        // antecipação. A sua tinta pode se juntar à clave ou ao lobo de fá.
+        // Só aceite esse conjunto se o contorno da clave for inequívoco,
+        // o grupo estiver afastado da nota anterior e houver espaço à direita.
+        let before = index.checked_sub(1).map_or(l, |i| l - runs[i].1);
+        if before as f32 >= s.gap * 0.35 {
+            for end_index in index..runs.len().min(index + 3) {
+                let end = runs[end_index].1;
+                let after = runs
+                    .get(end_index + 1)
+                    .map_or(cols.len() - end, |next| next.0 - end);
+                if (end - l) as f32 > s.gap * 2.65 {
+                    break;
+                }
+                if (after as f32) < s.gap * 0.65 {
+                    continue;
+                }
+                if let Some((start, code, similarity)) = crate::clefs::ending(&cols, end, s)
+                    && start >= l
+                    && (start - l) as f32 <= s.gap * 1.15
+                    && (start == l || (start - l) as f32 >= s.gap * 0.35)
+                    // Se houver uma nota íntegra antes da clave, ela
+                    // não pode ser descartada como custos de antecipação.
+                    && (start == l || !runs[index..=end_index].iter().any(|&(a, b)| {
+                        b <= start && identify(&cols[a..b], (b-a) as f32 * UNIT / s.gap, true)
+                            .is_some_and(|(_, score, _)| score >= 0.85)
+                    }))
+                {
+                    marks.push(Mark {
+                        left: s.left + start,
+                        right: s.left + end,
+                        code,
+                        similarity,
+                        matched: None,
+                        signs: vec![],
+                    });
+                    skip_until = end_index + 1;
+                    break;
+                }
+            }
+            if skip_until > index {
+                continue;
+            }
+        }
+        // Uma clave no meio do sistema precisa estar isolada das notas
+        // vizinhas. Exija também a correspondência integral do contorno.
+        let before = index.checked_sub(1).map_or(l, |i| l - runs[i].1);
+        let after = runs
+            .get(index + 1)
+            .map_or(cols.len() - r, |next| next.0 - r);
+        if before as f32 >= s.gap * 0.32
+            && after as f32 >= s.gap * 0.20
+            && let Some((code, similarity)) = crate::clefs::identify(&cols[l..r], s)
+            && similarity >= 0.90
+        {
+            marks.push(Mark {
+                left: s.left + l,
+                right: s.left + r,
+                code,
+                similarity,
+                matched: None,
+                signs: vec![],
+            });
+            continue;
+        }
         // O custos encontra a extremidade direita. Uma divisão final também
         // pode chegar à margem, mas ocupa quase toda a altura da pauta.
         let (a, b) = bounds(&cols[l..r]);
         if r + 1 >= cols.len() && b - a < 32 && (r - l) as f32 <= s.gap * 0.6 {
             continue;
         }
+        let start = marks.len();
         classify(&cols[l..r], s.left + l, s, &mut marks);
+        if let Some(mark) =
+            crate::structure::recover(im, s, &cols[l..r], s.left + l, &marks[start..])
+        {
+            marks.truncate(start);
+            marks.push(mark);
+        }
     }
     crate::refine::refine(im, s, &mut marks);
+    for i in 0..marks.len() {
+        let isolated = (i == 0
+            || !marks[i - 1].is_note()
+            || (marks[i].left.saturating_sub(marks[i - 1].right) as f32) > s.gap * 0.53)
+            && (i + 1 == marks.len()
+                || !marks[i + 1].is_note()
+                || (marks[i + 1].left.saturating_sub(marks[i].right) as f32) > s.gap * 0.53);
+        crate::native::refine(im, s, &mut marks[i], isolated);
+        let cut_right = i + 1 < marks.len()
+            && marks[i + 1].is_note()
+            && marks[i + 1].left.saturating_sub(marks[i].right) <= 1;
+        crate::structure::refine(im, s, &mut marks[i], cut_right);
+    }
     (clef, marks)
 }

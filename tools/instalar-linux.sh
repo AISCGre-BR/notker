@@ -34,7 +34,7 @@ Icon=$id
 StartupWMClass=$id
 Terminal=false
 Categories=AudioVideo;Music;
-MimeType=application/x-gabc;
+MimeType=application/x-gabc;application/pdf;image/png;image/jpeg;image/svg+xml;image/tiff;image/webp;image/bmp;image/gif;image/avif;image/x-icon;image/x-portable-anymap;
 END
 cp src-tauri/linux/notker.xml "$data/mime/packages/notker.xml"
 update-mime-database "$data/mime"

@@ -102,7 +102,16 @@ import { pixelBases } from './layout'
 import PrintPreview from './PrintPreview.vue'
 import ModernBar from './ModernBar.vue'
 import ModernPages from './ModernPages.vue'
-import { readModern, saveModern } from './modern'
+import {
+  clampTranspose,
+  clefOffset,
+  firstNoteOptions,
+  openingClef,
+  readModern,
+  saveModern,
+  transposeLabel,
+  type ModernOptions,
+} from './modern'
 import Sheet from './Sheet.vue'
 import {
   consecutive,
@@ -113,7 +122,7 @@ import {
   type PickMode,
 } from './selection'
 import { pitchedSigns, shapeLabels } from './summary'
-import { nabcIssues, type NabcTool } from './nabc'
+import { nabcIssues, tradition, type NabcTool } from './nabc'
 import NabcTools from './NabcTools.vue'
 import type { NabcInsertion } from './nabcInsertion'
 import Palette from './Palette.vue'
@@ -206,6 +215,8 @@ const {
   incoming,
   openIncoming,
   opened,
+  imported,
+  scanning,
   exportScore,
   exportLatex,
   previewStep,
@@ -233,10 +244,31 @@ const { pending, applying } = code
 const sourceEditor = ref<InstanceType<typeof GabcEditor>>()
 const entryEditor = ref<InstanceType<typeof GabcEditor>>()
 const codeEditor = computed(() => sourceEditor.value ?? entryEditor.value)
+const modernOptions = ref(readModern())
+const initialClef = computed(() => openingClef(score.value))
+const startsInF = computed(() => initialClef.value.key === 'f')
+let preferredClef = modernOptions.value.modern
+// A clave automática de fá não substitui a preferência das demais peças.
+watch([piece, opened, startsInF], () => {
+  const modern = startsInF.value ? 'bass' : preferredClef
+  if (modern !== modernOptions.value.modern) modernOptions.value = { ...modernOptions.value, modern }
+})
+function changeModern(options: ModernOptions) {
+  modernOptions.value = options
+  if (!startsInF.value) preferredClef = options.modern
+  saveModern({ ...options, modern: preferredClef })
+}
+const firstNotes = computed(() =>
+  firstNoteOptions(notes.value[0], initialClef.value, modernOptions.value.modern),
+)
+function setTranspose(value: number) {
+  modernOptions.value = { ...modernOptions.value, transpose: clampTranspose(value) }
+}
 const { playing, tempo, toggle, stop, audition } = usePlayback(
   notes,
   () => score.value?.groups ?? [],
   selected,
+  computed(() => modernOptions.value.transpose + clefOffset(modernOptions.value.modern)),
   preferences.value.tempo,
 )
 const recording = useSession(score, notice)
@@ -261,8 +293,6 @@ const inspecting = computed(() => view.value === 3)
 const texting = computed(() => view.value === 4)
 /** A peça transcrita para a pauta moderna. Nela nada se edita. */
 const modern = computed(() => view.value === 5)
-const modernOptions = ref(readModern())
-watch(modernOptions, saveModern)
 const modernPages = ref<InstanceType<typeof ModernPages>>()
 const textPanel = ref<InstanceType<typeof TextPanel>>()
 // Recolhido, o painel lateral continua visível como uma faixa de ícones.
@@ -333,12 +363,21 @@ const reference = ref(false)
 /** Depois de aberta, a referência só se esconde: o arquivo escolhido e o lugar nele continuam. */
 const referenceUsed = ref(false)
 watch(reference, (shown) => shown && (referenceUsed.value = true))
+watch(imported, (source) => {
+  reference.value = !!source
+  if (source) {
+    view.value = 0
+    guide.value = undefined
+    leaveKeyboard()
+    chooseTool()
+  }
+})
 /** Deixa a peça, depois de oferecer salvar, e mostra a tela inicial. */
 async function goHome() {
   if (welcome.value || busy.value) return
   const before = opened.value
   // Uma partitura vazia toma o lugar da peça, para nada dela ficar pendente.
-  await load(true)
+  await load('new')
   if (opened.value === before) return
   chooseTool()
   leaveKeyboard()
@@ -346,11 +385,6 @@ async function goHome() {
   reference.value = false
   guide.value = undefined
   welcome.value = true
-}
-/** Uma partitura nova com o livro ao lado. */
-async function copyFromReference() {
-  await load(true)
-  if (!welcome.value) reference.value = true
 }
 const lockedGroup = ref<number>()
 const syllable = ref<InstanceType<typeof SyllableWindow>>()
@@ -546,6 +580,7 @@ const settings = ref<SettingsSection>()
 const shortcuts = ref(readShortcuts())
 const dialog = computed(
   () =>
+    !!scanning.value ||
     !!metadata.value ||
     commentGroup.value !== undefined ||
     cleaning.value ||
@@ -809,7 +844,7 @@ async function cleanScore(options: Clean) {
 }
 // O tour mostra a janela com a peça aberta, ou com o exemplo a partir da tela inicial.
 async function startTour() {
-  if (welcome.value) await load(true, true)
+  if (welcome.value) await load('example')
   if (welcome.value || !score.value) return
   chooseTool()
   closeMenu()
@@ -1703,7 +1738,7 @@ function togglePlayback() {
   toggle(range.value ?? lockedRange.value).catch(() => fail('Não foi possível iniciar a reprodução de áudio.'))
 }
 
-watch([view, sidebar, () => !!guide.value], async () => {
+watch([view, sidebar, reference, () => !!guide.value], async () => {
   // O painel de ajuda é carregado na primeira abertura; espere a pauta encolher.
   if (guide.value) await import('./GuidePanel.vue')
   await nextTick()
@@ -1738,7 +1773,7 @@ watch(incoming, async (value) => {
 // Salvar com outro nome não troca de peça.
 watch([piece, opened], () => {
   // A altura escolhida é a daquela peça.
-  if (modernOptions.value.transpose) modernOptions.value = { ...modernOptions.value, transpose: 0 }
+  if (modernOptions.value.transpose) setTranspose(0)
   aboveTarget.value = undefined
   noteChosen.value = false
 })
@@ -1779,7 +1814,7 @@ function stripShortcut(event: KeyboardEvent): Promise<unknown> | undefined {
   if (!chord) return
   if (chord === keys.save) return save()
   if (chord === keys.saveAs) return save(format.value, true)
-  if (chord === keys.new) return load(true)
+  if (chord === keys.new) return load('new')
   if (chord === keys.open) return load()
 }
 function keydown(event: KeyboardEvent) {
@@ -1821,7 +1856,7 @@ function keydown(event: KeyboardEvent) {
     const editing = !inspecting.value && !modern.value && view.value !== 2 && editable.value
     const commands: Record<ShortcutAction, () => void> = {
       new: () => {
-        void load(true)
+        void load('new')
       },
       open: () => {
         void load()
@@ -2027,7 +2062,7 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Arquivo',
       actions: [
-        { label: 'Nova partitura', shortcut: keys.new, anytime: true, run: () => load(true) },
+        { label: 'Nova partitura', shortcut: keys.new, anytime: true, run: () => load('new') },
         { label: 'Abrir…', shortcut: keys.open, anytime: true, run: () => load() },
         {
           label: 'Buscar no GregoBase…',
@@ -2416,6 +2451,11 @@ const menus = computed<Menu[]>(() => {
           run: togglePlayback,
         },
         { label: 'Voltar ao início', disabled: !notes.value.length, run: goToStart },
+        {
+          label: 'Voltar à altura original',
+          disabled: !modernOptions.value.transpose,
+          run: () => setTranspose(0),
+        },
       ],
     },
     {
@@ -2424,7 +2464,7 @@ const menus = computed<Menu[]>(() => {
         { label: 'Buscar ações…', shortcut: 'Ctrl+Shift+P', anytime: true, run: openSearch },
         { label: 'Tutorial', separator: true, anytime: true, run: () => (guide.value = 'tutorial') },
         { label: 'Manual', anytime: true, run: () => (guide.value = 'manual') },
-        { label: 'Partitura de exemplo', anytime: true, run: () => load(true, true) },
+        { label: 'Partitura de exemplo', anytime: true, run: () => load('example') },
         { label: 'Tour pela janela', anytime: true, run: startTour },
         { label: 'Como fazer', anytime: true, run: () => (help.value = true) },
         { label: 'Configurar atalhos…', searchOnly: true, anytime: true, run: () => openSettings('shortcuts') },
@@ -2484,7 +2524,26 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="recovery" class="overlay sc-backdrop">
+  <div v-if="scanning" class="overlay sc-backdrop">
+    <section class="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="omr-title">
+      <h2 id="omr-title" class="sc-dialog__title">Reconhecimento de partitura · Beta</h2>
+      <p class="sc-dialog__body">
+        Este arquivo não traz o GABC. O Notker está lendo a notação quadrada.
+        Confira as notas e a letra com o original ao lado.
+      </p>
+      <p class="sc-dialog__body" role="status">
+        <template v-if="scanning.cancelled">Cancelando após esta página…</template>
+        <template v-else-if="scanning.total">Página {{ scanning.page }} de {{ scanning.total }}</template>
+        <template v-else>Preparando a leitura…</template>
+      </p>
+      <div class="sc-dialog__actions">
+        <button class="sc-btn" :disabled="scanning.cancelled" @click="scanning.cancelled = true">
+          Cancelar
+        </button>
+      </div>
+    </section>
+  </div>
+  <div v-else-if="recovery" class="overlay sc-backdrop">
     <section
       class="sc-dialog"
       role="dialog"
@@ -2822,6 +2881,24 @@ onMounted(() => {
         </Teleport>
       </template>
       <span class="sc-toolbar__spacer" />
+      <label
+        class="first-note"
+        :title="'Transpor pela primeira nota · ' + transposeLabel(modernOptions.transpose)"
+      >
+        <span>Tom</span>
+        <select
+          class="sc-select"
+          aria-label="Primeira nota"
+          :disabled="!notes.length"
+          :value="modernOptions.transpose"
+          @change="setTranspose(Number(($event.target as HTMLSelectElement).value))"
+        >
+          <option v-if="!notes.length" :value="modernOptions.transpose">—</option>
+          <option v-for="item in firstNotes" :key="item.transpose" :value="item.transpose">
+            {{ item.label }}
+          </option>
+        </select>
+      </label>
       <label class="tempo" title="Andamento em batidas por minuto"
         ><input
           class="sc-input"
@@ -2866,11 +2943,11 @@ onMounted(() => {
       @skip-tour="endTour"
       @dismiss="dismiss"
       @report="feedback = 'problem'"
-      @create="load(true)"
+      @create="load('new')"
       @open="load()"
       @search="gregobase = true"
-      @reference="copyFromReference"
-      @example="load(true, true)"
+      @reference="load('media')"
+      @example="load('example')"
       @recent="openRecent"
     />
     <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
@@ -3030,7 +3107,8 @@ onMounted(() => {
     <div class="editor">
       <ModernBar
         v-if="modern"
-        v-model="modernOptions"
+        :model-value="modernOptions"
+        @update:model-value="changeModern"
         :busy="busy || !score"
         @print="modernPages?.print()"
         @pdf="modernPages?.pdf()"
@@ -3049,6 +3127,7 @@ onMounted(() => {
               compact
               entry
               :text="code.text.value"
+              :fonts="score ? [tradition(score,engraving,0),tradition(score,engraving,1)] : undefined"
               :groups="code.groups.value"
               :selected="selected"
               :range="range"
@@ -3309,6 +3388,7 @@ onMounted(() => {
           :key="piece"
           :class="{ split: view === 1 }"
           :text="code.text.value"
+              :fonts="score ? [tradition(score,engraving,0),tradition(score,engraving,1)] : undefined"
           :groups="code.groups.value"
           :selected="selected"
           :range="range"
@@ -3326,7 +3406,12 @@ onMounted(() => {
           @reset="code.reset"
         />
         <p v-else-if="view === 2" class="muted">Abra um arquivo com uma peça.</p>
-        <ReferencePanel v-if="referenceUsed" v-show="reference" @close="reference = false" />
+        <ReferencePanel
+          v-if="referenceUsed"
+          v-show="reference"
+          :source="imported"
+          @close="reference = false"
+        />
         <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
       </div>
       <NoticeToast

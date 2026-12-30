@@ -4,7 +4,10 @@ use crate::{
     Image, Recognition, System, Tradition, font::UNIT, image::encode_png, templates::templates,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
-use std::fmt::Write;
+use std::{
+    fmt::Write,
+    hash::{DefaultHasher, Hash, Hasher},
+};
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
 #[derive(Default)]
@@ -107,22 +110,55 @@ fn draw(
                 r#"<g class="mark"><title>{code} · {} · semelhança {:.2}</title>"#,
                 t.name, m.similarity
             );
-            glyph(out, &crate::templates::faces()[t.font], t.id, x, w, base, scale);
+            glyph(
+                out,
+                &crate::templates::faces()[t.font],
+                t.id,
+                x,
+                w,
+                base,
+                scale,
+            );
             for sign in &m.signs {
                 use crate::rhythm::Sign;
                 match sign {
-                    Sign::Stroke { x, y, width, height } => {
-                        let _ = write!(out, r#"<rect class="episema" x="{x}" y="{y}" width="{width}" height="{height}"/>"#);
+                    Sign::Stroke {
+                        x,
+                        y,
+                        width,
+                        height,
+                    } => {
+                        let _ = write!(
+                            out,
+                            r#"<rect class="episema" x="{x}" y="{y}" width="{width}" height="{height}"/>"#
+                        );
                     }
                     Sign::Dot(cx, cy) => {
-                let _ = write!(out, r#"<circle cx="{cx}" cy="{cy}" r="{}"/>"#, gap * 0.105);
+                        let _ = write!(out, r#"<circle cx="{cx}" cy="{cy}" r="{}"/>"#, gap * 0.105);
                     }
                 }
             }
             out.push_str("</g>");
+        } else if m.is_clef() {
+            let line = m.code.chars().last().and_then(|c| c.to_digit(10)).unwrap();
+            let y = top + (4. - line as f32) * gap;
+            let sign = if m.code.starts_with('c') {
+                '\u{e00a}'
+            } else {
+                '\u{e039}'
+            };
+            let _ = write!(
+                out,
+                r#"<g class="clef-change"><title>Clave interna · {code} · semelhança {:.2}</title>"#,
+                m.similarity
+            );
+            if let Some(id) = music.glyph_index(sign) {
+                glyph(out, music, id, x, w, y + gap / 2. + 67. * scale, scale);
+            }
+            out.push_str("</g>");
         } else {
             let (a, h) = match m.code.as_str() {
-                "," => (-0.5, 1.),
+                "," | ",?" => (-0.5, 1.),
                 ";" => (0.5, 2.),
                 _ => (0., 3.),
             };
@@ -142,6 +178,19 @@ fn draw(
             } else {
                 bar(m.middle() - sw / 2.);
             }
+            if m.code == ",?" {
+                let inset = w * 0.10;
+                let end = y + height;
+                let mid = y + height / 2.;
+                let left = x + inset;
+                let right = x + w - inset;
+                let _ = write!(
+                    out,
+                    r##"<path class="optional-bar" d="M{left} {y}Q{} {mid} {left} {end}M{right} {y}Q{} {mid} {right} {end}" fill="none" stroke="#ef001c" stroke-width="{sw}"/>"##,
+                    x - inset,
+                    x + w + inset
+                );
+            }
             out.push_str("</g>");
         }
     }
@@ -158,16 +207,28 @@ fn draw(
         let r = sign.region;
         let scale = r.height() as f32 / f32::from(b.height());
         let base = r.bottom as f32 + scale * f32::from(b.y_min);
-        let source = if sign.trained { "amostra" } else { "fonte" };
+        let source = if sign.contextual {
+            "contexto da faixa"
+        } else if sign.trained {
+            "amostra"
+        } else {
+            "fonte"
+        };
         let (class, status) = match sign.group {
             Some(i) => ("exported", format!("grupo {} no GABC", i + 1)),
             None => ("candidate", "apenas visual".into()),
         };
+        let vertical = sign
+            .height
+            .zip(sign.height_similarity)
+            .map_or_else(String::new, |(h, score)| {
+                format!(" · altura h{h}, aderência {:.2}", score)
+            });
         let _ = write!(
             out,
-            r#"<g class="{class}"><title>{} · {} · semelhança {:.2} · {source} · {status}</title>"#,
+            r#"<g class="{class}"><title>{} · {} · semelhança {:.2} · {source} · {status}{vertical}</title>"#,
             sign.tradition.label(),
-            xml(sign.code),
+            xml(&sign.export_code()),
             sign.similarity
         );
         glyph(
@@ -228,19 +289,81 @@ impl Recognition {
                 ("image/png", &encoded)
             }
         };
-        let mut out = format!(
-            r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}"><rect width="{w}" height="{h}" fill="white"/><image class="original" width="{w}" height="{h}" xlink:href="data:{mime};base64,{}"/><g class="prediction" fill="#ef001c" opacity=".84" transform="matrix(1 {} 0 1 0 {})">"##,
-            STANDARD.encode(bytes),
-            self.slope,
-            -self.slope * w as f32 / 2.
+        let mut out = Self::svg_header(w, h);
+        let _ = write!(
+            out,
+            r#"<rect width="{w}" height="{h}" fill="white"/><image class="original" width="{w}" height="{h}" xlink:href="data:{mime};base64,{}"/>"#,
+            STANDARD.encode(bytes)
         );
+        Ok(self.draw_prediction(out, image))
+    }
+
+    /// Camada transparente para sobrepor à página já exibida pelo editor.
+    pub fn prediction_svg(&self, image: &Image) -> String {
+        self.draw_prediction(Self::svg_header(image.width, image.height), image)
+    }
+
+    fn svg_header(w: usize, h: usize) -> String {
+        format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" viewBox="0 0 {w} {h}">"#
+        )
+    }
+
+    fn draw_prediction(&self, mut out: String, image: &Image) -> String {
+        let (w, h) = (image.width, image.height);
+        let mut prefix = String::new();
+        if self.warp.is_some() {
+            let mut hash = DefaultHasher::new();
+            (w, h, &image.gray, &self.gabc).hash(&mut hash);
+            prefix = format!("omr-{:016x}", hash.finish());
+            let _ = write!(
+                out,
+                r##"<g class="prediction" fill="#ef001c" opacity=".84" data-geometry="vertical"><defs><g id="{prefix}-rectified">"##
+            );
+        } else {
+            let _ = write!(
+                out,
+                r##"<g class="prediction" fill="#ef001c" opacity=".84" transform="matrix(1 {} 0 1 0 {})">"##,
+                self.slope,
+                -self.slope * w as f32 / 2.
+            );
+        }
         let music = &crate::templates::faces()[0];
         let text = Face::parse(include_bytes!("../../ui/fonts/lmroman10-regular.otf"), 0).unwrap();
         let (gall, laon) = (Tradition::Gall.face(), Tradition::Laon.face());
         for system in &self.systems {
             draw(&mut out, system, music, &text, [&gall, &laon]);
         }
+        if let Some(warp) = &self.warp {
+            out.push_str("</g>");
+            // O SVG não tem transformação não linear. Reutilize a hipótese
+            // vetorial em faixas recortadas no plano da foto, aproximando o
+            // mapa vertical por matrizes locais. x permanece invariável.
+            let step = (w / 100).clamp(2, 8);
+            for left in (0..w).step_by(step) {
+                let right = (left + step).min(w);
+                let _ = write!(
+                    out,
+                    r#"<clipPath id="{prefix}-strip-{left}" clipPathUnits="userSpaceOnUse"><rect x="{left}" y="0" width="{}" height="{h}"/></clipPath>"#,
+                    right - left
+                );
+            }
+            out.push_str("</defs>");
+            for left in (0..w).step_by(step) {
+                let right = (left + step).min(w);
+                let mid = (left + right) as f32 / 2.;
+                let (scale, offset) = warp.at(mid);
+                let (sl, ol) = warp.at(left as f32);
+                let (sr, or) = warp.at(right as f32);
+                let slope = (or - ol + (sr - sl) * warp.center) / (right - left) as f32;
+                let base = offset - slope * mid;
+                let _ = write!(
+                    out,
+                    r##"<g clip-path="url(#{prefix}-strip-{left})"><use xlink:href="#{prefix}-rectified" transform="matrix(1 {slope:.6} 0 {scale:.6} 0 {base:.6})"/></g>"##
+                );
+            }
+        }
         out.push_str("</g></svg>");
-        Ok(out)
+        out
     }
 }

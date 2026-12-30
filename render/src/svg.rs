@@ -515,7 +515,27 @@ impl Drawing<'_> {
             .strip_prefix(';')
             .and_then(|n| n.parse::<usize>().ok())
             .and_then(|n| [0.75, 0.25, 1.75, 1.25, 2.75, 2.25, 3.75, 3.25].get(n.checked_sub(1)?));
-        if matches!(sign, "," | "^") {
+        if sign == ",?" {
+            let x = NOTE_WIDTH / 2.0;
+            let top = -LINE_GAP / 2.0;
+            let bottom = LINE_GAP / 2.0;
+            put!(
+                self,
+                "M0 {}V{}M{} {}Q{} 0 {} {}M{} {}Q{} 0 {} {}",
+                N(top),
+                N(bottom),
+                N(-x * 0.65),
+                N(top),
+                N(-x * 1.35),
+                N(-x * 0.65),
+                N(bottom),
+                N(x * 0.65),
+                N(top),
+                N(x * 1.35),
+                N(x * 0.65),
+                N(bottom)
+            );
+        } else if matches!(sign, "," | "^") {
             put!(self, "M0 {}v{}", N(-LINE_GAP / 2.0), N(LINE_GAP));
         } else if let Some(center) = half {
             let y = h - center * LINE_GAP - 0.75 * LINE_GAP;

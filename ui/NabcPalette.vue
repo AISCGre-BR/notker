@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { describeNeume, matchesNeume, hiddenNeume } from './neumeNames'
 import { computed, ref, watch } from 'vue'
 import { type NabcUnit, changeAddition } from './nabcEdit'
 import { character, nabcCatalog, palette, shapeNabc, type Tradition } from './nabc'
@@ -15,7 +16,7 @@ const page = ref(0)
 const limit = 12
 const results = computed(() =>
   catalog.value.neumes.filter(
-    (key) => key.startsWith(family.value) && key.includes(search.value.trim()),
+    (key) => key.startsWith(family.value) && !hiddenNeume(props.font,key) && matchesNeume(props.font,key,search.value),
   ),
 )
 const buttons = computed(() =>
@@ -92,7 +93,7 @@ watch(
         v-model="search"
         type="search"
         aria-label="Filtrar catálogo NABC"
-        placeholder="Filtrar por código"
+        placeholder="Código ou nome"
         spellcheck="false"
       />
     </div>
@@ -178,7 +179,7 @@ watch(
       <button
         v-for="key in buttons"
         :key="key"
-        :title="key + ' · Shift para substituir o campo'"
+        :title="describeNeume(font,key).name + ' · ' + key + ' · Shift para substituir o campo'"
         :aria-label="'Adicionar ' + key"
         @click="emit('place', key, $event.shiftKey)"
       >

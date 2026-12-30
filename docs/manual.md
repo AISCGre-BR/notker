@@ -67,8 +67,8 @@ modo. Ao inserir e com a borracha, a mesa também ganha uma moldura colorida.
 
 **Referência:** o botão **Referência**, na barra, abre um PDF ou uma imagem ao lado da pauta, para
 copiar de um livro. Outro clique a esconde sem fechar o arquivo.
-Arraste para mover a página, como com a ferramenta **Mão**; a pinça ou `Ctrl` + roda ampliam sob o ponteiro. Na tela inicial, **Copiar de um PDF ou imagem** já começa
-uma partitura nova com ela aberta.
+Arraste para mover a página, como com a ferramenta **Mão**. A pinça ou `Ctrl` + roda ampliam sob o ponteiro.
+Usar **Abrir PDF ou imagem** dentro do painel troca apenas a referência e mantém a peça em edição.
 
 ## Arquivos
 
@@ -80,14 +80,35 @@ Ao abrir sem arquivo, a tela inicial oferece **Nova partitura**, **Abrir…**,
 | --- | --- |
 | Voltar à tela inicial | **Arquivo → Tela inicial**, ou um clique no logo do Notker |
 | Nova partitura | **Arquivo → Nova partitura** |
-| Abrir `.gabc` ou `.nabc` | **Arquivo → Abrir…** |
+| Abrir `.gabc`, `.nabc`, PDF ou imagem | **Arquivo → Abrir…** |
 | Buscar um canto no GregoBase | **Arquivo → Buscar no GregoBase…** |
 | Salvar no arquivo aberto | **Arquivo → Salvar** (`Ctrl+S`) |
 | Salvar com outro nome | **Arquivo → Salvar como GABC…** (`Ctrl+Shift+S`) |
 | Reabrir um dos últimos arquivos | **Últimos arquivos abertos**, na tela inicial e no fim do menu **Arquivo** |
 | Título, modo, autor e outros cabeçalhos | **Arquivo → Título e dados da peça…** (`Ctrl+Shift+M`), ou clique duplo no título da folha |
 
-**GregoBase.** O Notker baixa a base de
+### Abrir PDF ou imagem
+
+Use **Arquivo → Abrir…** ou **Copiar de um PDF ou imagem** na tela inicial. O Notker
+procura primeiro o GABC incorporado no PDF, PNG ou SVG. Se encontrar, recupera o
+código e mostra o original ao lado. Também é possível abrir fotos JPEG e digitalizações TIFF.
+
+Sem o código, o reconhecimento óptico de partituras (OMR, em beta) tenta ler a
+notação quadrada e a letra no próprio computador. Em PDFs, o Notker reúne as páginas
+reconhecidas em um rascunho na ordem do arquivo. Confira as claves, as notas,
+as sílabas e as mudanças de página. Expanda os avisos no painel de referência para
+ver quais páginas ficaram de fora ou têm leitura incerta.
+
+Marque **Mostrar leitura do OMR em vermelho** para comparar os sinais e a letra
+reconhecidos com o original. A camada acompanha o zoom e mostra a leitura inicial,
+mesmo depois de você editar a partitura.
+
+Se nenhuma pauta for reconhecida, o Notker abre uma partitura nova para cópia manual.
+Use **Salvar** para escolher um arquivo GABC. O PDF ou a imagem permanece intacto.
+
+### Buscar no GregoBase
+
+O Notker baixa a base de
 [gregobase.net/downloads](https://gregobase.net/downloads/) e guarda as três
 últimas cópias, usadas quando não há conexão. A primeira busca precisa de rede.
 Escreva partes do título, do tipo (como *introitus*) ou do livro (como *liber usualis*) e, se quiser,
@@ -405,8 +426,8 @@ a quem não lê a notação quadrada, como organistas e coros. Nada se edita nel
 
 | Controle | Efeito |
 | --- | --- |
-| **Clave** | Clave de sol, clave de sol com oitava abaixo (vozes masculinas) ou clave de fá. |
-| **Transpor** | Até 12 semitons acima ou abaixo. A armadura muda sozinha. Vale até você abrir outra peça e não muda o som de **Reproduzir**. |
+| **Clave** | Se a peça começa em clave de fá, a pauta moderna abre em fá. Você pode escolher clave de sol, sol com oitava abaixo ou fá. |
+| **Transpor** | Até 12 semitons acima ou abaixo. A armadura, o som e o seletor **Tom** acompanham a mudança. |
 | **Ictus** | Mostra ou esconde o tracinho vertical sob a nota. |
 | **Imprimir…** e **Salvar PDF…** | Páginas A4. |
 
@@ -447,7 +468,7 @@ No menu **Arquivo**, para a peça ativa:
 
 O PDF, o PNG e o SVG levam nos metadados o título e a versão do Notker. Em **Configurações**, você pode
 acrescentar o seu nome e o GABC de origem. Com o GABC, **Abrir** recupera a partitura a partir do próprio
-arquivo: no diálogo, escolha o filtro “Exportados pelo Notker”. Se ele reunir várias peças, o Notker pede uma pasta nova,
+arquivo. Se ele reunir várias peças, o Notker pede uma pasta nova,
 grava um GABC para cada uma e abre a primeira. Em outros programas, o GABC aparece como anexo do PDF.
 
 O PDF salvo pelo diálogo de impressão do sistema não leva esses dados. Redes sociais e aplicativos de
@@ -466,6 +487,15 @@ lualatex main.tex
 `Espaço` toca a partir da nota atual, ou só o trecho selecionado. O andamento
 vai de 30 a 240 BPM. O som é sintetizado, serve para conferir a melodia e não
 interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
+
+Em **Tom**, escolha a primeira nota da peça e a oitava. O número entre parênteses indica
+quantos semitons a melodia sobe ou desce. Mesmo ao ouvir só um trecho, a referência
+continua sendo a primeira nota da peça. A escolha também vale para a vista **Moderna**
+e para as notas que você ouve ao editar. As claves de fá e de sol com 8 soam uma oitava
+abaixo da clave de sol.
+
+Para desfazer a transposição, escolha a nota marcada com *orig.* ou use **Ouvir → Voltar à altura original**.
+Trocar de peça também zera a transposição. O arquivo GABC permanece como está.
 
 Nas barras, o canto respira: meio tempo na menor e nas dominicanas, um na maior e dois na final.
 A mínima e a vírgula não têm pausa.

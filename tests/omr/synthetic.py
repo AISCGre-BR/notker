@@ -57,8 +57,31 @@ def cases(full):
                         yield 'quilisma-' + family, notes[0] + 'w' + notes[1:] + tail
 
 
+def advanced_cases():
+    # Exercícios de notação, em alturas diferentes das do corpus inicial.
+    for base in (3, 5, 7, 9):
+        p, q, r = POSITIONS[base:base + 3]
+        for code in (p + 'o' + q, q + 'o' + p, q + 'o1' + p,
+                     q + 'O' + p, p + q + 'O', p + q + 'O0',
+                     p + 'o' + r + '~', q + 'o' + p + '>'):
+            yield 'oriscus-composto', code
+        for code in (p + 'q' + q, p + 'W' + q, '-' + p + q,
+                     '-' + p + q + p, '-' + p + q + p + q):
+            yield 'ataque', code
+        for suffix in ('s', 'ss', 'sss', 'v', 'vv', 'vvv', 'V<', 'V>'):
+            yield 'repeticao', p + suffix
+        for code in (p + q + 'O' + r, p + q + 'O' + r + q,
+                     r + q + p + '~', p + r + q + p + '~',
+                     p + 'w' + r + q + p + '~'):
+            yield 'composto-raro', code
+    for code in ('g c3 h', 'g c2 h', 'h c1 e', 'g f3 g', 'g f2 h',
+                 'h c4 i', 'h f4 j', 'g ,? h', 'g ,? h ; i', 'f ,? g ::'):
+        yield 'sinal-estrutural', code
+
+
 def raster(source, font, path):
-    path.write_text(f'%%\n(c4) ({source})\n')
+    groups = ' '.join(f'({group})' for group in source.split())
+    path.write_text(f'%%\n(c4) {groups}\n')
     svg = subprocess.check_output(['target/release/notker-render', path, '--background',
                                    '--set', 'initialLines=0', '--set', f'musicFont={font}'])
     root = ET.fromstring(svg)
@@ -81,7 +104,7 @@ def raster(source, font, path):
     return Image.frombytes('RGB', (528, 432), surface.get_data(), 'raw', 'BGRX').convert('L')
 
 
-def generate(out, full):
+def generate(out, full=False, advanced=False):
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp, (out / 'samples.tsv').open('w') as table:
         config = Path(tmp) / 'fonts.conf'
@@ -91,7 +114,7 @@ def generate(out, full):
         os.environ['FONTCONFIG_FILE'] = str(config)
         fields = csv.writer(table, delimiter='\t', lineterminator='\n')
         fields.writerow(['image', 'family', 'gabc', 'font', 'gap', 'condition'])
-        for i, (family, code) in enumerate(cases(full)):
+        for i, (family, code) in enumerate(advanced_cases() if advanced else cases(full)):
             for font in FONTS:
                 master = raster(code, font, Path(tmp) / 'sample.gabc')
                 for gap, condition in [(12, 'clean'), (24, 'clean'), (18, 'blur')]:
@@ -106,8 +129,10 @@ def generate(out, full):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--full', action='store_true', help='todas as transposições e intervalos de 1 a 5')
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--full', action='store_true', help='todas as transposições e intervalos de 1 a 5')
+    selection.add_argument('--advanced', action='store_true', help='formas raras, repetições e sinais estruturais')
     parser.add_argument('--out', type=Path, default=Path('target/omr/synthetic'))
     args = parser.parse_args()
     subprocess.run(['cargo', 'build', '--release', '--locked', '-p', 'notker-render'], check=True)
-    generate(args.out, args.full)
+    generate(args.out, args.full, args.advanced)

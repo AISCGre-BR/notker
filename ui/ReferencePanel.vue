@@ -1,10 +1,14 @@
 <script setup lang="ts">
 // Um PDF ou uma imagem ao lado da pauta, para copiar o canto.
 import { X } from '@lucide/vue'
-import { nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { useTrackpad, viewGesture, zoomCentre } from './viewTools'
+import { drawPage, imageUrl, loadPdf, type ReferenceSource } from './reference'
 
+const props = defineProps<{ source?: ReferenceSource }>()
+const review = shallowRef<ReferenceSource['review']>()
+const showOmr = ref(false)
 const emit = defineEmits<{ close: [] }>()
 const name = ref('')
 const image = ref('')
@@ -15,60 +19,92 @@ const error = ref('')
 const canvases = ref<HTMLCanvasElement[]>([])
 const content = ref<HTMLElement>()
 let generation = 0
+let observer: IntersectionObserver | undefined
 
 const setZoom = (value: number) => (zoom.value = Math.max(50, Math.min(400, value)))
 // Os mesmos gestos da partitura: a pinça e Ctrl + roda ampliam sob o ponteiro.
 useTrackpad(() => ({ el: content.value, zoom: () => zoom.value, set: setZoom }))
 
-async function close() {
+function close() {
   generation++
-  const old = pdf.value
+  observer?.disconnect()
+  void pdf.value?.loadingTask.destroy()
   pdf.value = undefined
   pages.value = 0
   image.value = ''
-  await old?.loadingTask.destroy()
+  name.value = ''
+  error.value = ''
+  review.value = undefined
+  showOmr.value = false
 }
-async function open(event: Event) {
+function pick(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file) return
-  await close()
+  if (file) void open({ file })
+}
+async function open(source?: ReferenceSource) {
+  close()
+  if (!source) return
   const mine = generation
+  const { file } = source
   name.value = file.name
-  error.value = ''
+  review.value = source.review
   zoom.value = 100
+  content.value?.scrollTo(0, 0)
   try {
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-      const lib = await import('pdfjs-dist/legacy/build/pdf.mjs')
-      const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')
-      lib.GlobalWorkerOptions.workerSrc = worker.default
-      const loaded = await lib.getDocument({ data: await file.arrayBuffer() }).promise
+      const loaded = await loadPdf(file)
       if (mine !== generation) return void loaded.loadingTask.destroy()
       pdf.value = loaded
       pages.value = loaded.numPages
       await nextTick()
-      await draw(mine)
+      if (mine === generation) observePages(loaded, mine)
     } else {
-      // A política de segurança aceita imagens em data:, não em blob:.
-      const reader = new FileReader()
-      reader.onload = () => mine === generation && (image.value = String(reader.result))
-      reader.readAsDataURL(file)
+      const url = await imageUrl(file)
+      if (mine === generation) image.value = url
     }
   } catch (e) {
-    error.value = 'Não foi possível abrir o arquivo: ' + String(e)
+    if (mine === generation) error.value = 'Não foi possível abrir o arquivo: ' + String(e)
   }
 }
-async function draw(mine: number) {
-  for (let i = 1; i <= pages.value && mine === generation && pdf.value; i++) {
-    const page = await pdf.value.getPage(i)
-    const viewport = page.getViewport({ scale: 2 })
-    const canvas = canvases.value[i - 1]
-    canvas.width = viewport.width
-    canvas.height = viewport.height
-    await page.render({ canvas, viewport }).promise
+
+// Em livros grandes, só as páginas próximas da área visível mantêm os pixels na memória.
+function observePages(document: PDFDocumentProxy, mine: number) {
+  const visible = new Set<HTMLCanvasElement>()
+  const rendering = new Set<HTMLCanvasElement>()
+  function release(canvas: HTMLCanvasElement) {
+    canvas.style.aspectRatio = canvas.width + ' / ' + canvas.height
+    canvas.width = canvas.height = 0
   }
+  observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const canvas = entry.target as HTMLCanvasElement
+        if (!entry.isIntersecting) {
+          if (visible.delete(canvas) && !rendering.has(canvas)) release(canvas)
+          continue
+        }
+        visible.add(canvas)
+        if (rendering.has(canvas)) continue
+        rendering.add(canvas)
+        drawPage(document, Number(canvas.dataset.page), canvas)
+          .then(() => {
+            canvas.style.aspectRatio = 'auto'
+            if (!visible.has(canvas)) release(canvas)
+          })
+          .catch((e) => {
+            if (mine === generation)
+              error.value = 'Erro na página ' + canvas.dataset.page + ': ' + e
+          })
+          .finally(() => rendering.delete(canvas))
+      }
+    },
+    { root: content.value, rootMargin: '500px' },
+  )
+  for (const canvas of canvases.value) observer.observe(canvas)
 }
+watch(() => props.source, open, { immediate: true })
 onBeforeUnmount(close)
 </script>
 
@@ -77,7 +113,7 @@ onBeforeUnmount(close)
     <div class="sc-panel__head">
       <label class="pick sc-btn sc-btn--elevated">
         Abrir PDF ou imagem
-        <input type="file" accept=".pdf,image/*" @change="open" />
+        <input type="file" accept=".pdf,image/*" @change="pick" />
       </label>
       <span class="sc-serif" :title="name">{{ name }}</span>
       <input
@@ -100,6 +136,28 @@ onBeforeUnmount(close)
         <X />
       </button>
     </div>
+    <div v-if="review" class="review">
+      <p role="status">
+        <strong>OMR · Beta</strong>
+        <template v-if="review.read === 0">
+          Nenhuma pauta reconhecida. Copie o canto usando o original abaixo.
+        </template>
+        <template v-else>
+          <span v-if="review.total > 1">{{ review.read }} de {{ review.total }} páginas lidas.</span>
+          Confira as claves, as notas e a letra antes de salvar.
+        </template>
+      </p>
+      <label v-if="review.read" class="show-omr">
+        <input v-model="showOmr" type="checkbox" />
+        Mostrar leitura do OMR em vermelho
+      </label>
+      <details v-if="review.warnings.length">
+        <summary>Avisos da leitura ({{ review.warnings.length }})</summary>
+        <ul>
+          <li v-for="(message, i) in review.warnings" :key="i">{{ message }}</li>
+        </ul>
+      </details>
+    </div>
     <!-- Sempre a ferramenta Mão: aqui não há o que selecionar nem editar. -->
     <div
       ref="content"
@@ -110,8 +168,24 @@ onBeforeUnmount(close)
       <p v-if="error" class="alert" role="alert">{{ error }}</p>
       <p class="sc-empty" v-else-if="!image && !pages">Escolha o arquivo que você quer copiar.</p>
       <div v-show="image || pages" class="reference-pages" :style="{ width: zoom + '%' }">
-        <img v-if="image" :src="image" :alt="name" draggable="false" />
-        <canvas v-for="i in pages" :key="name + i" ref="canvases" />
+        <div v-for="i in image ? 1 : pages" :key="name + i" class="page">
+          <img
+            v-if="image"
+            :src="image"
+            :alt="name"
+            draggable="false"
+            @error="error = 'Não foi possível exibir a imagem.'"
+          />
+          <canvas v-else ref="canvases" :data-page="i" />
+          <img
+            v-if="showOmr && review?.overlays[i]"
+            class="prediction"
+            :src="review.overlays[i]"
+            alt="Leitura original do OMR"
+            loading="lazy"
+            draggable="false"
+          />
+        </div>
       </div>
     </div>
   </div>
@@ -120,6 +194,7 @@ onBeforeUnmount(close)
 <style scoped>
 .reference {
   flex: 0 0 42%;
+  min-width: 0;
   margin: 12px 12px 12px 0;
   display: flex;
   flex-direction: column;
@@ -127,6 +202,10 @@ onBeforeUnmount(close)
 .sc-panel__head {
   flex: none;
   padding-left: 8px;
+}
+.sc-panel__head input[type='range'] {
+  min-width: 40px;
+  max-width: 26%;
 }
 .sc-panel__head > span {
   flex: 1;
@@ -143,6 +222,42 @@ onBeforeUnmount(close)
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
+.review {
+  padding: 8px 12px;
+  background: var(--rubric-wash);
+  border-top: 1px solid var(--rule-soft);
+  font-size: 13px;
+  overflow: auto;
+  max-height: 30%;
+}
+.review p {
+  margin: 0;
+}
+.review strong {
+  color: var(--rubric);
+  margin-right: 6px;
+  white-space: nowrap;
+}
+.show-omr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 5px;
+  cursor: pointer;
+  color: var(--rubric);
+  accent-color: var(--rubric);
+}
+.review summary {
+  cursor: pointer;
+  margin-top: 4px;
+}
+.review ul {
+  padding-left: 18px;
+  margin: 4px 0;
+}
+canvas {
+  aspect-ratio: 210 / 297;
+}
 .content {
   flex: 1;
   overflow: auto;
@@ -153,11 +268,20 @@ onBeforeUnmount(close)
   margin: 0 auto;
   user-select: none;
 }
+.page {
+  position: relative;
+  margin-bottom: 10px;
+  background: white;
+}
+.prediction {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  pointer-events: none;
+}
 img,
 canvas {
   display: block;
   width: 100%;
-  margin-bottom: 10px;
-  background: white;
 }
 </style>

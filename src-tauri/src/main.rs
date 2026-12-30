@@ -9,6 +9,7 @@ mod fonts;
 mod gregobase;
 mod lyrics;
 mod modern;
+mod omr;
 mod passage;
 #[cfg(target_os = "linux")]
 mod pinch;
@@ -17,6 +18,7 @@ mod recent;
 mod session;
 mod source;
 mod tools;
+mod text_tools;
 
 use tauri::{Emitter, Manager};
 
@@ -51,6 +53,7 @@ fn main() {
         .manage(passage::Clipboard::default())
         .manage(gregobase::Cache::default())
         .manage(files::Incoming::from_args(std::env::args_os(), &folder))
+        .manage(omr::Reference::default())
         .invoke_handler(tauri::generate_handler![
             session::session_log,
             feedback::open_mail,
@@ -63,6 +66,9 @@ fn main() {
             files::incoming_file,
             files::open_file,
             files::open_recent,
+            omr::take_reference,
+            omr::recognize_page,
+            omr::open_transcription,
             files::recent_files,
             files::print_files,
             files::save_score,
@@ -74,6 +80,9 @@ fn main() {
             editor::restore_recovery,
             editor::history,
             editor::gabc_source,
+            text_tools::format_gabc,
+            text_tools::gabc_diagnostics,
+            text_tools::clean_gabc,
             editor::apply_gabc,
             editor::set_metadata,
             edit::edit_note,

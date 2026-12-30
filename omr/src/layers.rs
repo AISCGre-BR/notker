@@ -178,7 +178,10 @@ pub(crate) fn separate(
     mask: Option<&mut Image>,
 ) -> Option<Triplex> {
     let g = s.gap;
-    let lower = base as f32 >= s.top + 5.95 * g;
+    // O desenho mais compacto de uma faixa NABC pode deixar a letra
+    // a menos de seis entrelinhas do topo. Ainda exigimos componentes
+    // independentes da pauta e uma linha de texto na validação abaixo.
+    let lower = base as f32 >= s.top + 5.80 * g;
     let mut layers = Triplex {
         laon: vec![],
         gall: vec![],

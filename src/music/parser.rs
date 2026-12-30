@@ -296,6 +296,7 @@ fn division(first: char, rest: &str) -> (Event, &str) {
             (Division::Dominican(rest.as_bytes()[0] - b'0'), &rest[1..])
         }
         ';' => (Division::Minor, rest),
+        ',' if rest.starts_with('?') => (Division::ParenthesizedMinima, &rest[1..]),
         ',' => (Division::Minima, rest),
         '^' => (Division::Minimis, rest),
         _ => (Division::Virgula, rest),

@@ -52,7 +52,18 @@
         "name": "Partitura GABC",
         "mimeType": "application/x-gabc",
         "role": "Editor"
-      }
+      },
+      { "ext": ["pdf"], "mimeType": "application/pdf", "role": "Viewer" },
+      { "ext": ["png"], "mimeType": "image/png", "role": "Viewer" },
+      { "ext": ["jpg", "jpeg", "jfif", "jpe"], "mimeType": "image/jpeg", "role": "Viewer" },
+      { "ext": ["svg"], "mimeType": "image/svg+xml", "role": "Viewer" },
+      { "ext": ["tif", "tiff"], "mimeType": "image/tiff", "role": "Viewer" },
+      { "ext": ["webp"], "mimeType": "image/webp", "role": "Viewer" },
+      { "ext": ["bmp"], "mimeType": "image/bmp", "role": "Viewer" },
+      { "ext": ["gif"], "mimeType": "image/gif", "role": "Viewer" },
+      { "ext": ["avif"], "mimeType": "image/avif", "role": "Viewer" },
+      { "ext": ["ico"], "mimeType": "image/x-icon", "role": "Viewer" },
+      { "ext": ["pnm", "pgm", "ppm", "pbm", "pam"], "mimeType": "image/x-portable-anymap", "role": "Viewer" }
     ],
     "linux": {
       "deb": {

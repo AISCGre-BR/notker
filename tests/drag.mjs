@@ -43,6 +43,7 @@ const sources = [
   insertedPath,
   barredPath,
   brokenPath,
+  'examples/quilisma-porrectus.gabc',
   'examples/edicao-07-nabc.gabc',
   'examples/edicao-02-nabc.gabc',
 ]
@@ -55,7 +56,7 @@ const pages = execFileSync(
   .split('\n')
   .map((line) => JSON.parse(line))
 
-const [original, up, down, ledger, study, lab, inserted, barred, lines, aligned, nabc] = pages.map(
+const [original, up, down, ledger, study, lab, inserted, barred, lines, bass, aligned, nabc] = pages.map(
   ([page]) => page,
 )
 const positions = new Map(sources.map((path, i) => [readFileSync(path, 'utf8'), pages[i][1]]))
@@ -91,7 +92,10 @@ window.__TAURI_INTERNALS__ = {
   async invoke(command, args) {
     switch (command) {
       case 'print_files':
-        return [original, lab]
+        return [
+          { page: original, source: readFileSync(files[0], 'utf8') },
+          { page: lab, source: readFileSync(labPath, 'utf8') },
+        ]
       case 'incoming_file':
         return incomingFile
       case 'start_document':
@@ -273,7 +277,7 @@ function node(type) {
 }
 const body = node('body')
 const renderer = createRenderer({
-  querySelector: (selector) => (selector === 'body' ? body : null),
+  querySelector: (selector) => (selector === 'body' ? body : selector === '#app' ? root : null),
   insertStaticContent(content, parent, anchor) {
     const child = node('static')
     child.parent = parent
@@ -1895,9 +1899,57 @@ await tick()
 action('Transpor um semitom acima')
 for (let i = 0; i < 4; i++) await tick()
 assert.equal(modernCalls.at(-1).options.transpose, 2)
+// O tom sempre parte da primeira nota, mesmo com a segunda nota selecionada.
+const pitchSelect = () => labelled('Primeira nota')
+const pitchOption = (shift) => pitchSelect().children.find((n) => n.attrs.value === shift).text
+assert.equal(pitchSelect().attrs.value, 2)
+assert.equal(pitchOption(0), 'Sol 4 (orig.)')
+assert.equal(pitchOption(-1), 'Fá♯ 4 (-1)')
+assert.equal(pitchOption(1), 'Lá♭ 4 (+1)')
+assert.equal(pitchOption(2), 'Lá 4 (+2)')
+assert.equal(pitchOption(-12), 'Sol 3 (-12)')
+assert.equal(pitchOption(12), 'Sol 5 (+12)')
+const checkSound = async (frequency) => {
+  action('Voltar ao início')
+  await tick()
+  action('Reproduzir (')
+  await tick()
+  assert(Math.abs(tones.at(-1) - frequency) < 0.1, tones.at(-1))
+  action('Pausar (')
+  await tick()
+}
+await checkSound(440)
+pitchSelect().attrs.onChange({ target: { value: '-2' } })
+await tick()
+assert.equal(modernCalls.at(-1).options.transpose, -2)
+await checkSound(349.23)
+await menuItem('Ouvir', 'Voltar à altura original')
+assert.equal(modernCalls.at(-1).options.transpose, 0)
+assert.deepEqual([edits.length, commands.length], untouched)
+pitchSelect().attrs.onChange({ target: { value: '2' } })
+await tick()
 labelled('Clave').attrs.onChange({ target: { value: 'bass' } })
 for (let i = 0; i < 4; i++) await tick()
 assert.deepEqual({ ...modernCalls.at(-1).options }, { modern: 'bass', transpose: 2, ictus: true })
+await checkSound(220)
+// Uma peça que começa em fá abre na clave de fá, mesmo depois de escolher sol.
+labelled('Clave').attrs.onChange({ target: { value: 'treble' } })
+await tick()
+const openInModern = async (page) => {
+  opened = page
+  action('Abrir (Ctrl+O)')
+  for (let i = 0; i < 4; i++) await tick()
+}
+await openInModern(bass)
+assert.equal(modernCalls.at(-1).options.modern, 'bass')
+assert.equal(pitchSelect().attrs.value, 0)
+assert.equal(pitchOption(0), 'Fá 3 (orig.)')
+await checkSound(174.61)
+labelled('Clave').attrs.onChange({ target: { value: 'treble8' } })
+await tick()
+assert.equal(modernCalls.at(-1).options.modern, 'treble8')
+await openInModern(lab)
+assert.equal(modernCalls.at(-1).options.modern, 'treble')
 action('Partitura')
 await tick()
 assert(!byClass('modern-page'))
@@ -2188,6 +2240,72 @@ await tick()
 await tick()
 assert(!newCard() && sheetShown())
 fresh.unmount()
+// O editor só troca de documento ao concluir a leitura. O código incorporado dispensa o OMR.
+globalThis.FileReader = class {
+  readAsDataURL() {
+    this.result = 'data:image/png;base64,AA=='
+    this.onload()
+  }
+}
+const originalInvoke = window.__TAURI_INTERNALS__.invoke
+const media = { name: 'livro.png', mime: 'image/png', embedded: null }
+let finishReading
+const readings = []
+const transcriptions = []
+window.__TAURI_INTERNALS__.invoke = async (command, args) => {
+  if (command === 'open_file' && args.mediaOnly) return media
+  if (command === 'take_reference') return new ArrayBuffer(1)
+  if (command === 'recognize_page') {
+    readings.push(args)
+    return new Promise((resolve) => (finishReading = resolve))
+  }
+  if (command === 'open_transcription') {
+    transcriptions.push(args.pages)
+    return view(study)
+  }
+  return originalInvoke(command, args)
+}
+const mediaRoot = node('root')
+const reader = renderer.createApp(App)
+reader.mount(mediaRoot)
+await tick()
+const mediaButton = (text) =>
+  find((a, n) => n.type === 'button' && dump(n).includes(text), mediaRoot)
+const readCard = () => mediaButton('Copiar de um PDF ou imagem')
+const review = () => find((a) => a.class === 'review', mediaRoot)
+const scan = { gabc: '%%\n(c4) A(g)', warnings: ['Conferir a clave'], overlay: '<svg/>' }
+readCard().attrs.onClick()
+await tick()
+assert(find((a) => a['aria-labelledby'] === 'omr-title', mediaRoot))
+mediaButton('Cancelar').attrs.onClick()
+finishReading(scan)
+await tick()
+assert(readCard() && !review())
+assert.equal(transcriptions.length, 0)
+readCard().attrs.onClick()
+await tick()
+finishReading(scan)
+await tick()
+assert.deepEqual(transcriptions, [[scan.gabc]])
+assert.match(dump(review()), /OMR · Beta.*Conferir a clave/)
+const prediction = () => find((a) => a.class === 'prediction', mediaRoot)
+const toggleOmr = find((a) => a.type === 'checkbox', review())
+assert(!prediction())
+toggleOmr.attrs['onUpdate:modelValue'](true)
+await tick()
+assert.equal(decodeURIComponent(prediction().attrs.src.split(',')[1]), scan.overlay)
+toggleOmr.attrs['onUpdate:modelValue'](false)
+await tick()
+assert(!prediction())
+await find((a) => a['aria-label'] === 'Tela inicial', mediaRoot).attrs.onClick()
+await tick()
+media.embedded = { name: 'livro.gabc', format: 'gabc', view: view(original) }
+readCard().attrs.onClick()
+await tick()
+assert(!review() && find((a) => a.alt === media.name, mediaRoot))
+assert.equal(readings.length, 2)
+reader.unmount()
+window.__TAURI_INTERNALS__.invoke = originalInvoke
 // Descartar a cópia de recuperação pede um segundo clique.
 let kept = JSON.stringify({ format: 'gabc', name: 'a.gabc', text: 'x', piece: 0, draft: null, time: 1 })
 globalThis.localStorage = {
@@ -2229,14 +2347,24 @@ const waits = []
 const realTimeout = globalThis.setTimeout
 globalThis.setTimeout = (run, ms) => (waits.push([run, ms]), 0)
 const sungNotes = shallowRef([{ index: 0, semitones: 0 }, { index: 1, semitones: 2, mora: 'a' }])
-const player = breathing.usePlayback(sungNotes, () => sung(':'), ref(0), 60)
+const transpose = ref(0)
+const player = breathing.usePlayback(sungNotes, () => sung(':'), ref(0), transpose, 60)
 await player.toggle()
+transpose.value = -2
 waits[0][0]()
+assert.equal(tones.at(-1), 261.63)
 waits[1][0]()
 globalThis.setTimeout = realTimeout
 // Uma nota e a pausa da maior; depois, a nota com mora, sem a pausa da final.
 assert.deepEqual(waits.map(([, ms]) => ms), [2000, 2000])
 assert(!player.playing.value)
+transpose.value = 12
+await player.audition(Promise.resolve(sungNotes.value[1]))
+assert(Math.abs(tones.at(-1) - 587.33) < 0.1)
+transpose.value = -12
+await player.toggle({ first: 1, last: 1 })
+assert(Math.abs(tones.at(-1) - 146.83) < 0.1)
+player.stop()
 
 console.log('Também verificados: entrada em GABC, quebras, sinais em trechos, modos, metadados, anotações e busca regex.')
 console.log(

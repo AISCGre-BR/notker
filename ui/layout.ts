@@ -237,7 +237,7 @@ function arrangeMusic(symbols: MusicSymbol[], lines: number, style: Engraving) {
     let width = noteWidth
     if (symbol.kind === 'clef') width = clefWidth(symbol.key) + lineGap
     if (symbol.kind === 'division')
-      width = ['::', '`'].includes(symbol.sign) ? noteWidth : lineGap / 16
+      width = ['::', '`', ',?'].includes(symbol.sign) ? noteWidth : lineGap / 16
     if (symbol.kind === 'note' && (symbol.linea || symbol.shape === 'LineaPunctum'))
       width = (noteWidth * 266) / 166
     if (symbol.kind === 'accidental') width = noteWidth + space

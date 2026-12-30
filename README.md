@@ -25,7 +25,8 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
   letras significativas e ajuste de posição com o mouse.
 - **Marcações e tradução:** clique acima da pauta para escrever *Schola* ou *Todos*, e ponha a tradução
   em sílabas sob a letra, com cor e tamanho próprios.
-- **Copiar de um livro:** abra um PDF ou uma imagem ao lado da pauta.
+- **PDF e imagens:** abra o original ao lado da pauta. Sem GABC incorporado, o
+  [reconhecimento óptico (beta)](docs/omr.md) gera um rascunho para revisão.
 - **GregoBase:** busque um canto e abra-o no editor. Depois da primeira busca, funciona sem conexão.
 - **Reprodução:** ouça a peça ou só o trecho selecionado para conferir a melodia.
 - **Impressão e exportação:** PDF vetorial, SVG, PNG e um projeto LaTeX para o GregorioTeX.

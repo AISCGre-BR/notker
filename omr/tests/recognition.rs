@@ -368,7 +368,7 @@ fn reads_figures_drawn_unlike_the_font() {
             .skip(1)
             .collect::<Vec<_>>()
             .join(" "),
-        "(c4) (f) (iv) (gw) (fgwh) (e) (,) (e)"
+        "(c4) (f) (iv) (gw) (fgwh) (e) (,?) (e)"
     );
 }
 

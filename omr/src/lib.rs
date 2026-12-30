@@ -1,19 +1,24 @@
 //! Reconhecimento local de canto gregoriano impresso. A saída é um rascunho
 //! para conferência no editor, validado pelo leitor GABC do Notker.
 mod align;
+mod clefs;
 mod font;
 mod image;
 mod layers;
+mod lighting;
 pub use layers::{Region, Triplex};
 mod music;
+mod native;
 mod overlay;
 mod refine;
 mod rhythm;
 mod staff;
+mod structure;
 mod symbols;
 mod templates;
 mod text;
-pub use symbols::{AncientSign, NabcModel, Tradition};
+mod warp;
+pub use symbols::{AncientSign, NabcHeights, NabcModel, Tradition};
 
 pub use image::Image;
 pub use music::Mark;
@@ -43,11 +48,27 @@ pub struct Piece {
 pub struct Recognition {
     /// Uma entrada por canto ou fragmento detectado nesta página.
     pub pieces: Vec<Piece>,
-    /// Para voltar à imagem original, some (x − largura/2) × slope a y.
+    /// Inclinação linear em px/px; zero quando a retificação é não linear.
+    /// Use original_point para mapear coordenadas em todos os casos.
     pub slope: f32,
+    pub(crate) warp: Option<warp::Warp>,
     pub systems: Vec<System>,
     pub gabc: String,
     pub warnings: Vec<String>,
+}
+
+impl Recognition {
+    /// Converte as coordenadas do plano de leitura para a foto de origem.
+    /// Passe a mesma imagem fornecida ao reconhecimento.
+    pub fn original_point(&self, image: &Image, x: f32, y: f32) -> (f32, f32) {
+        let y = if let Some(warp) = &self.warp {
+            let (scale, offset) = warp.at(x);
+            scale * y + offset
+        } else {
+            y + (x - image.width as f32 / 2.) * self.slope
+        };
+        (x, y)
+    }
 }
 
 #[derive(Default, Debug, Clone, Copy)]
@@ -81,6 +102,8 @@ pub struct Options<'a> {
     /// Inclui no GABC as hipóteses mais fortes das duas tradições.
     pub export_nabc: bool,
     pub nabc_model: Option<&'a NabcModel>,
+    /// Método de estimativa da altura gráfica NABC.
+    pub nabc_heights: NabcHeights,
     /// São Galo acima e Laon abaixo. A ordem dos campos GABC não muda.
     pub laon_below: bool,
 }
@@ -106,19 +129,63 @@ pub fn recognize_with(image: &Image, options: Options<'_>) -> Result<Recognition
         }
     }
     let mut count = 0;
+    let normalized = lighting::normalize(image);
+    let image = if let Some(page) = &normalized {
+        warnings.push("Iluminação desigual compensada.".into());
+        page
+    } else {
+        image
+    };
     let mut staves = staff::detect(image);
-    let corrected = if staves.is_empty() {
+    let mut warp = None;
+    let mut warped = None;
+    if staves.is_empty()
+        || staves.iter().any(|s| {
+            (s.right.saturating_sub(s.left) as f32) < image.width as f32 * 0.70
+                || s.bands.iter().any(|(a, b)| (b - a) as f32 >= s.gap * 0.16)
+        })
+    {
+        let mut quality = staff::quality(&staves);
+        for strict in [true, false] {
+            let Some(geometry) = warp::estimate(image, strict) else {
+                continue;
+            };
+            let page = geometry.apply(image);
+            let found = staff::detect(&page);
+            let score = staff::quality(&found);
+            // Retificação só é aceita se recuperar tetragramas nítidos,
+            // sem reduzir o número de pautas. Nenhum GABC guia a escolha.
+            if !found.is_empty() && found.len() >= staves.len() && score > quality {
+                quality = score;
+                staves = found;
+                warped = Some(page);
+                warp = Some(geometry);
+            }
+        }
+        if warp.is_some() {
+            warnings.push("Curvatura ou perspectiva vertical dos tetragramas compensada.".into());
+        }
+    }
+    let image = warped.as_ref().unwrap_or(image);
+    let corrected = if warp.is_some() {
+        None
+    } else if staves.is_empty() {
         staff::straighten(image)
     } else {
         layers::fine_slope(image, &staves).map(|slope| (staff::correct(image, slope), slope))
     };
     let (image, slope) = if let Some((page, slope)) = &corrected {
-        staves = staff::detect(page);
-        warnings.push(format!(
-            "Inclinação corrigida: {:.2}°.",
-            slope.atan().to_degrees()
-        ));
-        (page, *slope)
+        let found = staff::detect(page);
+        if !found.is_empty() && found.len() >= staves.len() {
+            staves = found;
+            warnings.push(format!(
+                "Inclinação corrigida: {:.2}°.",
+                slope.atan().to_degrees()
+            ));
+            (page, *slope)
+        } else {
+            (image, 0.)
+        }
     } else {
         (image, 0.)
     };
@@ -219,6 +286,7 @@ pub fn recognize_with(image: &Image, options: Options<'_>) -> Result<Recognition
     }
     symbols::follow_page(image, &mut systems);
     let mut exported = 0;
+    let mut heights = 0;
     let mut continuation = false;
     let mut pieces: Vec<Piece> = vec![];
     for (index, system) in systems.iter_mut().enumerate() {
@@ -245,9 +313,20 @@ pub fn recognize_with(image: &Image, options: Options<'_>) -> Result<Recognition
         }
         let mut groups = align::groups(system);
         if options.export_nabc {
-            exported += align::assign(system, &mut groups);
+            let (signs, vertical) = align::assign(system, &mut groups, options.nabc_heights);
+            exported += signs;
+            heights += vertical;
         }
         for mut group in groups {
+            if group.bar
+                && matches!(
+                    group.code.as_bytes(),
+                    [b'c' | b'f', b'1'..=b'4'] | [b'c' | b'f', b'b', b'1'..=b'4']
+                )
+            {
+                // A clave nova continua em vigor até a próxima mudança.
+                current.clone_from(&group.code);
+            }
             if continuation && !group.bar && !group.lyric.is_empty() {
                 group.joined = true;
             }
@@ -277,7 +356,10 @@ pub fn recognize_with(image: &Image, options: Options<'_>) -> Result<Recognition
             gabc.push(')');
         }
         continuation = system.characters.last().is_some_and(|c| c.ch == '-')
-            && system.marks.last().is_some_and(|m| !m.is_bar());
+            && system
+                .marks
+                .last()
+                .is_some_and(|m| !m.is_bar() && !m.is_clef());
         gabc.push('\n');
     }
     if systems.is_empty() {
@@ -302,6 +384,11 @@ pub fn recognize_with(image: &Image, options: Options<'_>) -> Result<Recognition
     }
     if exported > 0 {
         gabc.insert_str(0, "nabc-lines: 2;\n");
+        if heights > 0 {
+            warnings.push(format!(
+                "NABC: {heights} alturas não padrão estimadas; confira a posição gráfica."
+            ));
+        }
         warnings.push(format!("NABC experimental: {exported} sinais incluídos. Confira as duas tradições e o alinhamento."));
     } else if options.export_nabc {
         warnings.push(
@@ -312,6 +399,7 @@ pub fn recognize_with(image: &Image, options: Options<'_>) -> Result<Recognition
     Ok(Recognition {
         pieces,
         slope,
+        warp,
         systems,
         gabc,
         warnings,

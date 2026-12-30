@@ -1,6 +1,8 @@
 //! Classificação de componentes isolados, independente da grade diatônica.
+pub(crate) mod heights;
 mod model;
 use crate::{Character, Image, Region, System, Triplex, font::raster};
+pub use heights::NabcHeights;
 pub use model::NabcModel;
 use std::sync::OnceLock;
 use ttf_parser::{Face, GlyphId};
@@ -26,6 +28,13 @@ impl Tradition {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Alternative {
+    pub code: &'static str,
+    pub glyph: GlyphId,
+    pub similarity: f32,
+}
+
 #[derive(Debug)]
 pub struct AncientSign {
     pub trained: bool,
@@ -33,9 +42,16 @@ pub struct AncientSign {
     pub region: Region,
     pub code: &'static str,
     pub similarity: f32,
+    /// Altura gráfica estimada, independente da classificação da forma.
+    pub height: Option<char>,
+    /// Aderência à malha vertical (não é probabilidade de acerto).
+    pub height_similarity: Option<f32>,
     /// Índice do grupo exportado na pauta, sem contar a clave, a partir de zero.
     pub group: Option<usize>,
     pub(crate) glyph: GlyphId,
+    pub(crate) alternative: Option<Alternative>,
+    /// A forma foi desambiguada pela repetição de neumas na mesma faixa.
+    pub contextual: bool,
 }
 
 type Mask = [u32; 32];
@@ -167,6 +183,12 @@ fn catalog(font: Tradition) -> &'static [Pattern] {
 }
 
 impl AncientSign {
+    /// Código com a altura geométrica acrescentada, se houver.
+    pub fn export_code(&self) -> String {
+        self.height
+            .and_then(|h| heights::shifted(self.code, h))
+            .unwrap_or_else(|| self.code.into())
+    }
     pub(crate) fn letter(&self) -> bool {
         self.code.starts_with("ls") || self.code.starts_with("lt")
     }
@@ -187,12 +209,23 @@ fn identify(
     let source = Shape::from_image(im, region);
     let mut best = if parts > 1 { 0.69 } else { 0.62 };
     let mut hit = None;
+    let mut base: Option<Alternative> = None;
     for p in catalog(tradition) {
         let scale = extent / p.extent;
         if !(0.48..=2.4).contains(&scale) {
             continue;
         }
         let score = source.similarity(&p.shape) - 0.035 * scale.ln().abs();
+        if !p.code.starts_with("ls")
+            && !p.code.starts_with("lt")
+            && base.is_none_or(|old| score > old.similarity)
+        {
+            base = Some(Alternative {
+                code: p.code,
+                glyph: p.id,
+                similarity: score,
+            });
+        }
         if score > best {
             best = score;
             hit = Some(p)
@@ -213,7 +246,15 @@ fn identify(
         tradition,
         code: p.code,
         similarity: best,
+        height: None,
+        height_similarity: None,
         glyph: p.id,
+        alternative: base.filter(|a| {
+            (p.code.starts_with("ls") || p.code.starts_with("lt"))
+                && a.similarity >= 0.73
+                && best - a.similarity <= 0.045
+        }),
+        contextual: false,
     })
 }
 

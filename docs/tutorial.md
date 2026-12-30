@@ -96,7 +96,8 @@ aparece sob a sua sílaba cantada.
 
 Pressione `Espaço`, ou o botão ▶. Para ouvir só um trecho, selecione-o antes:
 arraste um retângulo a partir de um espaço vazio, ou use `Shift` + clique.
-O andamento, em BPM, fica ao lado do botão de tocar.
+Ao lado do botão de tocar, ajuste o andamento em BPM. Em **Tom**, escolha a primeira
+nota da peça. A vista **Moderna** acompanha a mudança.
 
 ## 8. Ver o código (opcional)
 

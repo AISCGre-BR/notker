@@ -45,17 +45,20 @@ const emit = defineEmits<{
         <button class="card primary" :disabled="busy" @click="emit('create')">
           <Plus />Nova partitura
         </button>
-        <button class="card" :disabled="busy" @click="emit('open')"><FolderOpen />Abrir…</button>
+        <button class="card" title="Abrir GABC, PDF ou imagem" :disabled="busy" @click="emit('open')">
+          <FolderOpen />Abrir…
+        </button>
         <button class="card" :disabled="busy" @click="emit('search')">
           <Search />Buscar no GregoBase
         </button>
         <button
           class="card"
-          title="Abre uma partitura nova com o PDF ou a imagem ao lado"
+          title="Recuperar o GABC ou reconhecer a partitura com o original ao lado"
           :disabled="busy"
           @click="emit('reference')"
         >
           <BookImage />Copiar de um PDF ou imagem
+          <small>OMR · Beta</small>
         </button>
         <button class="card" :disabled="busy" @click="emit('example')">
           <ScoreIcon />Partitura de exemplo

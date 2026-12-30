@@ -1,3 +1,7 @@
+import { nabcContext } from './gabcContext'
+import { nabcCatalog, shapeNabc, type Tradition } from './nabc'
+import { readUnit } from './nabcEdit'
+import { customNeumes, describeNeume, hiddenNeume, matchesNeume } from './neumeNames'
 // Sugestões de sintaxe; não modificam o código até a escolha explícita.
 const headers = [
   'name',
@@ -43,8 +47,28 @@ const directives = [
   '[ocb:1;10mm]',
   '[ocba:1;10mm]',
 ]
-export type Completion = { label: string; text: string; caret: number }
-export function gabcCompletions(text: string, start: number, end = start) {
+export type Completion = { label: string; text: string; caret: number; font?: Tradition; name?: string }
+export function gabcCompletions(text: string, start: number, end = start, fonts: Tradition[] = ['gregall', 'grelaon']) {
+  const field = nabcContext(text, start)
+  if (field) {
+    const font = fonts[field.layer]
+    if (!font) return {start,end,suggestions: [] as Completion[]}
+    const source = text.slice(field.start, field.end)
+    const offset = start-field.start
+    let from=offset,to=offset
+    for(let i=0;i<source.length;) {
+      if(/[ /\x60]/.test(source[i])) {i++;continue}
+      const unit=readUnit(source,i)
+      if(i<offset && offset<=unit.end || i===offset && offset<source.length) {from=i;to=unit.end;break}
+      i=unit.end
+    }
+    const prefix=source.slice(from,offset)
+    const codes=[...new Set([...nabcCatalog(font).neumes,...customNeumes.filter(e=>e.font===font).map(e=>e.code)])]
+    const suggestions: Completion[]=codes.filter(code=>!hiddenNeume(font,code) && (code.startsWith(prefix)||matchesNeume(font,code,prefix)) && !shapeNabc(code,font,20).unsupported.length)
+      .sort((a,b)=>Number(!a.startsWith(prefix))-Number(!b.startsWith(prefix)) || a.length-b.length || a.localeCompare(b))
+      .map(code=>({label:code,text:code,caret:code.length,font,name:describeNeume(font,code).name}))
+    return {start:field.start+from,end:Math.max(end,field.start+to),suggestions}
+  }
   const before = text.slice(0, start)
   const delimiter = /(?:^|\n)\s*%%+\s*(?:\n|$)/.exec(before)
   const line = before.slice(before.lastIndexOf('\n') + 1)

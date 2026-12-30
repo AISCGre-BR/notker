@@ -3,7 +3,7 @@
 #[allow(dead_code)]
 mod common;
 use common::{errors, pitches};
-use notker_omr::{Image, NabcModel, Options, System, Tradition, recognize_with};
+use notker_omr::{Image, NabcHeights, NabcModel, Options, System, Tradition, recognize_with};
 use std::{env, fs};
 
 fn letters(text: &str) -> Vec<char> {
@@ -58,13 +58,18 @@ fn compare_omnes(source: &str, reference: &str) -> [usize; 4] {
     let mut read = actual.groups.iter().filter(|g| !g.lyric.is_empty());
     for g in expected.groups.iter().filter(|g| !g.lyric.is_empty()) {
         total += 1;
-        let Some(other) = read.next() else { continue; };
+        let Some(other) = read.next() else {
+            continue;
+        };
         hits[0] += usize::from(g.lyric == other.lyric);
         for i in 0..3 {
-            hits[i+1] += usize::from(g.fields.get(i) == other.fields.get(i));
+            hits[i + 1] += usize::from(g.fields.get(i) == other.fields.get(i));
         }
     }
-    println!("Omnes · {total} sílabas · texto {}, quadrada {}, São Galo {}, Laon {}", hits[0], hits[1], hits[2], hits[3]);
+    println!(
+        "Omnes · {total} sílabas · texto {}, quadrada {}, São Galo {}, Laon {}",
+        hits[0], hits[1], hits[2], hits[3]
+    );
     hits
 }
 
@@ -87,6 +92,7 @@ fn main() -> Result<(), String> {
         let im = Image::from_bytes(&fs::read(path).map_err(|e| e.to_string())?)?;
         let opts = Options {
             export_nabc: true,
+            nabc_heights: NabcHeights::Novum,
             ..Options::default()
         };
         let page = recognize_with(
@@ -161,6 +167,7 @@ fn main() -> Result<(), String> {
             if i == 5 {
                 assert_eq!(hits[0], 22);
                 assert!(hits[1] >= 21);
+                assert!(hits[2] >= 9 && hits[3] >= 10);
             }
         }
     }

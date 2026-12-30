@@ -11,10 +11,12 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 base64 = "0.23"
 notker = { path = ".." }
+notker-omr = { path = "../omr" }
 notker-render = { path = "../render", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["png", "tiff", "pnm"] }
 fontdb = "0.24"
 ttf-parser = "0.25"
 sha2 = "0.10"

@@ -23,6 +23,7 @@ export function usePlayback(
   notes: Ref<Note[]>,
   groups: () => Group[],
   selected: Ref<number>,
+  transpose: Ref<number>,
   initialTempo = 90,
 ) {
   const pauses = computed(() => breaths(groups()))
@@ -52,7 +53,7 @@ export function usePlayback(
     const tone = audio.createOscillator()
     tones.add(tone)
     tone.onended = () => tones.delete(tone)
-    tone.frequency.value = 261.63 * 2 ** (note.semitones / 12)
+    tone.frequency.value = 261.63 * 2 ** ((note.semitones + transpose.value) / 12)
     tone.connect(volume).connect(audio.destination)
     tone.start()
     tone.stop(start + duration)

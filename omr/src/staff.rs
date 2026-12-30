@@ -53,6 +53,18 @@ struct Band {
 // Projeção horizontal. Juntamos as fileiras da mesma linha antes de procurar
 // quartetos equidistantes. O centro ponderado admite linhas entre dois pixels.
 pub(crate) fn detect(im: &Image) -> Vec<Staff> {
+    detect_range(im, 0, im.width, false, false)
+}
+
+/// Em faixas estreitas exigimos uma linha longa em relação à faixa, não à página.
+pub(crate) fn detect_range(
+    im: &Image,
+    x0: usize,
+    x1: usize,
+    local: bool,
+    strict: bool,
+) -> Vec<Staff> {
+    let width = x1 - x0;
     let mut bands = vec![];
     let mut rows = im
         .gray
@@ -63,7 +75,8 @@ pub(crate) fn detect(im: &Image) -> Vec<Staff> {
             let mut left = im.width;
             let mut right = 0;
             let mut count = 0;
-            for (x, &gray) in row.iter().enumerate() {
+            for (x, &gray) in row[x0..x1].iter().enumerate() {
+                let x = x + x0;
                 if gray < 222 {
                     left = left.min(x);
                     right = x + 1;
@@ -73,7 +86,15 @@ pub(crate) fn detect(im: &Image) -> Vec<Staff> {
             }
             (
                 y as i32,
-                if count * 3 >= im.width { weight } else { 0 },
+                if if local && strict {
+                    count * 3 >= width * 2
+                } else {
+                    count * if local { 4 } else { 3 } >= width
+                } {
+                    weight
+                } else {
+                    0
+                },
                 left,
                 right,
             )
@@ -117,7 +138,8 @@ pub(crate) fn detect(im: &Image) -> Vec<Staff> {
         let fifth = (i > 0 && neighbor(&bands[i - 1])) || bands.get(i + 4).is_some_and(neighbor);
         if !fifth
             && gap >= 6.
-            && right.saturating_sub(left) as f32 >= gap * 5.
+            && right.saturating_sub(left) as f32
+                >= if local { width as f32 * 0.65 } else { gap * 5. }
             && lines.iter().enumerate().all(|(n, l)| {
                 (l.y - lines[0].y - n as f32 * gap).abs() <= 0.09 * gap + 0.55
                     && ((l.b - l.a) as f32) < gap * 0.32
@@ -158,20 +180,22 @@ pub(crate) fn straighten(im: &Image) -> Option<(Image, f32)> {
     if points.len() < samples || points.len() > samples * 800 {
         return None;
     }
-    let margin = (im.width as f32 * 0.06).ceil() as i32 + 3;
+    let margin = (im.width as f32 * 0.115).ceil() as i32 + 3;
     let mut hist = vec![0usize; im.height + 2 * margin as usize];
     let mut vote = |slope: f32| {
         hist.fill(0);
         for &(x, y) in &points {
             let row = y + margin - (x * slope).round() as i32;
-            hist[row as usize] += 1;
+            if let Some(bin) = hist.get_mut(row as usize) {
+                *bin += 1;
+            }
         }
         hist.iter()
             .map(|&v| v.saturating_sub(samples / 7).pow(2) as u64)
             .sum::<u64>()
     };
     let steps = im.width.min(1600) as f32;
-    let limit = (steps * 0.053).floor() as i32;
+    let limit = (steps * 0.105).floor() as i32;
     let mut score = vote(0.);
     let mut slope = 0.;
     for i in -limit..=limit {
@@ -216,4 +240,16 @@ pub(crate) fn correct(im: &Image, slope: f32) -> Image {
         gray,
         source: None,
     }
+}
+
+/// Pontuação geométrica: extensão útil de linhas, penalizando bandas espessas.
+pub(crate) fn quality(staves: &[Staff]) -> f32 {
+    staves
+        .iter()
+        .map(|s| {
+            let thickness =
+                s.bands.iter().map(|&(a, b)| (b - a) as f32).sum::<f32>() / (4. * s.gap);
+            s.right.saturating_sub(s.left) as f32 / (1. + 3. * thickness)
+        })
+        .sum()
 }

@@ -221,12 +221,17 @@ select {
   font-size: 12px;
   font-weight: 600;
 }
+.first-note,
 .tempo {
   display: flex;
   align-items: center;
   gap: 4px;
   color: var(--ink-muted);
   font-size: 12px;
+}
+.first-note .sc-select {
+  width: 112px;
+  font-variant-numeric: tabular-nums;
 }
 .tempo .sc-input {
   width: 46px;
@@ -496,19 +501,32 @@ aside > .sc-panel__head > .sc-panel__title {
     display: none;
   }
 }
-@media (max-width: 1240px) {
-  .views span {
-    display: none;
-  }
-}
-@media (max-width: 1000px) {
+@media (max-width: 1280px) {
   .app-head .sc-toolbar {
     gap: 4px;
   }
+  .views span,
+  .first-note > span {
+    display: none;
+  }
+  .views > button {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 1100px) {
+  .play-label {
+    display: none;
+  }
+  .sc-toolbar .sc-btn--filled {
+    width: 30px;
+    padding: 0;
+  }
+}
+@media (max-width: 1000px) {
   /* Em uma linha só. O começo da peça também está no menu Ouvir. */
   .tempo,
   .to-start,
-  .play-label {
+  .sc-toolbar__sep {
     display: none;
   }
   .app-head .sc-menubar__title {

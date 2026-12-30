@@ -12,10 +12,10 @@ use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
-    sync::Mutex,
+    sync::{LazyLock, Mutex},
     time::SystemTime,
 };
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogResult};
 
 #[derive(Serialize)]
@@ -29,6 +29,36 @@ impl Opened {
     pub fn new(name: String, format: &'static str, view: View) -> Self {
         Self { name, format, view }
     }
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum OpenFile {
+    Score(Opened),
+    Media {
+        name: String,
+        mime: String,
+        embedded: Option<Opened>,
+    },
+}
+
+// O Tauri omite as associações em app.config() no executável. Leia o arquivo
+// incluído na compilação para manter o diálogo e a abertura pelo sistema em acordo.
+fn media_types() -> impl Iterator<Item = (&'static str, &'static str)> {
+    static CONFIG: LazyLock<tauri::Config> = LazyLock::new(|| {
+        serde_json::from_str(include_str!("../tauri.conf.json")).expect("configuração do Notker")
+    });
+    CONFIG
+        .bundle
+        .file_associations
+        .iter()
+        .flatten()
+        .filter_map(|association| {
+            let mime = association.mime_type.as_deref()?;
+            (mime == "application/pdf" || mime.starts_with("image/"))
+                .then_some((association, mime))
+        })
+        .flat_map(|(association, mime)| association.ext.iter().map(move |ext| (ext.0.as_str(), mime)))
 }
 
 fn filename(path: &Path) -> String {
@@ -95,14 +125,38 @@ impl Incoming {
     }
 }
 
-fn open_path(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<Opened, String> {
+fn open_path(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<OpenFile, String> {
+    let extension = path.extension().unwrap_or_default();
+    let Some((_, mime)) = media_types().find(|(ext, _)| extension.eq_ignore_ascii_case(ext)) else {
+        return open_score(app, editor, path).map(OpenFile::Score);
+    };
+    let name = filename(&path);
+    let bytes = read_bytes(&path).map_err(|e| format!("{name} — {e}"))?;
+    // Um GABC incorporado tem precedência sobre qualquer hipótese do OMR.
+    let embedded = match provenance::extract(&path, &bytes) {
+        Some(Ok(sources)) => Some(open_exported(app, editor, &path, sources)?),
+        _ => None,
+    };
+    let (mime, bytes) = match mime {
+        "image/tiff" | "image/x-portable-anymap" => {
+            ("image/png", crate::omr::scan_png(&bytes).map_err(|e| format!("{name} — {e}"))?)
+        }
+        _ => (mime, bytes),
+    };
+    app.state::<crate::omr::Reference>().store(bytes);
+    recent::remember(app, &path);
+    Ok(OpenFile::Media {
+        name,
+        mime: mime.into(),
+        embedded,
+    })
+}
+
+fn open_score(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<Opened, String> {
     // Leia o estado antes do conteúdo: uma mudança entre os dois será notada ao salvar.
     let file = OnDisk::new(path.clone());
     let named = |e| format!("{} — {e}", filename(&path));
     let bytes = read_bytes(&path).map_err(named)?;
-    if let Some(sources) = provenance::extract(&path, &bytes) {
-        return open_exported(app, editor, &path, sources.map_err(named)?);
-    }
     let (format, document, converted) = parse_score(&path, bytes).map_err(named)?;
     let mut editor = editor.lock().unwrap();
     let view = editor.load(document);
@@ -134,12 +188,11 @@ fn open_exported(
             ));
         };
         write_collection(&folder, &sources)?;
-        return open_path(app, editor, folder.join(piece_name(0, count)));
+        return open_score(app, editor, folder.join(piece_name(0, count)));
     }
     let document = Revision::parse(Format::Gabc, &sources.remove(0))
         .map_err(|e| format!("{} — {e}", filename(path)))?;
     let view = editor.lock().unwrap().load(document);
-    recent::remember(app, path);
     Ok(Opened {
         name: filename(&path.with_extension("gabc")),
         format: Format::Gabc.extension(),
@@ -151,14 +204,20 @@ fn open_exported(
 pub async fn open_file(
     app: AppHandle,
     editor: State<'_, SharedEditor>,
-) -> Result<Option<Opened>, String> {
-    let Some(file) = app
-        .dialog()
-        .file()
-        .add_filter("Partituras", EXTENSIONS)
-        .add_filter("Exportados pelo Notker", provenance::EXTENSIONS)
-        .blocking_pick_file()
-    else {
+    media_only: Option<bool>,
+) -> Result<Option<OpenFile>, String> {
+    let media: Vec<_> = media_types().map(|(extension, _)| extension).collect();
+    let all = [EXTENSIONS, &media].concat();
+    let dialog = app.dialog().file();
+    let dialog = if media_only.unwrap_or(false) {
+        dialog.add_filter("PDF e imagens", &media)
+    } else {
+        dialog
+            .add_filter("Partituras, PDF e imagens", &all)
+            .add_filter("Partituras", EXTENSIONS)
+            .add_filter("PDF e imagens", &media)
+    };
+    let Some(file) = dialog.blocking_pick_file() else {
         return Ok(None);
     };
     let path = file.into_path().map_err(|e| e.to_string())?;
@@ -172,7 +231,7 @@ pub async fn incoming_file(
     app: AppHandle,
     editor: State<'_, SharedEditor>,
     incoming: State<'_, Incoming>,
-) -> Result<Option<Opened>, String> {
+) -> Result<Option<OpenFile>, String> {
     let path = incoming.0.lock().unwrap().take();
     path.map(|path| open_path(&app, &editor, path)).transpose()
 }
@@ -182,7 +241,7 @@ pub async fn open_recent(
     app: AppHandle,
     editor: State<'_, SharedEditor>,
     path: PathBuf,
-) -> Result<Opened, String> {
+) -> Result<OpenFile, String> {
     // A interface só pode reabrir o que a pessoa já escolheu em um diálogo.
     if !recent::list(&app).contains(&path) {
         return Err("Arquivo fora da lista de recentes.".into());
@@ -645,6 +704,18 @@ fn resolve(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opens_export_formats_and_scans_as_media() {
+        let media: std::collections::HashMap<_, _> = media_types().collect();
+        for ext in provenance::EXTENSIONS {
+            assert!(media.contains_key(ext));
+        }
+        assert_eq!(media["pdf"], "application/pdf");
+        assert_eq!(media["jpg"], "image/jpeg");
+        assert_eq!(media["tif"], "image/tiff");
+        assert!(!media.contains_key("gabc"));
+    }
 
     #[test]
     fn only_an_explicit_choice_discards_work() {

@@ -10,6 +10,7 @@ import { eraseAll } from './selection'
 import type { SourceGroup } from './gabcPositions'
 import { latexSource } from './latex'
 import { saveExport } from './provenance'
+import { transcribe, type ReferenceSource } from './reference'
 import { readRecovery, writeRecovery, clearRecovery, type Recovery } from './recovery'
 import {
   glySupport,
@@ -33,6 +34,7 @@ type View = {
 }
 
 type Opened = { name: string; format: Format; view: View }
+type OpenFile = Opened | { name: string; mime: string; embedded: Opened | null }
 export type Recent = { path: string; name: string; folder: string }
 /** Texto que a interface ainda não entregou ao documento, e como salvar tudo. */
 export type Drafts = { unsaved: () => boolean; save: () => Promise<boolean> }
@@ -98,6 +100,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     if (!copy) return
     return run(async () => {
       const view = await invoke<View>('restore_recovery', { format: copy.format, text: copy.text })
+      imported.value = undefined
       code.reset()
       name.value = copy.name
       format.value = glySupport ? copy.format : 'gabc'
@@ -380,7 +383,9 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
   }
   // Muda a cada documento aberto, mesmo que o nome se repita.
   const opened = ref(0)
-  function adopt(file: Opened) {
+  const imported = shallowRef<ReferenceSource>()
+  const scanning = ref<{ page: number; total: number; cancelled: boolean }>()
+  function adopt(file: Opened, reference?: ReferenceSource) {
     code.reset()
     recoveredDirty.value = false
     recoveredDraft.value = null
@@ -389,15 +394,44 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     selected.value = piece.value = 0
     dismiss()
     show(file.view)
+    imported.value = reference
     welcome.value = false
     opened.value++
     void refreshRecent()
   }
 
+  async function open(file: OpenFile) {
+    if (!('mime' in file)) return adopt(file)
+    const bytes = await invoke<ArrayBuffer>('take_reference')
+    const original = new File([bytes], file.name, { type: file.mime })
+    if (file.embedded) return adopt(file.embedded, { file: original })
+
+    // Até terminar a leitura, o documento e o histórico anteriores continuam intactos.
+    scanning.value = { page: 0, total: 0, cancelled: false }
+    try {
+      const result = await transcribe(original, (page, total) => {
+        if (scanning.value?.cancelled) return false
+        scanning.value = { page, total, cancelled: false }
+        return true
+      })
+      if (scanning.value.cancelled) return
+      const reference = { file: original, review: result.review }
+      if (!result.pages.length) {
+        const view = await invoke<View>('start_document', { example: false })
+        return adopt({ name: untitled + '.gabc', format: 'gabc', view }, reference)
+      }
+      const view = await invoke<View>('open_transcription', { pages: result.pages })
+      const name = file.name.replace(/\.[^.]+$/, '') + '.gabc'
+      adopt({ name, format: 'gabc', view }, reference)
+    } finally {
+      scanning.value = undefined
+    }
+  }
+
   function openRecent(path: string) {
     return replace(async () => {
       try {
-        adopt(await invoke<Opened>('open_recent', { path }))
+        await open(await invoke<OpenFile>('open_recent', { path }))
       } finally {
         void refreshRecent()
       }
@@ -418,21 +452,23 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     if (busy.value) return
     incoming.value = false
     return replace(async () => {
-      const file = await invoke<Opened | null>('incoming_file')
-      if (file) adopt(file)
+      const file = await invoke<OpenFile | null>('incoming_file')
+      if (file) await open(file)
     })
   }
 
-  function load(create = false, example = false) {
+  function load(kind: 'open' | 'media' | 'new' | 'example' = 'open') {
     return replace(async () => {
-      const file: Opened | null = create
-        ? {
-            name: example ? 'Omnes qui in Christo.gabc' : 'Sem título.gabc',
-            format: 'gabc',
-            view: await invoke<View>('start_document', { example }),
-          }
-        : await invoke<Opened | null>('open_file')
-      if (file) adopt(file)
+      if (kind === 'new' || kind === 'example') {
+        const example = kind === 'example'
+        return adopt({
+          name: example ? 'Omnes qui in Christo.gabc' : 'Sem título.gabc',
+          format: 'gabc',
+          view: await invoke<View>('start_document', { example }),
+        })
+      }
+      const file = await invoke<OpenFile | null>('open_file', { mediaOnly: kind === 'media' })
+      if (file) await open(file)
     })
   }
 
@@ -516,16 +552,17 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
   // Um arquivo aberto com dois cliques chega pela linha de comando.
   // Sem ele, comece uma partitura nova.
   void run(async () => {
-    let file: Opened | null | undefined
     try {
-      file = await invoke<Opened | null>('incoming_file')
+      const file = await invoke<OpenFile | null>('incoming_file')
+      if (file) {
+        await open(file)
+        if (opened.value) return
+      }
+      welcome.value = welcomeOnStart && file !== undefined && !recovery.value
     } catch (error) {
       fail(String(error))
     }
-    if (file) format.value = file.format
-    name.value = file?.name ?? 'Sem título.gabc'
-    show(file?.view ?? (await invoke<View>('start_document', { example: false })))
-    welcome.value = welcomeOnStart && file === null && !recovery.value
+    show(await invoke<View>('start_document', { example: false }))
     opened.value++
     void refreshRecent()
   })
@@ -570,6 +607,8 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     incoming,
     openIncoming,
     opened,
+    imported,
+    scanning,
     exportScore,
     exportLatex,
     previewStep,

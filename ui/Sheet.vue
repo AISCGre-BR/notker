@@ -620,6 +620,11 @@ const barWidth = lineGap / 16
 
 function division(sign: string) {
   const h = bottom.value
+  if (sign === ',?') {
+    const x = noteWidth / 2
+    const y = lineGap / 2
+    return `M0 ${-y}V${y}M${-x * 0.65} ${-y}Q${-x * 1.35} 0 ${-x * 0.65} ${y}M${x * 0.65} ${-y}Q${x * 1.35} 0 ${x * 0.65} ${y}`
+  }
   if ([',', '^', '`'].includes(sign)) return `M0 ${-lineGap / 2}v${lineGap}`
   if (/^;[1-8]$/.test(sign)) {
     const center =

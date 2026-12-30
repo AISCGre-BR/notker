@@ -297,7 +297,7 @@ fn arrange_music<'a>(symbols: &'a [Symbol], lines: u8, style: &Engraving) -> Mus
                 continue;
             }
             Symbol::Division { sign } => {
-                if sign != "::" && sign != "`" {
+                if !matches!(sign.as_str(), "::" | "`" | ",?") {
                     width = LINE_GAP / 16.0;
                 }
                 // Dentro da sílaba, a barra precisa de respiro próprio dos dois

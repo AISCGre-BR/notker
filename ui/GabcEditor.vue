@@ -4,10 +4,17 @@ import { Check, Undo2, Search } from '@lucide/vue'
 import { notesAt, errorSpan, sourceSelection, type SourceGroup, type Span } from './gabcPositions'
 import type { Range } from './model'
 import GabcSearch from './GabcSearch.vue'
+import NeumeDrawing from './NeumeDrawing.vue'
+import { nabcContext, noteTooltip } from './gabcContext'
+import { readUnit } from './nabcEdit'
+import { describeNeume } from './neumeNames'
+import { traditions, type Tradition } from './nabc'
+import { invoke } from '@tauri-apps/api/core'
 import { gabcCompletions, type Completion } from './gabcCompletion'
 
 const props = defineProps<{
   text: string
+  fonts?: Tradition[]
   groups: SourceGroup[]
   selected: number
   range?: Range
@@ -45,11 +52,63 @@ const search = ref<InstanceType<typeof GabcSearch>>()
 const match = ref<Span>()
 const completion = ref<ReturnType<typeof gabcCompletions>>()
 const completionIndex = ref(0)
-function complete() {
+function complete(text = props.text) {
   const el = field.value
   if (!el || el.readOnly) return
-  completion.value = gabcCompletions(props.text, el.selectionStart, el.selectionEnd)
+  completion.value = gabcCompletions(text, el.selectionStart, el.selectionEnd, props.fonts)
   completionIndex.value = 0
+}
+const tooltip = ref<{code:string,font:Tradition,info:ReturnType<typeof describeNeume>} | string>()
+function describeAt(at:number) {
+  const f=nabcContext(props.text,at)
+  const font=f && (props.fonts ?? ['gregall','grelaon'] as Tradition[])[f.layer]
+  if(f && font) {
+    const src=props.text.slice(f.start,f.end)
+    for(let i=0;i<src.length;) {
+      if(/[ /\x60]/.test(src[i])) {i++;continue}
+      const unit=readUnit(src,i)
+      if(f.start+i<=at && at<f.start+unit.end) {
+        tooltip.value={code:unit.code,font,info:describeNeume(font,unit.code)}
+        return
+      }
+      i=unit.end
+    }
+  }
+  tooltip.value=noteTooltip(props.text,at,notes.value)
+}
+function onInput(event:Event) {
+  const el=event.target as HTMLTextAreaElement
+  emit('input',el.value)
+  if(nabcContext(el.value,el.selectionStart)) complete(el.value)
+  else completion.value=undefined
+}
+function hoverSource(event:MouseEvent) {
+  const root=mirror.value
+  if(!root)return
+  // O espelho tem as mesmas quebras e métricas da textarea.
+  for(const row of root.querySelectorAll('.row')) {
+    const rect=row.getBoundingClientRect()
+    if(event.clientY<rect.top||event.clientY>rect.bottom)continue
+    const line=Number((row as HTMLElement).dataset.line)-1
+    let offset=props.text.split('\n').slice(0,line).reduce((n,s)=>n+s.length+1,0)
+    for(const span of row.children) {
+      const node=span.firstChild
+      if(!node)continue
+      const range=document.createRange()
+      for(let i=0;i<(node.textContent?.length??0);i++) {
+        range.setStart(node,i);range.setEnd(node,i+1)
+        const r=range.getBoundingClientRect()
+        if(event.clientX>=r.left && event.clientX<=r.right && event.clientY>=r.top && event.clientY<=r.bottom) {describeAt(offset+i);return}
+      }
+      offset+=node.textContent?.length??0
+    }
+    break
+  }
+  tooltip.value=undefined
+}
+async function formatCode() {
+  try { emit('input',await invoke<string>('format_gabc',{text:props.text})); }
+  catch(e) { tooltip.value=String(e) }
 }
 async function useCompletion(item: Completion) {
   const c = completion.value
@@ -177,6 +236,7 @@ function position() {
   if (!el) return
   const before = props.text.slice(0, el.selectionStart)
   const column = Array.from(before.slice(before.lastIndexOf('\n') + 1)).length + 1
+  describeAt(Math.max(0,el.selectionStart-1))
   location.value = before.split('\n').length + ', coluna ' + column
 }
 function followCursor(typed = false) {
@@ -351,6 +411,7 @@ watch(
       <h2 class="sc-panel__title">GABC</h2>
       <span v-if="converted" class="sc-badge" title="A formatação é gerada a partir do GLY">Peça do GLY</span>
       <div class="actions">
+        <button class="sc-btn" :disabled="!ready || busy" @click="formatCode">Formatar</button>
         <button
           class="sc-btn sc-btn--icon"
           title="Localizar no GABC (Ctrl+F)"
@@ -401,7 +462,9 @@ watch(
         spellcheck="false"
         autocorrect="off"
         autocapitalize="off"
-        @input="emit('input', ($event.target as HTMLTextAreaElement).value)"
+        @input="onInput"
+        @mousemove="hoverSource"
+        @mouseleave="tooltip=undefined"
         @scroll="sync"
         @select="onSelect"
         @keydown="codeKey"
@@ -419,9 +482,22 @@ watch(
         @mousedown.prevent
         @click="useCompletion(item)"
       >
-        {{ item.label }}
+        <NeumeDrawing v-if="item.font" :font="item.font" :code="item.text" />
+        <span>{{ item.label }} <small v-if="item.name">{{ item.name }}</small></span>
       </button>
       <small v-if="!completion.suggestions.length">Nenhuma sugestão.</small>
+    </div>
+    <div v-if="tooltip" class="neume-tooltip" role="status">
+      <template v-if="typeof tooltip==='string'">{{tooltip}}</template>
+      <template v-else>
+        <NeumeDrawing :font="tooltip.font" :code="tooltip.code"/>
+        <div><strong>{{tooltip.info.name}}</strong> · {{tooltip.code}} · {{traditions[tooltip.font]}}<br/>
+          {{tooltip.info.family}} · {{tooltip.info.meaning}}
+          <div v-if="tooltip.info.parts.length>1">Partes: {{tooltip.info.parts.join(' + ')}}</div>
+          <div v-if="tooltip.info.signs.length">Sinais: {{tooltip.info.signs.join(', ')}}</div>
+          <small>{{tooltip.info.source}}</small>
+        </div>
+      </template>
     </div>
     <div class="state" :class="{ error }" role="status">
       <button v-if="badLine" @click="gotoError" title="Ir para a linha">{{ status }}</button>
@@ -459,6 +535,7 @@ watch(
 .compact .state {
   padding-block: 4px;
 }
+.neume-tooltip { display:flex; align-items:center; gap:8px; padding:6px 12px; border-top:1px solid var(--rule-soft); font-size:12px; }
 .completion {
   display: flex;
   flex-direction: column;
