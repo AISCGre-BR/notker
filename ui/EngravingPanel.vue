@@ -37,7 +37,7 @@ const blocks = [
   { name: 'Textos', icon: LyricIcon, roles: ['lyric', 'initial', 'mode', 'above'] },
 ] as const
 const sized: string[] = Object.values(textStyles).map((text) => text.size)
-const dimensions = sliders.filter(([key]) => !sized.includes(key) && key !== 'nabcSize')
+const dimensions = sliders.filter(([key]) => !sized.includes(key) && key !== 'nabcSize' && key !== 'chordSize')
 const range = (key: string) => sliders.find((slider) => slider[0] === key)!
 const tones = [
   ['rubricColor', 'Rubricas', 'Asteriscos, cruzes e trechos em cor'],
@@ -86,6 +86,9 @@ function resizeNabc(event: Event) {
       </template>
       <TextStyles v-model="style" :roles="block.roles" :lines="score?.lines" />
       <template v-if="block.name === 'Textos'">
+        <label>{{ translate('Mostrar cifras') }} <input type="checkbox" v-model="style.chords" /></label>
+        <label>{{ translate('Cor das cifras') }} <ColorField v-model="style.chordColor" :label="translate('Cor das cifras')" /></label>
+        <label>{{ translate('Tamanho das cifras') }} <input type="number" step="any" :value="pixels('chordSize')" @change="update($event, 'chordSize')" /> px</label>
         <label v-for="[key, label, detail] in tones" :key="key">
           <span>{{ label }}<small>{{ detail }}</small></span>
           <ColorField v-model="style[key]" :label="'Cor: ' + label" />

@@ -60,7 +60,7 @@ const emit = defineEmits<{
   context: [target: ContextTarget]
   lyric: [group: number]
   comment: [group: number]
-  above: [group: number, note?: number]
+  above: [group: number, note?: number, chord?: boolean]
   translation: [group: number]
   span: [first: number, last: number]
   pick: [keys: string[], how: PickMode]
@@ -240,7 +240,7 @@ defineExpose({
               @context="context"
               @lyric="emit('lyric', group)"
               @comment="emit('comment', group)"
-              @above="(_group, note) => emit('above', group, note)"
+              @above="(_group, note, chord) => emit('above', group, note, chord)"
               @translation="emit('translation', group)"
               @span="(first, last) => emit('span', first, last)"
               @drop-action="(index, action) => emit('dropAction', index, action)"

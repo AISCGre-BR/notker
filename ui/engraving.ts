@@ -27,6 +27,7 @@ export const defaults = {
   subtitleSize: 100,
   commentarySize: 100,
   aboveSize: 100,
+  chordSize: 100,
   modeSize: 100,
   initialSize: 100,
   textGap: 100,
@@ -47,6 +48,7 @@ export const defaults = {
   rubricColor: '#000000',
   symbolColor: '#b22222',
   aboveColor: '#b22222',
+  chordColor: '#000000',
   initialLines: '1',
   centering: 'vowel',
   lastLine: 'full',
@@ -56,6 +58,7 @@ export const defaults = {
   notes: true,
   clef: true,
   custos: true,
+  chords: true,
 }
 export type Engraving = typeof defaults
 // O controle deslizante cobre a faixa usual. Um valor digitado pode ir além dela, até `limits`,
@@ -75,6 +78,7 @@ export const sliders = [
   ['subtitleSize', 'Tamanho do subtítulo', 50, 200],
   ['commentarySize', 'Tamanho da referência', 50, 200],
   ['aboveSize', 'Tamanho do texto acima da pauta', 60, 200],
+  ['chordSize', 'Tamanho das cifras', 60, 200],
   ['initialSize', 'Tamanho da capitular', 60, 140],
   ['modeSize', 'Tamanho do modo', 60, 200],
   ['textGap', 'Pauta e letra', 60, 180],
@@ -99,6 +103,7 @@ export const colors = [
   ['rubricColor', 'Rubricas'],
   ['symbolColor', '℣ ℟ Ⱥ'],
   ['aboveColor', 'Texto acima da pauta'],
+  ['chordColor', 'Cifras'],
 ] as const
 export const choices = {
   firstNabc: ['auto', 'gregall', 'grelaon'],
@@ -165,7 +170,7 @@ export function parseEngraving(source: unknown): Engraving {
     if (choices[key].includes(saved[key])) style[key] = saved[key]
   // Uma fonte desinstalada volta ao padrão.
   for (const [key] of fontRoles) if (loadedFonts.has(saved[key])) style[key] = saved[key]
-  for (const key of ['title', 'staff', 'notes', 'clef', 'custos'] as const)
+  for (const key of ['title', 'staff', 'notes', 'clef', 'custos', 'chords'] as const)
     if (typeof saved[key] === 'boolean') style[key] = saved[key]
   // Um valor recusado acima já voltou ao padrão e conta como dito.
   const said = Object.fromEntries(

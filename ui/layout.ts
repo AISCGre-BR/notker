@@ -70,7 +70,7 @@ type Column = {
   translationColor?: string
   translationX: number
   /** Textos acima da pauta, alinhados pela esquerda como no GregorioTeX. */
-  above: { text: string; x: number; size: number; color?: string; note?: number }[]
+  above: { text: string; x: number; size: number; color?: string; note?: number; chord?: boolean }[]
   /** Onde termina o mais longo deles. */
   aboveRight: number
   aboveY: number
@@ -385,25 +385,31 @@ function column(
   }
   const ink = inked(annotations.lyric, size)
   const usualAbove = (size * 0.85 * style.aboveSize) / 100
-  const above: Column['above'] = annotations.above
-    ? [
-        {
-          text: annotationText(annotations.above),
-          x: -originalLeft,
-          ...inked(annotations.above, usualAbove),
-        },
-      ]
-    : []
-  for (const g of glyphs)
-    if (g.symbol.kind === 'note')
-      for (const extra of g.symbol.extras ?? [])
-        if (extra.startsWith('[alt:'))
-          above.push({
-            text: annotationText(extra.slice(5, -1)),
-            ...inked(extra.slice(5, -1), usualAbove),
-            x: g.x - noteWidth / 2,
-            note: g.symbol.index,
-          })
+  const above: Column['above'] = []
+  const chordSize = (size * 0.85 * style.chordSize) / 100
+  let edge = -Infinity
+  function annotate(x: number, chord: Group['chord'], source: string, note?: number) {
+    x = Math.max(x, edge)
+    if (style.chords && chord) {
+      above.push({ text: chord.text, x, size: chordSize, color: style.chordColor, chord: true, note })
+      x += textWidth(chord.text, chordSize, 'TeX Gyre Pagella') + chordSize * 0.45
+      edge = x
+    }
+    const rubric = chord?.rubric ?? source
+    if (rubric) {
+      const text = annotationText(rubric)
+      const ink = inked(rubric, usualAbove)
+      above.push({ text, x, ...ink, note })
+      edge = x + textWidth(text, ink.size, style.aboveFont) + ink.size * 0.45
+    }
+  }
+  annotate(-originalLeft, group.chord, annotations.above)
+  for (const g of glyphs) {
+    if (g.symbol.kind !== 'note') continue
+    for (const extra of g.symbol.extras ?? [])
+      if (extra.startsWith('[alt:'))
+        annotate(g.x - noteWidth / 2, g.symbol.chord, extra.slice(5, -1), g.symbol.index)
+  }
   const translation = annotationText(annotations.translation)
   const translated = inked(annotations.translation, size * 0.8)
   const annotationWidth = textWidth(translation, translated.size, style.textFont) / 2
@@ -445,7 +451,7 @@ function column(
     ...ink,
     above,
     // Como no GregorioTeX, o texto acima da pauta não afasta as notas.
-    aboveRight: Math.max(...above.map((a) => a.x + textWidth(a.text, a.size, style.aboveFont))),
+    aboveRight: Math.max(...above.map((a) => a.x + textWidth(a.text, a.size, a.chord ? 'TeX Gyre Pagella' : style.aboveFont))),
     translation,
     translationSize: translated.size,
     translationColor: translated.color,
@@ -649,7 +655,7 @@ export function layout(
     let edge = left()
     for (const col of columns)
       for (const a of col.above) {
-        const width = textWidth(a.text, a.size, style.aboveFont) * stretch
+        const width = textWidth(a.text, a.size, a.chord ? 'TeX Gyre Pagella' : style.aboveFont) * stretch
         const over = col.x + a.x * stretch + width - right
         if (over > 0) a.x -= Math.max(0, Math.min(over, col.x + a.x * stretch - edge)) / stretch
         edge = col.x + a.x * stretch + width
@@ -1044,6 +1050,7 @@ export function pixelBases(style: Engraving, lines: number) {
     subtitleSize: 1.2 * unit,
     commentarySize: unit,
     aboveSize: text * 0.85,
+    chordSize: text * 0.85,
     modeSize: unit * 1.25,
     textGap: text * 1.5,
     systemGap: unit * 0.75 + text / 4,

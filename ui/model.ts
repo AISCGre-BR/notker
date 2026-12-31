@@ -6,7 +6,9 @@ export type Format = 'gabc' | 'gly' | 'notker'
 export const glySupport: boolean = false
 export type Liquescence = 'Deminutus' | 'AuctusAscending' | 'AuctusDescending'
 export type Orientation = 'Ascending' | 'Descending' | 'Upright'
+export type Chord = { text: string; prefix: string; rubric: string }
 export type Note = {
+  chord?: Chord
   kind: 'note'
   index: number
   glyph: {
@@ -53,11 +55,15 @@ export type Group = {
   nabc?: boolean
   comments: string[]
   lyric: string
+  chord?: Chord
   joined: boolean
   symbols: MusicSymbol[]
 }
 /** Nome provisório de uma peça nova. Não é desenhado como título. */
 export const untitled = 'Sem título'
+export function hasChords(score: Score) {
+  return score.groups.some((g) => g.chord || g.symbols.some((s) => s.kind === 'note' && s.chord))
+}
 export type Score = {
   comments: string[]
   title: string
@@ -170,7 +176,7 @@ export type Operation =
   | {
       type: 'noteExtra'
       index: number
-      kind: 'choral' | 'nabcChoral' | 'ledger' | 'space' | 'above'
+      kind: 'choral' | 'nabcChoral' | 'ledger' | 'space' | 'above' | 'chord'
       value: string
     }
   | { type: 'eraseMark'; index: number; kind: 'mora' | 'horizontal' | 'vertical' | 'special' }

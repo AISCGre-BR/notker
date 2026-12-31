@@ -543,6 +543,14 @@
     "When no file is opened.",
     "Quando non si apre alcun file."
   ],
+  "Retomar última sessão": [
+    "Resume last session",
+    "Riprendi l'ultima sessione"
+  ],
+  "Não foi possível retomar a última sessão.": [
+    "Could not resume the last session.",
+    "Impossibile riprendere l'ultima sessione."
+  ],
   "Partitura em branco": [
     "Blank score",
     "Partitura vuota"
@@ -3346,5 +3354,274 @@
   "Apagar também a base do GregoBase, que será baixada de novo na próxima busca": [
     "Also clear the GregoBase database, which will be downloaded again on the next search",
     "Cancella anche la banca dati GregoBase, che sarà scaricata di nuovo alla prossima ricerca"
+  ],
+  "Verificar atualizações…": [
+    "Check for updates…",
+    "Verifica aggiornamenti…"
+  ],
+  "Salvamento": [
+    "Saving",
+    "Salvataggio"
+  ],
+  "Salvamento automático": [
+    "Autosave",
+    "Salvataggio automatico"
+  ],
+  "Grava arquivos já salvos após 5 segundos sem alterações. Se houver um conflito, pede que você salve manualmente.": [
+    "Saves existing files after 5 seconds without changes. If there is a conflict, asks you to save manually.",
+    "Salva i file esistenti dopo 5 secondi senza modifiche. In caso di conflitto, chiede di salvare manualmente."
+  ],
+  "— Salvamento automático pausado": [
+    "— Autosave paused",
+    "— Salvataggio automatico in pausa"
+  ],
+  "— Salvando…": [
+    "— Saving…",
+    "— Salvataggio…"
+  ],
+  "— Salvo automaticamente": [
+    "— Autosaved",
+    "— Salvato automaticamente"
+  ],
+  "Salvamento automático pausado.": [
+    "Autosave paused.",
+    "Salvataggio automatico in pausa."
+  ],
+  "Use Salvar ou Salvar como para continuar.": [
+    "Use Save or Save As to continue.",
+    "Usa Salva o Salva con nome per continuare."
+  ],
+  "O arquivo foi alterado, movido ou apagado fora do Notker.": [
+    "The file was changed, moved or deleted outside Notker.",
+    "Il file è stato modificato, spostato o eliminato al di fuori di Notker."
+  ],
+  "Salve a partitura manualmente para definir o arquivo de destino.": [
+    "Save the score manually to set its destination file.",
+    "Salva manualmente la partitura per impostare il file di destinazione."
+  ],
+  "Há avisos que precisam ser confirmados ao salvar.": [
+    "There are warnings that need confirmation when saving.",
+    "Ci sono avvisi da confermare durante il salvataggio."
+  ],
+  "A partitura mudou durante o salvamento.": [
+    "The score changed while saving.",
+    "La partitura è cambiata durante il salvataggio."
+  ],
+  "Verificar atualizações automaticamente": [
+    "Check for updates automatically",
+    "Verifica automaticamente gli aggiornamenti"
+  ],
+  "Consulta as versões públicas sem interromper a edição.": [
+    "Checks public releases without interrupting editing.",
+    "Controlla le versioni pubbliche senza interrompere la modifica."
+  ],
+  "Atualizações do Notker": [
+    "Notker updates",
+    "Aggiornamenti di Notker"
+  ],
+  "Versão em uso": [
+    "Current version",
+    "Versione in uso"
+  ],
+  "Verificando atualizações…": [
+    "Checking for updates…",
+    "Ricerca aggiornamenti…"
+  ],
+  "Não foi possível verificar atualizações. Tente novamente quando estiver conectado.": [
+    "Could not check for updates. Try again when you are online.",
+    "Impossibile verificare gli aggiornamenti. Riprova quando sei online."
+  ],
+  "Nova versão disponível": [
+    "New version available",
+    "Nuova versione disponibile"
+  ],
+  "Baixe o pacote adequado ao seu sistema. Sua partitura continuará aberta.": [
+    "Download the package for your system. Your score will remain open.",
+    "Scarica il pacchetto adatto al tuo sistema. La partitura resterà aperta."
+  ],
+  "Novidades": [
+    "What's new",
+    "Novità"
+  ],
+  "Instalador Windows": [
+    "Windows installer",
+    "Programma di installazione Windows"
+  ],
+  "Windows portátil (ZIP)": [
+    "Windows portable (ZIP)",
+    "Windows portatile (ZIP)"
+  ],
+  "macOS Apple Silicon (DMG)": [
+    "macOS Apple Silicon (DMG)",
+    "macOS Apple Silicon (DMG)"
+  ],
+  "macOS Intel (DMG)": [
+    "macOS Intel (DMG)",
+    "macOS Intel (DMG)"
+  ],
+  "Linux (AppImage)": [
+    "Linux (AppImage)",
+    "Linux (AppImage)"
+  ],
+  "Ver versão no GitHub": [
+    "View release on GitHub",
+    "Vedi la versione su GitHub"
+  ],
+  "Não foi possível abrir o download. Tente novamente.": [
+    "Could not open the download. Try again.",
+    "Impossibile aprire il download. Riprova."
+  ],
+  "Você já está usando a versão mais recente disponível.": [
+    "You are already using the latest available version.",
+    "Stai già usando la versione più recente disponibile."
+  ],
+  "Verificar novamente": [
+    "Check again",
+    "Verifica di nuovo"
+  ],
+  "Ver atualização": [
+    "View update",
+    "Vedi aggiornamento"
+  ],
+  "Ocultar aviso de atualização": [
+    "Hide update notification",
+    "Nascondi avviso di aggiornamento"
+  ],
+  "Marcações do maestro": [
+    "Conductor marks",
+    "Annotazioni del direttore"
+  ],
+  "Circular nota": [
+    "Circle note",
+    "Cerchia nota"
+  ],
+  "Escrever texto": [
+    "Write text",
+    "Scrivi testo"
+  ],
+  "Desenhar": [
+    "Draw",
+    "Disegna"
+  ],
+  "Círculo": [
+    "Circle",
+    "Cerchio"
+  ],
+  "Desenho": [
+    "Drawing",
+    "Disegno"
+  ],
+  "Arraste para desenhar perto das notas.": [
+    "Drag to draw near the notes.",
+    "Trascina per disegnare vicino alle note."
+  ],
+  "Escreva abaixo e clique na pauta.": [
+    "Type below and click the staff.",
+    "Scrivi sotto e fai clic sul pentagramma."
+  ],
+  "Clique nas notas que deseja circular.": [
+    "Click the notes you want to circle.",
+    "Fai clic sulle note da cerchiare."
+  ],
+  "Escolha uma ferramenta ou selecione uma marcação.": [
+    "Choose a tool or select a mark.",
+    "Scegli uno strumento o seleziona un’annotazione."
+  ],
+  "Lembrete do maestro": [
+    "Conductor note",
+    "Promemoria del direttore"
+  ],
+  "Circular seleção": [
+    "Circle selection",
+    "Cerchia selezione"
+  ],
+  "Mostrar marcações": [
+    "Show marks",
+    "Mostra annotazioni"
+  ],
+  "Incluir marcações na impressão e exportação": [
+    "Include marks in print and export",
+    "Includi annotazioni in stampa ed esportazione"
+  ],
+  "Revisar posição": [
+    "Review position",
+    "Rivedi posizione"
+  ],
+  "Excluir marcação": [
+    "Delete mark",
+    "Elimina annotazione"
+  ],
+  "Aplicar alterações": [
+    "Apply changes",
+    "Applica modifiche"
+  ],
+  "Mover para a nota selecionada": [
+    "Move to selected note",
+    "Sposta sulla nota selezionata"
+  ],
+  "Escreva o texto da marcação primeiro.": [
+    "Enter the mark text first.",
+    "Inserisci prima il testo dell’annotazione."
+  ],
+  "As marcações não podem ser incluídas em LaTeX. Use PDF, SVG ou PNG.": [
+    "Marks cannot be included in LaTeX. Use PDF, SVG or PNG.",
+    "Le annotazioni non possono essere incluse in LaTeX. Usa PDF, SVG o PNG."
+  ],
+  "O GABC incorporado aos arquivos exportados também guarda as marcações, mesmo quando elas não são impressas.": [
+    "Embedded GABC also contains the marks, even when they are not printed.",
+    "Il GABC incorporato contiene anche le annotazioni, anche quando non vengono stampate."
+  ],
+  "Ensaio": [
+    "Rehearsal",
+    "Prova"
+  ],
+  "Exportar GABC sem macros de cifra…": [
+    "Export GABC without chord macros…",
+    "Esporta GABC senza macro per gli accordi…"
+  ],
+  "Apagar a cifra": ["Delete chord", "Elimina accordo"],
+  "Cifra inválida. Use A–G, acidentes, extensões e baixo opcional (ex.: C#m7/G#).": [
+    "Invalid chord. Use A–G, accidentals, extensions and optional bass (e.g. C#m7/G#).",
+    "Accordo non valido. Usa A–G, alterazioni, estensioni e basso facoltativo (es. C#m7/G#)."
+  ],
+  "Edite os múltiplos textos acima da pauta em Código.": [
+    "Edit multiple above-staff texts in Code.",
+    "Modifica i testi multipli sopra il rigo in Codice."
+  ],
+  "Macro de cifra inválida; edite-a em Código.": [
+    "Invalid chord macro; edit it in Code.",
+    "Macro dell’accordo non valida; modificala in Codice."
+  ],
+  "Há várias diretivas deste tipo. Edite-as individualmente em Código.": [
+    "There are several directives of this type. Edit them individually in Code.",
+    "Ci sono più direttive di questo tipo. Modificale singolarmente in Codice."
+  ],
+  "Cifra": [
+    "Chord",
+    "Accordo"
+  ],
+  "Cifras": [
+    "Chords",
+    "Accordi"
+  ],
+  "Inserir ou editar cifra…": [
+    "Insert or edit chord…",
+    "Inserisci o modifica accordo…"
+  ],
+  "Mostrar cifras": [
+    "Show chords",
+    "Mostra accordi"
+  ],
+  "Cor das cifras": [
+    "Chord color",
+    "Colore degli accordi"
+  ],
+  "Tamanho das cifras": [
+    "Chord size",
+    "Dimensione degli accordi"
+  ],
+  "Clique duplo para editar a cifra": [
+    "Double-click to edit the chord",
+    "Doppio clic per modificare l’accordo"
   ]
 }

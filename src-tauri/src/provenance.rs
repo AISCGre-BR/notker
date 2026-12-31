@@ -304,6 +304,26 @@ mod tests {
     }
 
     #[test]
+    fn conductor_marks_roundtrip_in_editable_exports() {
+        use notker::{document::{Format, Revision}, maestro::{self, Draft, Mark, Shape}};
+        let text = "name: Ensaio;\n%%\n(c4) A(g) B(h) (::)\n";
+        let revision = Revision::parse(Format::Gabc, text).unwrap();
+        let mark = Mark::new(Draft {
+            note: 1, color: "#2459b7".into(),
+            shape: Shape::Text { text: "Respire & atenção!".into(), at: [0, -150] },
+        }, revision.document.scores().next().unwrap()).unwrap();
+        let marked = maestro::with_marks(text, &[mark.clone()]).unwrap();
+        let origin = Origin { sources: vec![("ensaio.gabc".into(), marked.clone())], ..Default::default() };
+        for (extension, blank) in samples() {
+            let bytes = embed(extension, blank, &origin).unwrap();
+            let sources = extract(&Path::new("ensaio").with_extension(extension), &bytes).unwrap().unwrap();
+            assert_eq!(sources, vec![marked.clone()]);
+            let opened = Revision::parse(Format::Gabc, &sources[0]).unwrap();
+            assert_eq!(maestro::marks(opened.document.scores().next().unwrap()).unwrap(), vec![mark.clone()]);
+        }
+    }
+
+    #[test]
     fn author_and_source_are_only_written_when_given() {
         for (extension, blank) in samples() {
             let out = embed(extension, blank, &Origin::default()).unwrap();

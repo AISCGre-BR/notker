@@ -9,6 +9,7 @@ import { readInk, stripInk, withInk, type Ink } from './ink'
 const props = defineProps<{
   /** O texto que já existe ali, com a cor e o tamanho próprios. */
   source: string
+  chordMode?: boolean
   /** Partes com formatação, que só o Código separa. */
   complex: boolean
   /** Textos já usados na peça e os mais comuns. */
@@ -22,16 +23,16 @@ const props = defineProps<{
   notice: string
 }>()
 const emit = defineEmits<{ close: []; save: [source: string] }>()
-const initial = annotationText(props.source)
+const initial = props.chordMode ? props.source : annotationText(props.source)
 const text = ref(initial)
 const ink = ref<Ink>(props.source ? readInk(props.source) : { ...props.last })
 const field = ref<HTMLInputElement>()
-const invalid = computed(() => /[()[\]{}\\<>%$|]/.exec(text.value)?.[0])
+const invalid = computed(() => (props.chordMode ? /[\[\]{}\\<>%$|&_^~]/ : /[()[\]{}\\<>%$|]/).exec(text.value)?.[0])
 const place = {
   left: Math.max(8, Math.min(props.x - 12, window.innerWidth - 348)) + 'px',
   top: Math.max(8, Math.min(props.y - 48, window.innerHeight - 190)) + 'px',
 }
-const result = computed(() => withInk(text.value.trim(), ink.value, false))
+const result = computed(() => props.chordMode ? text.value.trim() : withInk(text.value.trim(), ink.value, false))
 onMounted(() => {
   field.value?.focus()
   field.value?.select()
@@ -52,8 +53,8 @@ async function paint(patch: Ink) {
   field.value?.focus()
 }
 function suggest(source: string) {
-  text.value = annotationText(source)
-  if (stripInk(source) !== source) ink.value = readInk(source)
+  text.value = props.chordMode ? source : annotationText(source)
+  if (!props.chordMode && stripInk(source) !== source) ink.value = readInk(source)
   save()
 }
 </script>
@@ -63,7 +64,7 @@ function suggest(source: string) {
     <form
       class="above-box sc-menu"
       role="dialog"
-      :aria-label="translate('Texto acima da pauta')"
+      :aria-label="translate(chordMode ? 'Cifra' : 'Texto acima da pauta')"
       novalidate
       :style="place"
       @submit.prevent="save"
@@ -79,10 +80,10 @@ function suggest(source: string) {
             ref="field"
             v-model="text"
             class="sc-input"
-            :aria-label="translate('Texto acima da pauta')"
-            placeholder="Ex.: Schola"
+            :aria-label="translate(chordMode ? 'Cifra' : 'Texto acima da pauta')"
+            :placeholder="chordMode ? 'C#m7/G#' : 'Ex.: Schola'"
             autocomplete="off"
-            :style="{ color: ink.color ?? base.color }"
+            :style="{ color: chordMode ? undefined : ink.color ?? base.color }"
             :disabled="busy"
           />
           <button
@@ -97,8 +98,8 @@ function suggest(source: string) {
             v-if="initial"
             type="button"
             class="sc-btn sc-btn--icon sc-btn--danger"
-            aria-label="Apagar o texto"
-            title="Apagar o texto"
+             :aria-label="translate(chordMode ? 'Apagar a cifra' : 'Apagar o texto')"
+            :title="translate(chordMode ? 'Apagar a cifra' : 'Apagar o texto')"
             :disabled="busy"
             @click="emit('save', '')"
           >
@@ -123,15 +124,15 @@ function suggest(source: string) {
             :disabled="busy"
             @click="suggest(item)"
           >
-            {{ annotationText(item) }}
+            {{ chordMode ? item : annotationText(item) }}
           </button>
         </div>
-        <InkFields :ink="ink" :base="base" :disabled="busy" @change="paint" />
+        <InkFields v-if="!chordMode" :ink="ink" :base="base" :disabled="busy" @change="paint" />
       </template>
       <p v-if="invalid" class="alert" role="alert">
         Retire o sinal {{ invalid }}. O GABC o usa com outro sentido.
       </p>
-      <p v-else-if="notice" class="alert" role="alert">{{ notice }}</p>
+      <p v-else-if="notice" class="alert" role="alert">{{ translate(notice) }}</p>
     </form>
   </div>
 </template>

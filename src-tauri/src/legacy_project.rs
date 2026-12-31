@@ -119,6 +119,7 @@ fn flatten(
                             parent.to_owned()
                         },
                         chants: vec![],
+                        maestro: Default::default(),
                     });
                     groups.len() - 1
                 });
@@ -136,6 +137,7 @@ fn flatten(
                     groups.push(ProjectGroup {
                         name: path,
                         chants: vec![],
+                        maestro: Default::default(),
                     });
                 } else {
                     flatten(children, &path, chants, groups)?;
@@ -195,6 +197,7 @@ pub fn import(bytes: &[u8]) -> Result<ProjectFile, String> {
         groups.push(ProjectGroup {
             name: "Cantos".into(),
             chants: rest,
+            maestro: Default::default(),
         })
     }
     Ok(ProjectFile { version: 1, groups })

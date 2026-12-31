@@ -291,6 +291,84 @@ tamanho e cor de todos ficam em **Aparência**, seção **Textos**.
 Como no Gregorio, um texto longo passa por cima das notas seguintes sem afastá-las. Só há mais espaço
 quando dois textos se cobririam. Perto da margem, o texto recua para caber.
 
+### Cifras para acompanhamento
+
+Selecione a nota onde o acorde começa e clique em **Cifra** na barra de
+ferramentas (Início ou Texto). Digite o acorde e pressione `Enter`.
+Para mudar de acorde durante um melisma, selecione outra nota da mesma
+sílaba e repita o comando.
+Um clique duplo em uma cifra existente abre o mesmo editor para mudar ou
+apagar. Aceita, por exemplo, `Am`, `C#m7/G#`, `Bbmaj7`, `G7(b9)` e
+`C6/9`. Os acidentes são normalizados para ♯ e ♭.
+
+Cifras e rubricas podem coexistir e são editáveis separadamente. Em
+**Aparência**, seção **Textos**, ajuste **Cor das cifras**, **Tamanho das cifras**
+ou desative **Mostrar cifras** para imprimir sem os acordes.
+Na vista moderna, as cifras acompanham a transposição, inclusive o baixo
+de inversão; a edição altera o acorde original, não o acorde transposto.
+
+A primeira nota usa a indicação da sílaba (`<alt>…</alt>`). Nas demais,
+o Notker escreve `[alt:…]` antes da nota de destino. No exemplo, a primeira
+cifra acompanha `g` e a segunda começa em `h`. Digite `G7(b9)` no editor.
+O Notker acrescenta os escapes `$` nos parênteses da diretiva para que o
+Gregorio leia a extensão inteira.
+
+```gabc
+(c4) A<alt>\NotkerCifra{C♯m7/G♯} Solo</alt>(g[alt:\NotkerCifra{G7$(♭9$)}]/h) be(i) (::)
+```
+
+A exportação LaTeX inclui `notker.sty`, necessário para compilar esse
+GABC com GregorioTeX. Em um documento LaTeX próprio, copie o pacote e
+carregue `\usepackage{notker}`. Para outros leitores GABC sem o pacote,
+use **Arquivo → Exportar GABC sem macros de cifra…**: a cópia mantém os
+acordes como texto acima da pauta, mas perde o reconhecimento semântico
+de cifras. O original fica intacto; escolha um arquivo novo. O leitor
+externo deve oferecer uma fonte com os acidentes musicais.
+
+### Marcações do maestro
+
+Para anotações de ensaio, separadas do texto e das notas da partitura, abra
+**Marcações do maestro** na barra de ferramentas, nas abas Início e Estudo,
+ou em **Exibir → Marcações do maestro**. Não é necessário converter a peça
+em projeto: as marcas são guardadas em comentários reservados no cabeçalho
+do GABC, sem alterar as notas ou a letra. Salve normalmente.
+
+- **Circular nota**: escolha a cor e clique nas notas. **Circular seleção**
+  circula as notas do intervalo selecionado.
+- **Escrever texto**: digite o lembrete no painel e clique no lugar desejado.
+- **Desenhar**: clique e arraste junto à pauta para traçar à mão livre.
+- Escolha uma das cores ou uma cor personalizada. Na lista, selecione uma
+  marca para editar seu texto ou cor com **Aplicar alterações**, mudar a
+  nota de referência com **Mover para a nota selecionada** ou apagar com
+  **Excluir marcação**. Ctrl+Z desfaz.
+- **Mostrar marcações** controla a vista quadrada e moderna. Marque
+  **Incluir marcações na impressão e exportação** para que apareçam no
+  resultado final; por padrão, saem sem marcas. Esta escolha vale para
+  a sessão, independentemente da visibilidade no editor.
+
+As marcas acompanham suas notas quando a pauta muda de escala ou disposição,
+inclusive na transposição. Se mudar a quantidade de notas por grupo, as marcas
+da peça ficam ocultas e sinalizadas com **Revisar posição**. Selecione a
+nota correta e recoloque a marca pelo painel. Alterações que conservam a
+quantidade de notas por grupo podem ainda exigir revisão manual. Desenhos muito
+longos não se dividem automaticamente entre pautas; prefira traços curtos.
+Esc encerra a ferramenta ativa.
+
+A impressão e o PDF nas duas vistas, além de SVG e PNG na vista quadrada,
+podem incluir as marcas. LaTeX/Gregorio ignora esses comentários e não
+desenha as marcações do maestro. O GABC exportado continua a guardá-las.
+
+Se o código GABC estiver incorporado ao PDF, PNG ou SVG pelo Notker, a
+reabertura recupera também as marcas, mesmo quando não aparecem na
+partitura final. Para compartilhar uma versão sem essas informações,
+desative a incorporação do código nas configurações de exportação e deixe
+desmarcada a inclusão visual. Editores externos podem eliminar comentários
+ou metadados; preserve o GABC original.
+
+Projetos que já tinham a camada de marcações separada migram os dados para
+o GABC de cada peça ao abrir e salvar. Projetos marcados usam a versão 2
+do formato .notker; projetos antigos continuam sendo lidos.
+
 ### Capitular
 
 A capitular é um elemento separado, embora no GABC continue a ser a primeira letra da sílaba. Clique
@@ -507,7 +585,7 @@ Os mesmos formatos ficam no menu **Arquivo**.
 | SVG | Vetorial, com as fontes incorporadas. |
 | PNG | Imagem com 1840 pixels de largura. |
 | PDF | Abre a prévia com a peça ativa. |
-| LaTeX + GABC | Pasta com `main.tex` e `partitura.gabc` para o GregorioTeX. |
+| LaTeX + GABC | Pasta com `main.tex`, `partitura.gabc` e `notker.sty` para o GregorioTeX. |
 
 O PDF, o PNG e o SVG levam nos metadados o título e a versão do Notker. Em **Configurações**, você pode
 acrescentar o nome de autor (independente do nome da saudação) e guardar a partitura editável, incluindo o GABC de origem. Com o GABC, **Abrir** recupera a partitura a partir do próprio
@@ -554,6 +632,22 @@ A mínima e a vírgula não têm pausa.
   inesperada, ele oferece recuperá-la. O arquivo original não é alterado.
 - A recuperação não guarda o histórico de desfazer.
 
+## Atualizações
+
+O Notker consulta as versões estáveis publicadas no GitHub ao abrir e a cada
+duas horas enquanto estiver em uso. Essa consulta ocorre em segundo plano,
+não envia partituras e não impede o uso sem conexão. Se houver uma versão
+mais recente, aparece um aviso acima da faixa de ferramentas. Escolha
+**Ver atualização** para consultar as notas e abrir os downloads disponíveis
+para seu sistema no navegador. No Windows, escolha entre o instalador e o
+ZIP portátil quando ambos estiverem disponíveis. O Notker não substitui o
+programa nem fecha a peça automaticamente.
+
+Você pode fechar o aviso e consultar novamente em
+**Ajuda → Verificar atualizações…**, mesmo com a consulta automática desligada.
+Em **Configurações… → Geral**, desmarque **Verificar atualizações automaticamente**
+se preferir fazer a consulta manualmente.
+
 ## Configurações
 
 Em **Configurações…**, escolha o idioma da interface. Em **Exibir**, ative **Letras GABC na pauta**
@@ -574,11 +668,53 @@ a sílaba e os sinais GABC e NABC. O andamento continua a ser ajustado em BPM.
 | **Autor** | Nome gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado. |
 | **Guardar a partitura editável** | Em **Exportação**, escolha **Sim, guardar** para reabrir o PDF, PNG ou SVG no Notker e editar a partitura. O GABC e os comentários ficam acessíveis a quem receber o arquivo. Vem desligado. |
 | **Vista inicial** | Partitura, Dividido ou Código ao abrir o app. |
-| **Começar com** | Tela inicial ou partitura em branco, quando nenhum arquivo é aberto. |
+| **Começar com** | Tela inicial (padrão), partitura em branco ou **Retomar última sessão**, quando nenhum arquivo é aberto. |
+| **Verificar atualizações automaticamente** | Consulta as versões estáveis em segundo plano. Pode ser desligada; a consulta manual continua disponível. |
+| **Salvamento automático** | Em Geral, permite gravar revisões válidas de documentos já salvos após cinco segundos sem alterações. Vem desligado. |
 | **Ouvir a nota ao editar** | Toca a nota inserida ou movida. |
 | **Andamento padrão, em BPM** | Andamento ao abrir o app. O campo ao lado do botão de tocar vale só para a sessão. |
 | **Atalhos** | Troca as combinações das nove ações principais. |
-| **Memória do Notker** | **Apagar memória…** volta ao estado da primeira abertura: configurações, atalhos, estilos, cores, últimos arquivos e buscas e cópia de recuperação. Se quiser, apaga também a base do GregoBase. As partituras não são alteradas. |
+| **Memória do Notker** | **Apagar memória…** volta ao estado da primeira abertura: configurações, atalhos, estilos, cores, últimos arquivos e buscas, última sessão e cópia de recuperação. Se quiser, apaga também a base do GregoBase. As partituras não são alteradas. |
+
+### Retomar o último trabalho
+
+Em **Configurações → Geral → Começar com**, escolha **Retomar última sessão**.
+Ao abrir o Notker novamente, ele reabre o documento salvo que estava em uso
+(GABC ou projeto .notker), na peça, vista e zoom anteriores, e retoma a nota
+ou intervalo selecionado quando ainda existem. Se o arquivo mudou fora do
+Notker, o conteúdo lido é o que está no disco, sem gravar nada automaticamente.
+
+Essa opção não salva a música por conta própria: alterações não salvas continuam
+na cópia de recuperação, que tem prioridade sobre a reabertura automática.
+Abrir um arquivo pelo sistema também tem prioridade. Se não houver um documento
+salvo para retomar, o Notker mostra a tela inicial; se ele não puder ser aberto,
+mostra um aviso. Voltar à tela inicial ou criar uma nova peça sem salvá-la
+encerra a sessão do arquivo anterior.
+
+### Salvamento automático
+
+Ative **Salvamento automático** em **Configurações → Geral → Salvamento**.
+O Notker grava as alterações válidas de um GABC ou projeto .notker que já tem
+um arquivo de destino, após cinco segundos sem alterações e sem uma operação
+ou diálogo pendente. Na barra do documento, **— Salvo automaticamente** confirma
+a gravação; **— Editado** indica que há mudanças ainda não gravadas.
+O histórico de desfazer e refazer continua disponível.
+
+- Para uma partitura nova ou importada, use **Salvar** primeiro para escolher
+  o destino.
+- Um rascunho GABC com erros continua protegido pela cópia de recuperação
+  local; o salvamento automático espera que o código seja corrigido. Campos de
+  letra, tradução ou outros ajustes ainda não aplicados também não são gravados
+  parcialmente.
+- Se outro programa modificar, mover ou apagar o arquivo, ou se houver um
+  erro de gravação ou aviso a confirmar, o Notker mostra **— Salvamento automático pausado**. O original não é recriado nem substituído automaticamente.
+  Use **Salvar como** para outro arquivo ou **Salvar** para decidir
+  explicitamente o que fazer. Uma gravação manual bem-sucedida reativa a opção
+  para aquele documento.
+
+Ao sair com alterações que ainda não foram gravadas, a confirmação de saída
+continua funcionando. Desativar o salvamento automático não desativa a cópia
+de recuperação de rascunhos.
 
 ## Atalhos
 

@@ -6,7 +6,7 @@ import {
   BookOpenCheck, BookOpen, BookImage, ClipboardPaste, Copy, Scissors, CopyPlus, FilePlus, FolderPlus, FolderInput,
   Save, Search, Printer, Download, Maximize2, MousePointer2, Pencil, Settings2,
   MessageSquareText, Languages, Split, Merge, Type, Heading, Eraser, LayoutTemplate,
-  Ruler, Palette, Layers, ScanSearch, Music, AudioLines, SkipBack, RotateCcw, SwatchBook, TextCursorInput,
+  Ruler, Palette, Layers, ScanSearch, Music, AudioLines, SkipBack, RotateCcw, SwatchBook, TextCursorInput, PenLine, Music2,
 } from '@lucide/vue'
 import { AboveIcon, ScoreIcon, ModernIcon, PorrectusIcon, LyricIcon, InsertIcon } from './scoreIcons'
 import { sectionIcons } from './paletteSections'
@@ -19,8 +19,9 @@ const group = (label: string, ...actions: string[]): ToolbarGroup => ({ label, a
 export const toolbarTabs: readonly ToolbarTab[] = [
   { id: 'home', label: 'Início', groups: [
     group('Começar', 'file.new', 'file.open', 'file.gregobase', 'file.metadata'),
-    group('Escrita', 'lyrics.edit', 'notation.insert', 'notation.shape', 'syllable.open'),
+    group('Escrita', 'lyrics.edit', 'notation.insert', 'notation.shape', 'syllable.open', 'lyrics.chord'),
     group('Saída', 'file.save', 'file.print'),
+    group('Ensaio', 'maestro.panel'),
     group('Trecho', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate'),
     group('Seleção', 'select.neume', 'select.syllable'),
   ] },
@@ -41,7 +42,7 @@ export const toolbarTabs: readonly ToolbarTab[] = [
     group('Ajustes', 'note.advanced', 'edit.clean'),
   ] },
   { id: 'lyrics', label: 'Texto', groups: [
-    group('Escrita', 'lyrics.edit', 'lyrics.translate', 'lyrics.above', 'lyrics.aboveMode', 'lyrics.comment'),
+    group('Escrita', 'lyrics.edit', 'lyrics.translate', 'lyrics.above', 'lyrics.aboveMode', 'lyrics.chord', 'lyrics.comment'),
     group('Sílaba', 'syllable.open', 'syllable.split', 'syllable.join', 'syllable.annotations'),
     group('Peça', 'file.metadata'),
   ] },
@@ -57,6 +58,7 @@ export const toolbarTabs: readonly ToolbarTab[] = [
   { id: 'study', label: 'Estudo', groups: [
     group('Leitura', 'view.modern', 'view.score', 'view.staffLetters', 'view.reference'),
     group('Som', 'play.rhythm', 'play.resetPitch', 'play.start'),
+    group('Ensaio', 'maestro.panel'),
   ] },
   { id: 'project', label: 'Projeto', groups: [
     group('Organizar', 'project.new', 'project.convert', 'project.saveAs'),
@@ -117,6 +119,7 @@ const presentation: Record<string, [Component, string?]> = {
   'edit.clean': [BrushCleaning, 'Retirar sinais'],
   'lyrics.edit': [LyricIcon, 'Editar letra'],
   'lyrics.translate': [Languages, 'Tradução'],
+  'lyrics.chord': [Music2, 'Cifra'],
   'lyrics.above': [TextInitial, 'Texto acima da pauta'],
   'lyrics.aboveMode': [AboveIcon],
   'lyrics.comment': [MessageSquareText, 'Comentário'],
@@ -139,6 +142,7 @@ const presentation: Record<string, [Component, string?]> = {
   'view.score': [ScoreIcon],
   'view.staffLetters': [Music, 'Letras GABC na pauta'],
   'view.reference': [BookImage, 'Referência'],
+  'maestro.panel': [PenLine],
   'play.rhythm': [AudioLines],
   'play.resetPitch': [RotateCcw, 'Altura original'],
   'play.start': [SkipBack],

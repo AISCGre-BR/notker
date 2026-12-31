@@ -59,10 +59,7 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
     let invalid = || "Grupo ou canto inexistente.".to_string();
     match op {
         Operation::Convert => {}
-        Operation::AddGroup { name } => groups.push(ProjectGroup {
-            name: named(name)?,
-            chants: vec![],
-        }),
+        Operation::AddGroup { name } => groups.push(ProjectGroup::new(named(name)?, vec![])),
         Operation::RenameGroup { group, name } => {
             groups.get_mut(group).ok_or_else(invalid)?.name = named(name)?
         }
@@ -93,16 +90,16 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
         }
         Operation::Duplicate { group, index } => {
-            let chants = &mut groups.get_mut(group).ok_or_else(invalid)?.chants;
-            let chant = chants.get(index).ok_or_else(invalid)?.clone();
-            chants.insert(index + 1, chant);
+            let group = groups.get_mut(group).ok_or_else(invalid)?;
+            let chant = group.chants.get(index).ok_or_else(invalid)?.clone();
+            group.chants.insert(index + 1, chant);
         }
         Operation::Remove { group, index } => {
-            let chants = &mut groups.get_mut(group).ok_or_else(invalid)?.chants;
-            if index >= chants.len() {
+            let group = groups.get_mut(group).ok_or_else(invalid)?;
+            if index >= group.chants.len() {
                 return Err(invalid());
             }
-            chants.remove(index);
+            group.chants.remove(index);
         }
         Operation::Move {
             group,
@@ -198,7 +195,11 @@ pub async fn neume_file(app: AppHandle, data: Option<String>) -> Result<Option<S
     let Some(file) = file else { return Ok(None) };
     let path = file.into_path().map_err(|e| e.to_string())?;
     if let Some(text) = data {
-        let path=if path.extension().is_none(){path.with_extension("json")}else{path};
+        let path = if path.extension().is_none() {
+            path.with_extension("json")
+        } else {
+            path
+        };
         notker::save(&path, &text).map_err(|e| e.to_string())?;
         Ok(Some(String::new()))
     } else {
@@ -264,6 +265,50 @@ mod tests {
         assert_eq!(exported.files[0], original);
         assert!(exported.files[1].contains("B(e.)"));
         assert_eq!(reopened.project_groups().unwrap()[1], ("Kyriale".into(), 1));
+    }
+    #[test]
+    fn maestro_marks_follow_a_chant_when_duplicated_moved_or_deleted() {
+        use notker::maestro::{Draft, Mark, Shape};
+        let r = Revision::parse(Format::Gabc, "%%\n(c4) A(g)").unwrap();
+        let mut p = r.project_file().unwrap();
+        let mark = Mark::new(
+            Draft {
+                note: 0,
+                color: "#bd2525".into(),
+                shape: Shape::Circle,
+            },
+            r.document.scores().next().unwrap(),
+        )
+        .unwrap();
+        p.groups[0].maestro.insert(0, vec![mark.clone()]);
+        // Legacy v2 migration writes metadata in the piece itself.
+        let mut p = ProjectFile::read(&p.write().unwrap()).unwrap();
+        assert!(p.groups[0].maestro.is_empty());
+        apply(&mut p, Operation::Duplicate { group: 0, index: 0 }).unwrap();
+        apply(
+            &mut p,
+            Operation::AddGroup {
+                name: "Outra".into(),
+            },
+        )
+        .unwrap();
+        apply(
+            &mut p,
+            Operation::Move {
+                group: 0,
+                index: 0,
+                target: 1,
+                position: 0,
+            },
+        )
+        .unwrap();
+        for group in &p.groups {
+            let revision = Revision::parse(Format::Gabc, &group.chants[0]).unwrap();
+            assert_eq!(notker::maestro::marks(revision.document.scores().next().unwrap()).unwrap(), vec![mark.clone()]);
+        }
+        apply(&mut p, Operation::Remove { group: 0, index: 0 }).unwrap();
+        assert!(p.groups[0].maestro.is_empty());
+        assert!(ProjectFile::read(&p.write().unwrap()).is_ok());
     }
     #[test]
     fn deleting_last_chant_does_not_commit() {

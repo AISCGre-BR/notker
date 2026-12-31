@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MaestroInk from './MaestroInk.vue'
+import type { MaestroDraft } from './maestro'
 import { t as translate } from './i18n'
 import { computed, inject, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
 import { pitchedSigns } from './summary'
@@ -49,6 +51,7 @@ import { between, frames, groupOf, noteKey, pickedNotes, type Box, type PickMode
 
 const props = defineProps<{
   score: Score
+  maestro?: MaestroDraft[]
   selected: number
   selectedBar?: MusicSymbol
   /** Chaves dos elementos selecionados, quando não são só notas seguidas. */
@@ -89,7 +92,7 @@ const emit = defineEmits<{
   title: [role?: SheetTextTarget['role']]
   /** Capitular, modo ou cabeçalho: abre o menu dele. */
   text: [target: SheetTextTarget]
-  above: [group: number, note?: number]
+  above: [group: number, note?: number, chord?: boolean]
   translation: [group: number]
   comment: [group: number]
   insert: [slot: Insertion]
@@ -260,9 +263,12 @@ function open(event: MouseEvent) {
       return emit('lyric', target.group)
     case 'above':
       return emit('above', target.group)
+    case 'chord':
+      return emit('above', target.group, undefined, true)
+    case 'chordNote':
     case 'aboveNote': {
       const group = groupOf(target, props.score.groups)
-      if (group !== undefined) emit('above', group, target.index)
+      if (group !== undefined) emit('above', group, target.index, target.kind === 'chordNote')
       return
     }
     case 'translation':
@@ -288,7 +294,8 @@ function down(event: PointerEvent) {
   if (!editable.value || event.button !== 0 || !event.isPrimary) return
   const element = event.target as Element
   if (element.closest('.title-hint')) return
-  pressed = keyAt(event)
+  // Em janela estreita, a barra de seleção pode deslocar a cifra entre os dois cliques.
+  if (event.detail !== 2 || !pressed?.startsWith('chord')) pressed = keyAt(event)
   if (!combined(event)) {
     // O neuma captura o ponteiro e recebe o próprio clique.
     if (element.closest('.nabc')) return
@@ -413,7 +420,9 @@ function abovePlaces(row: SheetLayout['systems'][number]): AbovePlace[] {
     return glyphs.map((g, i) => ({
       group: col.index,
       // O texto da primeira nota é o da sílaba, `<alt>` no GABC.
-      note: i && g.symbol.kind === 'note' ? g.symbol.index : undefined,
+      note: g.symbol.kind === 'note' && (i || g.symbol.extras?.some((e) => e.startsWith('[alt:')))
+        ? g.symbol.index
+        : undefined,
       x: col.x + (g.x - noteWidth / 2) * row.stretch,
       y,
       stretch: row.stretch,
@@ -563,10 +572,11 @@ function place(event: MouseEvent) {
     event.stopPropagation()
     const key = (event.target as Element | null)?.closest?.('[data-erase]')?.getAttribute('data-erase')
     const target = key ? readEraseKey(key) : undefined
+    if (target?.kind === 'chord') return emit('above', target.group, undefined, true)
     if (target?.kind === 'above') return emit('above', target.group)
-    if (target?.kind === 'aboveNote') {
+    if (target?.kind === 'aboveNote' || target?.kind === 'chordNote') {
       const group = groupOf(target, props.score.groups)
-      if (group !== undefined) return emit('above', group, target.index)
+      if (group !== undefined) return emit('above', group, target.index, target.kind === 'chordNote')
     }
     const hit = locateAbove(event)
     if (hit) emit('above', hit.group, hit.note)
@@ -1068,6 +1078,7 @@ function ledger(y: number) {
               pointed: target?.note.index === g.symbol.index,
             }"
             :data-note="g.symbol.index"
+            :data-maestro-unit="lineGap" data-maestro-x="0" data-maestro-y="0"
             :data-erase="erasable('note', g.symbol.index)"
           >
             <title>{{ pitchNames[g.symbol.pitch ?? ''] }} · {{ g.symbol.shape }}</title>
@@ -1189,6 +1200,7 @@ function ledger(y: number) {
               stroke="currentColor"
               :stroke-width="lineGap / 10"
             />
+            <MaestroInk v-for="(mark, mi) in (maestro ?? []).filter(m=>m.note===(g.symbol.kind==='note'?g.symbol.index:-1))" :key="'maestro'+mi" :mark="mark" :unit="lineGap" />
             <rect
               v-if="!clean"
               class="hit"
@@ -1266,15 +1278,17 @@ function ledger(y: number) {
           :x="item.x"
           :y="col.aboveY"
           :font-size="item.size"
-          :font-family="textFamily(style.aboveFont, !!printLayout)"
-          font-style="italic"
+          :font-family="textFamily(item.chord ? 'TeX Gyre Pagella' : style.aboveFont, !!printLayout)"
+          :font-style="item.chord ? 'normal' : 'italic'"
           :fill="item.color ?? style.aboveColor"
           :data-erase="
-            item.note === undefined ? erasable('above', col.index) : erasable('aboveNote', item.note)
+            item.note === undefined
+              ? erasable(item.chord ? 'chord' : 'above', col.index)
+              : erasable(item.chord ? 'chordNote' : 'aboveNote', item.note)
           "
         >
           {{ item.text }}
-          <title v-if="editable">{{ translate('Clique duplo para editar o texto acima da pauta') }}</title>
+          <title v-if="editable">{{ translate(item.chord ? 'Clique duplo para editar a cifra' : 'Clique duplo para editar o texto acima da pauta') }}</title>
         </text>
         <text
           v-if="col.translation"

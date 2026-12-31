@@ -118,6 +118,7 @@ engraving! {
         subtitle_size "subtitleSize" = 25..=400;
         commentary_size "commentarySize" = 25..=400;
         above_size "aboveSize" = 25..=400;
+        chord_size "chordSize" = 25..=400;
         mode_size "modeSize" = 25..=400;
         initial_size "initialSize" = 25..=400;
         text_gap "textGap" = 25..=400;
@@ -142,6 +143,7 @@ engraving! {
         rubric_color "rubricColor" = "#000000";
         symbol_color "symbolColor" = "#b22222";
         above_color "aboveColor" = "#b22222";
+        chord_color "chordColor" = "#000000";
     }
     switches {
         title "title" = false;
@@ -149,6 +151,7 @@ engraving! {
         notes "notes" = true;
         clef "clef" = true;
         custos "custos" = true;
+        chords "chords" = true;
     }
 }
 
@@ -199,6 +202,11 @@ pub fn required_fonts(page: &Page, style: &Engraving) -> Vec<FontFile> {
             })
     }) {
         families.push(style.above_font);
+    }
+    if style.chords && page.groups.iter().any(|g| {
+        g.chord.is_some() || g.symbols.iter().any(|s| matches!(s, crate::Symbol::Note(n) if n.chord.is_some()))
+    }) {
+        families.push(notker::chords::FONT);
     }
     if style.initial_lines != "0" {
         families.push(style.initial_font);

@@ -942,10 +942,85 @@ fn bracket(
     Ok(())
 }
 
+/// Uma diretiva [alt:…] vale para a próxima nota. Ao criar, escreva-a
+/// logo depois da nota anterior, antes de espaços como / que o Gregorio
+/// não aceita imediatamente antes de [alt:…].
+fn edit_above(
+    group: &mut Group,
+    segment: usize,
+    n: usize,
+    chord: bool,
+    value: &str,
+) -> Result<(), String> {
+    use notker::chords::{annotation, directive_text, note_annotations, with_symbol};
+    let index = group.segments[..segment]
+        .iter()
+        .flat_map(|s| &s.events)
+        .chain(&group.segments[segment].events[..n])
+        .filter(|e| e.note().is_some())
+        .count();
+    let directives = note_annotations(group)
+        .nth(index)
+        .ok_or("Nota inexistente.")?;
+    let (s, i, source) = match directives.as_slice() {
+        [] => {
+            let events = &group.segments[segment].events;
+            let start = events[..n]
+                .iter()
+                .rposition(|e| e.note().is_some())
+                .map_or(0, |i| i + 1);
+            let offset = events[start..n]
+                .iter()
+                .take_while(|e| arc_args(e).is_some())
+                .count();
+            (segment, start + offset, "")
+        }
+        [directive] => (directive.segment, directive.event, directive.text),
+        _ => {
+            return Err(
+                "Há várias diretivas deste tipo. Edite-as individualmente em Código.".into(),
+            );
+        }
+    };
+    let body = if chord {
+        with_symbol(source, value, true)?
+    } else {
+        let rubric = if value.is_empty() {
+            ""
+        } else {
+            directive_text(value)
+                .filter(|t| {
+                    !t.trim().is_empty()
+                        && !t.contains(['[', ']', '%', '|', '<', '>', '$', '(', ')', '\n', '\r'])
+                        && !t.contains(notker::chords::MACRO)
+                })
+                .ok_or("Valor de gravura inválido.")?
+        };
+        if let Some(a) = annotation(source) {
+            if rubric.is_empty() {
+                a.prefix.into()
+            } else {
+                format!("{} {rubric}", a.prefix)
+            }
+        } else if source.contains(notker::chords::MACRO) {
+            return Err("Macro de cifra inválida; edite-a em Código.".into());
+        } else {
+            rubric.to_owned()
+        }
+    };
+    let end = if directives.is_empty() { i } else { i + 1 };
+    let replacement = (!body.is_empty()).then(|| Event::Directive(format!("[alt:{body}]")));
+    group.segments[s].events.splice(i..end, replacement);
+    Ok(())
+}
+
 // As diretivas fixas e os espaços são eventos independentes, ligados à
 // nota anterior. Não modifique arcos, fusões ou linhas de extensão variável.
 fn note_extra(score: &mut Score, index: usize, kind: &str, value: &str) -> Result<(), String> {
     let (g, s, n) = locate(score, index)?;
+    if matches!(kind, "above" | "chord") {
+        return edit_above(&mut score.groups[g], s, n, kind == "chord", value);
+    }
     let events = &mut score.groups[g].segments[s].events;
     if matches!(kind, "choral" | "nabcChoral") {
         let is_nabc = kind == "nabcChoral";
@@ -1008,7 +1083,6 @@ fn note_extra(score: &mut Score, index: usize, kind: &str, value: &str) -> Resul
             (t.starts_with("[oll:") || t.starts_with("[ull:")) && !t.contains(['{', '}'])
         }
         ("space", Event::Space(_)) => true,
-        ("above", Event::Directive(t)) => t.starts_with("[alt:"),
         _ => false,
     };
     let event = if value.is_empty() {
@@ -1032,12 +1106,6 @@ fn note_extra(score: &mut Score, index: usize, kind: &str, value: &str) -> Resul
                             (matches!(left, "0" | "1") || length(left)) && length(right)
                         })
             }
-            "above" => {
-                let text = value.strip_prefix("[alt:").and_then(|v| v.strip_suffix(']'));
-                text.is_some_and(|t| {
-                    !t.trim().is_empty() && !t.contains(['[', '(', ')', '%', '|', '<', '>'])
-                })
-            }
             "space" => {
                 let raw = value.strip_prefix('!').unwrap_or(value);
                 matches!(raw, "" | "/" | "//" | "/0" | "/!" | " ")
@@ -1054,7 +1122,7 @@ fn note_extra(score: &mut Score, index: usize, kind: &str, value: &str) -> Resul
         }
         Some(parsed.into_iter().next().unwrap())
     };
-    if !matches!(kind, "ledger" | "space" | "above") {
+    if !matches!(kind, "ledger" | "space") {
         return Err("Tipo de diretiva desconhecido.".into());
     }
     // Preserve a diretiva de arco que precisa estar imediatamente após a nota.
@@ -1951,6 +2019,42 @@ mod tests {
         }
     }
     #[test]
+    fn chord_before_target_note_preserves_rubric_and_nabc() {
+        let source = "nabc-lines: 1;\n%%\n(c4) A(g[alt:Solo]/h|vi|i|ta) (::)";
+        let mut revision = Revision::parse(Format::Gabc, source).unwrap();
+        let score = revision.document.scores_mut().next().unwrap();
+        let original = score.clone();
+        note_extra(score, 1, "chord", "Bb7/F").unwrap();
+        assert_eq!(
+            score.groups[1].notation(),
+            r"g[alt:\NotkerCifra{B♭7/F} Solo]/h|vi|i|ta"
+        );
+        let saved = score.clone();
+        assert!(note_extra(score, 1, "chord", "G7(b9").is_err());
+        assert_eq!(*score, saved);
+        note_extra(score, 1, "above", "[alt:Tutti]").unwrap();
+        assert_eq!(
+            score.groups[1].notation(),
+            r"g[alt:\NotkerCifra{B♭7/F} Tutti]/h|vi|i|ta"
+        );
+        note_extra(score, 1, "above", "[alt:Solo]").unwrap();
+        note_extra(score, 1, "chord", "").unwrap();
+        assert_eq!(*score, original);
+        note_extra(score, 2, "chord", "Dm7(b9)").unwrap();
+        assert_eq!(
+            score.groups[1].notation(),
+            r"g[alt:Solo]/h|vi|[alt:\NotkerCifra{Dm7$(♭9$)}]i|ta"
+        );
+        let notation = score.groups[1].notation();
+        let project = revision.write(Format::Project).unwrap();
+        let mut imported = Revision::parse(Format::Project, &project.files[0]).unwrap();
+        let reopened = imported.document.scores_mut().next().unwrap();
+        assert_eq!(reopened.groups[1].notation(), notation);
+        note_extra(reopened, 2, "chord", "").unwrap();
+        assert_eq!(reopened.groups[1].notation(), original.groups[1].notation());
+    }
+
+    #[test]
     fn eraser_removes_one_thing_at_a_time() {
         let mut doc = Format::Gabc
             .parse("%%\n(c4) Ky<alt>Solo</alt>[Se](g_[oh:h][alt:nota].'h_)ri(ir1..) *(;) *() e(g) (::)")
@@ -1965,10 +2069,10 @@ mod tests {
             assert_eq!(s.groups[group].notation(), expected);
         }
         assert!(erase_mark(s, 2, "vertical").is_err());
-        invoke(s, json!({"type":"noteExtra","index":0,"kind":"above","value":"[alt:tutti]"}));
+        invoke(s, json!({"type":"noteExtra","index":1,"kind":"above","value":"[alt:tutti]"}));
         assert_eq!(s.groups[1].notation(), "g[alt:tutti].'h_");
-        assert!(note_extra(s, 0, "above", "[alt:a(b]").is_err());
-        invoke(s, json!({"type":"noteExtra","index":0,"kind":"above","value":""}));
+        assert!(note_extra(s, 1, "above", "[alt:a(b]").is_err());
+        invoke(s, json!({"type":"noteExtra","index":1,"kind":"above","value":""}));
         assert_eq!(s.groups[1].notation(), "g.'h_");
         invoke(s, json!({"type":"eraseText","group":1,"lyric":"Ky[Se]"}));
         assert_eq!(s.groups[1].lyric.as_deref(), Some("Ky[Se]"));

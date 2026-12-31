@@ -23,10 +23,19 @@ pub struct Column {
     pub segments: Vec<SegmentView>,
     pub comments: Vec<String>,
     pub lyric: String,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub chord: Option<ChordView>,
     pub joined: bool,
     pub symbols: Vec<Symbol>,
     #[cfg_attr(feature = "serde", serde(rename = "layoutControls"))]
     pub layout_controls: Vec<String>,
+}
+
+#[cfg_attr(feature = "serde", derive(Serialize))]
+pub struct ChordView {
+    pub text: String,
+    pub prefix: String,
+    pub rubric: String,
 }
 
 #[cfg_attr(feature = "serde", derive(Serialize))]
@@ -62,6 +71,8 @@ pub struct NoteView {
     pub special: Option<u8>,
     pub overlay: bool,
     pub bracket: Option<String>,
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub chord: Option<ChordView>,
     pub extras: Vec<String>,
     pub mora: usize,
     pub dots: Vec<i8>,
@@ -119,7 +130,7 @@ fn side(placement: Placement) -> i8 {
 }
 
 fn comment_texts(comments: &[Comment]) -> Vec<String> {
-    comments.iter().map(|c| c.text.clone()).collect()
+    comments.iter().filter(|c| !notker::maestro::is_comment(&c.text)).map(|c| c.text.clone()).collect()
 }
 
 impl Page {
@@ -223,6 +234,7 @@ impl From<&Score> for Page {
                         }),
                         overlay: false,
                         bracket: None,
+                        chord: None,
                         extras: marks
                             .iter()
                             .filter_map(|m| match m {
@@ -318,9 +330,29 @@ impl From<&Score> for Page {
                     .collect(),
                 comments: comment_texts(&group.comments),
                 lyric: group.lyric.clone().unwrap_or_default(),
+                chord: group.lyric.as_deref().and_then(|lyric| {
+                    let a = notker::chords::annotation_in_lyric(lyric)?;
+                    Some(ChordView { text: a.chord.to_string(), prefix: a.prefix.into(), rubric: a.rubric.into() })
+                }),
                 joined: group.before == Boundary::Continue,
                 symbols: {
                     let mut symbols = project_group(elements, &mut symbol);
+                    let notes = symbols.iter_mut().filter_map(|symbol| match symbol {
+                        Symbol::Note(note) => Some(note),
+                        _ => None,
+                    });
+                    for (note, positions) in notes.zip(notker::chords::note_annotations(group)) {
+                        for directive in positions {
+                            if let Some(a) = notker::chords::annotation(directive.text) {
+                                note.chord = Some(ChordView {
+                                    text: a.chord.to_string(),
+                                    prefix: a.prefix.into(),
+                                    rubric: a.rubric.into(),
+                                });
+                            }
+                            note.extras.push(format!("[alt:{}]", directive.text));
+                        }
+                    }
                     let mut projected = symbols.iter_mut().filter(|s| matches!(s, Symbol::Note(_)));
                     for segment in &group.segments {
                         let mut pending = None;
@@ -330,7 +362,6 @@ impl From<&Score> for Page {
                                 Event::Directive(t)
                                     if t.starts_with("[cs:")
                                         || t.starts_with("[cn:")
-                                        || t.starts_with("[alt:")
                                         || t.starts_with("[oll:")
                                         || t.starts_with("[ull:") =>
                                 {

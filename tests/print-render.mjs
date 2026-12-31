@@ -68,8 +68,8 @@ print(json.dumps({c:font.getlength(c) for c in set(sys.stdin.read())}))
   globalThis.document = { createElement: () => ({ getContext: () => ({ measureText }) }) }
   const api = await import('../' + dir + '/bundle/print.mjs')
   const { PrintPage, drawing } = api
-  async function render(page, engraving) {
-    const svg = (await renderToString(h(PrintPage, { page, engraving }))).replace(
+  async function render(page, engraving, marks) {
+    const svg = (await renderToString(h(PrintPage, { page, engraving, marks }))).replace(
       / data-v-[a-f0-9]+(?=[ >])/g,
       '',
     )

@@ -17,6 +17,7 @@ function sourceOf(key: string, groups: Group[]) {
   const at = groupOf(target, groups)
   if (at === undefined || !groups[at]) return ''
   if (target.kind === 'aboveNote') return aboveOfNote(groups[at], target.index)
+  if (target.kind === 'above' && groups[at].chord) return groups[at].chord!.rubric
   const parts = lyricAnnotations(groups[at].lyric)
   return parts[target.kind as 'lyric' | 'above' | 'translation']
 }
@@ -49,7 +50,7 @@ export function inkOperations(keys: string[], patch: Ink, groups: Group[]) {
     }
     const lyric = lyrics.get(at) ?? groups[at].lyric
     if (kind === 'above') {
-      if (!complexAbove(lyric)) lyrics.set(at, withAbove(lyric, inked))
+      if (!complexAbove(lyric)) lyrics.set(at, withAbove(lyric, inked, groups[at].chord?.prefix))
       continue
     }
     const { lyric: letters, translation, above, translationEnd } = lyricAnnotations(lyric)

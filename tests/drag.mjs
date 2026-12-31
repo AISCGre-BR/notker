@@ -106,6 +106,8 @@ window.__TAURI_INTERNALS__ = {
   transformCallback: () => 1,
   async invoke(command, args) {
     switch (command) {
+      case 'check_updates':
+        return { currentVersion: '0.3.1', available: null }
       case 'print_files':
         return [
           { page: original, source: readFileSync(files[0], 'utf8') },
@@ -3055,6 +3057,22 @@ await tick()
 const generalSettings = find(a => a['aria-labelledby'] === 'settings-title', defaultsRoot)
 assert(generalSettings && find((a,n) => n.type === 'select' && n.children.some(c => c.attrs.value === 'beginner'), generalSettings))
 assert(!find(a=>a['data-embed-source']==='true',generalSettings))
+const autoPreference = find(a=>a.name==='auto-save',generalSettings)
+assert.equal(autoPreference.attrs.checked,false)
+autoPreference.attrs.onChange({target:{checked:true}})
+await tick()
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).autoSave,true)
+autoPreference.attrs.onChange({target:{checked:false}})
+await tick()
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).autoSave,false)
+const updatePreference = find(a=>a.name==='check-updates',generalSettings)
+assert.equal(updatePreference.attrs.checked,true)
+updatePreference.attrs.onChange({target:{checked:false}})
+await tick()
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).checkUpdates,false)
+updatePreference.attrs.onChange({target:{checked:true}})
+await tick()
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).checkUpdates,true)
 find(a=>a.name==='display-name',generalSettings).attrs.onChange({target:{value:'  Cecilia  '}})
 await tick()
 const settingSection = async id => {
@@ -3097,6 +3115,599 @@ assert(dump(incomingRoot).includes('arquivo-recebido.gabc'))
 incomingApp.unmount()
 incomingFile = null
 console.log('Primeiro uso, nome local, exportação editável, navegação das configurações e arquivos recentes verificados.')
+
+// Testadores recebem o aviso em segundo plano, sem bloquear a partitura.
+// A rede e a abertura do navegador são simuladas; a interface montada é a real.
+initialStore.clear()
+initialStore.set('notker.preferences', JSON.stringify({ interfaceProfile: 'beginner', checkUpdates: true }))
+incomingFile = { name: 'em-edicao.gabc', format: 'gabc', view: view(lab) }
+const beforeUpdateInvoke = window.__TAURI_INTERNALS__.invoke
+const updateLinks = []
+let updateChecks = 0
+let finishUpdateCheck
+let updateResponse = { currentVersion: '0.3.1', available: { version: '1.0.0', notes: 'Novas ferramentas', downloads: ['windowsInstaller', 'windowsPortable'] } }
+let delayUpdateCheck = true
+let updateOffline = false
+let openUpdateError = false
+// Simula a passagem das duas horas, preservando todos os demais timers do app.
+const updateTimers = []
+const updateTimeout = globalThis.setTimeout
+globalThis.setTimeout = (callback, ms, ...args) => {
+  if (ms === 2*60*60*1000) updateTimers.push(callback)
+  return updateTimeout(callback, ms, ...args)
+}
+window.__TAURI_INTERNALS__.invoke = async (command, args) => {
+  if (command === 'check_updates') {
+    updateChecks++
+    if (delayUpdateCheck) await new Promise(resolve => { finishUpdateCheck = resolve })
+    if (updateOffline) throw 'release-unavailable'
+    return updateResponse
+  }
+  if (command === 'open_update_link') {
+    updateLinks.push(args)
+    if (openUpdateError) throw 'cannot-open-release'
+    return
+  }
+  return beforeUpdateInvoke(command, args)
+}
+const updateRoot = node('root')
+const updateApp = renderer.createApp(App)
+updateApp.mount(updateRoot)
+await tick(); await tick()
+const updateDialog = () => find(a => a['aria-labelledby'] === 'updates-title', updateRoot)
+const updateBanner = () => find(a => Object.hasOwn(a, 'data-update-banner'), updateRoot)
+assert.equal(updateChecks,1)
+assert(dump(updateRoot).includes('em-edicao.gabc'))
+assert(!updateDialog() && !updateBanner())
+assert.equal(find(a=>a.class==='app-head',updateRoot).attrs.inert,false)
+finishUpdateCheck()
+await tick()
+assert(updateBanner() && !updateDialog())
+assert(dump(updateBanner()).includes('Notker 1.0.0'))
+assert.equal(find(a=>a.class==='app-head',updateRoot).attrs.inert,false)
+const countBeforeUpdate = commands.length
+find(a=>a['data-action-id']==='help.updates',updateBanner()).attrs.onClick()
+await tick()
+assert(updateDialog() && dump(updateDialog()).includes('Novas ferramentas'))
+assert.equal(updateChecks,2)
+const retryUpdate = () => find(a=>Object.hasOwn(a,'data-update-check'),updateDialog())
+assert.equal(retryUpdate().attrs.disabled,true)
+retryUpdate().attrs.onClick() // mesmo que o evento chegue, não deve duplicar a consulta
+assert.equal(updateChecks,2)
+finishUpdateCheck()
+await tick()
+assert.equal(retryUpdate().attrs.disabled,false)
+assert(find(a=>a['data-update-package']==='windowsInstaller',updateDialog()))
+find(a=>a['data-update-package']==='windowsPortable',updateDialog()).attrs.onClick()
+await tick()
+assert.deepEqual(updateLinks.at(-1),{ version:'1.0.0', package:'windowsPortable' })
+openUpdateError = true
+find(a=>Object.hasOwn(a,'data-update-release'),updateDialog()).attrs.onClick()
+await tick()
+assert(dump(updateDialog()).includes('Não foi possível abrir o download'))
+assert.equal(commands.length,countBeforeUpdate)
+find(a=>Object.hasOwn(a,'data-update-close'),updateDialog()).attrs.onClick()
+await tick()
+assert(!updateDialog() && updateBanner())
+find(a=>Object.hasOwn(a,'data-update-dismiss'),updateBanner()).attrs.onClick()
+await tick()
+assert(!updateBanner())
+// Uma nova versão publicada durante uma sessão reaparece mesmo após fechar o aviso anterior.
+delayUpdateCheck = false
+updateResponse = {currentVersion:'0.3.1', available:{version:'1.0.1',notes:'Pequena correção',downloads:[]}}
+assert(updateTimers.length)
+updateTimers.at(-1)()
+await tick()
+assert.equal(updateChecks,3)
+assert(dump(updateBanner()).includes('Notker 1.0.1') && !updateDialog())
+// A verificação manual continua disponível no menu, mesmo com o aviso oculto.
+const openUpdateMenu = async (root) => {
+  find((a,n)=>a['aria-haspopup']==='menu' && n.text==='Ajuda',root).attrs.onClick({detail:1})
+  await tick()
+  find((a,n)=>a.class==='sc-menu__item' && dump(n).includes('Verificar atualizações…'),root).attrs.onClick()
+  await tick()
+}
+delayUpdateCheck = false
+updateOffline = true
+await openUpdateMenu(updateRoot)
+assert(dump(updateDialog()).includes('Não foi possível verificar atualizações'))
+assert(dump(updateDialog()).includes('Notker 1.0.1'))
+updateOffline = false
+updateResponse = {currentVersion:'0.3.1', available:{version:'1.1.0',notes:'Outra versão',downloads:[]}}
+retryUpdate().attrs.onClick()
+await tick()
+assert(dump(updateDialog()).includes('Notker 1.1.0'))
+assert(!find(a=>a['data-update-package'],updateDialog()))
+assert(find(a=>Object.hasOwn(a,'data-update-release'),updateDialog()))
+find(a=>Object.hasOwn(a,'data-update-close'),updateDialog()).attrs.onClick()
+await tick()
+assert(dump(updateBanner()).includes('Notker 1.1.0'))
+assert(dump(updateRoot).includes('em-edicao.gabc'))
+assert.equal(commands.length,countBeforeUpdate)
+updateApp.unmount()
+// Preferência desabilitada persiste; ainda é possível pedir uma consulta manual.
+initialStore.set('notker.preferences', JSON.stringify({ interfaceProfile: 'beginner', checkUpdates: false }))
+const beforeOptOut = updateChecks
+const optOutRoot = node('root')
+const optOutApp = renderer.createApp(App)
+optOutApp.mount(optOutRoot)
+await tick(); await tick()
+assert.equal(updateChecks,beforeOptOut)
+assert(!find(a=>Object.hasOwn(a,'data-update-banner'),optOutRoot))
+updateResponse = {currentVersion:'0.3.1',available:null}
+await openUpdateMenu(optOutRoot)
+const optOutDialog = find(a=>a['aria-labelledby']==='updates-title',optOutRoot)
+assert.equal(updateChecks,beforeOptOut+1)
+assert(dump(optOutDialog).includes('Você já está usando a versão mais recente disponível.'))
+optOutApp.unmount()
+globalThis.setTimeout = updateTimeout
+window.__TAURI_INTERNALS__.invoke = beforeUpdateInvoke
+incomingFile = null
+console.log('Atualizações: consulta em segundo plano, aviso, seleção de download, falhas, nova versão e opt-out verificados.')
+// A sessão guarda o arquivo efetivamente aberto/salvo, não o primeiro dos recentes.
+const sessionKey = 'notker.session.v1'
+const sessionPath = '/tmp/colecao.notker'
+const sessionPosition = {path: sessionPath, piece:1, selected:2, view:'score', zoom:125}
+const sessionFixture = {name:'colecao.notker', format:'notker', path:sessionPath,
+  view:{...view(original), pages:[original,lab], project:[['Missa',2]]}}
+let sessionOpened = [], sessionWrites = [], missingSession = false
+let sessionFile = sessionFixture
+const beforeSessionInvoke = window.__TAURI_INTERNALS__.invoke
+window.__TAURI_INTERNALS__.invoke = async (command,args) => {
+  if (command==='open_recent') {
+    sessionOpened.push(args)
+    if (missingSession) throw 'Arquivo removido.'
+    return sessionFile
+  }
+  if (command==='recent_files') return recentFixture
+  if (command==='start_document') return {pages:[emptyScore], dirty:false, canUndo:false}
+  if (command==='save_score') {
+    sessionWrites.push(args)
+    return {name:'salvo.notker',count:1,path:'/tmp/salvo.notker'}
+  }
+  return beforeSessionInvoke(command,args)
+}
+const mountSession = async ({start='restore', saved=sessionPosition, recoveryCopy, incoming=null}={}) => {
+  initialStore.clear()
+  initialStore.set('notker.preferences',JSON.stringify({interfaceProfile:'beginner',start,checkUpdates:false}))
+  if (saved) initialStore.set(sessionKey,JSON.stringify(saved))
+  if (recoveryCopy) initialStore.set('notker.recovery.v1',JSON.stringify(recoveryCopy))
+  incomingFile = incoming
+  const root = node('root'), app = renderer.createApp(App)
+  app.mount(root)
+  await tick(); await tick(); await tick()
+  return {root,app}
+}
+const currentSession = () => JSON.parse(initialStore.get(sessionKey) ?? 'null')
+let session = await mountSession()
+assert.deepEqual(sessionOpened,[{path:sessionPath,restoreSession:true}])
+assert(dump(session.root).includes('colecao.notker'))
+assert.equal(find(a=>a.class?.split(' ').includes('selected'),session.root)?.attrs['data-note'],2)
+assert(dump(session.root).includes('125%'))
+assert.deepEqual(currentSession(),sessionPosition)
+assert.equal(sessionWrites.length,0)
+await find(a=>a['aria-label']==='Tela inicial',session.root).attrs.onClick()
+await tick()
+assert.equal(currentSession(),null)
+session.app.unmount()
+// A preferência não impõe a sessão a quem escolheu a tela inicial.
+session = await mountSession({start:'welcome'})
+assert.equal(sessionOpened.length,1)
+assert(find(a=>a.class==='card primary',session.root))
+session.app.unmount()
+// Um arquivo aberto pelo sistema ganha precedência.
+const explicit = {name:'recebido.gabc', format:'gabc',path:'/tmp/recebido.gabc',view:view(original)}
+session = await mountSession({incoming:explicit})
+assert.equal(sessionOpened.length,1)
+assert(dump(session.root).includes('recebido.gabc'))
+assert.equal(currentSession().path,explicit.path)
+session.app.unmount()
+// Um rascunho recuperável não pode ser suplantado pela sessão.
+const sessionRecovery = {format:'gabc',name:'rascunho.gabc',text:'%%\n(c4) A(g)',piece:0,draft:null,time:1}
+session = await mountSession({recoveryCopy:sessionRecovery})
+assert.equal(sessionOpened.length,1)
+assert(find(a=>a['aria-labelledby']==='recovery-title',session.root))
+assert.deepEqual(JSON.parse(initialStore.get('notker.recovery.v1')),sessionRecovery)
+session.app.unmount()
+// Caminho removido: tela inicial, aviso e nenhuma nova tentativa em loop.
+missingSession = true
+session = await mountSession()
+assert.equal(sessionOpened.length,2)
+assert(find(a=>a.class==='card primary',session.root))
+assert(dump(session.root).includes('Não foi possível retomar a última sessão.'))
+assert.equal(currentSession(),null)
+session.app.unmount()
+missingSession = false
+// A peça pode ter mudado fora do Notker: índices obsoletos voltam ao começo.
+sessionFile = {...sessionFixture,view:{...view(original),project:[['Missa',1]]}}
+session = await mountSession({saved:{...sessionPosition,piece:999,selected:999,anchor:999,view:'split'}})
+assert.equal(currentSession().piece,0)
+assert.equal(currentSession().selected,0)
+assert.equal(currentSession().anchor,undefined)
+assert.equal(currentSession().view,'split')
+assert.equal(currentSession().zoom,125)
+assert.equal(sessionWrites.length,0)
+session.app.unmount()
+// Metadados inválidos não chegam à ponte nativa.
+session = await mountSession({saved:{...sessionPosition,zoom:-1}})
+assert.equal(sessionOpened.length,3)
+assert(find(a=>a.class==='card primary',session.root))
+session.app.unmount()
+// Também conserva a seleção em intervalo e acompanha o novo caminho após Salvar.
+sessionFile = sessionFixture
+session = await mountSession({saved:{...sessionPosition,anchor:0}})
+assert.equal(currentSession().anchor,0)
+assert.equal(currentSession().selected,2)
+await key('s',{ctrlKey:true})
+await tick()
+assert.equal(sessionWrites.length,1)
+assert.equal(currentSession().path,'/tmp/salvo.notker')
+session.app.unmount()
+// Uma peça importada (sem arquivo próprio) não entra na sessão.
+session = await mountSession({incoming:{name:'importado.gabc',format:'gabc',view:view(original)}})
+assert.equal(currentSession(),null)
+session.app.unmount()
+window.__TAURI_INTERNALS__.invoke = beforeSessionInvoke
+incomingFile = null
+console.log('Sessão: retomada da partitura, peça, seleção, vista e zoom; abertura explícita, recuperação, arquivo removido e estado inválido verificados.')
+// Salvamento automático: a montagem real do editor, com relógio e disco simulados.
+// Só os timers de salvamento/recuperação são adiantados; cancelar um timer o remove.
+const autoTimeout = globalThis.setTimeout, autoClearTimeout = globalThis.clearTimeout
+const autoTimers = new Map()
+globalThis.setTimeout = (callback, ms, ...args) => {
+  if (ms !== 5000 && ms !== 700) return autoTimeout(callback,ms,...args)
+  const token = {}
+  autoTimers.set(token,{ms,run:()=>callback(...args)})
+  return token
+}
+globalThis.clearTimeout = token => {
+  if (autoTimers.delete(token)) return
+  return autoClearTimeout(token)
+}
+async function autoTick(ms=5000) {
+  for (const [token,timer] of [...autoTimers]) {
+    if (timer.ms!==ms || !autoTimers.delete(token)) continue
+    timer.run()
+  }
+  await tick(); await tick()
+}
+const autoPath = '/tmp/auto.gabc'
+const autoInvocations = []
+let autoPage, autoWritten, autoFail, autoCancel, autoName
+const autosaveView = () => ({pages:[autoPage], dirty:autoPage!==autoWritten, canUndo:true, canRedo:true})
+const autoBeforeInvoke = window.__TAURI_INTERNALS__.invoke
+window.__TAURI_INTERNALS__.invoke = async (command,args) => {
+  if (command==='edit_note') {
+    autoPage = autoPage===up ? down : up
+    source = readFileSync(files[autoPage===up ? 1 : 2],'utf8')
+    return autosaveView()
+  }
+  if (command==='history') {
+    autoPage = args.redo ? up : original
+    source = readFileSync(files[args.redo ? 1 : 0],'utf8')
+    return autosaveView()
+  }
+  if (command==='apply_gabc') {
+    if (args.text.endsWith('(')) throw 'grupo musical incompleto'
+    source = args.text
+    autoPage = up
+    return [autosaveView(),positions.get(readFileSync(files[1],'utf8'))]
+  }
+  if (command==='recovery_text') return [source,'gabc']
+  if (command==='save_score') {
+    autoInvocations.push(args)
+    if (args.automatic && autoFail) throw autoFail
+    if (!args.automatic && autoCancel) return null
+    autoWritten = autoPage
+    return {name:autoName,count:1,path:autoPath}
+  }
+  return autoBeforeInvoke(command,args)
+}
+async function mountAuto({enabled=true,hasPath=true,initialView='score',initialPage=original}={}) {
+  initialStore.clear()
+  initialStore.set('notker.preferences',JSON.stringify({interfaceProfile:'beginner',autoSave:enabled,
+    view:initialView,checkUpdates:false}))
+  autoPage=autoWritten=initialPage
+  autoFail=undefined;autoCancel=false;autoName='auto.gabc'
+  source=readFileSync(files[initialPage===up?1:initialPage===down?2:0],'utf8')
+  incomingFile={name:autoName,format:'gabc',...(hasPath&&{path:autoPath}),view:autosaveView()}
+  document.activeElement=null
+  const root=node('root'),app=renderer.createApp(App)
+  app.mount(root)
+  await tick();await tick()
+  return {root,app}
+}
+const autoStatus=(root,state)=>find(a=>a['data-autosave-state']===state,root)
+let automatic=await mountAuto()
+await autoTick()
+assert.equal(autoInvocations.length,0,'arquivo limpo não é regravado')
+await key('ArrowUp')
+await autoTick(700)
+assert(initialStore.has('notker.recovery.v1'))
+assert.equal(autoInvocations.length,0)
+await autoTick()
+assert.deepEqual(autoInvocations.at(-1),{name:'auto.gabc',format:'gabc',choose:false,automatic:true})
+assert(autoStatus(automatic.root,'saved'))
+assert(!initialStore.has('notker.recovery.v1'))
+assert.equal(autoInvocations.length,1)
+await autoTick()
+assert.equal(autoInvocations.length,1,'não regrava revisão limpa')
+await key('z',{ctrlKey:true})
+assert(dump(automatic.root).includes('Editado'))
+await key('y',{ctrlKey:true})
+await autoTick()
+assert.equal(autoInvocations.length,1,'refazer a revisão salva cancela o timer')
+await key('z',{ctrlKey:true})
+await autoTick()
+assert.equal(autoInvocations.length,2,'desfazer continua sendo nova alteração salvável')
+assert(autoStatus(automatic.root,'saved'))
+// Conflito externo: pausa, mantém rascunho e não volta a tentar a cada edição.
+autoFail='O arquivo foi alterado, movido ou apagado fora do Notker.'
+await key('ArrowUp')
+await autoTick()
+assert.equal(autoInvocations.length,3)
+assert(autoStatus(automatic.root,'paused'))
+assert(dump(automatic.root).includes(autoFail))
+await autoTick(700)
+assert(initialStore.has('notker.recovery.v1'))
+await key('ArrowUp')
+await autoTick()
+assert.equal(autoInvocations.length,3)
+autoCancel=true
+await key('s',{ctrlKey:true})
+assert(autoStatus(automatic.root,'paused'))
+await autoTick()
+assert.equal(autoInvocations.length,4,'cancelar manualmente não reativa')
+autoCancel=false;autoFail=undefined
+await key('s',{ctrlKey:true})
+assert.equal(autoInvocations.length,5)
+assert(!autoStatus(automatic.root,'paused'))
+await key('ArrowUp')
+await autoTick()
+assert.equal(autoInvocations.length,6)
+assert(autoStatus(automatic.root,'saved'))
+automatic.app.unmount()
+// Um documento novo/importado exige primeiro salvamento explícito.
+automatic=await mountAuto({hasPath:false})
+await key('ArrowUp')
+await autoTick()
+assert.equal(autoInvocations.length,6)
+await key('s',{ctrlKey:true})
+assert.equal(autoInvocations.length,7)
+assert(!autoInvocations.at(-1).automatic)
+await key('ArrowUp')
+await autoTick()
+assert.equal(autoInvocations.length,8)
+automatic.app.unmount()
+// A preferência desativada nunca grava em segundo plano.
+automatic=await mountAuto({enabled:false})
+await key('ArrowUp')
+await autoTick()
+assert.equal(autoInvocations.length,8)
+automatic.app.unmount()
+// Um rascunho GABC inválido continua recuperável e não grava a revisão anterior.
+automatic=await mountAuto({initialView:'split'})
+const autoCodeField=()=>find((a,n)=>n.type==='textarea'&&a['aria-label']?.includes('GABC'),automatic.root)
+const invalidAutoCode=source+'('
+autoCodeField().attrs.onInput({target:{value:invalidAutoCode}})
+await tick()
+await autoTick()
+assert.equal(autoInvocations.length,8)
+await new Promise(resolve=>autoTimeout(resolve,500))
+await tick()
+await autoTick(700)
+assert.equal(JSON.parse(initialStore.get('notker.recovery.v1')).draft,invalidAutoCode)
+await autoTick()
+assert.equal(autoInvocations.length,8)
+autoCodeField().attrs.onInput({target:{value:readFileSync(files[1],'utf8')}})
+await new Promise(resolve=>autoTimeout(resolve,500))
+await tick()
+await autoTick()
+assert.equal(autoInvocations.length,9)
+assert(autoStatus(automatic.root,'saved'))
+automatic.app.unmount()
+// Fechar/trocar o documento antes do prazo não deixa um timer escrever a peça errada.
+automatic=await mountAuto()
+await key('ArrowUp')
+await find(a=>a['aria-label']==='Tela inicial',automatic.root).attrs.onClick()
+await tick()
+await autoTick()
+assert.equal(autoInvocations.length,9)
+automatic.app.unmount()
+automatic=await mountAuto()
+await key('ArrowUp')
+automatic.app.unmount()
+await autoTick()
+assert.equal(autoInvocations.length,9)
+// Reinício: abre o conteúdo já gravado, sem uma recuperação falsa ou nova gravação.
+automatic=await mountAuto({initialPage:up})
+await autoTick()
+assert.equal(autoInvocations.length,9)
+assert(!dump(automatic.root).includes('— Editado'))
+assert(!find(a=>a['aria-labelledby']==='recovery-title',automatic.root))
+automatic.app.unmount()
+window.__TAURI_INTERNALS__.invoke=autoBeforeInvoke
+globalThis.setTimeout=autoTimeout
+globalThis.clearTimeout=autoClearTimeout
+autoTimers.clear()
+incomingFile=null
+console.log('Salvamento automático: opt-in, arquivo existente, recuperação, histórico, cancelamento, conflito, GABC inválido e troca de documento verificados.')
+// Marcações do maestro: mesmo painel e revisão nas vistas quadrada/moderna.
+initialStore.clear()
+initialStore.set('notker.preferences',JSON.stringify({interfaceProfile:'beginner',checkUpdates:false}))
+const maestroCalls=[], maestroModernCalls=[]
+let maestroMarks=[]
+const maestroProjectView=()=>({...view(original),pages:[original],project:null,maestro:[maestroMarks]})
+incomingFile={name:'ensaio.gabc',format:'gabc',view:maestroProjectView(),path:'/tmp/ensaio.gabc'}
+const maestroInvoke=window.__TAURI_INTERNALS__.invoke
+window.__TAURI_INTERNALS__.invoke=async(command,args)=>{
+  if(command==='maestro_change'){
+    maestroCalls.push(args.operation)
+    const op=args.operation
+    if(op.type==='add')maestroMarks=[...maestroMarks,...op.marks.map(draft=>({draft,active:true}))]
+    if(op.type==='update')maestroMarks=maestroMarks.map((m,i)=>i===op.index?{draft:op.mark,active:true}:m)
+    if(op.type==='remove')maestroMarks=maestroMarks.filter((_,i)=>i!==op.index)
+    return {...maestroProjectView(),dirty:true,canUndo:true}
+  }
+  if(command==='modern_score'){maestroModernCalls.push(args);return ['<svg/>']}
+  return maestroInvoke(command,args)
+}
+const maestroRoot=node('root'), maestroApp=renderer.createApp(App)
+maestroApp.mount(maestroRoot)
+await tick();await tick()
+assert(find((a,n)=>n.type==='button'&&a['data-action-id']==='maestro.panel',maestroRoot))
+find((a,n)=>n.type==='button'&&a['data-action-id']==='maestro.panel',maestroRoot).attrs.onClick()
+await tick()
+const maestroPanel=()=>find(a=>a['aria-label']==='Marcações do maestro'&&a.class?.includes('maestro-panel'),maestroRoot)
+assert(maestroPanel())
+const maestroButton=(label)=>find((a,n)=>n.type==='button'&&(a['aria-label']===label||dump(n).includes(label)),maestroPanel())
+maestroButton('Circular seleção').attrs.onClick()
+await tick()
+assert.equal(maestroCalls[0].marks[0].shape.type,'circle')
+assert.equal(descend(maestroRoot,n=>n.attrs['data-maestro-mark']!==undefined).length,1)
+// Clique e arrasto reais do controlador, com a geometria DOM simulada.
+maestroButton('Escrever texto').attrs.onClick()
+await tick()
+const maestroTextField=find((a,n)=>n.type==='input'&&a.placeholder==='Lembrete do maestro',maestroPanel())
+maestroTextField.attrs['onUpdate:modelValue']('Respire')
+await tick()
+maestroButton('#2459b7').attrs.onClick()
+await tick()
+const maestroWorkspace=()=>find(a=>a.class?.split(' ').includes('workspace'),maestroRoot)
+const pointerForMaestro=(x,y)=>{
+  const note=find(a=>a['data-note']===0,maestroRoot)
+  note.dataset={note:'0',maestroX:'0',maestroY:'0',maestroUnit:String(note.attrs['data-maestro-unit'])}
+  note.appendChild=()=>{}
+  const svg={querySelectorAll:()=>[note]}
+  return {target:{closest:()=>svg},button:0,pointerId:17,clientX:x,clientY:y,stopPropagation(){},preventDefault(){}}
+}
+maestroWorkspace().attrs.onPointerdownCapture(pointerForMaestro(93,-44))
+await tick()
+assert.equal(maestroCalls.at(-1).marks[0].shape.type,'text')
+assert.equal(maestroCalls.at(-1).marks[0].shape.text,'Respire')
+assert.equal(maestroCalls.at(-1).marks[0].color,'#2459b7')
+maestroButton('Desenhar').attrs.onClick()
+await tick()
+const oldCreateNS=document.createElementNS
+document.createElementNS=()=>({setAttribute(){},remove(){}})
+maestroWorkspace().attrs.onPointerdownCapture(pointerForMaestro(93,-44))
+maestroWorkspace().attrs.onPointermoveCapture(pointerForMaestro(100,-38))
+maestroWorkspace().attrs.onPointerupCapture(pointerForMaestro(108,-35))
+await tick()
+document.createElementNS=oldCreateNS
+assert.equal(maestroCalls.at(-1).marks[0].shape.type,'draw')
+assert(maestroCalls.at(-1).marks[0].shape.points.length>=2)
+assert.equal(descend(maestroRoot,n=>n.attrs['data-maestro-mark']!==undefined).length,3)
+const maestroCheck=(label)=>find((a,n)=>n.type==='label'&&dump(n).includes(label),maestroPanel()).children.find(n=>n.type==='input')
+maestroCheck('Mostrar marcações').attrs['onUpdate:modelValue'](false)
+await tick()
+assert.equal(descend(maestroRoot,n=>n.attrs['data-maestro-mark']!==undefined).length,0)
+maestroCheck('Mostrar marcações').attrs['onUpdate:modelValue'](true)
+await tick()
+find(a=>a.role==='tab'&&a['aria-label']==='Moderna',maestroRoot).attrs.onClick()
+await tick();await tick()
+assert.equal(maestroModernCalls.at(-1).includeMaestro,true)
+maestroCheck('Mostrar marcações').attrs['onUpdate:modelValue'](false)
+await tick();await tick()
+assert(!maestroModernCalls.at(-1).includeMaestro)
+find(a=>a.role==='tab'&&a['aria-label']==='Partitura',maestroRoot).attrs.onClick()
+await tick()
+maestroCheck('Mostrar marcações').attrs['onUpdate:modelValue'](true)
+await tick()
+for(let i=0;i<3;i++){
+  maestroButton('Excluir marcação').attrs.onClick()
+  await tick()
+}
+assert.equal(maestroCalls.at(-1).type,'remove')
+assert.equal(descend(maestroRoot,n=>n.attrs['data-maestro-mark']!==undefined).length,0)
+maestroApp.unmount()
+window.__TAURI_INTERNALS__.invoke=maestroInvoke
+incomingFile=null
+console.log('Marcações: acesso pela barra, GABC avulso, círculo, texto, desenho, cor, visibilidade, vista moderna e remoção verificados.')
+// O comando único de cifra abre o editor compartilhado e envia a alteração ao Rust.
+initialStore.clear()
+initialStore.set('notker.preferences',JSON.stringify({interfaceProfile:'beginner',checkUpdates:false}))
+const chordCalls=[]
+let chordPage=original
+incomingFile={name:'cifras.gabc',format:'gabc',view:view(original),path:'/tmp/cifras.gabc'}
+const chordInvoke=window.__TAURI_INTERNALS__.invoke
+window.__TAURI_INTERNALS__.invoke=async(command,args)=>{
+  if (command === 'change_score' && args.operation?.kind === 'chord') {
+    chordCalls.push(args.operation)
+    const chord = { text: 'G7(♭9)', prefix: String.raw`\NotkerCifra{G7$(♭9$)}`, rubric: 'Solo' }
+    chordPage = {
+      ...chordPage,
+      groups: chordPage.groups.map((g) => ({
+        ...g,
+        symbols: g.symbols.map((s) => s.kind === 'note' && s.index === args.operation.index
+          ? { ...s, chord, extras: ['[alt:' + chord.prefix + ' Solo]'] }
+          : s),
+      })),
+    }
+    return view(chordPage)
+  }
+  if(command==='set_chord'){
+    chordCalls.push(args)
+    chordPage={...chordPage,groups:chordPage.groups.map((g,i)=>i===args.group?{
+      ...g,
+      lyric:g.lyric+String.raw`<alt>\NotkerCifra{C♯m7/G♯}</alt>`,
+      chord:{text:'C♯m7/G♯',prefix:String.raw`\NotkerCifra{C♯m7/G♯}`,rubric:''},
+    }:g)}
+    return view(chordPage)
+  }
+  return chordInvoke(command,args)
+}
+const chordRoot=node('root'), chordApp=renderer.createApp(App)
+chordApp.mount(chordRoot)
+await tick();await tick()
+const chordCommand=find((a,n)=>n.type==='button'&&a['data-action-id']==='lyrics.chord',chordRoot)
+assert(chordCommand && !chordCommand.attrs.disabled)
+chordCommand.attrs.onClick()
+await tick()
+const chordForm=()=>find(a=>a.role==='dialog'&&a['aria-label']==='Cifra',chordRoot)
+assert(chordForm())
+find((a,n)=>n.type==='input'&&a['aria-label']==='Cifra',chordForm()).attrs['onUpdate:modelValue']('C#m7/G#')
+await tick()
+chordForm().attrs.onSubmit({preventDefault(){}})
+await tick();await tick()
+assert.equal(chordCalls.length,1)
+assert.equal(chordCalls[0].value,'C#m7/G#')
+assert(chordPage.groups[chordCalls[0].group].symbols.some(s=>s.kind==='note'))
+assert(find(a=>a['data-erase']==='chord:'+chordCalls[0].group,chordRoot))
+assert(!chordForm())
+// A segunda nota do mesmo melisma usa uma diretiva dentro da música.
+await key('ArrowRight')
+assert(find((a) => a['data-note'] === 1 && a.class.includes('selected'), chordRoot))
+chordCommand.attrs.onClick()
+await tick()
+const innerField = find((a, n) => n.type === 'input' && a['aria-label'] === 'Cifra', chordForm())
+assert(!find(a => a['aria-label'] === 'Apagar a cifra', chordForm()))
+innerField.attrs['onUpdate:modelValue']('G7(b9)')
+await tick()
+chordForm().attrs.onSubmit({ preventDefault() {} })
+await tick()
+await tick()
+assert.deepEqual(chordCalls[1], { type: 'noteExtra', index: 1, kind: 'chord', value: 'G7(b9)' })
+assert(!chordForm())
+// Ao selecionar, a faixa pode crescer e deslocar a cifra antes do segundo clique.
+const chordLabel = find((a) => a['data-erase'] === 'chordNote:1', chordRoot)
+const chordSheet = find((a) => a.class?.split(' ').includes('sheet'), chordRoot)
+assert(chordLabel && chordSheet)
+const chordPointer = { isPrimary: true, button: 0, pointerId: 34, clientX: 290, clientY: 35, preventDefault() {} }
+for (const detail of [1, 2]) {
+  const target = detail === 1 ? { closest: (s) => s === '[data-erase]' ? chordLabel : null } : chordSheet
+  const event = { ...chordPointer, target, detail }
+  chordSheet.attrs.onPointerdown(event)
+  chordSheet.attrs.onPointerup(event)
+  await tick()
+}
+chordSheet.attrs.onDblclick({ ...chordPointer, target: chordSheet })
+await tick()
+assert(chordForm() && find(a => a['aria-label'] === 'Apagar a cifra', chordForm()))
+chordApp.unmount()
+window.__TAURI_INTERNALS__.invoke=chordInvoke
+incomingFile=null
+console.log('Cifras: comando da barra, edição por sílaba e por nota do melisma e projeção verificadas.')
 // Nas barras a reprodução respira. A mínima não para, e depois da última nota não há espera.
 const breathing = await import('../target/drag/playback.mjs')
 const sung = (...signs) => [

@@ -39,9 +39,9 @@ pub(crate) fn change_lyrics(score: &mut Score, changes: Vec<LyricChange>) -> Res
         }
         let target = score.groups.get_mut(group).ok_or("Grupo inexistente.")?;
         if lyric != target.lyric.as_deref().unwrap_or_default() {
-            if lyric != lyric.trim() || lyric.contains(['\n', '\r', '%', '(', ')']) {
+            if lyric != lyric.trim() || lyric.contains(['\n', '\r', '%']) {
                 return Err(format!(
-                    "Grupo {}: remova espaços nas extremidades, quebras de linha, parênteses e %.",
+                    "Grupo {}: remova espaços nas extremidades, quebras de linha e %.",
                     group + 1
                 ));
             }
@@ -76,6 +76,41 @@ pub fn set_lyrics(
         .edit(piece, |score| change_lyrics(score, changes))
 }
 
+#[tauri::command]
+pub fn set_chord(
+    editor: tauri::State<'_, SharedEditor>,
+    piece: usize,
+    group: usize,
+    value: String,
+) -> Result<View, String> {
+    editor
+        .lock()
+        .unwrap()
+        .edit(piece, |score| change_chord(score, group, &value))
+}
+
+fn change_chord(score: &mut Score, group: usize, value: &str) -> Result<(), String> {
+    let target = score.groups.get(group).ok_or("Grupo inexistente.")?;
+    if !target
+        .segments
+        .iter()
+        .any(|segment| segment.events.iter().any(|e| e.note().is_some()))
+    {
+        return Err("Selecione uma sílaba com notas.".into());
+    }
+    let lyric = notker::chords::with_chord(target.lyric.as_deref().unwrap_or_default(), value)?;
+    let joined = target.before == Boundary::Continue;
+    change_lyrics(
+        score,
+        vec![LyricChange {
+            group,
+            lyric,
+            joined,
+            append: false,
+        }],
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,6 +124,37 @@ mod tests {
             joined,
             append: false,
         }
+    }
+
+    #[test]
+    fn chord_edits_round_trip_and_undo_without_losing_rubric() {
+        let source = "nabc-lines: 1;\n%%\n(c4) A<alt>Solo</alt>(g|vi)men(h) (::)\n";
+        let mut editor = Editor::default();
+        let original = Revision::parse(Format::Gabc, source).unwrap();
+        editor.load(original.clone());
+        editor
+            .edit(0, |score| change_chord(score, 1, "G7(b9)/Bb"))
+            .unwrap();
+        let revised = editor.revision();
+        let gabc = revised.write(Format::Gabc).unwrap();
+        assert!(gabc.files[0].contains(r"A<alt>\NotkerCifra{G7(♭9)/B♭} Solo</alt>(g|vi)men(h)"));
+        assert!(
+            editor
+                .edit(0, |score| change_chord(score, 1, "invalid"))
+                .is_err()
+        );
+        assert_eq!(editor.revision().document, revised.document);
+        editor.history(false);
+        assert_eq!(editor.revision().document, original.document);
+        editor.history(true);
+        assert_eq!(editor.revision().document, revised.document);
+        let project = revised.write(Format::Project).unwrap();
+        let imported = Revision::parse(Format::Project, &project.files[0]).unwrap();
+        assert_eq!(imported.write(Format::Gabc).unwrap().files, gabc.files);
+        editor.edit(0, |score| change_chord(score, 1, "")).unwrap();
+        assert!(
+            editor.revision().write(Format::Gabc).unwrap().files[0].contains("A<alt>Solo</alt>")
+        );
     }
 
     #[test]

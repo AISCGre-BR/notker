@@ -215,6 +215,44 @@ select {
   white-space: nowrap;
   line-height: 20px;
 }
+/* Junto ao nome do arquivo, sem ocupar outra linha da barra. */
+.app-head .sc-menubar__state[data-autosave-state] {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-head .sc-menubar__state[data-autosave-state="paused"] {
+  color: var(--danger);
+  font-weight: 600;
+  pointer-events: auto;
+}
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  min-width: 0;
+  max-width: min(36vw, 320px);
+  flex: none;
+}
+.update-banner > .sc-btn { height: 22px; font-size: 12px; }
+.update-banner > .sc-btn--tonal {
+  min-width: 0;
+  padding: 0 6px;
+  font-weight: 600;
+}
+.update-banner > .sc-btn--tonal > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.update-banner svg { width: 14px; height: 14px; flex: none; }
+.update-banner > .sc-btn--icon { width: 22px; flex: none; }
+/* O aviso não cria outra linha nem desloca as notas sob o ponteiro. */
+.app-head .sc-menubar:has(.update-banner) .sc-menubar__title {
+  position: static;
+  transform: none;
+  min-width: 0;
+  margin-left: auto;
+}
+.app-head .sc-menubar:has(.update-banner) .recording { margin-left: 4px; flex: none; }
 .recording {
   margin-left: auto;
   color: var(--danger);
@@ -544,3 +582,6 @@ aside > .sc-panel__head > .sc-panel__title {
   .app-head .sc-toolbar .sc-seg > button { width: 28px; padding-inline: 5px; }
   .app-head .sc-toolbar .first-note { flex: none; }
 }
+
+.maestro-workspace, .maestro-workspace .sheet, .maestro-workspace .sheet * { cursor: crosshair !important; }
+.maestro-workspace { touch-action: none; }

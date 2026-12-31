@@ -48,7 +48,10 @@ for asset in "${assets[@]}"; do
   fi
 done
 validate
-count=$(gh api "repos/$repo/releases/$draft/assets?per_page=100" --jq '[.[] | select(.state == "uploaded") | .name | select(. == "Notker-Linux.AppImage" or . == "Notker-Windows.zip" or . == "Notker-macOS-Apple-Silicon.dmg" or . == "Notker-macOS-Intel.dmg")] | unique | length')
-[[ "$count" == 4 ]] || die 'Não foi possível confirmar os quatro anexos.'
-echo 'Os quatro instaladores foram anexados. O release continua como rascunho; publique manualmente.'
+# Os nomes são os nomes fixos definidos em pacotes-release.sh. Conferir o
+# conjunto esperado, incluindo o instalador Windows quando aplicável.
+expected=$(printf '"%s",' "${assets[@]##*/}")
+count=$(gh api "repos/$repo/releases/$draft/assets?per_page=100" --jq "[.[] | select(.state == \"uploaded\") | .name | select(. as \$name | [${expected%,}] | index(\$name))] | unique | length")
+[[ "$count" == "${#assets[@]}" ]] || die 'Não foi possível confirmar todos os anexos.'
+echo "Os ${#assets[@]} pacotes foram anexados. O release continua como rascunho; publique manualmente."
 gh api "repos/$repo/releases/$draft" --jq .html_url

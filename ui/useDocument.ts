@@ -11,6 +11,10 @@ import type { SourceGroup } from './gabcPositions'
 import { latexSource } from './latex'
 import { saveExport } from './provenance'
 import { transcribe, type ReferenceSource } from './reference'
+import type { MaestroMark, MaestroOperation, MaestroDraft } from './maestro'
+import { readSession, writeSession, type LastSession } from './lastSession'
+import type { Preferences } from './preferences'
+import { t } from './i18n'
 import { readRecovery, writeRecovery, clearRecovery, type Recovery } from './recovery'
 import {
   glySupport,
@@ -32,18 +36,26 @@ type View = {
   canUndo: boolean
   canRedo: boolean
   project?: [string,number][] | null
+  maestro?: MaestroMark[][]
 }
 
-type Opened = { name: string; format: Format; view: View }
+type Opened = { name: string; format: Format; view: View; path?: string | null }
 type OpenFile = Opened | { name: string; mime: string; embedded: Opened | null }
 export type Recent = { path: string; name: string; folder: string }
 /** Texto que a interface ainda não entregou ao documento, e como salvar tudo. */
 export type Drafts = { unsaved: () => boolean; save: () => Promise<boolean> }
-type Saved = { name: string; count: number }
+type Saved = { name: string; count: number; path?: string | null }
 
-export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, drafts: Drafts) {
+export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start'], drafts: Drafts) {
   const name = ref('Sem título.gabc')
   const format = ref<Format>('gabc')
+  const savedPath = ref<string>()
+  const autoSaving = ref(false)
+  const autoSaved = ref(false)
+  // Um conflito ou falha só é resolvido por uma gravação explícita bem-sucedida
+  // ou pela troca de documento. Editar/dismissar o aviso não reativa a gravação.
+  const autoSaveBlocked = ref('')
+  const restoredSession = shallowRef<LastSession>()
   const changed = ref(false)
   const canUndo = ref(false)
   const canRedo = ref(false)
@@ -53,6 +65,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
   const lastError = ref('')
   const pages = shallowRef<Score[]>([])
   const project = ref<[string,number][] | null>(null)
+  const maestro = shallowRef<MaestroMark[][]>([])
   const piece = ref(0)
   const score = computed(() => pages.value[piece.value])
   // A letra inicial substitui apenas o modelo de uma peça nova, nunca
@@ -111,6 +124,10 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     return run(async () => {
       const view = await invoke<View>('restore_recovery', { format: copy.format, text: copy.text })
       imported.value = undefined
+      savedPath.value = undefined
+      autoSaveBlocked.value = ''
+      autoSaved.value = false
+      welcome.value = false
       starting.value = false
       code.reset()
       name.value = copy.name
@@ -216,6 +233,7 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
 
   function show(view: View) {
     project.value=view.project??null
+    maestro.value=view.maestro??[]
     if(project.value) format.value='notker'
     else if(format.value==='notker')format.value='gabc'
     pages.value = view.pages
@@ -355,6 +373,12 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     })
   }
 
+  function setChord(group: number, value: string) {
+    return run(async () => {
+      show(await invoke<View>('set_chord', { piece: piece.value, group, value }))
+      return true
+    })
+  }
   function setLyrics(changes: LyricChange[]) {
     return run(async () => {
       show(await invoke<View>('set_lyrics', { piece: piece.value, changes }))
@@ -405,6 +429,9 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     recoveredDirty.value = false
     recoveredDraft.value = null
     name.value = file.name
+    savedPath.value = file.path || undefined
+    autoSaveBlocked.value = ''
+    autoSaved.value = false
     format.value = file.format
     selected.value = piece.value = 0
     dismiss()
@@ -522,6 +549,9 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     })
   }
 
+  function maestroChange(operation: MaestroOperation) {
+    return run(async () => { show(await invoke<View>('maestro_change', { piece: piece.value, operation })); return true })
+  }
   function projectChange(operation: Record<string, unknown>, focus?:number) {
     return run(async () => {
       const view = await invoke<View>('project_change', { operation })
@@ -553,6 +583,15 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     return run(async()=>{const folder=await invoke<string|null>('export_collection',{name:name.value.replace(/\.[^.]+$/,'')});if(folder)notify('GABC exportados para '+folder)
     return !!folder})
   }
+  function exportCompatible() {
+    return run(async () => {
+      const file = await invoke<string | null>('export_gabc_compatible', {
+        name: name.value,
+        piece: piece.value,
+      })
+      if (file) notify('GABC exportado para ' + file + '.')
+    })
+  }
   function exportLatex(engraving: Engraving) {
     return run(async () => {
       const folder = await invoke<string | null>('export_latex', {
@@ -564,54 +603,87 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     })
   }
 
-  function exportScore(extension: 'svg' | 'png', engraving: Engraving) {
+  function exportScore(extension: 'svg' | 'png', engraving: Engraving, marks: MaestroDraft[] = []) {
     return run(async () => {
       const { exportData } = await import('./export')
-      const data = await exportData(score.value, extension, engraving)
+      const data = await exportData(score.value, extension, engraving, marks)
       const pieces = [{ title: score.value.title, index: piece.value }]
       const file = await saveExport(name.value, extension, data, pieces)
       if (file) notify(`Partitura exportada para ${file}.`)
     })
   }
 
-  // Sem `choose`, o Rust grava no arquivo aberto e só pergunta o destino se não houver um.
-  function save(target: Format, choose: boolean) {
-    if (!editable.value) return
+  // Sem `choose`, o Rust grava no arquivo aberto. O mesmo comando no modo
+  // automático nunca pede destino nem confirma avisos/conflitos por conta própria.
+  function save(target: Format, choose: boolean, automatic = false) {
+    if (!editable.value || (automatic && (!savedPath.value || !changed.value || autoSaveBlocked.value))) return
     return run(async () => {
-      const result = await invoke<Saved | null>('save_score', {
-        format: target,
-        name: name.value,
-        choose,
-      })
-      if (!result) return
-      changed.value = false
-      starting.value = false
-      recoveredDirty.value = false
-      recoveredDraft.value = null
-      name.value = result.name
-      format.value = target
-      void refreshRecent()
-      notify(
-        result.count === 1
-          ? 'Salvo em ' + result.name
-          : result.count + ' peças salvas na pasta ' + result.name,
-      )
-      return true
+      autoSaving.value = automatic
+      try {
+        const result = await invoke<Saved | null>('save_score', {
+          format: target,
+          name: name.value,
+          choose,
+          ...(automatic && { automatic: true }),
+        })
+        if (!result) {
+          if (automatic) throw 'Salve a partitura manualmente para definir o arquivo de destino.'
+          return
+        }
+        changed.value = false
+        starting.value = false
+        recoveredDirty.value = false
+        recoveredDraft.value = null
+        name.value = result.name
+        savedPath.value = result.path || undefined
+        format.value = target
+        autoSaveBlocked.value = ''
+        autoSaved.value = automatic
+        void refreshRecent()
+        if (!automatic) notify(
+          result.count === 1
+            ? 'Salvo em ' + result.name
+            : result.count + ' peças salvas na pasta ' + result.name,
+        )
+        return true
+      } catch (error) {
+        if (!automatic) throw error
+        autoSaveBlocked.value = t('Salvamento automático pausado.') + ' ' +
+          t(String(error)) + ' ' + t('Use Salvar ou Salvar como para continuar.')
+        fail(autoSaveBlocked.value)
+        return false
+      } finally {
+        autoSaving.value = false
+      }
     })
   }
 
-  // Um arquivo aberto com dois cliques chega pela linha de comando.
-  // Sem ele, comece uma partitura nova.
+  // Abertura explícita pelo sistema tem precedência sobre a última sessão.
+  // A cópia de recuperação nunca é substituída por uma reabertura automática.
   void run(async () => {
     try {
       const file = await invoke<OpenFile | null>('incoming_file')
       if (file) {
         await open(file)
         if (opened.value) return
+      } else if (file === null && start === 'restore' && !recovery.value && !incoming.value) {
+        const session = readSession()
+        if (session) {
+          try {
+            const restored = await invoke<Opened>('open_recent', { path: session.path, restoreSession: true })
+            adopt(restored)
+            restoredSession.value = session
+            return
+          } catch (error) {
+            writeSession()
+            fail(t('Não foi possível retomar a última sessão.') + ' ' + String(error))
+          }
+        }
       }
-      welcome.value = welcomeOnStart && file !== undefined && !recovery.value
+      welcome.value = start !== 'blank' && file !== undefined && !recovery.value
     } catch (error) {
       fail(String(error))
+      welcome.value = start !== 'blank' && !recovery.value
     }
     show(await invoke<View>('start_document', { example: false }))
     starting.value = true
@@ -628,12 +700,17 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     discardRecovery,
     name,
     format,
+    savedPath,
+    autoSaving,
+    autoSaved,
+    autoSaveBlocked,
+    restoredSession,
     dirty,
     notice,
     failed,
     lastError,
     pages,
-    project, projectChange, projectImport, exportCollection,
+    project, projectChange, projectImport, exportCollection, maestro, maestroChange,
     piece,
     score,
     selected,
@@ -665,10 +742,12 @@ export function useDocument(codeVisible: Ref<boolean>, welcomeOnStart: boolean, 
     scanning,
     exportScore,
     exportLatex,
+    exportCompatible,
     previewStep,
     edit,
     insert,
     setLyrics,
+    setChord,
     setMetadata,
     eraseElements,
     changeAll,

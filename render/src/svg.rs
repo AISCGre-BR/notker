@@ -393,11 +393,12 @@ impl Drawing<'_> {
         for a in &col.above {
             put!(
                 self,
-                r#"<text x="{}" y="{}" font-family="{}" font-size="{}" font-style="italic" fill="{}">{}</text>"#,
+                r#"<text x="{}" y="{}" font-family="{}" font-size="{}" font-style="{}" fill="{}">{}</text>"#,
                 N(a.x),
                 N(col.above_y),
-                Family(style.above_font),
+                Family(if a.chord { notker::chords::FONT } else { style.above_font }),
                 N(a.size),
+                if a.chord { "normal" } else { "italic" },
                 a.color.as_deref().unwrap_or(&style.above_color),
                 Escaped(&a.text),
             );

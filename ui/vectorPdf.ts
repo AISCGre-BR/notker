@@ -194,7 +194,7 @@ export function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, m
         const path =
           tag === 'line'
             ? `${coordinate('x1')} ${coordinate('y1')} m ${coordinate('x2')} ${coordinate('y2')} l`
-            : bars(a.d)
+            : /[Vv]/.test(a.d) ? bars(a.d) : outline(a.d.trim())
         if (!path) throw new Error('Traçado desconhecido na partitura.')
         commands.push(`${color(inherited(a.stroke))} RG ${coordinate('stroke-width')} w ${path} S`)
         break

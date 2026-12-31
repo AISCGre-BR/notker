@@ -10,6 +10,7 @@ mod gregobase;
 mod legacy_project;
 mod lyrics;
 mod modern;
+mod maestro;
 mod omr;
 mod passage;
 #[cfg(target_os = "linux")]
@@ -21,6 +22,7 @@ mod session;
 mod source;
 mod text_tools;
 mod tools;
+mod updates;
 
 use tauri::{Emitter, Manager};
 
@@ -77,6 +79,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             session::session_log,
             feedback::open_mail,
+            updates::check_updates,
+            updates::open_update_link,
             gregobase::gregobase_search,
             gregobase::gregobase_preview,
             gregobase::gregobase_open,
@@ -95,6 +99,7 @@ fn main() {
             files::save_score,
             files::export_score,
             files::export_latex,
+            files::export_gabc_compatible,
             files::confirm_discard,
             editor::start_document,
             editor::recovery_text,
@@ -102,6 +107,7 @@ fn main() {
             editor::history,
             project::neume_file,
             project::project_change,
+            maestro::maestro_change,
             project::project_import,
             files::export_collection,
             editor::gabc_source,
@@ -118,6 +124,7 @@ fn main() {
             tools::change_score,
             tools::erase_elements,
             lyrics::set_lyrics,
+            lyrics::set_chord,
             modern::modern_score,
         ])
         .build(tauri::generate_context!())

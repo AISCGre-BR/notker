@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { PrintPage } from './pagination'
+import type { MaestroDraft } from './maestro'
+import type { Score } from './model'
 import type { Engraving } from './engraving'
 import Sheet from './Sheet.vue'
 import { textFamily } from './layout'
-defineProps<{ page: PrintPage; engraving: Engraving }>()
+defineProps<{ page: PrintPage; engraving: Engraving; marks?: Map<Score, MaestroDraft[]> }>()
 </script>
 <template>
   <svg
@@ -17,6 +19,7 @@ defineProps<{ page: PrintPage; engraving: Engraving }>()
       v-for="(part, i) in page.fragments"
       :key="i"
       :score="part.score"
+      :maestro="marks?.get(part.score)"
       :print-layout="part.sheet"
       :engraving="engraving"
       :zoom="100"

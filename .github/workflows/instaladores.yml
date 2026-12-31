@@ -60,11 +60,18 @@ jobs:
         run: npx tauri build --config src-tauri/sidecar.json ${{ env.SO_CACHE == 'true' && '--no-bundle' || '' }}
         env:
           NO_STRIP: 'true'
-      # No Windows sai um executável avulso, sem instalador.
+      # O Windows recebe um instalador NSIS e continua tendo a versão portátil.
       - if: runner.os == 'Windows'
         shell: bash
         run: |
-          npx tauri build --no-bundle
+          if [[ "$SO_CACHE" == true ]]; then
+            npx tauri build --no-bundle --config src-tauri/sidecar.json
+          else
+            npx tauri build --bundles nsis --config src-tauri/sidecar.json
+            shopt -s nullglob
+            setups=(target/release/bundle/nsis/*.exe)
+            [[ ${#setups[@]} == 1 && -s "${setups[0]}" ]] || { echo 'Instalador NSIS ausente ou ambíguo.'; exit 1; }
+          fi
           cp src-tauri/binaries/gregorio-lsp-*.exe gregorio-lsp.exe
           cp docs/gregorio-lsp-LICENSE.txt .
           cp target/release/notker-desktop.exe Notker-Windows.exe
@@ -81,6 +88,7 @@ jobs:
             Notker-Windows.exe
             gregorio-lsp.exe
             gregorio-lsp-LICENSE.txt
+            target/release/bundle/nsis/*.exe
       - if: runner.os == 'Linux' && env.SO_CACHE != 'true'
         uses: actions/upload-artifact@v4
         with:

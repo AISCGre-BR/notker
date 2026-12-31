@@ -202,7 +202,7 @@ case "$mode" in
       -f tag="$tag" -f sha="$head" -f draft="$draft_id" -f run="$run"
     echo "Rascunho: $url"
     echo "Acompanhe https://github.com/$repo/actions/workflows/anexar-rascunho.yml"
-    echo 'Após o fluxo concluir, confira os quatro arquivos e publique manualmente na página do rascunho.'
+    echo 'Após o fluxo concluir, confira todos os arquivos e publique manualmente na página do rascunho.'
     ;;
   publish)
     clean_main
@@ -229,7 +229,7 @@ case "$mode" in
     no_release
     tag_matches
     [[ "$(gh api user --jq .login)" == "$login" ]] || die 'A conta autenticada mudou.'
-    # O próprio usuário cria o release, com os quatro pacotes. Nenhum GITHUB_TOKEN é usado.
+    # O próprio usuário cria o release, com todos os pacotes. Nenhum GITHUB_TOKEN é usado.
     gh release create "$tag" "${assets[@]}" --repo "$repo" --verify-tag --title "$title" --notes-file "$notes" --latest
     gh api "repos/$repo/releases/tags/$tag" --jq '{url:.html_url,autor:.author.login,rascunho:.draft,arquivos:[.assets[].name]}'
     ;;

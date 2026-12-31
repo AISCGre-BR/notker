@@ -196,7 +196,7 @@ async function loadRelease() {
     if (recommended && recommended.querySelector("[data-asset]:not([hidden])")) {
       recommended.parentElement.after(allDownloads);
     }
-    document.querySelector("#release").textContent = "Versão " + tag_name.slice(1) + " para testes";
+    document.querySelector("#release").textContent = "Versão " + tag_name.slice(1) + (tag_name.startsWith("v0.") ? " para testes" : "");
   } catch {
     // Offline or rate limited: keep the static release link and instructions.
   }

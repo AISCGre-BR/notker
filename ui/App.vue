@@ -17,6 +17,7 @@ import {
   ClipboardPaste,
   CodeXml,
   Columns2,
+  Download,
   Palette as PaletteIcon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -49,6 +50,7 @@ import {
   ScoreIcon,
   TextIcon,
 } from './scoreIcons'
+import { sessionViews, writeSession } from './lastSession'
 import { useTrackpad, viewGesture, zoomCentre, type ViewTool } from './viewTools'
 import GabcEditor from './GabcEditor.vue'
 import ProjectPanel from './ProjectPanel.vue'
@@ -99,6 +101,8 @@ import { t as localize } from './i18n'
 import NeumesDialog from './NeumesDialog.vue'
 import PrintPreview from './PrintPreview.vue'
 import ModernBar from './ModernBar.vue'
+import MaestroPanel from './MaestroPanel.vue'
+import { maestroColors, noteAnchor, drawingPath, type MaestroTool, type MaestroDraft, type Point } from './maestro'
 import ModernPages from './ModernPages.vue'
 import {
   clampTranspose,
@@ -129,6 +133,7 @@ import { lyricDraft, lyricFields, withChanges, writtenLyrics } from './lyrics'
 import EngravingPanel from './EngravingPanel.vue'
 import {
   type Group,
+  hasChords,
   pitchNames,
   untitled,
   plainText,
@@ -159,6 +164,8 @@ import WelcomeScreen from './WelcomeScreen.vue'
 import FirstRun from './FirstRun.vue'
 import HelpDialog from './HelpDialog.vue'
 import AboutDialog from './AboutDialog.vue'
+import UpdateDialog from './UpdateDialog.vue'
+import { useUpdates } from './useUpdates'
 import FeedbackDialog from './FeedbackDialog.vue'
 import NoticeToast from './NoticeToast.vue'
 import type { FeedbackKind } from './feedback'
@@ -172,6 +179,16 @@ import { applyTheme, readTheme, themes, type Theme } from './theme'
 
 const preferences = ref(readPreferences())
 const firstRunPending = ref(needsInitialSetup())
+const updateDialog = ref(false)
+const {
+  result: updateResult, available: availableUpdate, checking: checkingUpdates, failed: updateFailed,
+  openFailed: updateOpenFailed, opening: updateOpening, showBanner: showUpdateBanner,
+  check: checkUpdates, open: openUpdateLink, dismissBanner: dismissUpdateBanner,
+} = useUpdates(computed(() => preferences.value.checkUpdates && !firstRunPending.value))
+function openUpdates() {
+  updateDialog.value = true
+  void checkUpdates()
+}
 const toolbarTab = ref<ToolbarTabId>('home')
 const tourToolbar = ref(false)
 const tourTab = ref<ToolbarTabId>()
@@ -201,12 +218,17 @@ const {
   discardRecovery,
   name,
   format,
+  savedPath,
+  autoSaving,
+  autoSaved,
+  autoSaveBlocked,
+  restoredSession,
   dirty,
   notice,
   failed,
   lastError,
   pages,
-  project, projectChange, projectImport, exportCollection,
+  project, projectChange, projectImport, exportCollection, maestro, maestroChange,
   piece,
   score,
   selected,
@@ -238,10 +260,12 @@ const {
   scanning,
   exportScore,
   exportLatex,
+  exportCompatible,
   previewStep,
   edit,
   insert,
   setLyrics,
+  setChord,
   changeAll,
   setMetadata,
   eraseElements,
@@ -250,7 +274,7 @@ const {
   notify,
   fail,
   dismiss,
-} = useDocument(codeLoaded, preferences.value.start === 'welcome', {
+} = useDocument(codeLoaded, preferences.value.start, {
   unsaved: () => starterDraft.value || lyricsChanged.value || translationChanged.value,
   save: async () => {
     if (!(await save())) return false
@@ -259,6 +283,15 @@ const {
     return !translationChanged.value
   },
 })
+const maestroOpen = ref(false)
+const maestroTool = ref<MaestroTool>()
+const maestroDrawing = ref(false)
+const maestroColor = ref(maestroColors[0])
+const maestroText = ref('')
+const maestroVisible = ref(true)
+const maestroOutput = ref(false)
+const currentMaestro = computed(()=>maestro.value[piece.value]??[])
+const activeMaestro = computed(()=>currentMaestro.value.filter(m=>m.active).map(m=>m.draft))
 const { pending, applying } = code
 const sourceEditor = ref<InstanceType<typeof GabcEditor>>()
 const entryEditor = ref<InstanceType<typeof GabcEditor>>()
@@ -471,16 +504,16 @@ const destination = computed(() => {
 })
 // Salvar grava no arquivo aberto; "Salvar como" escolhe outro destino ou formato.
 // Devolve true só quando o arquivo foi gravado. Quando não dá, sempre diz por quê.
-let saving = false
+const saving = ref(false)
 async function save(target = format.value, choose = false) {
-  if (saving || (busy.value && !applying.value)) return false
-  saving = true
+  if (saving.value || (busy.value && !applying.value)) return false
+  saving.value = true
   try {
     if (!(await prepareOutput('Não foi salvo'))) return false
     if (project.value && target === 'gabc') return !!(await exportCollection())
     return !!(await write(target, choose))
   } finally {
-    saving = false
+    saving.value = false
   }
 }
 async function prepareOutput(consequence: string, exporting = false) {
@@ -497,8 +530,10 @@ async function prepareOutput(consequence: string, exporting = false) {
 }
 async function exportCurrent(extension: 'svg' | 'png' | 'latex') {
   if (!(await prepareOutput('Não foi exportado', true))) return
-  if (extension === 'latex') await exportLatex(engraving.value)
-  else await exportScore(extension, engraving.value)
+  if (extension === 'latex') {
+    if (maestroOutput.value && activeMaestro.value.length) return fail(localize('As marcações não podem ser incluídas em LaTeX. Use PDF, SVG ou PNG.'))
+    await exportLatex(engraving.value)
+  } else await exportScore(extension, engraving.value, maestroOutput.value?activeMaestro.value:[])
 }
 function idle() {
   if (!busy.value) return
@@ -544,7 +579,8 @@ watch(panel, () => {
 const noteChosen = ref(false)
 // O cursor de navegação permanece quando se clica no vazio, mas deixa de ser alvo de edição.
 const selectionCleared = ref(false)
-function chooseTool(shape?: Tool, keepRange = false) {
+function chooseTool(shape?: Tool, keepRange = false, fromMaestro = false) {
+  if (!fromMaestro) maestroTool.value = undefined
   nabcTool.value = undefined
   viewTool.value = undefined
   erasing.value = writing.value = false
@@ -612,7 +648,7 @@ function editHeading(role?: SheetTextTarget['role']) {
   metadata.value = role === 'mode' ? 'data' : 'title'
 }
 const annotationGroup = ref<number>()
-const aboveTarget = ref<{ group: number; note?: number; x: number; y: number }>()
+const aboveTarget = ref<{ group: number; note?: number; chord?: boolean; x: number; y: number }>()
 const lastAbove = ref<Ink>({})
 const commentGroup = ref<number>()
 const neumesOpen = ref(false)
@@ -648,6 +684,7 @@ const dialog = computed(
     gregobase.value ||
     help.value ||
     about.value ||
+    updateDialog.value ||
     !!feedback.value ||
     annotationGroup.value !== undefined ||
     !!settings.value ||
@@ -703,7 +740,21 @@ function editAnnotations(group: number) {
   closeMenu()
   annotationGroup.value = group
 }
-function editAbove(group: number, note?: number) {
+// A primeira nota usa o ALT da sílaba, salvo se o arquivo já trouxer uma diretiva.
+function aboveIndex(group: Group, index?: number) {
+  const first = group.symbols.find((s) => s.kind === 'note')
+  if (first?.kind === 'note' && first.index === index && !first.chord && !aboveOfNote(group, index))
+    return undefined
+  return index
+}
+/** Na vista moderna, a Mão captura os cliques para a área de trabalho. */
+function editModernChord(event: MouseEvent) {
+  const label = document.elementFromPoint(event.clientX, event.clientY)?.closest<SVGElement>('[data-chord]')
+  if (!label) return
+  const { chord, chordNote } = label.dataset
+  editAbove(Number(chord), chordNote === undefined ? undefined : Number(chordNote), true)
+}
+function editAbove(group: number, note?: number, chord = false) {
   if (!editable.value || !score.value?.groups[group]) return
   closeMenu()
   closeInline()
@@ -711,18 +762,30 @@ function editAbove(group: number, note?: number) {
     ? syllable.value.abovePoint(note)
     : sheet.value?.abovePoint(group, note)
   const { x, y } = point ?? { x: window.innerWidth / 2 - 170, y: 160 }
-  aboveTarget.value = { group, note, x, y }
+  aboveTarget.value = { group, note, chord, x, y }
 }
 const aboveSource = computed(() => {
   const { group, note } = aboveTarget.value ?? {}
   const target = group === undefined ? undefined : score.value?.groups[group]
   if (!target) return ''
-  return note === undefined ? lyricAnnotations(target.lyric).above : aboveOfNote(target, note)
+  if (aboveTarget.value?.chord) {
+    if (note === undefined) return target.chord?.text ?? ''
+    const symbol = target.symbols.find((s) => s.kind === 'note' && s.index === note)
+    return symbol?.kind === 'note' ? symbol.chord?.text ?? '' : ''
+  }
+  return note === undefined ? (target.chord?.rubric ?? lyricAnnotations(target.lyric).above) : aboveOfNote(target, note)
 })
 /** Os textos que a peça já usa, com a cor deles, e depois os mais comuns. */
 const aboveSuggestions = computed(() => {
+  if (aboveTarget.value?.chord) {
+    const used = (score.value?.groups ?? []).flatMap((group) => [
+      group.chord?.text,
+      ...group.symbols.flatMap((s) => s.kind === 'note' ? s.chord?.text : undefined),
+    ]).filter((text): text is string => !!text)
+    return [...new Set([...used, 'C', 'Dm', 'G7', 'Am', 'F'])].slice(0, 8)
+  }
   const used = (score.value?.groups ?? []).flatMap((group) => [
-    lyricAnnotations(group.lyric).above,
+    group.chord?.rubric ?? lyricAnnotations(group.lyric).above,
     ...group.symbols.flatMap((s) => (s.kind === 'note' ? aboveOfNote(group, s.index) : '')),
   ])
   const found = new Map<string, string>()
@@ -734,11 +797,18 @@ const aboveSuggestions = computed(() => {
 })
 async function saveAbove(text: string) {
   if (!aboveTarget.value) return
-  const { group, note } = aboveTarget.value
+  const { group, note, chord } = aboveTarget.value
   const { lyric, joined } = score.value.groups[group]
+  if (chord) {
+    const saved = note === undefined
+      ? await setChord(group, text)
+      : await change({ type: 'noteExtra', index: note, kind: 'chord', value: text })
+    if (saved) aboveTarget.value = undefined
+    return
+  }
   const saved =
     note === undefined
-      ? await setLyrics([{ group, lyric: withAbove(lyric, text), joined }])
+      ? await setLyrics([{ group, lyric: withAbove(lyric, text, score.value.groups[group].chord?.prefix), joined }])
       : await change({
           type: 'noteExtra',
           index: note,
@@ -1198,8 +1268,7 @@ function runMenu(command: string) {
   const { group, index, ordinal } = t
   if (command === 'removeSign') return void operate({ type: 'removeSign', group, ordinal: ordinal! })
   closeMenu()
-  const first = score.value.groups[group].symbols.find((s) => s.kind === 'note')
-  const above = first?.kind === 'note' && first.index === index ? undefined : index
+  const above = aboveIndex(score.value.groups[group], index)
   switch (command) {
     case 'text': {
       const target = readEraseKey(t.key!)
@@ -1389,7 +1458,7 @@ async function newScore() {
 const discarding = ref(false)
 function declineRecovery() {
   discardRecovery()
-  if (blank.value && !dirty.value && preferences.value.start === 'welcome') welcome.value = true
+  if (blank.value && !dirty.value && preferences.value.start !== 'blank') welcome.value = true
 }
 async function createSyllables() {
   if (!starterDraft.value) return true
@@ -1877,10 +1946,59 @@ watch([view, sidebar, reference, () => !!guide.value], async () => {
   await nextTick()
   if (view.value !== 2 && fitted) fit()
 })
-watch(opened, async () => {
+watch(opened, async (revision) => {
+  const session = restoredSession.value
+  if (session) {
+    view.value = sessionViews.indexOf(session.view)
+    const validPiece = session.piece < pages.value.length
+    piece.value = validPiece ? session.piece : 0
+    // A troca de peça redefine a seleção. Espere os mesmos observadores
+    // usados nas demais aberturas antes de aplicar a posição da sessão.
+    magnify(session.zoom)
+    await nextTick()
+    if (opened.value === revision) {
+      const validNote = validPiece && session.selected < notes.value.length
+      select(validNote ? session.selected : 0)
+      if (validNote && session.anchor !== undefined && session.anchor < notes.value.length)
+        anchor.value = session.anchor
+    }
+    restoredSession.value = undefined
+    return
+  }
   fitted = true
   await nextTick()
   if (view.value !== 2) fit()
+})
+// Não guarda conteúdo nem rascunhos. A abertura da sessão é opt-in e só
+// referências de documentos efetivamente salvos podem ser retomadas.
+watch([opened, savedPath, dirty, busy, welcome, recovery, restoredSession, piece, selected,
+  anchor, view, zoom, () => preferences.value.start], () => {
+  if (!opened.value || busy.value || recovery.value || restoredSession.value) return
+  if (preferences.value.start !== 'restore' || !savedPath.value || welcome.value) {
+    writeSession()
+    return
+  }
+  if (dirty.value) return
+  writeSession({ path: savedPath.value, piece: piece.value, selected: selected.value,
+    anchor: anchor.value, view: sessionViews[view.value], zoom: zoom.value })
+})
+// Aguarda alterações válidas e já aplicadas ao modelo, sem aplicar rascunhos
+// parcialmente, deslocar a seleção, abrir diálogos ou salvar um arquivo novo.
+const autoSaveReady = computed(() =>
+  preferences.value.autoSave && editorOpen.value && !!savedPath.value &&
+  dirty.value && editable.value && !saving.value && !autoSaveBlocked.value &&
+  !starterDraft.value && !lyricsChanged.value && !translationChanged.value &&
+  !styles.waiting.value && !firstRunPending.value && !incoming.value &&
+  !modal.value && !printing.value && !maestroDrawing.value && !context.value && !textTarget.value &&
+  !inline.value && !aboveTarget.value && !removing.value
+)
+watch([autoSaveReady, pages, savedPath, format, opened], ([ready], _, cleanup) => {
+  if (!ready) return
+  // Reinicia depois de cada revisão e é cancelado ao trocar/fechar documento.
+  const timer = setTimeout(() => {
+    if (autoSaveReady.value) void write(format.value, false, true)
+  }, 5000)
+  cleanup(() => clearTimeout(timer))
 })
 // O arquivo recebido espera o fim da operação ou do diálogo em andamento.
 watch(
@@ -2027,6 +2145,7 @@ function keydown(event: KeyboardEvent) {
   if (welcome.value) return
   if (event.key === 'Escape' && event.target instanceof HTMLElement) event.target.blur()
   if (event.key === 'Escape') {
+    if (maestroTool.value) { maestroTool.value=undefined; event.preventDefault(); return }
     const active =
       mode.value !== 'select' || selectedBar.value || range.value || elements.value.length
     if (locked && !textInput && !active && !keyboardEntry.value) return closeSyllable()
@@ -2068,7 +2187,7 @@ function keydown(event: KeyboardEvent) {
     return
   // Com a Mão ou o Zoom, o teclado não altera a peça. Espaço continua a tocar.
   const onSheet = !inspecting.value && !modern.value && view.value !== 2
-  const editing = onSheet && !viewTool.value && editable.value
+  const editing = onSheet && !viewTool.value && !maestroTool.value && editable.value
   // Focar o código aqui faz a própria tecla cair nele, já no ponto da nota escolhida.
   if (
     keyboardEntry.value &&
@@ -2202,10 +2321,103 @@ function openNabcCatalog() {
   nabcEditing.value = false
   showPanel('nabc')
 }
+function toggleMaestro() {
+  if (maestroOpen.value) {
+    maestroOpen.value = false
+    maestroTool.value = undefined
+    return
+  }
+  if (![0,1,5].includes(view.value)) view.value = 0
+  stop()
+  closeInline()
+  closeMenu()
+  leaveKeyboard()
+  chooseTool(undefined,true)
+  maestroOpen.value = true
+}
+const maestroReady = computed(()=>editable.value && !!score.value && !lyricsChanged.value &&
+  !translationChanged.value && !starterDraft.value && lockedGroup.value===undefined)
+function circleSelection() {
+  if (!maestroReady.value) return
+  const indices = elementNotes.value.length ? elementNotes.value :
+    range.value ? Array.from({length:range.value.last-range.value.first+1},(_,i)=>range.value!.first+i) : [selected.value]
+  const marks:MaestroDraft[] = indices.filter(i=>i>=0&&i<notes.value.length).map(note=>({note,color:maestroColor.value,shape:{type:'circle'}}))
+  if(marks.length) { maestroVisible.value=true; void maestroChange({type:'add',marks}) }
+}
+watch(maestroTool,(tool)=>{
+  cancelMaestroStroke()
+  if(tool) { stop();chooseTool(undefined,true,true);leaveKeyboard();maestroVisible.value=true }
+})
+watch([opened,piece],()=>{maestroTool.value=undefined;cancelMaestroStroke()})
+watch(view,(next)=>{if(![0,1,5].includes(next)){maestroOpen.value=false;maestroTool.value=undefined}})
+let maestroStroke: {pointer:number; anchor:NonNullable<ReturnType<typeof noteAnchor>>; points:Point[]; preview:SVGPathElement; color:string} | undefined
+function cancelMaestroStroke() {
+  maestroStroke?.preview.remove()
+  maestroStroke=undefined
+  maestroDrawing.value=false
+}
+onBeforeUnmount(cancelMaestroStroke)
+function workspacePress(event:PointerEvent) {
+  const tool=maestroOpen.value?maestroTool.value:undefined
+  if(!tool) return leaveForSheet(event)
+  event.stopPropagation()
+  event.preventDefault()
+  if(event.button!==0||!maestroReady.value) return
+  const svg=(event.target as Element)?.closest?.('svg')
+  if(!svg) return
+  let nearest:ReturnType<typeof noteAnchor>, dist=Infinity
+  for(const node of svg.querySelectorAll<SVGGraphicsElement>('[data-note][data-maestro-unit]')) {
+    const anchor=noteAnchor(node)
+    if(!anchor) continue
+    const pt=anchor.point(event.clientX,event.clientY), d=Math.hypot(...pt)
+    if(d<dist){dist=d;nearest=anchor}
+  }
+  if(!nearest||!Number.isSafeInteger(nearest.note)||dist>(tool==='circle'?260:1600)) return
+  const point=nearest.point(event.clientX,event.clientY)
+  if(tool==='circle') {
+    void maestroChange({type:'add',marks:[{note:nearest.note,color:maestroColor.value,shape:{type:'circle'}}]})
+  } else if(tool==='text') {
+    if(!maestroText.value.trim())return notify(localize('Escreva o texto da marcação primeiro.'))
+    void maestroChange({type:'add',marks:[{note:nearest.note,color:maestroColor.value,shape:{type:'text',text:maestroText.value.trim(),at:point}}]})
+  } else {
+    cancelMaestroStroke()
+    const preview=document.createElementNS('http://www.w3.org/2000/svg','path')
+    preview.setAttribute('transform',`translate(${nearest.x} ${nearest.y})`)
+    preview.setAttribute('fill','none')
+    preview.setAttribute('stroke',maestroColor.value)
+    preview.setAttribute('stroke-width',String(nearest.unit*.14))
+    preview.setAttribute('stroke-linecap','round')
+    preview.setAttribute('pointer-events','none')
+    nearest.node.appendChild(preview)
+    maestroDrawing.value=true
+    maestroStroke={pointer:event.pointerId,anchor:nearest,points:[point],preview,color:maestroColor.value}
+    workspace.value?.setPointerCapture(event.pointerId)
+  }
+}
+function moveMaestroStroke(event:PointerEvent) {
+  const stroke=maestroStroke
+  if(!stroke||stroke.pointer!==event.pointerId)return
+  event.stopPropagation()
+  const point=stroke.anchor.point(event.clientX,event.clientY), last=stroke.points.at(-1)!
+  if(stroke.points.length<2048&&Math.hypot(point[0]-last[0],point[1]-last[1])>=5){
+    stroke.points.push(point)
+    stroke.preview.setAttribute('d',drawingPath(stroke.points,stroke.anchor.unit))
+  }
+}
+function finishMaestroStroke(event:PointerEvent) {
+  const stroke=maestroStroke
+  if(!stroke||stroke.pointer!==event.pointerId)return
+  event.stopPropagation()
+  moveMaestroStroke(event)
+  cancelMaestroStroke()
+  if(stroke.points.length>=2&&maestroReady.value)void maestroChange({type:'add',marks:[{
+    note:stroke.anchor.note,color:stroke.color,shape:{type:'draw',points:stroke.points}
+  }]})
+}
 const menus = computed<Menu[]>(() => {
   const ready = editable.value && !!score.value
   const onSheet = view.value !== 2 && !inspecting.value && !modern.value
-  const editing = ready && onSheet
+  const editing = ready && onSheet && !maestroTool.value
   const locked = pending.value || applying.value
   const needsScore = 'Abra uma partitura editável primeiro.'
   const blockedDocument = locked ? 'Aplique ou corrija o rascunho primeiro.'
@@ -2300,6 +2512,11 @@ const menus = computed<Menu[]>(() => {
           id: 'file.latex', label: 'Exportar em LaTeX + GABC…',
           disabled: !ready,
           run: () => exportCurrent('latex'),
+        },
+        {
+          id: 'file.gabcCompatible', label: 'Exportar GABC sem macros de cifra…',
+          disabled: !ready || !hasChords(score.value),
+          run: async () => { if (await prepareOutput('Não foi exportado', true)) await exportCompatible() },
         },
         {
           id: 'file.metadata', label: 'Título e dados da peça…',
@@ -2518,6 +2735,21 @@ const menus = computed<Menu[]>(() => {
           run: () => toggleBreak(),
         },
         {
+          id: 'lyrics.chord', label: 'Inserir ou editar cifra…',
+          keywords: 'acorde harmonia cifra chord',
+          disabled: !ready || inspecting.value || view.value === 2 || !!maestroTool.value ||
+            !score.value?.groups[syllableTarget.value]?.symbols.some(s=>s.kind==='note'),
+          disabledReason: needsGroup,
+          run: () => {
+            const group = syllableTarget.value
+            const target = elements.value.length === 1 ? readEraseKey(elements.value[0]) : undefined
+            const index = target?.kind === 'chordNote' || target?.kind === 'aboveNote'
+              ? target.index
+              : aboveIndex(score.value.groups[group], activeNote.value?.index)
+            editAbove(group, index, true)
+          },
+        },
+        {
           id: 'lyrics.above', label: 'Texto acima da pauta…',
           keywords: 'schola todos solo rubrica',
           disabled: noGroup,
@@ -2578,6 +2810,7 @@ const menus = computed<Menu[]>(() => {
       actions: [
         { id: 'interface.beginner', label: 'Interface iniciante', anytime: true, checked: preferences.value.interfaceProfile === 'beginner', run: () => chooseProfile('beginner') },
         { id: 'interface.advanced', label: 'Interface avançada', anytime: true, checked: preferences.value.interfaceProfile === 'advanced', run: () => chooseProfile('advanced') },
+        { id: 'maestro.panel', label: 'Marcações do maestro', checked: maestroOpen.value, disabled: !ready, run: toggleMaestro },
         { id: 'interface.toolbar', label: 'Mostrar ferramentas', checked: !preferences.value.toolbarCollapsed, run: () => collapseToolbar(!preferences.value.toolbarCollapsed) },
         ...appearanceCommands.map(([id, label]) => ({ id, label: id === 'appearance.nabc' ? 'Duplex e Triplex' : label, searchOnly: true, disabled: !ready || inspecting.value || locked, disabledReason: blockedEditing ?? needsScore, run: () => showAppearanceSection(label) })),
         { id: 'nabc.review', label: 'Revisar campos NABC', searchOnly: true, disabled: !ready || !issues.value.length, disabledReason: locked || busy.value || !score.value ? blockedEditing : 'Não há campos sem desenho.', run: reviewNabc },
@@ -2700,6 +2933,7 @@ const menus = computed<Menu[]>(() => {
           run: () => (feedback.value = 'suggestion'),
         },
         { id: 'help.about', label: 'Sobre o Notker', anytime: true, run: () => (about.value = true) },
+        { id: 'help.updates', label: 'Verificar atualizações…', anytime: true, run: openUpdates },
       ],
     },
   ]
@@ -2732,6 +2966,7 @@ onMounted(() => {
   window.addEventListener('contextmenu', nativeMenu)
   getCurrentWindow().onCloseRequested(async (event) => {
     event.preventDefault()
+    if (autoSaving.value) await idle()
     await styles.flush()
     if (
       !busy.value &&
@@ -2856,9 +3091,10 @@ onMounted(() => {
   />
   <AbovePopover
     v-if="aboveTarget && score?.groups[aboveTarget.group]"
-    :key="aboveTarget.group + ':' + aboveTarget.note"
+    :key="aboveTarget.group + ':' + aboveTarget.note + ':' + aboveTarget.chord"
     :source="aboveSource"
-    :complex="aboveTarget.note === undefined && complexAbove(score.groups[aboveTarget.group].lyric)"
+    :chord-mode="!!aboveTarget.chord"
+    :complex="!aboveTarget.chord && aboveTarget.note === undefined && complexAbove(score.groups[aboveTarget.group].lyric)"
     :suggestions="aboveSuggestions"
     :last="lastAbove"
     :base="baseInk('above')"
@@ -2902,7 +3138,12 @@ onMounted(() => {
       <MenuBar :menus="menus" />
       <div v-if="editorOpen" class="sc-menubar__title" :title="name + ' · ' + format.toUpperCase()">
         <span class="sc-serif">{{ name }}</span>
-        <span v-if="dirty" class="sc-menubar__state">{{ localize('— Editado') }}</span>
+        <span v-if="preferences.autoSave && autoSaveBlocked" class="sc-menubar__state" role="status"
+          data-autosave-state="paused" :title="autoSaveBlocked" :aria-label="autoSaveBlocked">{{ localize('— Salvamento automático pausado') }}</span>
+        <span v-else-if="autoSaving" class="sc-menubar__state" role="status" data-autosave-state="saving">{{ localize('— Salvando…') }}</span>
+        <span v-else-if="dirty" class="sc-menubar__state">{{ localize('— Editado') }}</span>
+        <span v-else-if="preferences.autoSave && autoSaved" class="sc-menubar__state" role="status"
+          data-autosave-state="saved">{{ localize('— Salvo automaticamente') }}</span>
       </div>
       <span
         v-if="recording"
@@ -2910,6 +3151,13 @@ onMounted(() => {
         :title="localize('Cliques, teclas e partitura estão sendo registrados')"
         >● Gravando teste</span
       >
+      <div v-if="showUpdateBanner && availableUpdate" class="update-banner" data-update-banner>
+        <span class="sr-only" role="status">{{ localize('Nova versão disponível') }} · Notker {{ availableUpdate.version }}</span>
+        <button class="sc-btn sc-btn--tonal" data-action-id="help.updates" :title="localize('Ver atualização')" @click="invokeAction('help.updates')">
+          <Download /><span>{{ localize('Nova versão disponível') }} · Notker {{ availableUpdate.version }}</span>
+        </button>
+        <button class="sc-btn sc-btn--icon" :aria-label="localize('Ocultar aviso de atualização')" :title="localize('Ocultar aviso de atualização')" data-update-dismiss @click="dismissUpdateBanner"><X /></button>
+      </div>
     </div>
     <div v-if="editorOpen" class="sc-toolbar">
       <div class="sc-seg views" data-tour="views" role="tablist" :aria-label="localize('Vista')">
@@ -3143,7 +3391,11 @@ onMounted(() => {
       @heading="savePanelHeading"
       @data="metadata = 'data'"
     />
-    <aside v-if="inspecting" id="inspector" class="sc-panel"></aside>
+    <MaestroPanel v-if="maestroOpen" :key="opened+':'+piece" :marks="currentMaestro" :ready="maestroReady" :selected="selected"
+      v-model:tool="maestroTool" v-model:color="maestroColor" v-model:text="maestroText" v-model:visible="maestroVisible" v-model:output="maestroOutput"
+      @close="toggleMaestro" @circles="circleSelection" @select="move"
+      @update="(index,mark)=>maestroChange({type:'update',index,mark})" @remove="index=>maestroChange({type:'remove',index})" />
+    <aside v-else-if="inspecting" id="inspector" class="sc-panel"></aside>
     <Teleport v-else-if="view !== 2 && !modern && (!texting || docked)" :to="docked ? '#syllable-panel' : 'body'" :disabled="!docked">
       <aside v-if="!sidebar" class="sc-panel rail" :aria-label="localize('Painel lateral')" data-tour="panel">
         <button
@@ -3445,10 +3697,18 @@ onMounted(() => {
         <div v-if="view !== 2" class="canvas">
           <div
             class="workspace"
-            :class="modern ? 'hand' : mode"
+            :class="maestroOpen && maestroTool ? 'maestro-workspace' : modern ? 'hand' : mode"
             :inert="pending || applying"
             ref="workspace"
-            @pointerdown.capture="leaveForSheet"
+            @pointerdown.capture="workspacePress"
+            @click.capture="maestroOpen && maestroTool && $event.stopPropagation()"
+            @dblclick.capture="maestroOpen && maestroTool && $event.stopPropagation()"
+            @dblclick="modern && editModernChord($event)"
+            @contextmenu.capture="maestroOpen && maestroTool && ($event.preventDefault(), $event.stopPropagation())"
+            @pointermove.capture="moveMaestroStroke"
+            @pointerup.capture="finishMaestroStroke"
+            @pointercancel.capture="cancelMaestroStroke"
+            @lostpointercapture="cancelMaestroStroke"
             @pointerdown="viewGesture($event, workspace, modern ? 'hand' : viewTool, zoom, magnify)"
             @contextmenu="viewTool && $event.preventDefault()"
           >
@@ -3460,6 +3720,8 @@ onMounted(() => {
               :name="name"
               :engraving="engraving"
               :options="modernOptions"
+              :maestro="maestroVisible && activeMaestro.length>0"
+              :maestro-output="maestroOutput && activeMaestro.length>0"
               :zoom="zoom"
               :selected="selected"
               @select="move"
@@ -3469,6 +3731,7 @@ onMounted(() => {
             <Sheet
               v-else-if="score"
               :score="shownScore"
+              :maestro="maestroVisible?activeMaestro:[]"
               :engraving="engraving"
               :inspect="inspecting"
               :selected="selectionCleared || selectedBar || elements.length ? -1 : selected"
@@ -3605,6 +3868,9 @@ onMounted(() => {
 
   <HelpDialog v-if="help" @close="help = false" @tutorial="openTutorial" />
   <AboutDialog v-if="about" @close="about = false" />
+  <UpdateDialog v-if="updateDialog" :result="updateResult" :checking="checkingUpdates" :failed="updateFailed"
+    :open-failed="updateOpenFailed" :opening="updateOpening" @close="updateDialog = false"
+    @check="checkUpdates" @open="openUpdateLink" />
   <FeedbackDialog
     v-if="feedback"
     :kind="feedback"
@@ -3792,6 +4058,8 @@ onMounted(() => {
   <PrintPreview
     v-if="printing"
     :scores="pages"
+    :maestro="maestro"
+    v-model:maestro-output="maestroOutput"
     :indices="printIndices"
     :piece="piece"
     :name="name"

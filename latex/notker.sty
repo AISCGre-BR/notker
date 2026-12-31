@@ -1,0 +1,14 @@
+% Notker — macros de interoperabilidade, GPL-3.0-only.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{notker}[2026/12/31 v1 Notker GABC interoperability]
+\RequirePackage{fontspec}
+\RequirePackage{xcolor}
+\newfontfamily\NotkerCifraFont{TeX Gyre Pagella}
+\newif\ifNotkerCifrasVisiveis
+\NotkerCifrasVisiveistrue
+\newcommand{\NotkerMostrarCifras}{\NotkerCifrasVisiveistrue}
+\newcommand{\NotkerOcultarCifras}{\NotkerCifrasVisiveisfalse}
+\newcommand{\NotkerCifraEstilo}{\NotkerCifraFont\upshape\mdseries\color{black}}
+\DeclareRobustCommand{\NotkerCifra}[1]{%
+  \ifNotkerCifrasVisiveis{\NotkerCifraEstilo#1}\fi}
+\endinput

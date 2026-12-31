@@ -1,7 +1,7 @@
 import { alignment, tradition, otherTradition, type NabcPlacement, type Tradition } from './nabc'
 import type { Engraving } from './engraving'
 import { layout, lineGap, paperWidth, pixelBases } from './layout'
-import type { Score } from './model'
+import { hasChords, type Score } from './model'
 
 const tex = String.raw
 const a4WidthPt = (210 * 72.27) / 25.4
@@ -171,6 +171,7 @@ ${escapeTitle(line.text)}\par}
 \usepackage[a4paper,margin=${number((20 * style.margin) / 100)}mm]{geometry}
 \usepackage{fontspec}
 \usepackage{gregoriotex}
+${hasChords(score) ? tex`\usepackage{notker}` : tex`\IfFileExists{notker.sty}{\usepackage{notker}}{}`}
 \pagestyle{empty}
 
 \setmainfont{${font(style.textFont)}}${style.textFont === 'Latin Modern Roman' ? '[SmallCapsFont=Latin Modern Roman Caps]' : ''}
@@ -187,6 +188,11 @@ ${escapeTitle(line.text)}\par}
 \definecolor{nkSubtitle}{HTML}{${style.subtitleColor.slice(1)}}
 \definecolor{nkReference}{HTML}{${style.commentaryColor.slice(1)}}
 \definecolor{nkAbove}{HTML}{${style.aboveColor.slice(1)}}
+\definecolor{nkChord}{HTML}{${style.chordColor.slice(1)}}
+\ifdefined\NotkerCifraEstilo
+  \renewcommand{\NotkerCifraEstilo}{\NotkerCifraFont\upshape\mdseries${size((sheet.textSize * 0.85 * style.chordSize) / 100)}\color{nkChord}}
+  ${style.chords ? tex`\NotkerMostrarCifras` : tex`\NotkerOcultarCifras`}
+\fi
 \definecolor{nkMode}{HTML}{${style.modeColor.slice(1)}}
 \definecolor{nkSymbol}{HTML}{${style.symbolColor.slice(1)}}
 \definecolor{nkInitial}{HTML}{${style.initialColor.slice(1)}}

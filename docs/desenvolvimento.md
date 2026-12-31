@@ -57,10 +57,16 @@ no ambiente do workflow.
 `.deb`, `.rpm` e AppImage no Linux ou o instalador NSIS no Windows. Em parte das
 distribuições, o AppImage exige `NO_STRIP=true`. No GitHub, o fluxo
 [instaladores](../.github/workflows/instaladores.yml) roda ao receber uma tag `v*` ou quando iniciado
-manualmente. Ele gera os pacotes do Linux e, no Windows, um executável avulso, sem instalador
-(`npx tauri build --no-bundle`). O [fluxo de testes](../.github/workflows/testes.yml) roda a cada envio.
+manualmente. Ele gera os pacotes do Linux e, no Windows, um instalador NSIS por
+usuário (`npx tauri build --bundles nsis --config src-tauri/sidecar.json`), além
+do executável portátil. O [fluxo de testes](../.github/workflows/testes.yml) roda a cada envio.
 Para macOS, o fluxo gera um DMG por arquitetura, Apple Silicon e Intel.
-O Windows distribui o editor e o serviço de diagnósticos juntos no ZIP.
+O Windows distribui o editor, o serviço de diagnósticos e sua licença juntos
+no instalador `Notker-Windows-Setup.exe` e na alternativa `Notker-Windows.zip`.
+O instalador será obrigatório na distribuição a partir da 1.0; os scripts
+aceitam artefatos 0.x antigos sem instalador. A configuração não implica
+assinatura digital. Valide a instalação, abertura, associação de arquivos,
+diagnósticos e desinstalação em Windows antes de anunciar o instalador.
 
 Para compilar o gregorio-lsp, rode `bash tools/build-sidecar.sh` na raiz do Notker.
 O script extrai a tag `v0.9.4` do clone em `reference/gregorio-lsp`, se disponível.
@@ -77,6 +83,25 @@ sugestões por tradição, a nomenclatura e as durações da reprodução.
 
 O formato .notker da versão 0.3.0 é JSON UTF-8 com `version: 1` e `groups`.
 Cada grupo guarda `name` e uma lista `chants` de textos GABC na ordem de impressão.
+Marcações do maestro ficam no próprio GABC: uma linha de comentário reservado
+`% notker-maestro-v1:` seguida de JSON por marca, no cabeçalho. Cada marca
+guarda nota de referência, cor, forma, coordenadas em centésimos do intervalo
+entre linhas e assinatura da distribuição de notas por grupo musical.
+O modelo e a validação ficam em `src/maestro.rs`; as operações atômicas
+passam por `src-tauri/src/maestro.rs` e pelo histórico da revisão. O prefixo
+reservado não vira balão de comentário na pauta. A edição preserva o restante
+do GABC byte a byte; a exportação editável em PDF, PNG e SVG incorpora a mesma
+fonte com as marcas, independentemente da escolha de desenhá-las no resultado.
+Gregorio ignora as linhas reservadas. Alterações estruturais que mudam a
+assinatura exigem reancoragem.
+
+O leitor .notker aceita versões 1 e 2. A primeira implementação guardava
+marcações num mapa `maestro` de cada grupo; ao ler, o Notker migra esse
+mapa para os GABCs correspondentes, deduplica marcas idênticas e elimina a
+representação separada quando grava. Projetos com marcações mantêm a versão 2
+do formato para proteção em leitores anteriores; sem marcas, um projeto v1
+permanece v1. A numeração do aplicativo não é alterada.
+
 Projetos ZIP anteriores abrem como rascunhos. A conversão traz os cantos e a ordem,
 os nomes dos grupos e a tradição. A interpretação por nota fica no ZIP original.
 
@@ -113,8 +138,9 @@ bash tools/publicar-release.sh publish
 - `push` envia a main e a tag, nessa ordem. A remoção do antigo workflow
   Publicar precisa estar na branch padrão antes de enviar a tag.
 - `publish` escolhe a execução de Instaladores da tag e do commit corretos
-  (ou recebe seu ID como argumento), aguarda o sucesso, baixa os quatro
-  artefatos, monta o ZIP do Windows, e pede confirmação antes de publicar
+  (ou recebe seu ID como argumento), aguarda o sucesso, baixa os artefatos
+  dos quatro ambientes, monta o ZIP portátil, inclui o instalador Windows e
+  pede confirmação antes de publicar
   com as notas e os arquivos. Se a execução ainda não apareceu, aguarde
   alguns instantes e repita; para uma nova compilação, use o modo `build`.
 
@@ -132,7 +158,7 @@ O modo `draft` envia somente a main, sem mudar a tag, cria o rascunho
 pela conta pessoal com as notas da tag e despacha o fluxo
 **Anexar instaladores ao rascunho**. Assim que o despacho for confirmado,
 o computador pode ser desligado. O runner aguarda a compilação da tag e
-anexa os quatro pacotes. Após o fluxo terminar com sucesso, abra a página
+anexa os pacotes (cinco arquivos a partir da 1.0). Após o fluxo terminar com sucesso, abra a página
 de releases no navegador do celular, confira os anexos e toque em
 **Publish release**. Não use esse modo para uma tag já publicada.
 Se o despacho ou a compilação falhar, corrija a causa e repita `draft`
@@ -151,7 +177,8 @@ Opcionalmente, `bash tools/publicar-release.sh notes-0.3.0` atualiza apenas
 o texto da publicação anterior, se ela existir. A 0.3.1 já inclui o resumo
 das novidades da 0.3.0, portanto essa etapa não é obrigatória e não modifica o autor original do release.
 O teste `bash tests/release.sh` usa Git e GitHub CLI simulados: cobre
-verificação de versões/ref, pacote de quatro plataformas, bloqueio de
+verificação de versões/ref, pacotes dos quatro ambientes (incluindo NSIS e ZIP
+no Windows, ausência/ambiguidade do instalador), bloqueio de
 release existente, proteção da tag antiga, criação pessoal do rascunho e anexos sem publicação. Ele não acessa a rede. Nunca
 publique ou altere tags/releases a partir de uma sessão automatizada sem
 solicitação explícita do mantenedor.
@@ -543,7 +570,17 @@ As exportações mantêm o estado de edição e usam os mesmos metadados de orig
 Para comparar a peça ativa com o Gregorio, escolha **Arquivo → Exportar em
 LaTeX + GABC** e indique uma pasta nova. O editor grava a peça atual em
 `partitura.gabc` e as configurações de **Aparência** em comandos editáveis
-no `main.tex`. As fontes escolhidas precisam estar disponíveis no LuaLaTeX.
+no `main.tex`. A pasta também contém [`notker.sty`](../latex/notker.sty),
+um pacote LaTeX independente, v1 do contrato de interoperabilidade. Reconhece
+`\NotkerCifra{...}`, usa TeX Gyre Pagella, e permite ajustar
+`\NotkerCifraEstilo` e mostrar/ocultar com `\NotkerMostrarCifras` /
+`\NotkerOcultarCifras`. O GABC contém somente os dados e a chamada à macro;
+o aplicativo reconhece declarativamente a cifra por `src/chords.rs` sem
+executar TeX. As fontes escolhidas precisam estar disponíveis no LuaLaTeX.
+No melisma, `[alt:…]` antecede a nota a que se aplica. O escape GABC
+`$(` e `$)` protege os parênteses na diretiva. `npm run test:chords` confere
+os índices na projeção, a ordem entre texto e glifos no Gregorio, SVG,
+PDF, transposição moderna e LuaLaTeX.
 Na pasta exportada, execute os três comandos abaixo.
 
 ```sh

@@ -77,6 +77,7 @@ pub struct Transcription<'a> {
 
 /// Texto acima da pauta. A cor só vem quando ele tem uma própria.
 pub struct Above {
+    pub chord: bool,
     pub text: String,
     pub x: f64,
     pub size: f64,
@@ -703,6 +704,7 @@ impl<'a> Builder<'a, '_> {
             let usual = self.text_size * 0.85 * style.above_size / 100.0;
             let (size, color) = inked(source, usual);
             Above {
+                chord: false,
                 text: annotation_text(source),
                 x,
                 size,
@@ -710,14 +712,34 @@ impl<'a> Builder<'a, '_> {
             }
         };
         let mut above = Vec::new();
-        if !notes.above.is_empty() {
-            above.push(place(&notes.above, -left));
-        }
+        let mut edge = f64::NEG_INFINITY;
+        let mut annotate = |mut x: f64, chord: Option<&crate::ChordView>, source: &str| {
+            // Indicações consecutivas no mesmo melisma compartilham a faixa.
+            x = x.max(edge);
+            if style.chords && let Some(chord) = chord {
+                let size = self.text_size * 0.85 * style.chord_size / 100.0;
+                above.push(Above {
+                    chord: true,
+                    text: chord.text.clone(),
+                    x,
+                    size,
+                    color: Some(style.chord_color.clone()),
+                });
+                x += text_width(&chord.text, size, notker::chords::FONT) + size * 0.45;
+                edge = x;
+            }
+            let rubric = chord.map_or(source, |c| &c.rubric);
+            if !rubric.is_empty() {
+                let a = place(rubric, x);
+                edge = x + text_width(&a.text, a.size, style.above_font) + a.size * 0.45;
+                above.push(a);
+            }
+        };
+        annotate(-left, group.chord.as_ref(), &notes.above);
         for g in &glyphs {
-            let extras = g.note().map_or(&[][..], |note| &note.extras);
-            for text in extras.iter().filter_map(|e| e.strip_prefix("[alt:")) {
-                let text = text.strip_suffix(']').unwrap_or(text);
-                above.push(place(text, g.x - NOTE_WIDTH / 2.0));
+            let Some(note) = g.note() else { continue };
+            for text in note.extras.iter().filter_map(|e| notker::chords::directive_text(e)) {
+                annotate(g.x - NOTE_WIDTH / 2.0, note.chord.as_ref(), text);
             }
         }
         let translation = annotation_text(&notes.translation);
@@ -780,7 +802,7 @@ impl<'a> Builder<'a, '_> {
             // Como no GregorioTeX, o texto acima da pauta não afasta as notas.
             above_right: above
                 .iter()
-                .map(|a| a.x + text_width(&a.text, a.size, style.above_font))
+                .map(|a| a.x + text_width(&a.text, a.size, if a.chord { notker::chords::FONT } else { style.above_font }))
                 .fold(f64::NEG_INFINITY, f64::max),
             above,
             above_y: 0.0,
@@ -1035,7 +1057,7 @@ impl<'a> Builder<'a, '_> {
         for col in columns {
             let origin = col.x;
             for a in &mut col.above {
-                let width = text_width(&a.text, a.size, self.style.above_font) * stretch;
+                let width = text_width(&a.text, a.size, if a.chord { notker::chords::FONT } else { self.style.above_font }) * stretch;
                 let start = origin + a.x * stretch;
                 let over = start + width - self.right;
                 if over > 0.0 {

@@ -25,7 +25,7 @@ mod svg;
 mod text;
 
 pub use engraving::{Engraving, FontFile, MUSIC_FONTS, TEXT_FONTS, required_fonts};
-pub use modern::{Modern, ModernClef, render_modern};
+pub use modern::{Modern, ModernClef, render_modern, render_modern_marked};
 pub use projection::*;
 
 use notker::music::Score;
@@ -124,6 +124,27 @@ mod tests {
     fn svg(source: &str, options: &Options) -> String {
         let document = Format::Gabc.parse(source).unwrap();
         render(document.scores().next().unwrap(), options)
+    }
+
+    #[test]
+    fn chords_and_rubrics_are_independent_in_square_and_modern() {
+        let source = r"%%
+(c4) A<alt>\NotkerCifra{C♯m7/G♯} Solo</alt>(g) men<alt>B</alt>(h) (::)";
+        let doc = Format::Gabc.parse(source).unwrap();
+        let page = &Page::for_document(&doc)[0];
+        let mut options = Options::default();
+        let square = render_page(page, &options);
+        assert!(square.contains("C♯m7/G♯") && square.contains("Solo"));
+        assert!(!square.contains("NotkerCifra"));
+        let modern = modern::Modern { transpose: 2, ..Default::default() };
+        let transposed = modern::render_modern(page, &options, &modern, false).concat();
+        assert!(transposed.contains("D♯m7/A♯") && transposed.contains("Solo"));
+        assert!(!transposed.contains("NotkerCifra"));
+        options.engraving.set("chords", "false").unwrap();
+        let square = render_page(page, &options);
+        let transposed = modern::render_modern(page, &options, &modern, false).concat();
+        assert!(!square.contains("C♯m7/G♯") && square.contains("Solo"));
+        assert!(!transposed.contains("D♯m7/A♯") && transposed.contains("Solo"));
     }
 
     #[test]

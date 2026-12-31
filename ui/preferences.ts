@@ -1,7 +1,7 @@
 import type { InjectionKey, Ref } from 'vue'
 // Preferências do editor. A aparência da partitura fica em engraving.ts.
 export const startViews = { score: 'Partitura', split: 'Dividido', code: 'Código' } as const
-export const startScreens = { welcome: 'Tela inicial', blank: 'Partitura em branco' } as const
+export const startScreens = { welcome: 'Tela inicial', blank: 'Partitura em branco', restore: 'Retomar última sessão' } as const
 /** De que lado da sílaba clicada entra a quebra de linha. */
 export const breakSides = { after: 'Depois da sílaba clicada', before: 'Antes da sílaba clicada' } as const
 export type BreakSide = keyof typeof breakSides
@@ -27,6 +27,10 @@ export type Preferences = {
   author: string
   /** Leva o GABC dentro do PDF, PNG ou SVG exportado. */
   embedSource: boolean
+  /** Consultar em segundo plano as versões públicas do Notker. */
+  checkUpdates: boolean
+  /** Gravar automaticamente revisões válidas de arquivos já salvos. */
+  autoSave: boolean
 }
 export const preferenceDefaults: Preferences = {
   interfaceProfile: 'beginner',
@@ -43,6 +47,8 @@ export const preferenceDefaults: Preferences = {
   displayName: '',
   author: '',
   embedSource: false,
+  checkUpdates: true,
+  autoSave: false,
 }
 /** Leva a preferência do ponto às barras de símbolos das várias janelas. */
 export const symbolDot: InjectionKey<Readonly<Ref<boolean>>> = Symbol('ponto')
@@ -69,7 +75,7 @@ export function parsePreferences(raw: string | null): Preferences {
     if (Object.hasOwn(startViews, saved.view)) next.view = saved.view
     if (Object.hasOwn(startScreens, saved.start)) next.start = saved.start
     if (Object.hasOwn(breakSides, saved.breakSide)) next.breakSide = saved.breakSide
-    for (const key of ['staffLetters', 'rhythm', 'audition', 'sidebar', 'symbolDot', 'embedSource', 'toolbarCollapsed'] as const)
+    for (const key of ['staffLetters', 'rhythm', 'audition', 'sidebar', 'symbolDot', 'embedSource', 'toolbarCollapsed', 'checkUpdates', 'autoSave'] as const)
       if (typeof saved[key] === 'boolean') next[key] = saved[key]
     if (typeof saved.displayName === 'string') next.displayName = saved.displayName.trim().slice(0, 80)
     if (typeof saved.author === 'string') next.author = saved.author

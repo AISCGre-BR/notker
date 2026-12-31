@@ -7,6 +7,7 @@ use crate::{
 use notker::document::{Format, Revision};
 use notker_render::Page;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     ffi::OsString,
     fs,
@@ -23,11 +24,18 @@ pub struct Opened {
     name: String,
     format: &'static str,
     view: View,
+    // Só um arquivo vinculado à revisão pode ser retomado ou sobrescrito.
+    path: Option<String>,
 }
 
 impl Opened {
     pub fn new(name: String, format: &'static str, view: View) -> Self {
-        Self { name, format, view }
+        Self {
+            name,
+            format,
+            view,
+            path: None,
+        }
     }
 }
 
@@ -90,26 +98,94 @@ fn supported(format: Format) -> Result<Format, String> {
 }
 
 /// O arquivo aberto e o estado em que o deixamos, para notar mudanças externas.
+/// O conteúdo também é conferido: timestamps podem ter baixa resolução ou ser preservados.
 #[derive(Clone)]
 pub struct OnDisk {
     path: PathBuf,
+    target: Option<PathBuf>,
     stamp: Option<(SystemTime, u64)>,
+    digest: [u8; 32],
 }
 
 impl OnDisk {
-    fn new(path: PathBuf) -> Self {
+    fn read(path: PathBuf) -> Result<(Self, Vec<u8>), String> {
+        let target = fs::canonicalize(&path).ok();
         let stamp = Self::stamp(&path);
-        Self { path, stamp }
+        let bytes = read_bytes(&path)?;
+        let file = Self {
+            path,
+            target,
+            stamp,
+            digest: Sha256::digest(&bytes).into(),
+        };
+        Ok((file, bytes))
+    }
+
+    fn written(path: PathBuf, target: &Path, bytes: &[u8]) -> Self {
+        // Compare com os bytes que acabamos de gravar, não com uma leitura
+        // posterior que já poderia conter uma alteração de outro processo.
+        Self {
+            path,
+            target: fs::canonicalize(target).ok(),
+            stamp: Self::stamp(target),
+            digest: Sha256::digest(bytes).into(),
+        }
     }
 
     fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
         let data = fs::metadata(path).ok()?;
+        if !data.is_file() {
+            return None;
+        }
         Some((data.modified().ok()?, data.len()))
     }
 
     fn changed(&self) -> bool {
-        Self::stamp(&self.path) != self.stamp
+        self.stamp.is_none()
+            || self.target.is_none()
+            || fs::canonicalize(&self.path).ok() != self.target
+            || Self::stamp(&self.path) != self.stamp
+            || !fs::read(&self.path).is_ok_and(|bytes| {
+                let digest: [u8; 32] = Sha256::digest(bytes).into();
+                digest == self.digest
+            })
     }
+}
+
+const AUTO_CONFLICT: &str = "O arquivo foi alterado, movido ou apagado fora do Notker.";
+const AUTO_DESTINATION: &str = "Salve a partitura manualmente para definir o arquivo de destino.";
+const AUTO_WARNINGS: &str = "Há avisos que precisam ser confirmados ao salvar.";
+
+fn auto_destination<'a>(
+    current: Option<&'a OnDisk>,
+    messages: &[String],
+    accepted: &[String],
+) -> Result<&'a OnDisk, String> {
+    let file = current.ok_or(AUTO_DESTINATION)?;
+    if file.changed() {
+        return Err(AUTO_CONFLICT.into());
+    }
+    if messages.iter().any(|message| !accepted.contains(message)) {
+        return Err(AUTO_WARNINGS.into());
+    }
+    Ok(file)
+}
+
+fn save_unchanged(file: &OnDisk, bytes: &[u8]) -> Result<PathBuf, String> {
+    let target = file.target.as_ref().ok_or(AUTO_CONFLICT)?;
+    // Nenhuma pergunta, recriação de arquivo desaparecido ou mudança de destino.
+    if file.changed() {
+        return Err(AUTO_CONFLICT.into());
+    }
+    notker::save_bytes_checked(target, bytes, || {
+        if file.changed() {
+            Err(std::io::Error::other(AUTO_CONFLICT))
+        } else {
+            Ok(())
+        }
+    })
+    .map_err(|error| error.to_string())?;
+    Ok(target.clone())
 }
 
 /// Arquivo recebido do sistema: na inicialização ou de uma segunda abertura do app.
@@ -137,7 +213,7 @@ impl Incoming {
 fn open_path(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<OpenFile, String> {
     let extension = path.extension().unwrap_or_default();
     let Some((_, mime)) = media_types().find(|(ext, _)| extension.eq_ignore_ascii_case(ext)) else {
-        return open_score(app, editor, path).map(OpenFile::Score);
+        return open_score(app, editor, path, true).map(OpenFile::Score);
     };
     let name = filename(&path);
     let bytes = read_bytes(&path).map_err(|e| format!("{name} — {e}"))?;
@@ -162,16 +238,20 @@ fn open_path(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<Op
     })
 }
 
-fn open_score(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<Opened, String> {
+fn open_score(
+    app: &AppHandle,
+    editor: &SharedEditor,
+    path: PathBuf,
+    offer_cleanup: bool,
+) -> Result<Opened, String> {
     // Leia o estado antes do conteúdo: uma mudança entre os dois será notada ao salvar.
-    let file = OnDisk::new(path.clone());
     let named = |e| format!("{} — {e}", filename(&path));
-    let bytes = read_bytes(&path).map_err(named)?;
+    let (file, bytes) = OnDisk::read(path.clone()).map_err(named)?;
     let legacy =
         bytes.starts_with(b"PK\x03\x04") && Format::from_path(&path) == Some(Format::Project);
     let (format, mut document, converted) = parse_score(&path, bytes).map_err(named)?;
     let mut cleaned = false;
-    if format == Format::Gabc {
+    if offer_cleanup && format == Format::Gabc {
         let mut sources = vec![document.gabc_source(0)?];
         cleaned = import_chants(app, &mut sources)?;
         if cleaned {
@@ -194,6 +274,9 @@ fn open_score(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<O
         name: filename(&path),
         format: format.extension(),
         view,
+        path: (!legacy && !cleaned)
+            .then(|| path.to_str().map(str::to_owned))
+            .flatten(),
     })
 }
 
@@ -214,7 +297,7 @@ fn open_exported(
             ));
         };
         write_collection(&folder, &sources)?;
-        return open_score(app, editor, folder.join(piece_name(0, count)));
+        return open_score(app, editor, folder.join(piece_name(0, count)), true);
     }
     let document = Revision::parse(Format::Gabc, &sources.remove(0))
         .map_err(|e| format!("{} — {e}", filename(path)))?;
@@ -223,6 +306,7 @@ fn open_exported(
         name: filename(&path.with_extension("gabc")),
         format: Format::Gabc.extension(),
         view,
+        path: None,
     })
 }
 
@@ -267,6 +351,7 @@ pub async fn open_recent(
     app: AppHandle,
     editor: State<'_, SharedEditor>,
     path: PathBuf,
+    restore_session: Option<bool>,
 ) -> Result<OpenFile, String> {
     // A interface só pode reabrir o que a pessoa já escolheu em um diálogo.
     if !recent::list(&app).contains(&path) {
@@ -275,6 +360,12 @@ pub async fn open_recent(
     if !path.exists() {
         recent::forget(&app, &path);
         return Err(format!("{} não está mais neste lugar.", filename(&path)));
+    }
+    if restore_session.unwrap_or(false) {
+        // Retome somente partituras já salvas; não importe mídias nem proponha
+        // uma limpeza rítmica numa abertura automática.
+        supported(Format::from_path(&path).ok_or("Formato de partitura inválido.")?)?;
+        return open_score(&app, &editor, path, false).map(OpenFile::Score);
     }
     open_path(&app, &editor, path)
 }
@@ -637,8 +728,33 @@ pub async fn export_latex(
         [
             ("main.tex".into(), latex.as_str()),
             ("partitura.gabc".into(), gabc.as_str()),
+            ("notker.sty".into(), include_str!("../../latex/notker.sty")),
         ],
     )?;
+    Ok(Some(filename(&path)))
+}
+
+#[tauri::command]
+pub async fn export_gabc_compatible(
+    app: AppHandle,
+    editor: State<'_, SharedEditor>,
+    piece: usize,
+    name: String,
+) -> Result<Option<String>, String> {
+    let output = editor.lock().unwrap().revision().write(Format::Gabc)?;
+    let gabc = output.files.get(piece).ok_or("Peça inexistente.")?;
+    let text = notker::chords::plain_gabc(gabc)?;
+    let stem = Path::new(&name).file_stem().and_then(|s| s.to_str()).unwrap_or("notker");
+    let Some(path) = choose_destination(&app, &format!("{stem}-gregorio.gabc"), "gabc", 1)? else {
+        return Ok(None);
+    };
+    // Nunca substituir o documento com a cópia que perde a semântica.
+    let mut file = fs::File::create_new(&path).map_err(|e| e.to_string())?;
+    if let Err(error) = file.write_all(text.as_bytes()) {
+        drop(file);
+        let _ = fs::remove_file(&path);
+        return Err(error.to_string());
+    }
     Ok(Some(filename(&path)))
 }
 
@@ -646,6 +762,7 @@ pub async fn export_latex(
 pub struct Saved {
     name: String,
     count: usize,
+    path: Option<String>,
 }
 
 #[tauri::command]
@@ -734,7 +851,8 @@ pub async fn export_collection(
     editor: State<'_, SharedEditor>,
     name: String,
 ) -> Result<Option<String>, String> {
-    let output = editor.lock().unwrap().revision().write(Format::Gabc)?;
+    let revision = editor.lock().unwrap().revision();
+    let output = revision.write(Format::Gabc)?;
     let Some(path) = app
         .dialog()
         .file()
@@ -755,7 +873,9 @@ pub async fn save_score(
     name: String,
     format: String,
     choose: bool,
+    automatic: Option<bool>,
 ) -> Result<Option<Saved>, String> {
+    let automatic = automatic.unwrap_or(false);
     let format = supported(Format::from_extension(&format).ok_or("Formato de saída inválido.")?)?;
     let (document, file, converted, accepted) = {
         let editor = editor.lock().unwrap();
@@ -779,7 +899,9 @@ pub async fn save_score(
     if converted && current.is_some() {
         messages.push("O arquivo original não está em UTF-8 e será convertido.".into());
     }
-    if messages.iter().any(|m| !accepted.contains(m))
+    if automatic {
+        auto_destination(current.as_ref(), &messages, &accepted)?;
+    } else if messages.iter().any(|m| !accepted.contains(m))
         && !confirm(
             &app,
             "Avisos ao salvar",
@@ -791,8 +913,9 @@ pub async fn save_score(
     }
 
     let direct = current.is_some();
-    let path = if let Some(file) = current {
-        if file.changed()
+    let overwrite_external = !automatic && current.as_ref().is_some_and(OnDisk::changed);
+    let path = if let Some(file) = &current {
+        if overwrite_external
             && !confirm(
                 &app,
                 "Arquivo alterado fora do Notker",
@@ -805,31 +928,50 @@ pub async fn save_score(
         {
             return Ok(None);
         }
-        file.path
+        file.path.clone()
     } else {
         let Some(path) = choose_destination(&app, &name, format.extension(), count)? else {
             return Ok(None);
         };
         path
     };
-    if count == 1 {
+    // Não marque nem escreva uma revisão antiga se outro comando mudou o documento
+    // enquanto o destino/avisos eram escolhidos. O fluxo automático não abre diálogos.
+    let mut editor = editor.lock().unwrap();
+    if !std::sync::Arc::ptr_eq(&editor.revision(), &document) {
+        return Err("A partitura mudou durante o salvamento.".into());
+    }
+    let written = if count == 1 {
+        let bytes = result.files[0].as_bytes();
         // Um link simbólico continua apontando para o arquivo, que recebe o conteúdo novo.
-        let target = if direct { resolve(&path) } else { path.clone() };
-        notker::save(&target, &result.files[0]).map_err(|e| e.to_string())?;
+        let target = if let Some(file) = current.as_ref().filter(|_| !overwrite_external) {
+            // A mesma verificação final vale também para Salvar manual, a
+            // menos que a pessoa tenha acabado de autorizar a substituição.
+            save_unchanged(file, bytes)?
+        } else {
+            let target = if direct { resolve(&path) } else { path.clone() };
+            notker::save_bytes(&target, bytes).map_err(|e| e.to_string())?;
+            target
+        };
+        let written = OnDisk::written(path.clone(), &target, bytes);
         recent::remember(&app, &path);
+        Some(written)
     } else {
         write_collection(&path, &result.files)?;
-    }
-    let mut editor = editor.lock().unwrap();
+        None
+    };
     editor.mark_saved(document);
     editor.accepted = messages;
-    editor.file = (count == 1).then(|| OnDisk::new(path.clone()));
+    editor.file = written;
     if count == 1 {
         editor.converted = false;
     }
     Ok(Some(Saved {
         name: filename(&path),
         count,
+        path: (count == 1)
+            .then(|| path.to_str().map(str::to_owned))
+            .flatten(),
     }))
 }
 
@@ -944,12 +1086,94 @@ mod tests {
     fn external_changes_are_noticed() {
         let path = std::env::temp_dir().join(format!("notker-disk-{}.gabc", std::process::id()));
         fs::write(&path, "%%\n(c4) A(g)").unwrap();
-        let file = OnDisk::new(path.clone());
+        let (file, _) = OnDisk::read(path.clone()).unwrap();
         assert!(!file.changed());
         fs::write(&path, "%%\n(c4) A(g) B(h)").unwrap();
         assert!(file.changed());
         fs::remove_file(&path).unwrap();
         assert!(file.changed());
+    }
+
+    #[test]
+    fn automatic_save_requires_an_existing_file_and_accepted_warnings() {
+        let path = std::env::temp_dir().join(format!(
+            "notker-auto-destination-{}.gabc",
+            std::process::id()
+        ));
+        fs::write(&path, "%%\n(c4) A(g)").unwrap();
+        let (file, _) = OnDisk::read(path.clone()).unwrap();
+        let messages = vec!["Primeira gravação converte a codificação".to_string()];
+        assert_eq!(
+            auto_destination(None, &messages, &[]).err().unwrap(),
+            AUTO_DESTINATION
+        );
+        assert_eq!(
+            auto_destination(Some(&file), &messages, &[]).err().unwrap(),
+            AUTO_WARNINGS
+        );
+        assert!(auto_destination(Some(&file), &messages, &messages).is_ok());
+        fs::remove_file(&path).unwrap();
+        assert_eq!(
+            auto_destination(Some(&file), &[], &[]).err().unwrap(),
+            AUTO_CONFLICT
+        );
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn automatic_save_keeps_external_content_even_with_the_same_size_and_timestamp() {
+        let path =
+            std::env::temp_dir().join(format!("notker-auto-content-{}.gabc", std::process::id()));
+        let first = b"%%\n(c4) A(g)";
+        let second = b"%%\n(c4) A(h)";
+        let external = b"%%\n(c4) A(i)";
+        fs::write(&path, first).unwrap();
+        let (file, _) = OnDisk::read(path.clone()).unwrap();
+        let target = save_unchanged(&file, second).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), second);
+        let saved = OnDisk::written(path.clone(), &target, second);
+        assert!(!saved.changed());
+        // Mesmo tamanho e timestamp: a comparação do conteúdo precisa detectar a troca.
+        let stamp = saved.stamp.unwrap();
+        fs::write(&path, external).unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(stamp.0))
+            .unwrap();
+        assert_eq!(OnDisk::stamp(&path), saved.stamp);
+        assert!(saved.changed());
+        assert_eq!(save_unchanged(&saved, first).unwrap_err(), AUTO_CONFLICT);
+        assert_eq!(fs::read(&path).unwrap(), external);
+        fs::remove_file(&path).unwrap();
+        assert_eq!(save_unchanged(&saved, first).unwrap_err(), AUTO_CONFLICT);
+        assert!(!path.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn automatic_save_does_not_follow_a_retargeted_symlink() {
+        use std::os::unix::fs::symlink;
+        let dir = std::env::temp_dir().join(format!("notker-auto-link-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let a = dir.join("a.gabc");
+        let b = dir.join("b.gabc");
+        let link = dir.join("link.gabc");
+        let original = b"%%\n(c4) A(g)";
+        fs::write(&a, original).unwrap();
+        fs::write(&b, original).unwrap();
+        symlink(&a, &link).unwrap();
+        let (file, _) = OnDisk::read(link.clone()).unwrap();
+        fs::remove_file(&link).unwrap();
+        symlink(&b, &link).unwrap();
+        assert_eq!(
+            save_unchanged(&file, b"%%\n(c4) A(h)").unwrap_err(),
+            AUTO_CONFLICT
+        );
+        assert_eq!(fs::read(a).unwrap(), original);
+        assert_eq!(fs::read(b).unwrap(), original);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -100,6 +100,15 @@ function setTempo(event: Event) {
             </div>
             <h3>{{ translate('Ao abrir o Notker') }}</h3>
             <InitialPreferences v-model="preferences" section="startup" :theme="theme" />
+            <label class="row">
+              <span>{{ translate('Verificar atualizações automaticamente') }}<small>{{ translate('Consulta as versões públicas sem interromper a edição.') }}</small></span>
+              <input name="check-updates" type="checkbox" :checked="preferences.checkUpdates" @change="set({ checkUpdates: ($event.target as HTMLInputElement).checked })" />
+            </label>
+            <h3>{{ translate('Salvamento') }}</h3>
+            <label class="row">
+              <span>{{ translate('Salvamento automático') }}<small>{{ translate('Grava arquivos já salvos após 5 segundos sem alterações. Se houver um conflito, pede que você salve manualmente.') }}</small></span>
+              <input name="auto-save" type="checkbox" :checked="preferences.autoSave" @change="set({ autoSave: ($event.target as HTMLInputElement).checked })" />
+            </label>
           </div>
           <div v-else-if="section === 'editing'" class="settings-fields">
             <h3>{{ translate('Escrita') }}</h3>

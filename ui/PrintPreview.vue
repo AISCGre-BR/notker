@@ -13,12 +13,15 @@ import {
   Plus,
 } from '@lucide/vue'
 import PrintPage from './PrintPage.vue'
+import type { MaestroMark } from './maestro'
 import { paginate, printDefaults } from './pagination'
 import { glySupport, type Score } from './model'
 import type { Engraving } from './engraving'
 import { saveExport, type Attached } from './provenance'
 
-const props = defineProps<{ scores: Score[]; indices?: number[]; piece: number; name: string; engraving: Engraving }>()
+const props = defineProps<{ scores: Score[]; indices?: number[]; piece: number; name: string; engraving: Engraving; maestro?: MaestroMark[][] }>()
+const maestroOutput = defineModel<boolean>('maestroOutput',{default:false})
+const markMap = computed(()=>new Map(props.scores.map((score,i)=>[score,maestroOutput.value?(props.maestro?.[i]??[]).filter(m=>m.active).map(m=>m.draft):[]])))
 const emit = defineEmits<{ close: [] }>()
 const panel = ref<HTMLElement>()
 const stack = ref<HTMLElement>()
@@ -208,6 +211,7 @@ onMounted(() => panel.value?.focus())
       /></label>
       <label>{{ translate('Rodapé') }}<input v-model="paper.footer" :placeholder="translate('Opcional')" maxlength="180" /></label>
       <label class="check"><input type="checkbox" v-model="paper.numbered" />{{ translate('Numerar páginas') }}</label>
+      <label v-if="maestro?.some(m=>m.length)" class="check"><input type="checkbox" v-model="maestroOutput" />{{ translate('Incluir marcações na impressão e exportação') }}</label>
       <h3>{{ translate('Peças') }} · {{ items.length }}</h3>
       <p>{{ translate('A ordem e os anexos valem só para esta impressão.') }}</p>
       <div class="entry" v-for="(item, i) in items" :key="i">
@@ -272,6 +276,7 @@ onMounted(() => panel.value?.focus())
         :class="{ inactive: i + 1 !== page }"
         :page="p"
         :engraving="engraving"
+        :marks="markMap"
       />
     </div>
   </section>

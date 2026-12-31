@@ -153,7 +153,11 @@ fn join_recitation(items: &mut Vec<Item>, first: usize) {
         let pitch = hollow(&items[at]);
         let count = items[at..]
             .iter()
-            .take_while(|item| pitch.is_some() && hollow(item) == pitch)
+            .enumerate()
+            .take_while(|(i, item)| {
+                pitch.is_some() && hollow(item) == pitch
+                    && (*i == 0 || item.chord.is_none() && item.above.is_none())
+            })
             .count();
         if count >= 3 {
             let others: Vec<Item> = items.drain(at + 1..at + count).collect();
@@ -204,12 +208,18 @@ enum Kind {
     Text,
 }
 
+struct ChordLabel {
+    text: String,
+    note: Option<usize>,
+}
+
 struct Item {
     kind: Kind,
     group: usize,
     lyric: Option<Lyric>,
     translation: String,
     above: Option<(String, Option<String>)>,
+    chord: Option<ChordLabel>,
     /// Notas com o mesmo número ficam sob a mesma ligadura.
     slur: usize,
     syllable: usize,
@@ -324,8 +334,20 @@ impl Reader<'_> {
             let notes = text::annotations(&group.lyric);
             let mut lyric = self.lyric(&group.lyric, &mut format);
             let translation = text::annotation_text(&notes.translation);
-            let above = text::annotation_text(&notes.above);
-            let mut above = (!above.is_empty()).then(|| (above, text::ink(&notes.above).0.color));
+            let labels = |mark: Option<&crate::ChordView>, source: &str, note: Option<usize>| {
+                let rubric = mark.map_or(source, |c| &c.rubric);
+                let text = text::annotation_text(rubric);
+                let above = (!text.is_empty()).then(|| (text, text::ink(rubric).0.color));
+                let chord = mark
+                    .filter(|_| self.style.chords)
+                    .and_then(|c| notker::chords::Chord::parse(&c.text).ok())
+                    .map(|c| ChordLabel {
+                        text: c.transpose_fifths(steps).to_string(),
+                        note,
+                    });
+                (above, chord)
+            };
+            let (mut above, mut chord) = labels(group.chord.as_ref(), &notes.above, None);
             let mut translation = Some(translation).filter(|t| !t.is_empty());
             let sung = lyric.as_ref().is_some_and(|l| l.sung);
             if sung {
@@ -339,7 +361,7 @@ impl Reader<'_> {
                 word = Some(items.len());
             }
             let first = items.len();
-            let mut chord = false;
+            let mut overlay = false;
             for symbol in &group.symbols {
                 let kind = match symbol {
                     Symbol::Clef { key, line, .. } => {
@@ -354,10 +376,17 @@ impl Reader<'_> {
                             current.clear();
                             in_word.clear();
                         }
-                        chord = false;
+                        overlay = false;
                         Kind::Bar(sign.clone())
                     }
                     Symbol::Note(note) => {
+                        if let Some(source) = note.extras.iter()
+                            .find_map(|e| notker::chords::directive_text(e))
+                        {
+                            let (rubric, symbol) = labels(note.chord.as_ref(), source, Some(note.index));
+                            above = rubric.or(above);
+                            chord = symbol.or(chord);
+                        }
                         let reference = if clef.0 == 'c' { 7 } else { 3 };
                         let step = notker::music::StaffPosition::from_letter(note.position)
                             .map_or(0, |p| i32::from(p.index()));
@@ -392,7 +421,7 @@ impl Reader<'_> {
                             before.dot |= i + 1 < note.mora;
                         }
                         let count = repetitions(&note.shape);
-                        let same = std::mem::replace(&mut chord, note.overlay);
+                        let same = std::mem::replace(&mut overlay, note.overlay);
                         if same
                             && let Some(Item {
                                 kind: Kind::Notes(heads),
@@ -413,6 +442,7 @@ impl Reader<'_> {
                                 lyric: lyric.take(),
                                 translation: translation.take().unwrap_or_default(),
                                 above: above.take(),
+                                chord: chord.take(),
                                 slur,
                                 syllable,
                                 break_before: i == 1 && neume,
@@ -424,6 +454,7 @@ impl Reader<'_> {
                             lyric: lyric.take(),
                             translation: translation.take().unwrap_or_default(),
                             above: above.take(),
+                            chord: chord.take(),
                             slur,
                             syllable,
                             break_before: count == 1 && neume,
@@ -438,19 +469,21 @@ impl Reader<'_> {
                     lyric: lyric.take(),
                     translation: translation.take().unwrap_or_default(),
                     above: above.take(),
+                    chord: None,
                     slur,
                     syllable,
                     break_before: false,
                 });
             }
             join_recitation(&mut items, first);
-            if lyric.is_some() || translation.is_some() || above.is_some() {
+            if lyric.is_some() || translation.is_some() || above.is_some() || chord.is_some() {
                 items.push(Item {
                     kind: Kind::Text,
                     group: index,
                     lyric,
                     translation: translation.unwrap_or_default(),
                     above,
+                    chord,
                     slur,
                     syllable,
                     break_before: true,
@@ -559,6 +592,7 @@ struct Sheet<'a> {
     right: f64,
     text_size: f64,
     hyphen: f64,
+    marks: &'a [notker::maestro::Draft],
 }
 
 macro_rules! put {
@@ -615,11 +649,21 @@ impl Sheet<'_> {
         before.music().1 + space * S + item.music().0
     }
 
+    fn above_width(&self, item: &Item) -> f64 {
+        let chord_size = LINE_GAP * 1.1 * self.style.chord_size / 100.0;
+        let above_size = LINE_GAP * 1.1 * self.style.above_size / 100.0;
+        let chord = item.chord.as_ref().map_or(0.0, |c| text_width(&c.text, chord_size, notker::chords::FONT));
+        let rubric = item.above.as_ref().map_or(0.0, |(text, _)| text_width(text, above_size, self.style.above_font));
+        chord + rubric + if chord > 0.0 && rubric > 0.0 { chord_size * 0.45 } else { 0.0 }
+    }
+
     /// Posições naturais dos itens de uma pauta que começa em `start`.
     fn place(&self, items: &[Item], start: f64, limit: f64) -> (Vec<f64>, bool) {
         let mut x: Vec<f64> = Vec::new();
         let mut lyric_end = f64::NEG_INFINITY;
         let mut translation_end = f64::NEG_INFINITY;
+        let mut above_end = f64::NEG_INFINITY;
+        let has_above = items.iter().any(|item| item.chord.is_some() || item.above.is_some());
         for (i, item) in items.iter().enumerate() {
             let mut at = match i.checked_sub(1) {
                 None => start + item.music().0,
@@ -649,7 +693,12 @@ impl Sheet<'_> {
                 at = at.max(translation_end + translation / 2.0 - item.middle());
                 translation_end = at + item.middle() + translation / 2.0 + self.text_size * 0.3;
             }
-            let mut end = at + item.music().1;
+            let above_width = if has_above { self.above_width(item) } else { 0.0 };
+            if above_width > 0.0 {
+                at = at.max(above_end);
+                above_end = at + above_width + self.text_size * 0.25;
+            }
+            let mut end = (at + item.music().1).max(at + above_width);
             if let (Some((_, right)), Some(lyric)) = (item.text(), &item.lyric) {
                 let after = if lyric.hyphen {
                     self.hyphen + 0.2 * self.text_size
@@ -691,10 +740,11 @@ impl Sheet<'_> {
                 x.truncate(cut);
                 items.split_off(cut)
             };
+            let has_above = items.iter().any(|item| item.chord.is_some() || item.above.is_some());
             let tail = |item: &Item| {
                 let text = item.text().map_or(0.0, |(_, right)| right);
                 let air = if item.notes().is_some() { 0.4 * S } else { 0.0 };
-                (item.music().1 + air).max(text)
+                (item.music().1 + air).max(text).max(if has_above { self.above_width(item) } else { 0.0 })
             };
             // A posição de cada item cresce na mesma proporção, então nada se sobrepõe.
             let mut stretch = items
@@ -812,9 +862,22 @@ impl Sheet<'_> {
         }
         for head in heads {
             let y = self.y(head.pitch.degree);
-            put!(out, r#"<g data-note="{}">"#, head.index);
+            put!(
+                out,
+                r#"<g data-note="{}" data-maestro-x="{}" data-maestro-y="{}" data-maestro-unit="{}">"#,
+                head.index,
+                N(x + width / 2.0),
+                N(y),
+                N(S)
+            );
             for index in &head.recited {
-                put!(out, r#"<g data-note="{index}">"#);
+                put!(
+                    out,
+                    r#"<g data-note="{index}" data-maestro-x="{}" data-maestro-y="{}" data-maestro-unit="{}">"#,
+                    N(x + width / 2.0),
+                    N(y),
+                    N(S)
+                );
             }
             let sign = if !head.recited.is_empty() {
                 &smufl::RECITATION
@@ -846,6 +909,13 @@ impl Sheet<'_> {
                 );
             }
             out.push_str("</g>");
+            for mark in self
+                .marks
+                .iter()
+                .filter(|m| m.note == head.index || head.recited.contains(&m.note))
+            {
+                maestro(out, mark, x + width / 2.0, y, S);
+            }
         }
         let on_line = |y: f64| (y / (S / 2.0)).round() as i32 % 2 == 0;
         if heads.iter().any(|h| h.tenuto) {
@@ -1030,24 +1100,33 @@ impl Sheet<'_> {
         }
 
         let above_size = LINE_GAP * 1.1 * style.above_size / 100.0;
-        if row.items.iter().any(|item| item.above.is_some()) {
+        let chord_size = LINE_GAP * 1.1 * style.chord_size / 100.0;
+        let has_chords = row.items.iter().any(|item| item.chord.is_some());
+        let has_above = row.items.iter().any(|item| item.above.is_some());
+        if has_above || has_chords {
             top -= 0.5 * S;
             for (item, x) in row.items.iter().zip(&row.x) {
-                let Some((text, color)) = &item.above else {
-                    continue;
-                };
+                let mut x = *x;
+                if let Some(chord) = &item.chord {
+                    let target = chord.note.map_or_else(String::new, |i| {
+                        format!(r#" data-chord-note="{i}""#)
+                    });
+                    put!(
+                        out,
+                        r#"<text data-chord="{}"{} x="{}" y="{}" font-family="{}" font-size="{}" fill="{}">{}</text>"#,
+                        item.group, target, N(x), N(top), Family(notker::chords::FONT), N(chord_size), style.chord_color, Escaped(&chord.text)
+                    );
+                    x += text_width(&chord.text, chord_size, notker::chords::FONT) + chord_size * 0.45;
+                }
+                let Some((text, color)) = &item.above else { continue };
                 put!(
                     out,
                     r#"<text x="{}" y="{}" font-family="{}" font-size="{}" font-style="italic" fill="{}">{}</text>"#,
-                    N(*x),
-                    N(top),
-                    Family(style.above_font),
-                    N(above_size),
-                    color.as_deref().unwrap_or(&style.above_color),
-                    Escaped(text)
+                    N(x), N(top), Family(style.above_font), N(above_size),
+                    color.as_deref().unwrap_or(&style.above_color), Escaped(text)
                 );
             }
-            top -= above_size * 0.8;
+            top -= (if has_chords { chord_size } else { 0.0 }).max(if has_above { above_size } else { 0.0 }) * 0.8;
         }
 
         let lyrics = row.items.iter().any(|item| item.lyric.is_some());
@@ -1187,9 +1266,101 @@ impl Sheet<'_> {
     }
 }
 
+// Geometria em espaços de pauta, igual à camada SVG da notação quadrada.
+fn maestro(out: &mut String, mark: &notker::maestro::Draft, x: f64, y: f64, unit: f64) {
+    use notker::maestro::Shape;
+    let color = &mark.color;
+    if mark.validate().is_err() {
+        return;
+    }
+    let pt = |p: [i32; 2]| {
+        (
+            f64::from(p[0]) * unit / 100.0,
+            f64::from(p[1]) * unit / 100.0,
+        )
+    };
+    put!(
+        out,
+        r#"<g data-maestro-mark="{}" transform="translate({} {})" pointer-events="none">"#,
+        mark.note,
+        N(x),
+        N(y)
+    );
+    match &mark.shape {
+        Shape::Circle => {
+            let r = 0.9 * unit;
+            let k = r * 0.55228475;
+            put!(
+                out,
+                r#"<path d="M{} 0 C{} {} {} {} 0 {} C{} {} {} {} {} 0 C{} {} {} {} 0 {} C{} {} {} {} {} 0" fill="none" stroke="{}" stroke-width="{}"/>"#,
+                N(r),
+                N(r),
+                N(k),
+                N(k),
+                N(r),
+                N(r),
+                N(-k),
+                N(r),
+                N(-r),
+                N(k),
+                N(-r),
+                N(-r),
+                N(-k),
+                N(-k),
+                N(-r),
+                N(-r),
+                N(k),
+                N(-r),
+                N(r),
+                N(-k),
+                N(r),
+                color,
+                N(unit * 0.14)
+            );
+        }
+        Shape::Text { text, at } => {
+            let (dx, dy) = pt(*at);
+            put!(
+                out,
+                r#"<text x="{}" y="{}" font-style="italic" font-size="{}" fill="{}">{}</text>"#,
+                N(dx),
+                N(dy),
+                N(unit * 1.35),
+                color,
+                Escaped(text)
+            );
+        }
+        Shape::Draw { points } => {
+            let mut d = String::new();
+            for (i, p) in points.iter().enumerate() {
+                let (dx, dy) = pt(*p);
+                put!(d, "{}{} {} ", if i == 0 { "M" } else { "L" }, N(dx), N(dy));
+            }
+            put!(
+                out,
+                r#"<path d="{}" fill="none" stroke="{}" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round"/>"#,
+                d.trim(),
+                color,
+                N(unit * 0.14)
+            );
+        }
+    }
+    out.push_str("</g>");
+}
+
 /// Desenha a peça na pauta moderna. Com `paged`, devolve uma página A4 por
 /// elemento `<svg>`; sem isso, um só, com a altura da peça.
 pub fn render_modern(page: &Page, options: &Options, modern: &Modern, paged: bool) -> Vec<String> {
+    render_modern_marked(page, options, modern, paged, &[])
+}
+
+pub fn render_modern_marked(
+    page: &Page,
+    options: &Options,
+    modern: &Modern,
+    paged: bool,
+    marks: &[notker::maestro::Draft],
+) -> Vec<String> {
     let style = &options.engraving;
     let width = 74.0 * LINE_GAP * 100.0 / style.scale;
     let margin = width * (20.0 / 210.0) * style.margin / 100.0;
@@ -1210,6 +1381,7 @@ pub fn render_modern(page: &Page, options: &Options, modern: &Modern, paged: boo
         right: width - margin,
         text_size,
         hyphen: text_width("-", text_size, style.text_font),
+        marks,
     };
     let mode_size = LINE_GAP * 1.1 * style.mode_size / 100.0;
     let mode = crate::layout::mode_label(page, style);
@@ -1366,8 +1538,70 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn maestro_ink_is_optional_and_escaped() {
+        use notker::maestro::{Draft, Shape};
+        let score = notker::document::Format::Gabc
+            .parse("%%\n(c4) A(gh) B(i) (::)")
+            .unwrap();
+        let page = Page::from(score.scores().next().unwrap());
+        let options = Options::default();
+        let marks = [
+            Draft {
+                note: 0,
+                color: "#bd2525".into(),
+                shape: Shape::Circle,
+            },
+            Draft {
+                note: 1,
+                color: "#2459b7".into(),
+                shape: Shape::Text {
+                    text: "<respire> & vá".into(),
+                    at: [100, -200],
+                },
+            },
+            Draft {
+                note: 2,
+                color: "#227749".into(),
+                shape: Shape::Draw {
+                    points: vec![[0, 0], [100, -100]],
+                },
+            },
+        ];
+        let clean = render_modern(&page, &options, &Modern::default(), true).join("");
+        assert!(!clean.contains("data-maestro-mark="));
+        let painted = render_modern_marked(
+            &page,
+            &options,
+            &Modern {
+                transpose: 2,
+                ..Default::default()
+            },
+            true,
+            &marks,
+        )
+        .join("");
+        assert_eq!(painted.matches("data-maestro-mark=").count(), 3);
+        assert!(painted.contains("&lt;respire&gt; &amp; vá"));
+        assert!(
+            painted.contains("#bd2525")
+                && painted.contains("#2459b7")
+                && painted.contains("#227749")
+        );
+    }
     fn svg(notes: &str, modern: &Modern) -> String {
         render_modern(&page(notes), &Options::default(), modern, false).concat()
+    }
+
+    #[test]
+    fn labels_split_recitation_and_follow_the_target_note() {
+        let music = items(r"(c4) A(gr[alt:\NotkerCifra{Dm7/A} Solo]grgrgr) (::)", 2);
+        let item = music.iter().find(|item| item.chord.is_some()).unwrap();
+        assert_eq!(item.notes().unwrap()[0].index, 1);
+        let label = item.chord.as_ref().unwrap();
+        assert_eq!(label.note, Some(1));
+        assert_eq!(label.text, "Em7/B");
+        assert_eq!(item.above.as_ref().unwrap().0, "Solo");
     }
 
     #[test]

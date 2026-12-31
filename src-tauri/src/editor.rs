@@ -32,6 +32,7 @@ pub struct View {
     can_undo: bool,
     can_redo: bool,
     project: Option<Vec<(String, usize)>>,
+    maestro: Vec<Vec<notker::maestro::MarkView>>,
 }
 
 impl Default for Editor {
@@ -150,6 +151,7 @@ impl Editor {
             can_undo: !self.past.is_empty(),
             can_redo: !self.future.is_empty(),
             project: self.current.project_groups(),
+            maestro: self.current.maestro_views(),
         }
     }
 }

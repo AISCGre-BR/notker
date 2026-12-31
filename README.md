@@ -38,6 +38,40 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
 - **Impressão e exportação:** PDF vetorial, SVG, PNG e um projeto LaTeX para o GregorioTeX.
 - **Cuidado com o arquivo:** sem edições, a regravação mantém o original como estava. Há cópia de
   recuperação e aviso antes de reformatar.
+- **Avisos de atualização:** consulta as versões estáveis públicas do Notker ao abrir e
+  periodicamente em segundo plano. Se houver uma mais recente, mostra as novidades e
+  os downloads apropriados ao sistema, sem alterar a partitura. Também funciona por
+  Ajuda → Verificar atualizações; pode ser desativado nas configurações.
+
+## Próximos recursos
+
+O Notker está sendo preparado para a versão 1.0. Estes são os próximos objetivos
+do projeto; os recursos abaixo ainda não estão todos disponíveis e não têm
+datas de entrega definidas:
+
+- **Marcações do maestro:** escrever lembretes, desenhar e circular notas em várias cores,
+  nas notações quadrada e moderna, com opção de incluir ou ocultar na partitura final.
+  Primeira implementação disponível no código, em validação para a 1.0; as marcas ficam no próprio GABC e são recuperáveis dos PDFs, PNGs e SVGs com código incorporado.
+- **Cifras:** acordes para acompanhamento gravados no GABC, visíveis nas duas notações,
+  com transposição na vista moderna e exportação LaTeX com `notker.sty`. Em validação para a 1.0.
+- **Restauração de sessão:** retomar o último documento salvo, com peça, vista, zoom e seleção.
+  Em validação para a 1.0.
+- **Salvamento automático:** opção para gravar revisões válidas de arquivos já salvos
+  após cinco segundos sem alterações, suspendendo em caso de conflito. Em validação para a 1.0.
+- **Instalador Windows:** distribuição com instalador próprio e versão portátil como alternativa.
+- **Instalação integrada de atualizações:** nas instalações compatíveis, baixar e atualizar pelo
+  próprio Notker, sem perder o trabalho aberto. As versões portáteis continuam com o aviso e
+  o download manual.
+- **Comunidade:** fórum para dúvidas e sugestões, comunicados oficiais e um canal no YouTube
+  com tutoriais sobre o Notker.
+- **Extensões, macros, plugins e marketplace (pós-1.0):** ampliar o editor com recursos
+  instaláveis e automações seguras, com um catálogo comunitário.
+- **Integração com Git:** primeira etapa local, para consultar alterações e histórico de partituras;
+  planejada para antes da 1.0, condicionada aos testes de estabilidade.
+- **Colaboração (pós-1.0):** sincronização remota, revisão de contribuições e trabalho em equipe.
+
+Enquanto os canais novos são preparados, use as [questões do GitHub](https://github.com/AISCGre-BR/notker/issues)
+para relatar problemas ou sugerir melhorias. Acompanhe a evolução no [plano de implementação](docs/plano-implementacoes.md).
 
 ## Por que Notker?
 
@@ -57,7 +91,8 @@ e o [relato de Notker sobre as sequências no catálogo da Biblioteca da Abadia 
 ## Instalar
 
 Baixe o arquivo para Windows, Linux ou macOS na
-[página de versões](https://github.com/AISCGre-BR/notker/releases/latest).  No Windows, extraia o `.zip` e abra o `Notker-Windows.exe`.
+[página de versões](https://github.com/AISCGre-BR/notker/releases/latest). No Windows, use o instalador
+quando disponível; na versão portátil, extraia o `.zip` e abra o `Notker-Windows.exe`.
 
 Para compilar o código, instale o Rust 1.91 ou superior, o
 Node.js 22.12 ou superior e os [pré-requisitos do Tauri 2](https://v2.tauri.app/start/prerequisites/).

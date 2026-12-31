@@ -266,6 +266,21 @@ async function singleWord(word) {
   return new Uint8Array(await vectorPdf([root], 100, 100, style.musicFont).arrayBuffer())
 }
 assert.deepEqual(await singleWord('  ma  '), await singleWord('ma'))
+// A camada de maestro usa as mesmas coordenadas da partitura paginada e exportada.
+const conductorMarks=[
+  {note:0,color:'#bd2525',shape:{type:'circle'}},
+  {note:1,color:'#2459b7',shape:{type:'text',text:'Maestro',at:[0,-160]}},
+  {note:2,color:'#227749',shape:{type:'draw',points:[[0,0],[100,-100],[200,0]]}},
+]
+const maestroSVG=await renderToString(printable(created,style,conductorMarks))
+assert.equal((maestroSVG.match(/data-maestro-mark=/g)??[]).length,3)
+assert(!((await renderToString(printable(created,style))).includes('data-maestro-mark=')))
+const maestroPages=all([created],a4,style).pages
+const markedRoots=await Promise.all(maestroPages.map(p=>render(p,style,new Map([[created,conductorMarks]]))))
+const maestroPdf=dir+'/maestro.pdf'
+writeFileSync(maestroPdf,new Uint8Array(await vectorPdf(markedRoots,210,297,style.musicFont).arrayBuffer()))
+assert.match(run('pdftotext',[maestroPdf,'-']),/Maestro/)
+run('gs',['-q','-dBATCH','-dNOPAUSE','-dPDFSTOPONERROR','-sDEVICE=nullpage',maestroPdf])
 // A partitura moderna vem pronta do Rust: contornos preenchidos, linhas e texto.
 const modernSvg = run('cargo', [
   'run', '-q', '--locked', '--offline', '-p', 'notker-render', '--',

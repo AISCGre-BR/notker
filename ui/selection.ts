@@ -67,7 +67,7 @@ export function between(keys: string[], from: string, to: string, groups: Group[
 
 /** O que apagar, do fim para o começo: um grupo que fica vazio sai da peça. */
 export function eraseAll(keys: string[], groups: Group[]) {
-  const order = ['nabc', 'comment', 'above', 'translation', 'lyric', 'control']
+  const order = ['nabc', 'comment', 'above', 'chord', 'aboveNote', 'chordNote', 'translation', 'lyric', 'control']
   const notes = pickedNotes(keys)
   const headers = new Set<string>()
   const operations: Operation[] = []

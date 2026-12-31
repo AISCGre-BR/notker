@@ -14,7 +14,7 @@ trabalhar sem precisar ler o repositório inteiro nem recapitular conversas.
 | NABC, código, autocompletar, nomenclatura | [GabcEditor.vue](../ui/GabcEditor.vue), [gabcCompletion.ts](../ui/gabcCompletion.ts), [nabc.ts](../ui/nabc.ts), [NeumesDialog.vue](../ui/NeumesDialog.vue) | [Portabilidade do editor antigo](port-notker-old.md), [referência do editor](referencia-do-editor.md) |
 | Menus, faixa, perfis e usabilidade | [App.vue](../ui/App.vue), [actions.ts](../ui/actions.ts), [toolbar.ts](../ui/toolbar.ts), [preferences.ts](../ui/preferences.ts) | [Plano de barras e perfis](plano-barras-e-perfis.md), [roteiro de usuário](roteiro-usuario.md) |
 | Imagem/PDF sem GABC incorporado, reconhecimento óptico | [omr/src](../omr/src), [integração Tauri](../src-tauri/src/omr.rs), [ReferencePanel.vue](../ui/ReferencePanel.vue) | [OMR](omr.md) |
-| Publicação, instalação e ferramentas | [Cargo.toml](../Cargo.toml), [package.json](../package.json), [workflows](../.github/workflows) | [Desenvolvimento](desenvolvimento.md), [CHANGELOG](../CHANGELOG.md) |
+| Publicação, instalação, atualizações e ferramentas | [Cargo.toml](../Cargo.toml), [package.json](../package.json), [workflows](../.github/workflows), [updates.rs](../src-tauri/src/updates.rs), [useUpdates.ts](../ui/useUpdates.ts) | [Desenvolvimento](desenvolvimento.md), [plano L9](plano-implementacoes.md#novos-recursos-e-compromissos-para-a-apresentação), [CHANGELOG](../CHANGELOG.md) |
 
 Leia apenas a linha correspondente ao pedido e siga os símbolos relevantes.
 O mapa localiza os pontos de entrada, não substitui a leitura do código.
@@ -30,6 +30,8 @@ outro. A prioridade vem do pedido atual.
 | --- | --- |
 | Landing page (`site/`) | [Roteiro e validação da página](landing-page.md#retomada-da-reformulação). Conferir a rolagem em dispositivos físicos e os pacotes públicos. |
 | Barras e perfis | A seção Progresso de [plano-barras-e-perfis.md](plano-barras-e-perfis.md). Os itens manuais não devem ser marcados como concluídos por testes simulados. |
+| Cifras | L7 no [plano de implementação](plano-implementacoes.md); `src/chords.rs`, `src-tauri/src/lyrics.rs`, `ui/AbovePopover.vue`, `latex/notker.sty`. Conferir legibilidade em melismas densos, quebras de pauta e impressão. Diretivas por nota passam por `src-tauri/src/tools.rs`. |
+| Marcações do maestro | L6 no [plano de implementação](plano-implementacoes.md); `src/maestro.rs`, `src-tauri/src/maestro.rs`, `ui/MaestroPanel.vue`, `ui/MaestroInk.vue`, `render/src/modern.rs`. Validar gestos e exportações no desktop. |
 | OMR | As seções de estado, corpus e próximos passos de [omr.md](omr.md). Faça uma intervenção mensurável por vez, sem iniciar novo modelo neural por padrão. |
 | Interoperabilidade, gravura e editor | Itens abertos do [checklist.md](checklist.md), conferidos no código e nos testes atuais. Os roteiros numerados de 0.2 a 0.9 são históricos. |
 | Usabilidade | [roteiro-usuario.md](roteiro-usuario.md) e [sugestoes.md](sugestoes.md). Diferencie observações anteriores de uma regressão atual. |
@@ -53,6 +55,10 @@ correspondentes. Os comandos completos e opcionais ficam em
 | Código, NABC e sugestões | `npm run test:editor`; `npm run test:nabc`; `npm run test:buscas` |
 | Renderizador e gravura | `cargo test -p notker-render`; `npm run test:render` |
 | Texto, tradução, interface | `npm run test:traducao`; `npm run test:drag`; `npm run test:docs` |
+| Restauração de sessão, recuperação e salvamento automático | `cargo test -p notker --locked --offline`; `cargo test -p notker-desktop --locked --offline`; `npm run test:toolbar`; `npm run test:drag`; `npm run test:docs` |
+| Detecção de atualizações | `cargo test -p notker-desktop --locked --offline updates::tests`; `npm run test:toolbar`; `npm run test:drag`; `npm run test:docs` |
+| Marcações do maestro | `cargo test -p notker -p notker-desktop -p notker-render --locked --offline`; `npm run test:drag`; `npm run test:print`; `npm run test:docs` |
+| Cifras | `cargo test -p notker -p notker-desktop -p notker-render --locked --offline`; `npm run test:chords`; `npm run test:drag`; `npm run test:toolbar`; `npm run test:docs` |
 | Exportação e impressão | `npm run test:print`; `npm run test:advanced` |
 | OMR, reconhecimento quadrado | `cargo test -p notker-omr`; `npm run test:omr:square`; `npm run test:omr:square:advanced` |
 | OMR, reconhecimento NABC | `cargo test -p notker-omr`; `npm run test:omr`; ensaios complementares em [omr.md](omr.md) |

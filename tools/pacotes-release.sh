@@ -20,7 +20,17 @@ pacotes_release() {
     done
     zip -j "$out/Notker-Windows.zip" "$out"/notker-Windows/{Notker-Windows.exe,gregorio-lsp.exe,gregorio-lsp-LICENSE.txt}
     unzip -t "$out/Notker-Windows.zip"
-    assets=("$out"/Notker-Linux.AppImage "$out"/Notker-Windows.zip "$out"/Notker-macOS-Apple-Silicon.dmg "$out"/Notker-macOS-Intel.dmg)
+    # O artefato Windows contém os arquivos portáteis e o instalador do Tauri.
+    # Tags anteriores à 1.0 podem ter sido compiladas pelo fluxo antigo.
+    windows_setup=("$out"/notker-Windows/target/release/bundle/nsis/*.exe)
+    assets=("$out"/Notker-Linux.AppImage "$out"/Notker-Windows.zip)
+    if [[ ${#windows_setup[@]} == 1 ]]; then
+      cp "${windows_setup[0]}" "$out/Notker-Windows-Setup.exe"
+      assets+=("$out/Notker-Windows-Setup.exe")
+    elif [[ ${#windows_setup[@]} != 0 || "${version%%.*}" != 0 ]]; then
+      die 'Instalador NSIS Windows ausente ou ambíguo.'
+    fi
+    assets+=("$out"/Notker-macOS-Apple-Silicon.dmg "$out"/Notker-macOS-Intel.dmg)
     for asset in "${assets[@]}"; do [[ -s "$asset" ]] || die "Arquivo vazio: $asset"; done
     ls -lh "${assets[@]}"
 }

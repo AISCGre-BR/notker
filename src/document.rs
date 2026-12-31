@@ -1,9 +1,10 @@
 //! Leitura e gravação do mesmo documento musical no editor e no terminal.
+use crate::maestro::{self, Mark, MarkView};
 use crate::{
     conversion, gabc, gly,
     music::{Document, Item},
 };
-use std::{path::Path, sync::Arc};
+use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
@@ -22,21 +23,84 @@ pub struct ProjectFile {
 pub struct ProjectGroup {
     pub name: String,
     pub chants: Vec<String>,
+    /// Mapa legado de projetos v2; migra para comentários GABC ao ler.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub maestro: BTreeMap<usize, Vec<Mark>>,
+}
+impl ProjectGroup {
+    pub fn new(name: String, chants: Vec<String>) -> Self {
+        Self {
+            name,
+            chants,
+            maestro: BTreeMap::new(),
+        }
+    }
 }
 impl ProjectFile {
     pub fn read(source: &str) -> Result<Self, String> {
-        let project: Self =
+        let mut project: Self =
             serde_json::from_str(source).map_err(|e| format!("Projeto inválido: {e}"))?;
-        if project.version != 1
+        if !matches!(project.version, 1 | 2)
             || project.groups.is_empty()
             || project.groups.iter().all(|g| g.chants.is_empty())
         {
             return Err("Versão de projeto não suportada ou projeto sem cantos.".into());
         }
+        for group in &mut project.groups {
+            for (index, legacy) in std::mem::take(&mut group.maestro) {
+                if legacy.len() > 2000 {
+                    return Err("Quantidade de marcações inválida.".into());
+                }
+                let source = group
+                    .chants
+                    .get_mut(index)
+                    .ok_or("Marcações do maestro fora da peça.")?;
+                let document = Format::Gabc.parse(source)?;
+                let score = document.scores().next().ok_or("Peça inexistente.")?;
+                let mut marks = maestro::marks(score)?;
+                for mark in legacy {
+                    mark.draft.validate()?;
+                    if !marks.contains(&mark) {
+                        marks.push(mark);
+                    }
+                }
+                *source = maestro::with_marks(source, &marks)?;
+            }
+        }
         Ok(project)
     }
     pub fn write(&self) -> Result<String, String> {
-        serde_json::to_string_pretty(self).map_err(|e| e.to_string())
+        // Projetos sem marcas continuam v1. A versão 2 impede que um Notker
+        // antigo abra e descarte silenciosamente a camada ao salvar.
+        let version = if self
+            .groups
+            .iter()
+            .any(|g| {
+                g.maestro.values().any(|m| !m.is_empty())
+                    || g.chants.iter().any(|c| {
+                        c.lines().any(|line| {
+                            line.trim_start_matches('\u{feff}')
+                                .trim_start()
+                                .strip_prefix('%')
+                                .is_some_and(maestro::is_comment)
+                        })
+                    })
+            })
+        {
+            2
+        } else {
+            self.version
+        };
+        #[derive(serde::Serialize)]
+        struct File<'a> {
+            version: u32,
+            groups: &'a [ProjectGroup],
+        }
+        serde_json::to_string_pretty(&File {
+            version,
+            groups: &self.groups,
+        })
+        .map_err(|e| e.to_string())
     }
     pub fn sources(&self) -> impl Iterator<Item = &String> {
         self.groups.iter().flat_map(|g| &g.chants)
@@ -73,10 +137,15 @@ impl Format {
 
     pub fn parse(self, source: &str) -> Result<Document, String> {
         match self {
-            Self::Gabc => gabc::parse(source).map(|score| Document {
-                items: vec![Item::Score(conversion::from_gabc(&score))],
-                ..Document::default()
-            }),
+            Self::Gabc => {
+                let syntax = gabc::parse(source).map_err(|e| e.to_string())?;
+                let score = conversion::from_gabc(&syntax);
+                maestro::marks(&score)?;
+                return Ok(Document {
+                    items: vec![Item::Score(score)],
+                    ..Document::default()
+                });
+            },
             Self::Gly => gly::parse(source).map(|doc| conversion::from_gly(&doc)),
             Self::Project => {
                 let mut doc = Document::default();
@@ -102,10 +171,7 @@ impl Format {
                 let result = conversion::document_to_gabc(doc).map_err(|e| e.to_string())?;
                 let project = ProjectFile {
                     version: 1,
-                    groups: vec![ProjectGroup {
-                        name: "Cantos".into(),
-                        chants: result.scores,
-                    }],
+                    groups: vec![ProjectGroup::new("Cantos".into(), result.scores)],
                 };
                 Ok(Output {
                     files: vec![project.write()?],
@@ -224,14 +290,25 @@ impl Revision {
         )
     }
 
+    pub fn maestro_views(&self) -> Vec<Vec<MarkView>> {
+        self.document.scores().map(|score| {
+            let signature = maestro::basis(score);
+            let count = score.notes().count();
+            maestro::marks(score).unwrap_or_default().into_iter().map(|mark| MarkView {
+                active: mark.active(&signature, count),
+                draft: mark.draft,
+            }).collect()
+        }).collect()
+    }
+
     pub fn project_file(&self) -> Result<ProjectFile, String> {
         if self.format != Format::Project {
             return Ok(ProjectFile {
                 version: 1,
-                groups: vec![ProjectGroup {
-                    name: "Cantos".into(),
-                    chants: self.write(Format::Gabc)?.files,
-                }],
+                groups: vec![ProjectGroup::new(
+                    "Cantos".into(),
+                    self.write(Format::Gabc)?.files,
+                )],
             });
         }
         let mut project = ProjectFile::read(&self.template)?;

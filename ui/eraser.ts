@@ -7,8 +7,8 @@ import { withTranslation } from './translation'
 
 const marks = ['mora', 'horizontal', 'vertical', 'special'] as const
 export type EraseTarget =
-  | { kind: 'note' | (typeof marks)[number] | 'choral' | 'nabcChoral' | 'aboveNote' | 'bracket'; index: number }
-  | { kind: 'lyric' | 'above' | 'translation' | 'comment'; group: number }
+  | { kind: 'note' | (typeof marks)[number] | 'choral' | 'nabcChoral' | 'aboveNote' | 'chordNote' | 'bracket'; index: number }
+  | { kind: 'lyric' | 'above' | 'chord' | 'translation' | 'comment'; group: number }
   | { kind: 'control'; group: number; ordinal: number }
   | { kind: 'nabc'; group: number; segment: number; layer: number; unit: number }
   | { kind: 'title' | 'subtitle' | 'commentary' | 'mode' | 'initial' }
@@ -16,6 +16,7 @@ export type EraseTarget =
 const fields = {
   lyric: ['group'],
   above: ['group'],
+  chord: ['group'],
   translation: ['group'],
   comment: ['group'],
   control: ['group', 'ordinal'],
@@ -78,6 +79,8 @@ export function erasure(target: EraseTarget, groups: Group[]): Erasure {
     case 'choral':
     case 'nabcChoral':
       return { operation: { type: 'noteExtra', index: target.index, kind: target.kind, value: '' } }
+    case 'chordNote':
+      return { operation: { type: 'noteExtra', index: target.index, kind: 'chord', value: '' } }
     case 'aboveNote':
       return { operation: { type: 'noteExtra', index: target.index, kind: 'above', value: '' } }
     case 'bracket':
@@ -110,7 +113,13 @@ export function erasure(target: EraseTarget, groups: Group[]): Erasure {
     case 'lyric':
       return { operation: { type: 'eraseText', group: at, lyric: withoutLyric(group.lyric) } }
     case 'above':
-      return { operation: { type: 'eraseText', group: at, lyric: withAbove(group.lyric, '') } }
+      return { operation: { type: 'eraseText', group: at, lyric: withAbove(group.lyric, '', group.chord?.prefix) } }
+    case 'chord': {
+      if (!group.chord || !group.lyric.includes(group.chord.prefix)) return
+      const current = lyricAnnotations(group.lyric).above
+      const rest = current.slice(group.chord.prefix.length).trimStart()
+      return { operation: { type: 'eraseText', group: at, lyric: withAbove(group.lyric, rest) } }
+    }
     case 'translation':
       return { operation: { type: 'eraseText', group: at, lyric: withTranslation(group.lyric, '') } }
     case 'nabc': {

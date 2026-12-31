@@ -16,18 +16,25 @@ const props = defineProps<{
   options: ModernOptions
   zoom: number
   selected: number
+  maestro?: boolean
+  maestroOutput?: boolean
 }>()
-const emit = defineEmits<{ select: [index: number]; error: [message: string]; saved: [file: string] }>()
+const emit = defineEmits<{
+  select: [index: number]
+  error: [message: string]
+  saved: [file: string]
+}>()
 const pages = ref<string[]>([])
 const root = ref<HTMLElement>()
 const printing = ref(false)
+const printed = ref<string[]>([])
 
 let generation = 0
 async function draw() {
   const mine = ++generation
   try {
     const { piece, options, engraving } = props
-    const drawn = await invoke<string[]>('modern_score', { piece, options, engraving })
+    const drawn = await invoke<string[]>('modern_score', { piece, options, engraving, ...(props.maestro && {includeMaestro: true}) })
     if (mine !== generation) return
     pages.value = drawn
     await nextTick()
@@ -43,7 +50,7 @@ function mark() {
   note?.classList.add('selected')
   note?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
 }
-watch([() => props.score, () => props.piece, () => props.options, () => props.engraving], draw, {
+watch([() => props.score, () => props.piece, () => props.options, () => props.engraving, () => props.maestro], draw, {
   immediate: true,
 })
 watch(() => props.selected, mark, { flush: 'post' })
@@ -77,18 +84,29 @@ function choose(event: PointerEvent) {
   if (found !== undefined) emit('select', found)
 }
 
+async function outputPages() {
+  if (!!props.maestro === !!props.maestroOutput) return pages.value
+  return invoke<string[]>('modern_score', {piece:props.piece, options:props.options, engraving:props.engraving,
+    ...(props.maestroOutput && {includeMaestro:true})})
+}
 async function print() {
-  printing.value = true
-  await nextTick()
-  await document.fonts.ready
-  window.print()
-  printing.value = false
+  try {
+    printed.value = await outputPages()
+    printing.value = true
+    await nextTick()
+    await document.fonts.ready
+    window.print()
+  } catch (e) {
+    emit('error', String(e))
+  } finally { printing.value = false }
 }
 async function pdf() {
   try {
     const { vectorPdf, drawing } = await import('./vectorPdf')
     const { base64 } = await import('./export')
-    const sheets = Array.from(root.value!.querySelectorAll('svg'), drawing)
+    const sheets = !!props.maestro === !!props.maestroOutput
+      ? Array.from(root.value!.querySelectorAll('svg'), drawing)
+      : (await outputPages()).map(svg=>drawing(new DOMParser().parseFromString(svg,'image/svg+xml').documentElement))
     const file = await saveExport(
       props.name + ' (moderna)',
       'pdf',
@@ -120,7 +138,7 @@ defineExpose({ print, pdf })
     >
       <component :is="'style'">@page {size: 210mm 297mm; margin: 0}</component>
       <div class="paper-stack">
-        <div v-for="(page, i) in pages" :key="i" class="paper" v-html="page" />
+        <div v-for="(page, i) in printed" :key="i" class="paper" v-html="page" />
       </div>
     </div>
   </Teleport>

@@ -9,6 +9,7 @@
     "test:docs": "node tests/docs.mjs",
     "test:render": "node tests/render.mjs",
     "test:gregorio": "python3 -B tools/comparar-gregorio.py --minimo 99.93",
+    "test:chords": "node tests/chords.mjs",
     "test:advanced": "node tests/advanced.mjs",
     "test:triplex": "node tests/triplex.mjs",
     "test:omr:square": "python3 tests/omr/synthetic.py && cargo run --release -p notker-omr --example synthetic -- target/omr/synthetic",
