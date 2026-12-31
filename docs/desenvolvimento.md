@@ -116,7 +116,7 @@ O GitHub Actions compila os instaladores e pode anexá-los a um rascunho, mas **
 O mantenedor utiliza seu login pessoal do GitHub CLI para criar a versão,
 de modo que o autor mostrado no GitHub seja a conta autenticada, não um bot.
 O arquivo de notas acompanha a tag, por exemplo
-[v0.3.1.md](releases/v0.3.1.md).
+[v0.3.2.md](releases/v0.3.2.md).
 
 Na raiz do projeto, o script [publicar-release.sh](../tools/publicar-release.sh)
 reúne as etapas (execute-o localmente; não use um token de automação):

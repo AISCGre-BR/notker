@@ -13,7 +13,7 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
 
 **[Tutorial](docs/tutorial.md)** · **[Manual](docs/manual.md)** · **[Desenvolvimento](docs/desenvolvimento.md)**
 
-> **Versão 0.3.1**, para testes com usuários. Neumas complexos e sinais especiais
+> **Versão 0.3.2**, para testes com usuários. Neumas complexos e sinais especiais
 > podem sair simplificados em relação ao GregorioTeX. Veja os [limites](docs/manual.md#limites).
 
 ## O que ele faz
@@ -36,8 +36,12 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
   e formate o código. A interface oferece português, inglês e italiano.
 - **Reprodução:** ouça a peça ou só o trecho selecionado para conferir a melodia.
 - **Impressão e exportação:** PDF vetorial, SVG, PNG e um projeto LaTeX para o GregorioTeX.
+- **Cifras:** escreva acordes por sílaba ou nota do melisma, transponha-os na vista moderna
+  e exporte partituras LaTeX com `notker.sty`.
+- **Marcações do maestro:** registre lembretes e desenhos coloridos sobre a pauta; as marcas
+  acompanham o GABC e podem ser ocultadas na saída.
 - **Cuidado com o arquivo:** sem edições, a regravação mantém o original como estava. Há cópia de
-  recuperação e aviso antes de reformatar.
+  recuperação, opção de retomar a sessão e salvamento automático para arquivos já salvos.
 - **Avisos de atualização:** consulta as versões estáveis públicas do Notker ao abrir e
   periodicamente em segundo plano. Se houver uma mais recente, mostra as novidades e
   os downloads apropriados ao sistema, sem alterar a partitura. Também funciona por
@@ -49,11 +53,6 @@ O Notker está sendo preparado para a versão 1.0. Estes são os próximos objet
 do projeto; os recursos abaixo ainda não estão todos disponíveis e não têm
 datas de entrega definidas:
 
-- **Marcações do maestro:** escrever lembretes, desenhar e circular notas em várias cores,
-  nas notações quadrada e moderna, com opção de incluir ou ocultar na partitura final.
-  Primeira implementação disponível no código, em validação para a 1.0; as marcas ficam no próprio GABC e são recuperáveis dos PDFs, PNGs e SVGs com código incorporado.
-- **Cifras:** acordes para acompanhamento gravados no GABC, visíveis nas duas notações,
-  com transposição na vista moderna e exportação LaTeX com `notker.sty`. Em validação para a 1.0.
 - **Restauração de sessão:** retomar o último documento salvo, com peça, vista, zoom e seleção.
   Em validação para a 1.0.
 - **Salvamento automático:** opção para gravar revisões válidas de arquivos já salvos

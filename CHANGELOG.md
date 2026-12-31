@@ -2,6 +2,22 @@
 
 O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
 
+## 0.3.2 (31/12/2026)
+
+### Novidades
+
+- **Cifras de acompanhamento:** escreva acordes por sílaba e em notas específicas de melismas. As cifras ficam no GABC, aparecem nas vistas quadrada e moderna, podem ser ocultadas e têm cor e tamanho próprios. A vista moderna permite transpor os acordes; a exportação LaTeX inclui `notker.sty`, e a cópia de GABC para Gregorio remove as diretivas do Notker.
+- **Marcações do maestro:** acrescente lembretes, traços e círculos coloridos sobre a partitura. As marcações são guardadas no GABC e podem ser mostradas ou ocultadas na saída.
+- **Sessão e recuperação:** opcionalmente retome o último documento e sua posição de trabalho. Cópias de recuperação e salvamento automático protegem revisões válidas e preservam rascunhos quando há erro ou conflito externo.
+- **Atualizações:** consulte versões estáveis ao abrir o aplicativo ou manualmente em Ajuda; o aviso pode ser desativado nas configurações.
+
+### Melhorias
+
+- A distribuição e o fluxo de instaladores foram ajustados para Linux, Windows e macOS, com versão portátil para Windows e suporte ao instalador NSIS.
+- A edição de cifras funciona por nota dentro de melismas, com desfazer/refazer e preservação de rubricas. O GABC usa uma marcação explícita para que as cifras não sejam confundidas com texto da letra.
+
+Para baixar os instaladores, consulte a [página de versões](https://github.com/AISCGre-BR/notker/releases/latest). Esta versão reúne também as novidades da [0.3.1](v0.3.1.md) e da [0.3.0](v0.3.0.md).
+
 ## 0.3.1 (30/12/2026)
 
 ### Novidades
