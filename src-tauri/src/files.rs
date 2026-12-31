@@ -108,6 +108,10 @@ pub struct OnDisk {
 }
 
 impl OnDisk {
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
     fn read(path: PathBuf) -> Result<(Self, Vec<u8>), String> {
         let target = fs::canonicalize(&path).ok();
         let stamp = Self::stamp(&path);
@@ -198,7 +202,6 @@ impl Incoming {
         Self(Mutex::new(path))
     }
 
-    #[cfg(target_os = "macos")]
     pub fn set_path(&self, path: PathBuf) {
         *self.0.lock().unwrap() = Some(path);
     }
@@ -208,6 +211,64 @@ impl Incoming {
             *self.0.lock().unwrap() = Some(path);
         }
     }
+}
+
+/// O editor tem um documento ativo: não substituir sucessivamente vários
+/// arquivos largados juntos. Caminhos vêm do evento nativo, não da WebView.
+pub fn dropped_path(paths: &[PathBuf]) -> Result<Option<PathBuf>, &'static str> {
+    if paths.is_empty() { return Ok(None); }
+    if paths.len() != 1 { return Err("Solte um arquivo por vez."); }
+    let path = &paths[0];
+    if !path.is_absolute() || !path.is_file() || !drop_type(path) {
+        return Err("Escolha um arquivo de partitura, PDF ou imagem compatível.");
+    }
+    Ok(Some(path.clone()))
+}
+fn drop_type(path: &Path) -> bool {
+    let extension = path.extension().unwrap_or_default();
+    EXTENSIONS.iter().any(|ext| extension.eq_ignore_ascii_case(ext))
+        || media_types().any(|(ext, _)| extension.eq_ignore_ascii_case(ext))
+}
+
+/// Quando a WebView entrega somente o File do HTML (Windows), importar uma
+/// cópia editável. O nome nunca é interpretado como caminho local.
+#[tauri::command]
+pub async fn open_dropped_copy(
+    app: AppHandle,
+    editor: State<'_, SharedEditor>,
+    name: String,
+    data: String,
+) -> Result<OpenFile, String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let path = Path::new(&name);
+    if name.contains(['/', '\\', ':']) || path.file_name() != Some(path.as_os_str()) || !drop_type(path) {
+        return Err("Escolha um arquivo de partitura, PDF ou imagem compatível.".into());
+    }
+    const MAX: usize = 64 * 1024 * 1024;
+    if data.len() > MAX.div_ceil(3) * 4 {
+        return Err("Arquivo grande demais para importar ao soltar; use Abrir.".into());
+    }
+    let bytes = STANDARD.decode(data).map_err(|_| "Arquivo inválido.")?;
+    if bytes.len() > MAX { return Err("Arquivo grande demais para importar ao soltar; use Abrir.".into()); }
+    let extension = path.extension().unwrap_or_default();
+    if let Some((_, mime)) = media_types().find(|(ext, _)| extension.eq_ignore_ascii_case(ext)) {
+        let embedded = match provenance::extract(path, &bytes) {
+            Some(Ok(sources)) => Some(open_exported(&app, &editor, path, sources)?),
+            _ => None,
+        };
+        return store_media(&app, path, mime, bytes, embedded);
+    }
+    let (format, mut document, converted) = parse_score(path, bytes)?;
+    if format == Format::Gabc {
+        let mut sources = vec![document.gabc_source(0)?];
+        if import_chants(&app, &mut sources)? {
+            document = Revision::parse(format, &sources[0])?;
+        }
+    }
+    let mut editor = editor.lock().unwrap();
+    let view = editor.load_draft(document);
+    editor.converted = converted;
+    Ok(OpenFile::Score(Opened::new(name, format.extension(), view)))
 }
 
 fn open_path(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<OpenFile, String> {
@@ -222,6 +283,19 @@ fn open_path(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<Op
         Some(Ok(sources)) => Some(open_exported(app, editor, &path, sources)?),
         _ => None,
     };
+    let media = store_media(app, &path, mime, bytes, embedded)?;
+    recent::remember(app, &path);
+    Ok(media)
+}
+
+fn store_media(
+    app: &AppHandle,
+    path: &Path,
+    mime: &str,
+    bytes: Vec<u8>,
+    embedded: Option<Opened>,
+) -> Result<OpenFile, String> {
+    let name = filename(path);
     let (mime, bytes) = match mime {
         "image/tiff" | "image/x-portable-anymap" => (
             "image/png",
@@ -230,7 +304,6 @@ fn open_path(app: &AppHandle, editor: &SharedEditor, path: PathBuf) -> Result<Op
         _ => (mime, bytes),
     };
     app.state::<crate::omr::Reference>().store(bytes);
-    recent::remember(app, &path);
     Ok(OpenFile::Media {
         name,
         mime: mime.into(),
@@ -290,7 +363,7 @@ fn open_exported(
 ) -> Result<Opened, String> {
     let count = sources.len();
     if count > 1 {
-        let Some(folder) = choose_destination(app, &filename(path), "gabc", count)? else {
+        let Some(folder) = choose_destination(app, &filename(path), "gabc", count, None)? else {
             return Err(format!(
                 "{} reúne {count} peças. Para abri-las, escolha uma pasta nova.",
                 filename(path)
@@ -315,11 +388,12 @@ pub async fn open_file(
     app: AppHandle,
     editor: State<'_, SharedEditor>,
     media_only: Option<bool>,
+    reference_only: Option<bool>,
 ) -> Result<Option<OpenFile>, String> {
     let media: Vec<_> = media_types().map(|(extension, _)| extension).collect();
     let all = [EXTENSIONS, &media].concat();
     let dialog = app.dialog().file();
-    let dialog = if media_only.unwrap_or(false) {
+    let dialog = if media_only.unwrap_or(false) || reference_only.unwrap_or(false) {
         dialog.add_filter("PDF e imagens", &media)
     } else {
         dialog
@@ -331,6 +405,14 @@ pub async fn open_file(
         return Ok(None);
     };
     let path = file.into_path().map_err(|e| e.to_string())?;
+    if reference_only.unwrap_or(false) {
+        let extension = path.extension().unwrap_or_default();
+        let (_, mime) = media_types()
+            .find(|(ext, _)| extension.eq_ignore_ascii_case(ext))
+            .ok_or("Escolha um PDF ou uma imagem.")?;
+        let bytes = read_bytes(&path).map_err(|e| e.to_string())?;
+        return store_media(&app, &path, mime, bytes, None).map(Some);
+    }
     open_path(&app, &editor, path).map(Some)
 }
 
@@ -528,17 +610,88 @@ pub async fn confirm_discard(app: AppHandle, save: bool) -> Leaving {
     )
 }
 
+fn score_folder(documents: &Path) -> Option<PathBuf> {
+    let folder = documents.join("Notker");
+    fs::create_dir_all(&folder).ok()?;
+    Some(folder)
+}
+
+/// Uma pasta explicitamente escolhida deve continuar existente: nunca recriar
+/// silenciosamente um caminho personalizado que foi removido ou desmontado.
+fn preferred_score_folder(preferred: Option<&str>) -> Result<Option<PathBuf>, String> {
+    let Some(preferred) = preferred.filter(|p| !p.is_empty()) else {
+        return Ok(None);
+    };
+    let path = PathBuf::from(preferred);
+    if !path.is_absolute() || !path.is_dir() {
+        return Err(
+            "A pasta do Notker não está disponível. Escolha outra pasta em Configurações.".into(),
+        );
+    }
+    Ok(Some(path))
+}
+
+#[tauri::command]
+pub fn default_score_folder(app: AppHandle) -> Result<String, String> {
+    let documents = app.path().document_dir().map_err(|e| e.to_string())?;
+    documents
+        .join("Notker")
+        .to_str()
+        .map(str::to_owned)
+        .ok_or("Não foi possível obter a pasta do Notker.".into())
+}
+
+#[tauri::command]
+pub async fn choose_score_folder(
+    app: AppHandle,
+    current: Option<String>,
+) -> Result<Option<String>, String> {
+    let title = match crate::language() {
+        "en" => "Notker folder",
+        "it" => "Cartella di Notker",
+        _ => "Pasta do Notker",
+    };
+    let mut dialog = app.dialog().file().set_title(title);
+    let initial = preferred_score_folder(current.as_deref())
+        .ok()
+        .flatten()
+        .or_else(|| {
+            app.path().document_dir().ok().map(|p| {
+                let suggested = p.join("Notker");
+                if suggested.is_dir() { suggested } else { p }
+            })
+        });
+    if let Some(path) = initial {
+        dialog = dialog.set_directory(path);
+    }
+    let Some(folder) = dialog.blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let path = folder.into_path().map_err(|e| e.to_string())?;
+    let path = path.to_str().ok_or("Não foi possível obter a pasta do Notker.")?;
+    preferred_score_folder(Some(path))?;
+    Ok(Some(path.to_owned()))
+}
+
 fn choose_destination(
     app: &AppHandle,
     name: &str,
     extension: &str,
     count: usize,
+    preferred: Option<&str>,
 ) -> Result<Option<PathBuf>, String> {
     let stem = Path::new(name)
         .file_stem()
         .unwrap_or_default()
         .to_string_lossy();
-    let dialog = app.dialog().file();
+    let mut dialog = app.dialog().file();
+    if matches!(extension, "gabc" | "notker" | "gly") {
+        let folder = preferred_score_folder(preferred)?
+            .or_else(|| app.path().document_dir().ok().and_then(|p| score_folder(&p)));
+        if let Some(folder) = folder {
+            dialog = dialog.set_directory(folder);
+        }
+    }
     let dialog = if count > 1 {
         dialog
             .set_title(format!("Nome da nova pasta para {count} peças GABC"))
@@ -644,7 +797,7 @@ pub async fn export_score(
     let bytes = STANDARD.decode(data).map_err(|e| e.to_string())?;
     let revision = editor.lock().unwrap().revision();
     let bytes = provenance::embed(&extension, bytes, &self::origin(origin, &name, &revision)?)?;
-    let Some(path) = choose_destination(&app, &name, &extension, 1)? else {
+    let Some(path) = choose_destination(&app, &name, &extension, 1, None)? else {
         return Ok(None);
     };
     notker::save_bytes(&path, &bytes).map_err(|e| e.to_string())?;
@@ -740,12 +893,13 @@ pub async fn export_gabc_compatible(
     editor: State<'_, SharedEditor>,
     piece: usize,
     name: String,
+    folder: Option<String>,
 ) -> Result<Option<String>, String> {
     let output = editor.lock().unwrap().revision().write(Format::Gabc)?;
     let gabc = output.files.get(piece).ok_or("Peça inexistente.")?;
     let text = notker::chords::plain_gabc(gabc)?;
     let stem = Path::new(&name).file_stem().and_then(|s| s.to_str()).unwrap_or("notker");
-    let Some(path) = choose_destination(&app, &format!("{stem}-gregorio.gabc"), "gabc", 1)? else {
+    let Some(path) = choose_destination(&app, &format!("{stem}-gregorio.gabc"), "gabc", 1, folder.as_deref())? else {
         return Ok(None);
     };
     // Nunca substituir o documento com a cópia que perde a semântica.
@@ -850,16 +1004,21 @@ pub async fn export_collection(
     app: AppHandle,
     editor: State<'_, SharedEditor>,
     name: String,
+    folder: Option<String>,
 ) -> Result<Option<String>, String> {
     let revision = editor.lock().unwrap().revision();
     let output = revision.write(Format::Gabc)?;
-    let Some(path) = app
+    let mut dialog = app
         .dialog()
         .file()
         .set_title("Exportar todos os GABC — nova pasta")
-        .set_file_name(format!("{name}-gabc"))
-        .blocking_save_file()
-    else {
+        .set_file_name(format!("{name}-gabc"));
+    if let Some(path) = preferred_score_folder(folder.as_deref())?
+        .or_else(|| app.path().document_dir().ok().and_then(|p| score_folder(&p)))
+    {
+        dialog = dialog.set_directory(path);
+    }
+    let Some(path) = dialog.blocking_save_file() else {
         return Ok(None);
     };
     let folder = path.into_path().map_err(|e| e.to_string())?;
@@ -874,6 +1033,7 @@ pub async fn save_score(
     format: String,
     choose: bool,
     automatic: Option<bool>,
+    folder: Option<String>,
 ) -> Result<Option<Saved>, String> {
     let automatic = automatic.unwrap_or(false);
     let format = supported(Format::from_extension(&format).ok_or("Formato de saída inválido.")?)?;
@@ -930,7 +1090,7 @@ pub async fn save_score(
         }
         file.path.clone()
     } else {
-        let Some(path) = choose_destination(&app, &name, format.extension(), count)? else {
+        let Some(path) = choose_destination(&app, &name, format.extension(), count, folder.as_deref())? else {
             return Ok(None);
         };
         path
@@ -982,6 +1142,55 @@ fn resolve(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drop_accepts_one_supported_file_and_ignores_internal_drags() {
+        let dir = std::env::temp_dir().join(format!("notker-drop-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let score = dir.join("partitura.GABC");
+        let image = dir.join("imagem.pdf");
+        let other = dir.join("outro.txt");
+        for path in [&score, &image, &other] {
+            fs::write(path, "%%\n(c4) A(g) (::)\n").unwrap();
+        }
+        assert_eq!(dropped_path(&[]), Ok(None));
+        assert_eq!(dropped_path(std::slice::from_ref(&score)), Ok(Some(score.clone())));
+        assert_eq!(dropped_path(std::slice::from_ref(&image)), Ok(Some(image.clone())));
+        assert!(dropped_path(&[score, image]).is_err());
+        assert!(dropped_path(&[other]).is_err());
+        assert!(dropped_path(std::slice::from_ref(&dir)).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn creates_the_score_folder_once_and_keeps_its_contents() {
+        let dir = std::env::temp_dir().join(format!("notker-documents-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let folder = score_folder(&dir).unwrap();
+        assert_eq!(folder, dir.join("Notker"));
+        let saved = folder.join("teste.gabc");
+        fs::write(&saved, "teste").unwrap();
+        assert_eq!(score_folder(&dir).unwrap(), folder);
+        assert_eq!(fs::read_to_string(&saved).unwrap(), "teste");
+        assert!(score_folder(&saved).is_none());
+        fs::remove_file(saved).unwrap();
+        fs::remove_dir(folder).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn preferred_folder_does_not_create_or_move_documents() {
+        let dir = std::env::temp_dir().join(format!("notker-preferred-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        assert_eq!(preferred_score_folder(dir.to_str()), Ok(Some(dir.clone())));
+        let missing = dir.join("missing");
+        assert!(preferred_score_folder(missing.to_str()).is_err());
+        assert!(!missing.exists());
+        assert!(preferred_score_folder(Some("relative")).is_err());
+        assert_eq!(preferred_score_folder(Some("")), Ok(None));
+        assert_eq!(preferred_score_folder(None), Ok(None));
+        fs::remove_dir(dir).unwrap();
+    }
 
     #[test]
     fn opens_export_formats_and_scans_as_media() {

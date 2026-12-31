@@ -33,6 +33,7 @@ pub struct View {
     can_redo: bool,
     project: Option<Vec<(String, usize)>>,
     maestro: Vec<Vec<notker::maestro::MarkView>>,
+    booklet: Vec<notker::document::BookletView>,
 }
 
 impl Default for Editor {
@@ -152,6 +153,7 @@ impl Editor {
             can_redo: !self.future.is_empty(),
             project: self.current.project_groups(),
             maestro: self.current.maestro_views(),
+            booklet: self.current.booklet_views(),
         }
     }
 }

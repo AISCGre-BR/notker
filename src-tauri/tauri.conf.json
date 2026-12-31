@@ -13,7 +13,7 @@
     "windows": [
       {
         "title": "Notker",
-        "dragDropEnabled": false,
+        "dragDropEnabled": true,
         "width": 1400,
         "height": 900,
         "minWidth": 850,

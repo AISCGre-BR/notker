@@ -26,6 +26,10 @@ defineProps<{ page: PrintPage; engraving: Engraving; marks?: Map<Score, MaestroD
       :selected="-1"
       :inspect="false"
     />
+    <template v-for="(block, i) in page.blocks" :key="'block' + i">
+      <text v-if="block.kind === 'text'" :x="block.x" :y="block.y" :font-size="block.size">{{ block.text }}</text>
+      <image v-else :href="block.src" :x="block.x" :y="block.y" :width="block.width" :height="block.height" />
+    </template>
     <text
       v-for="(label, i) in page.labels"
       :key="'label' + i"

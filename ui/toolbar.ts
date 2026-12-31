@@ -6,11 +6,12 @@ import {
   BookOpenCheck, BookOpen, BookImage, ClipboardPaste, Copy, Scissors, CopyPlus, FilePlus, FolderPlus, FolderInput,
   Save, Search, Printer, Download, Maximize2, MousePointer2, Pencil, Settings2,
   MessageSquareText, Languages, Split, Merge, Type, Heading, Eraser, LayoutTemplate,
-  Ruler, Palette, Layers, ScanSearch, Music, AudioLines, SkipBack, RotateCcw, SwatchBook, TextCursorInput, PenLine, Music2,
+  AlignLeft, GitBranch, Ruler, Palette, Layers, ScanSearch, Music, AudioLines, SkipBack, RotateCcw, SwatchBook, TextCursorInput, PenLine, Music2,
 } from '@lucide/vue'
 import { AboveIcon, ScoreIcon, ModernIcon, PorrectusIcon, LyricIcon, InsertIcon } from './scoreIcons'
 import { sectionIcons } from './paletteSections'
 import type { MenuAction } from './actions'
+import { rhythmicInterpretationReady } from './preferences'
 
 export type ToolbarTabId = 'home' | 'edit' | 'notation' | 'lyrics' | 'nabc' | 'appearance' | 'study' | 'project'
 export type ToolbarGroup = { label: string; actions: readonly string[] }
@@ -20,6 +21,7 @@ export const toolbarTabs: readonly ToolbarTab[] = [
   { id: 'home', label: 'Início', groups: [
     group('Começar', 'file.new', 'file.open', 'file.gregobase', 'file.metadata'),
     group('Escrita', 'lyrics.edit', 'notation.insert', 'notation.shape', 'syllable.open', 'lyrics.chord'),
+    group('Conteúdo entre pautas', 'booklet.text', 'booklet.image'),
     group('Saída', 'file.save', 'file.print'),
     group('Ensaio', 'maestro.panel'),
     group('Trecho', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.duplicate'),
@@ -44,6 +46,7 @@ export const toolbarTabs: readonly ToolbarTab[] = [
   { id: 'lyrics', label: 'Texto', groups: [
     group('Escrita', 'lyrics.edit', 'lyrics.translate', 'lyrics.above', 'lyrics.aboveMode', 'lyrics.chord', 'lyrics.comment'),
     group('Sílaba', 'syllable.open', 'syllable.split', 'syllable.join', 'syllable.annotations'),
+    group('Conteúdo entre pautas', 'booklet.text', 'booklet.image'),
     group('Peça', 'file.metadata'),
   ] },
   { id: 'nabc', label: 'NABC', groups: [
@@ -57,12 +60,13 @@ export const toolbarTabs: readonly ToolbarTab[] = [
   ] },
   { id: 'study', label: 'Estudo', groups: [
     group('Leitura', 'view.modern', 'view.score', 'view.staffLetters', 'view.reference'),
-    group('Som', 'play.rhythm', 'play.resetPitch', 'play.start'),
+    group('Som', ...(rhythmicInterpretationReady ? ['play.rhythm'] : []), 'play.resetPitch', 'play.start'),
     group('Ensaio', 'maestro.panel'),
   ] },
   { id: 'project', label: 'Projeto', groups: [
-    group('Organizar', 'project.new', 'project.convert', 'project.saveAs'),
+    group('Organizar', 'project.new', 'project.convert', 'file.saveAs'),
     group('Saída', 'project.printAll', 'file.saveAsGabc'),
+    group('Histórico', 'file.git'),
     group('Exportar', 'file.svg', 'file.print', 'file.png', 'file.latex'),
   ] },
 ]
@@ -117,6 +121,8 @@ const presentation: Record<string, [Component, string?]> = {
   'settings.general': [Settings, 'Configurações'],
   'note.advanced': [Settings2, 'Ajustes da nota'],
   'edit.clean': [BrushCleaning, 'Retirar sinais'],
+  'booklet.text': [AlignLeft, 'Adicionar texto'],
+  'booklet.image': [Image, 'Adicionar imagem'],
   'lyrics.edit': [LyricIcon, 'Editar letra'],
   'lyrics.translate': [Languages, 'Tradução'],
   'lyrics.chord': [Music2, 'Cifra'],
@@ -146,9 +152,10 @@ const presentation: Record<string, [Component, string?]> = {
   'play.rhythm': [AudioLines],
   'play.resetPitch': [RotateCcw, 'Altura original'],
   'play.start': [SkipBack],
+  'file.git': [GitBranch, 'Git'],
   'project.new': [FolderPlus, 'Novo projeto'],
   'project.convert': [FolderInput],
-  'project.saveAs': [Save, 'Salvar projeto como'],
+  'file.saveAs': [Save, 'Salvar como'],
   'project.printAll': [BookOpenCheck, 'PDF do projeto'],
   'file.saveAsGabc': [Download],
   'file.svg': [FileImage, 'SVG'],

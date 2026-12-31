@@ -78,7 +78,7 @@ assert.equal(replaceGabc('abc', find('abc', '(?=b)', true), 'X', true), 'aXbc')
 assert.equal(replaceGabc('a a', find('a a', 'a'), '$&', false), '$& $&')
 assert(gabcCompletions('na', 2).suggestions.some((s) => s.text === 'name: ;'))
 assert(gabcCompletions('%%\nKy(g[cs', 10).suggestions.some((s) => s.text === '[cs:]'))
-assert.equal(shortcutError(shortcutDefaults, 'metadata', 'Ctrl+S'), 'Este atalho já está em uso.')
+assert.equal(shortcutError(shortcutDefaults, 'file.metadata', 'Ctrl+S'), 'Este atalho já está em uso.')
 assert.equal(
   shortcutChord({ key: 'T', ctrlKey: true, metaKey: false, altKey: true, shiftKey: true }),
   'Ctrl+Alt+Shift+T',
@@ -86,7 +86,7 @@ assert.equal(
 const paper = printDefaults(styles)
 const { pages } = paginate([score], styles, paper, new Set())
 const roots = await Promise.all(pages.map((p) => render(p, styles)))
-const pdf = vectorPdf(roots, paper.width, paper.height, styles.musicFont)
+const pdf = await vectorPdf(roots, paper.width, paper.height, styles.musicFont)
 writeFileSync(dir + '/notker.pdf', new Uint8Array(await pdf.arrayBuffer()))
 writeFileSync(dir + '/main.tex', latexSource(score, styles))
 copyFileSync(source, dir + '/partitura.gabc')

@@ -22,6 +22,169 @@ estabilidade, não a conclusão integral do plano de longo prazo.
 | 6/01 | Corrigir apenas bloqueios e problemas importantes reproduzíveis. Executar regressões e concluir E3; preparar as versões consistentes e o release 1.0.0 após autorização do mantenedor. Iniciar os instaladores cedo, conferir os arquivos, publicar pela conta pessoal e verificar o download público. |
 | 7–10/01 | Preservar a versão publicada; preparar a demonstração com arquivos locais, cópia dos instaladores e exemplos previamente testados. Na tarde do dia 10, apresentar a versão disponível ao público. |
 
+**Última tarefa opcional antes da 1.0 (L24):** reformulação da composição
+de livretos integrada ao projeto. Só iniciar após as demais prioridades
+e se houver tempo suficiente para implementação e validação antes do
+congelamento. Caso contrário, adiar integralmente para depois da 1.0,
+sem atrasar a publicação nem comprometer a estabilidade.
+
+### Pedidos de edição e saída antes da 1.0
+
+Ordem definida pelo mantenedor em 31/12: L14 (PDF), L10a (Git local), L16
+(soltar arquivos), antes de retomar L7a e L15. Registrar o aceite de cada
+frente com exemplos locais autorizados, sem distribuir cópias de cantos de terceiros.
+
+| ID | Dependência | Entrega e verificação |
+| --- | --- | --- |
+| [ ] L7a | L7, cifras por nota | Acrescentar **Tocar cifras** em Ouvir. Usar somente as cifras escritas, respeitar inversões, extensões, transposição, pausas e troca no meio de um melisma. Testar início no meio de uma seleção, parada e ausência de cifras. |
+| [x] L14 | Exportador vetorial | Incorporar subconjuntos de fontes TrueType e CFF com os glifos compostos, preservando mapa Unicode, caracteres privados, licenças e GABC incorporado. Comparar tamanho, texto extraído e imagem das mesmas páginas com e sem subconjunto. |
+| [ ] L15 | E1 | **Prioridade de estabilidade:** investigar o travamento relatado pelo mantenedor em laptop Ryzen 7 com 32 GB de RAM. Medir abertura, paginação, zoom, seleção, arrasto, digitação e exportação no desktop com peças curtas, longas e Triplex. Registrar mediana, p95, quadros perdidos, memória, CPU/GPU, tempo na thread da UI e na distribuição/atualização do SVG. Separar medição de otimização; avaliar paralelização e GPU conforme a subseção abaixo, mantendo precisão de clique, fontes e saída vetorial. |
+| [ ] L16 | E2 | Implementado; aceite desktop pendente. Encaminhar arquivos externos pelo fluxo de abertura com confirmação de rascunhos. Conferir vários arquivos, cancelamento, tipos incompatíveis e arrastos internos no desktop. |
+
+**Estado das mudanças menores.** Nova partitura oferece criação em branco,
+GregoBase ou referência. O seletor nativo aceita PDF e imagens, o salvamento
+sugere Documentos/Notker. A prévia de
+impressão inclui Estilo. A troca de divisão usa o histórico do editor. O painel
+filtra a seleção e a busca em código destaca as notas correspondentes. O
+GregoBase filtra tipo e NABC e mostra a contagem de pautas. A elisão usa
+itálico reduzido na pauta quadrada, na prévia e no SVG. Falta aceite desktop com mouse,
+diálogo nativo, PDF de referência e impressão física.
+
+**Medições locais anteriores a L14.** Na amostra de resumo, `pdffonts` mostrou fontes
+incorporadas em subconjuntos no Gregorio/LuaLaTeX (58.245 bytes) e inteiras
+no Notker (2.209.595 bytes). Antes de L14, o escritor de `ui/pdfFont.ts`
+gravava o arquivo de fonte completo. Em 1.800 sílabas iguais, a reutilização de larguras por
+distribuição reduziu as chamadas a `measureText` de 9.008 para 3 e manteve
+45 pautas. O ensaio em Node usa larguras simuladas e não mede a GPU.
+
+**Verificação desta rodada.** Passaram `npm run build`, `npm run test:drag`,
+`npm run test:print`, `npm run test:advanced`, `npm run test:editor`,
+`npm run test:render`, `npm run test:buscas`, `npm run test:toolbar`,
+`npm run test:traducao`, `npm run test:docs`,
+`cargo test --workspace --locked --offline` (234 passaram e 11 ignorados)
+e `git diff --check`. Na primeira passagem, a compilação detectou uma chamada
+errada da paleta e um comparador no caminho dos backups. O teste de arrasto
+detectou atalhos de inserção ocultos e precisou acompanhar o novo diálogo.
+Os testes também detectaram um seletor por posição, uma asserção SVG que
+dependia da ordem dos atributos e uma menção a Documentos como controle da
+interface. Todos passaram após correção. O Vite avisou sobre tamanho e
+importação de módulos. O simulador avisou sobre a quantidade de ouvintes de
+teclado. A verificação global de formatação Rust apontou diferenças existentes
+e trechos novos. O teste no monitor virtual parou na criação do socket D-Bus
+(`Operation not permitted`). Retomar a validação nativa em E1.
+
+### Pendências relatadas pelo mantenedor em 31/12 — usabilidade, gravura e áudio
+
+L17–L19 receberam uma primeira implementação em 31/12; o aceite no
+desktop ainda está pendente. Priorizar L15 e as correções de E2 que afetam a
+estabilidade e os testes com usuários. A ordem entre as demais melhorias é
+uma proposta, sujeita ao congelamento de funcionalidades e ao aceite desktop.
+
+| ID | Dependência | Escopo e critério de aceite |
+| --- | --- | --- |
+| [ ] L17a | E2, boas-vindas | Implementado; aceite desktop pendente. Tornar o nome do autor acessível já no primeiro uso e perguntar claramente se o usuário deseja incluí-lo nas partituras. Distinguir o nome de saudação de autoria e da escolha de incluir autoria na saída. Preservar metadados existentes, permitir mudar/desmarcar a opção e não atribuir automaticamente a autoria de cantos de terceiros. |
+| [ ] L17b | L17a | Implementado; aceite desktop pendente. Na tela de boas-vindas, deixar marcada por padrão a opção de guardar o código da partitura nas imagens e PDFs, explicando que isso permite reabri-los para editar. Permitir desmarcar e respeitar escolhas explícitas de usuários existentes; testar instalação nova, migração e reabertura de arquivos exportados. |
+| [ ] L17c | L17a | Implementado; aceite desktop pendente. Incluir a escolha da pasta do Notker nas boas-vindas, com o rótulo “Pasta do Notker” e o destino padrão atual em Documentos/Notker. Confirmar a integração com os diálogos de gravação, cancelar sem alterar a pasta anterior e tratar pasta ausente/inacessível sem perder arquivos ou mover documentos existentes. |
+| [ ] L18 | E2 | Oculto por flag, inclusive na reprodução; aceite desktop pendente. Ocultar a função experimental Interpretação rítmica da barra, menus e busca enquanto não estiver pronta, incluindo atalhos que possam ativá-la. Manter a reprodução normal e o código de interpretação para evolução posterior; não apagar preferências legadas. Voltar a expor a função somente após validação da interpretação. |
+| [ ] L19a | E2 | Implementado para a troca do tipo; aceite desktop pendente. Ao trocar/editar uma barra de divisão, manter selecionada a mesma barra na partitura e no painel lateral, mesmo após receber uma nova revisão do modelo. Usar identidade/posição musical estável, testar edições consecutivas, desfazer/refazer e seleção quando o elemento deixa de existir. |
+| [ ] L19b | L19a, tarefa 6 das barras | Encaminhamento contextual implementado para nota, NABC, controles e marcas; revisão dos demais alvos e aceite desktop pendentes. Tornar o painel lateral contextual ao elemento selecionado, tanto quanto possível mostrando primeiro somente as propriedades e ações relevantes. Clicar em uma nota/neuma quadrado abre seus controles; em neuma NABC abre o próprio neuma e sua família; em clave abre os controles de clave; em uma divisão abre os tipos de barra. Aplicar a mesma regra aos demais elementos selecionáveis. Reutilizar o painel e os comandos já existentes, sem um segundo menu concorrente; testar mudança de seleção, seleção múltipla, inserção versus edição, e preservação da navegação manual. |
+| [ ] L20 | G1–G3 | Rever a renderização de elisão tomando Gregorio 6.2.0 como referência. A gravura atual já aplica itálico reduzido; confirmar se não reproduz corretamente a elisão pretendida, usando exercícios mínimos originais e comparação visual. Corrigir desenho, largura e alinhamento nos dois renderizadores e na prévia/PDF/SVG, mantendo o GABC e os índices de edição. |
+| [ ] L21a | Editor de texto | Separar sílabas automaticamente na aba Texto, avaliando a integração com o programa do mantenedor identificado como gigiodelchiaro. Confirmar projeto/API, licença, idiomas suportados e funcionamento local antes de escolher a integração. Preservar acentos, elisões, separação manual, NABC e revisão/desfazer. |
+| [ ] L21b | L21a | Avaliar duas alternativas para a criação musical a partir do texto: inserir uma nota inicial automaticamente por sílaba, **ou** mostrar sílabas ainda sem nota com espaço de edição ampliado (grande retângulo e nota pontilhados, como indicação provisória). Na segunda proposta, ao inserir a primeira nota, a sílaba volta à gravura normal. Não inventar notas reais para a prévia nem exportar as indicações de edição. Decidir entre as alternativas depois de testar a experiência de criação. |
+| [ ] L22 | Player, licenças | Melhorar o timbre do player com uma voz simples que vocalize “oh”. Investigar uma voz do MuseScore ou alternativa open source, verificando a licença específica da amostra/banco de som, direitos de redistribuição, atribuição e compatibilidade com o Notker antes de incorporar qualquer áudio. O mantenedor se dispõe a gravar a própria voz, se necessário. Testar sustento, transposição, duração, pausas, latência e estabilidade da reprodução offline; manter fallback simples. |
+| [ ] L23 | L22, roadmap futuro | Investigar síntese vocal com letra (sílabas reais, pronúncia latina e demais idiomas, melismas, duração e alturas). Não bloquear a 1.0 nem prometer um modelo ou tecnologia antes de avaliar licenças, qualidade, custo e funcionamento local. |
+
+**L15 — diagnóstico de desempenho e concorrência.** O relato do mantenedor
+é de travamentos durante o uso, inclusive numa máquina com Ryzen 7 e 32 GB
+de RAM. Ainda não há causa demonstrada nem medição nesse equipamento.
+Antes de reformular a arquitetura:
+
+1. Reproduzir o problema na aplicação desktop, registrar SO/WebView, versão,
+   documento, gesto, quantidade de pautas/NABC, uso de CPU e memória, perfil
+   por thread e tempo entre quadros; distinguir congelamento da UI de
+   lentidão pontual. Comparar peças curtas, longas e Triplex.
+2. Medir separadamente parsing/projeção Rust, comunicação Tauri/serialização,
+   distribuição e medição de texto, reatividade Vue, desenho/atualização SVG
+   e pintura da WebView. Verificar trabalho repetido por clique/arrasto,
+   invalidação de caches e bloqueio da thread principal.
+3. Inventariar a concorrência já existente. Avaliar multithreading básico:
+   levar cálculos pesados e independentes para workers ou tarefas Rust fora
+   da UI, separar distribuição/renderização da lógica de interação e aplicar
+   resultados por revisão, cancelando ou descartando os obsoletos. Manter o
+   modelo musical Rust como fonte de verdade e operações/histórico atômicos;
+   não introduzir um segundo modelo que possa divergir. Distinguir cálculo
+   paralelizável de operações DOM/fontes que dependem da thread de UI.
+4. Avaliar aceleração por GPU apenas se o perfil indicar gargalo de desenho
+   ou pintura. Comparar custo da WebView/SVG com alternativas incrementais
+   (cache, atualização localizada, virtualização de pautas e, se necessário,
+   composição acelerada), sem pressupor a necessidade de reescrever o editor
+   ou trocar a saída vetorial. Conferir hit testing, zoom e seleção.
+5. Corrigir primeiro o maior gargalo comprovado, medir antes/depois no mesmo
+   ambiente e manter testes de integridade e interação. Aceite: eliminar os
+   congelamentos reproduzíveis, manter resposta durante tarefas pesadas e
+   registrar ganho de latência e memória sem regressão na gravura/salvamento.
+
+Pontos de entrada confirmados: `ui/preferences.ts`, `ui/WelcomeScreen.vue`,
+`ui/SettingsDialog.vue`, `ui/App.vue` (registro `play.rhythm`,
+`selectBar`, `replaceDivision`, `createSyllables`, `pickedNabcTarget`),
+`src-tauri/src/files.rs` (`score_folder`), `ui/TextPanel.vue`,
+`ui/markup.ts`, `ui/layout.ts`, `ui/Sheet.vue`, `render/src/svg.rs`,
+`ui/usePlayback.ts` (player atualmente baseado em osciladores).
+
+Verificar L17–L19 e L21 conforme tarefa 6, `npm run test:toolbar`,
+`npm run test:drag`, `npm run test:docs` e os testes de texto/edição
+aplicáveis; L20 conforme G1–G3, `test:render` e `test:print`; L22–L23
+com regressões da reprodução, teste auditivo e documentação de licenças.
+L15 exige medições no desktop, não apenas testes simulados.
+
+Fórum/comunicados oficiais, canal YouTube e extensões/plugins/marketplace
+também permanecem registrados em L4, L5 e L8, respectivamente. L8 continua
+expressamente para depois da 1.0.
+
+**Implementação L17–L19 (31/12).** `FirstRun` e `SettingsDialog`
+reutilizam `InitialPreferences`: nome para saudação, nome de edição separado
+e consentimento para gravar nos metadados de PDF/PNG/SVG. As instalações
+novas guardam o código por padrão; escolhas existentes e autoria legada
+são preservadas. O seletor nativo de pasta tem Documentos/Notker como
+padrão e altera somente o destino sugerido para novos GABC/projetos,
+sem mover arquivos. A flag `rhythmicInterpretationReady` retira o comando
+do registro, da faixa e do player; o motor e as preferências continuam
+disponíveis para desenvolvimento. A troca de divisão recaptura a barra pelo
+grupo/ordinal na revisão nova (outra seleção, mudança de peça e histórico
+continuam soltando a barra). O clique simples encaminha à paleta relevante
+ou ao editor NABC, mantendo a escolha de recolher o painel e o modo Texto;
+**Todas as ferramentas** restitui o catálogo. As claves e acidentes mantêm
+as ferramentas existentes de inserção; a substituição direta de outros
+controles e a revisão dos alvos textuais não fazem parte desta entrega.
+O diagnóstico de L15 continua pendente.
+
+**Verificação L17–L19:** passaram `npm run build`, `npm run test:toolbar`,
+`npm run test:drag`, `npm run test:docs`, `cargo test -p notker-desktop`
+(107 passaram, 4 ignorados) e `git diff --check`. O teste da interface
+simula os seletores nativos e verifica pasta padrão, escolha/cancelamento,
+reset, destino enviado ao Rust, autoria com e sem consentimento, opções
+de código, comando rítmico ausente, seleção contextual e duas trocas
+consecutivas da mesma barra. O Rust verifica pasta ausente e histórico de
+trocas. Uma asserção nova do teste de menu referenciou o auxiliar de texto
+antes de inicializá-lo; a correção foi seguida de teste completo aprovado.
+O Vite mantém o aviso de tamanho dos chunks, e o simulador mantém o aviso
+de quantidade de ouvintes de teclado. Falta testar a aparência em janela
+nativa, a escolha real de pasta e a edição com mouse no desktop.
+
+### Hinos e múltiplas estrofes — pós-1.0
+
+Por decisão do mantenedor em 31/12/2026, esta frente fica para depois da
+1.0, sem prazo definido; nenhuma destas tarefas condiciona o lançamento.
+As funcionalidades de edição de hinos em GABC já disponíveis devem continuar
+funcionando. A tarefa L13 (classificar hinos completos ou incompletos no
+GregoBase) foi cancelada pelo mantenedor: a contagem de pautas já oferece
+uma indicação suficiente para sua escolha.
+
+| ID | Dependência | Entrega e verificação |
+| --- | --- | --- |
+| [ ] L11 | Editor e histórico | Permitir escolher um trecho que se repete nos hinos, numerar as estrofes e associar o texto digitado pelo usuário às sílabas. Sinalizar incompatibilidades antes de gravar. Preservar NABC, comentários e letra em GABC e projeto, com desfazer em uma ação. |
+| [ ] L12 | L11 | Oferecer quatro apresentações das estrofes adicionais. Empilhar as letras sob a melodia, ocultar, mostrar como texto corrido ou expandir com a pauta repetida. Verificar reabertura, paginação e PDF, inclusive quando a última estrofe tem outra terminação. |
+
 ### Critérios de lançamento
 
 - [ ] E1 registrado; falhas bloqueantes de E2 corrigidas e E3 concluído, com
@@ -84,7 +247,7 @@ planejamento; não confundir este registro com implementação concluída.
 | L7 | Cifras por nota implementadas; aceite parcial | Cifras manuais por sílaba e dentro de melismas, semântica explícita em `<alt>\NotkerCifra{...}</alt>`, rubrica preservada, fonte Pagella, acidentes, inversões e transposição moderna. Comando compartilhado, visibilidade, cor e tamanho independentes. Exportação LaTeX com `notker.sty` e cópia GABC sem macros. Sem harmonização automática. |
 | L8 | Roadmap pós-1.0, sem prazo definido | Extensões, macros, plugins e marketplace. Começar por pontos de extensão documentados, manifestos/versionamento e dados declarativos (estilos, paletas, nomenclaturas e modelos) e macros com operações documentadas e desfazíveis; só depois propor extensões executáveis isoladas, permissões explícitas, compatibilidade, verificação de origem, instalação/desinstalação e catálogo comunitário. Não executar código de terceiros automaticamente nem expor documentos/credenciais sem consentimento. |
 | L9 | Prioridade imediata: L9a implementado, aceite desktop pendente; L9b no roadmap | Verificar atualizações automaticamente, sem bloquear a abertura do app, e por comando compartilhado em Ajuda. Separar detecção/aviso (L9a) da instalação integrada (L9b), conforme os critérios abaixo. |
-| L10 | L10a antes da 1.0, condicionado à estabilidade; L10b pós-1.0 | Integração Git local primeiro: detectar Git/repositório a partir do documento salvo, consultar estado, branch, histórico e diff do documento. Inicialização/commit local só se houver tempo e mediante comando explícito, sem incluir arquivos alheios ou sobrescrever trabalho. L10b: sincronização remota, credenciais, branches, conflitos, revisão de contribuições e colaboração. |
+| L10 | L10a consulta implementada, aceite desktop pendente; L10b pós-1.0 | Integração Git local primeiro: detectar Git/repositório a partir do documento salvo, consultar estado, branch, histórico e diff do documento; autoria integrada à linha ativa do GABC. Inicialização/commit local só se houver tempo e mediante comando explícito, sem incluir arquivos alheios ou sobrescrever trabalho. L10b: sincronização remota, credenciais, branches, conflitos, revisão de contribuições e colaboração. |
 
 L2 e L3 usam o mesmo fluxo de documento e recuperação e devem ser feitos em
 intervenções separadas; L3 depende da proteção de gravação/conflitos estar
@@ -170,7 +333,8 @@ e estilos personalizados.
 **L10a — Git local:** começar com o executável Git instalado, detectado sem
 alterar preferências/dependências. Expor um painel opcional e comandos por ID
 estável. Resolver o diretório do arquivo salvo, limitar diff e log ao caminho
-literal da partitura, usar `status --porcelain=v2 --branch -z`; não interpretar
+literal da partitura; a consulta inicial usa `status --porcelain=v1` e branch
+separada com `symbolic-ref`; não interpretar
 a saída localizada nem montar comandos de shell. Estado de disco é separado
 do rascunho e do desfazer; avisar antes de qualquer operação com documento
 sujo. Git ausente, diretório sem repositório e repositório sem commits têm
@@ -352,3 +516,137 @@ para retomar. Para os planos vinculados, registrar o resultado no plano de orige
 | L6 (revisão) / L7 / L10a | 31/12/2026 · base 58098af com mudanças locais | Marcações agora ficam no próprio GABC (comentários reservados por marca), inclusive em documentos avulsos; migração de projetos v2 anteriores, desduplicação, sem mapa paralelo na gravação; botão compartilhado nas abas Início e Estudo. Exportações com origem incorporada recuperam marcas mesmo se não forem desenhadas; aviso no painel e manual. Testes `cargo test -p notker -p notker-render -p notker-desktop --locked --offline` (64 + 33 + 97, 9 ignorados e 1 doctest), `npm run build`, `npm run test:toolbar`, `npm run test:drag`, `npm run test:print`, `npm run test:docs` e `git diff --check` passaram. A primeira checagem do manual revisado acusou texto informativo em negrito tratado como rótulo; corrigido. Gregorio 6.1.0 gerou os mesmos comandos de gravura com e sem comentário de marcação (só o hash da peça mudou). Testes de cifra registrados em L7: `<alt>` nos dois renderizadores, diretiva por nota divergente, # cru falha em LuaLaTeX, Unicode com LM omite os acidentes, Pagella preserva todos, dois ALT na sílaba divergentes. O primeiro ensaio LuaLaTeX exigiu cache gravável e entrada explícita .gtex. L10a foi antecipado no planejamento sem iniciar integração ou alterar repositórios. | Falta validar a interação em janela desktop, incluindo barra em tamanho mínimo e reabertura de exportações reais na interface. Gregorio ignora, mas não desenha marcas. Ferramentas externas podem descartar comentários e metadados. A integração Git ainda não foi implementada. Não houve alteração de versão do aplicativo, commit ou publicação. |
 | L7 · cifras em melismas | 31/12/2026 · base 58098af com mudanças locais | Cifra usa o ALT da sílaba na primeira nota e a diretiva da nota de destino nas demais. Gregorio 6.1.0 recusou parênteses crus na diretiva e aceitou o escape `$`. `npm run test:chords` passou com projeção, ordem de texto e glifos, visibilidade, SVG, PDF, transposição, inversão e GregorioTeX. `cargo test -p notker -p notker-desktop -p notker-render --locked --offline` passou (68 + 99 + 35, 9 ignorados e 1 doctest), incluindo reabertura de projeto com melisma e NABC. Passaram `npm run build`, `cargo build --release --locked --offline -p notker-desktop`, `npm run test:render` (175 desenhos), `test:toolbar`, `test:traducao`, `test:print`, `test:advanced`, `test:docs` e `git diff --check`. `npm run test:drag` passou após substituir uma asserção sobre o valor ausente no DOM simulado pela verificação do botão de remoção. | Persistem avisos do Vite sobre tamanho e importações e do Node sobre 11 ouvintes de teclado. |
 | L7 · desktop | 31/12/2026 · Linux, WebKitWebDriver | A primeira tentativa foi bloqueada no socket local. Com acesso ao WebDriver e perfil temporário a 850 × 560, o clique duplo revelou a captura da ferramenta Mão na moderna e o deslocamento da barra na quadrada. Após correção, o binário de produção passou por inclusão na segunda nota, desfazer/refazer, gravação GABC, edição por clique duplo na moderna e remoção na quadrada com rubrica preservada. | Conferir PNG, impressão física e legibilidade de cifras longas em melismas densos perto da quebra de pauta. |
+| L14 · PDF | 31/12/2026 · base 602685c com mudanças locais | Subconjuntos esparsos de fontes estáticas TrueType (incluindo dependências transitivas de glifos compostos) e CFF1 não CID-keyed (CharStrings, componentes StandardEncoding, sub-rotinas e offsets preservados), reconstrução SFNT/checksums, compressão Flate quando disponível, mapeamento original GID/CID e ToUnicode. `npm run test:print` compara com exportação anterior: criação 2.170.923 → 285.582 bytes, A4 2.238.040 → 354.312, Triplex 2.554.794 → 324.729; raster a 100 dpi e texto extraído idênticos, Poppler/Ghostscript sem erros. Amostra Triplex com anexo por `NOTKER_AMOSTRAS=... cargo test -p notker-desktop --locked --offline provenance::tests::samples_for_external_tools`, `pdfdetach`, `pdfinfo` e Ghostscript: dois anexos GABC, o primeiro comparado byte a byte ao original. `test:advanced`, `test:chords` e `test:nabc` passaram. | Mantém fonte integral para formatos não tratados, fontes variáveis, fontes que proíbem subconjuntos, CID-keyed e CFF Expert; o limite de redução depende da fonte e do suporte à CompressionStream na WebView. Não exige biblioteca ou executável externo durante a exportação. Falta confirmar leitores/fonte do sistema em plataformas adicionais. |
+| L10a · Git | 31/12/2026 · base 602685c com mudanças locais | Comando `file.git` em Arquivo, Projeto e busca, diálogo PT/EN/IT. Consulta somente o caminho vinculado à revisão salva, via Git instalado, literal e sem shell; estado, branch/HEAD destacado, últimas 20 revisões e diffs do índice e do disco independentes. Limite de 256 KiB por consulta, desabilitado sem arquivo salvo. Teste em repositório temporário com nome contendo espaço/colchetes, outro arquivo alterado, branch sem commit, untracked, staged e unstaged, índice inalterado. Interface simulada verifica consulta, resultados, aviso de rascunho e bloqueio sem arquivo. Para aceite manual, foi criado localmente `git-demo/` (ignorado no Git principal), com quatro commits fictícios, branch revisao e exemplos de estado MM, limpo, ?? e !!. O exemplo visual Rust leu as quatro partituras sem erro; o aceite na janela continua pendente. | Sem inicialização, commit, alteração do índice, navegação entre revisões ou rede. Histórico do caminho atual (não segue renomeações); repositórios inacessíveis ou Git ausente têm estado explícito. Falta aceite real desktop e teste de Git ausente/conflitos na plataforma. |
+| L16 · soltar arquivo | 31/12/2026 · base 602685c com mudanças locais | Tauri recebe caminho nativo Linux/macOS e usa o mesmo evento `incoming-file`, confirmação de rascunhos e abertura. Preserva arrastos internos; seleciona um arquivo de cada vez, rejeita pastas e tipos incompatíveis. WebView2 mantém DnD HTML5 via override Windows; fallback HTML File abre cópia editável, sem tentar escrever no original, limitado a 64 MiB. Também atende WebViews que entregarem só o File, priorizando o evento de caminho. `cargo test -p notker-desktop --locked --offline` 104 aprovados, 4 ignorados. `npm run test:drag` testa cancelamento, abertura, erro, cópia, Git e arrastos anteriores; `npm run build`, `test:toolbar`, `test:docs` e `git diff --check` passaram. A bateria final `cargo test --workspace --locked --offline` registrou 236 aprovados, 11 ignorados; a segunda regressão de arrasto verificou fallback sem caminho e prioridade nativa. | Primeira compilação do subconjunto apontou estreitamento TypeScript de CharStrings; corrigido. Teste de arrasto inicialmente acusou nome duplicado no script e depois múltiplas montagens simuladas ouvindo o mesmo drop; isolou-se a janela de teste. Avisos anteriores de Vite e ouvintes persistem. `dbus-run-session -- true` falhou com código 127 e bind de socket proibido; não foi possível confirmar o bug antigo com arrasto real do gerenciador de arquivos. Aceite nativo Linux/macOS/Windows e arrastos internos reais continuam pendentes em E1/E2. |
+
+### Revisão solicitada em 31/12 — atalhos, autoria e composição de livretos
+
+- **Atalhos — implementado, aceite desktop pendente.** O registro de ações
+  alimenta configurações, busca e menus; captura teclas simples, combinações e
+  funções; H ativa a Mão. Migra preferências antigas; ações indisponíveis
+  continuam configuráveis, conflitos são rejeitados e entradas de arquivos
+  recentes são excluídas por serem dinâmicas. O GABC e a edição nativa de texto
+  conservam suas teclas contextuais. Ctrl+Shift+S guarda o formato atual,
+  inclusive projeto. Teste de registro e simulação da configuração/execução,
+  mão em campo de texto e usabilidade prévia.
+- **L10a — autoria de linha implementada, aceite desktop pendente.** Git blame
+  local com `--line-porcelain --contents -`, apenas o caminho do editor salvo,
+  debounce e descarte de respostas antigas; linha sem commit indicada sem
+  atribuição falsa. O painel integrado mostra autor, horário, hash e mensagem;
+  diálogo de histórico inteiro continua disponível. Não se correlaciona GABC
+  interno de .notker com as linhas do JSON. Teste real temporário verifica
+  linha modificada, linha deslocada, autoria e índice intocado, e simulação
+  do editor verifica exibição de autoria.
+- **Composição de livreto — implementada, aceite desktop pendente.** Texto
+  livre e JPEG local antes de uma pauta, apenas em intervalos existentes,
+  com fronteira ancorada ao grupo musical, paginação sem sobreposição,
+  texto selecionável e PDF vetorial para a música. .notker v3 guarda
+  blocos por canto, com revisão atômica e assinatura estrutural; mover,
+  duplicar e remover mantém a relação com o canto. Prévia pede revisão
+  após mudança da música. Não é editor gráfico de páginas livres nem
+  conteúdo de GABC, LaTeX, PNG/SVG isolados ou anexos de origem do PDF.
+  A composição precisa ser guardada no projeto e depois o arquivo salvo.
+  Teste A4/A5 extrai texto e JPEG com Poppler, valida com Ghostscript e
+  confere ausência de sobreposição; teste Rust verifica conversão,
+  reabertura, desfazer e movimentação. Teste simulado verifica a inclusão
+  na prévia. Alvos manuais: seleção de imagem real, impressão, reabertura
+  em Linux/Windows/macOS e legibilidade em diferentes capitulares.
+
+- **Composição diretamente na partitura — implementada, aceite desktop
+  pendente.** As ações compartilhadas `booklet.text` e `booklet.image`
+  aparecem nas abas Início e Texto e no menu Inserir. A ferramenta destaca
+  apenas as fronteiras de sistemas compatíveis com a capitular; clicar
+  escolhe o intervalo e o painel lateral permite inserir, selecionar,
+  redimensionar, editar e remover conteúdo. As alterações persistentes usam
+  a mesma revisão atômica `project_booklet` (inclusive a conversão para
+  .notker); o GABC permanece intacto. A prévia carrega os blocos da revisão
+  atual, conservando a edição temporária própria da impressão, mas sem um
+  segundo comando de persistência. A composição incompatível é sinalizada
+  e pode ser removida pelo painel; a notação moderna e as saídas isoladas
+  permanecem fora do escopo.
+
+Verificação desta revisão: `cargo test -p notker -p notker-desktop --locked --offline`
+(173 aprovados, 9 ignorados), `npm run build`, `test:toolbar`, `test:drag`,
+`test:docs`, `test:print`, `test:advanced`, `test:editor`, `test:buscas`,
+`test:traducao`, `test:nabc` e `git diff --check` passaram. As primeiras
+verificações encontraram o parâmetro de fronteira não encaminhado a
+`distribute`, um `Event.target` não gravável no teste de teclado e a chave
+de tradução curta de Salvar como ausente; foram corrigidos e os testes
+reexecutados. Uma compilação concorrente com o build do backend removeu
+arquivos de `dist/`; a recompilação sequencial passou. Permanecem avisos do
+Vite sobre tamanho de chunks e de ouvintes na simulação de múltiplas janelas.
+Não houve teste visual em sessão desktop nesta revisão, nem commit, versão
+do aplicativo ou publicação.
+
+Verificação da composição no editor: `npm run build`,
+`npm run test:toolbar`, `npm run test:drag` (inclusão de texto e imagem,
+seleção, largura, remoção e carregamento da composição na prévia),
+`npm run test:print` (incluindo fronteiras, índices de edição, ausência
+de sobreposição e capitular no editor; PDF A4/A5 com Poppler/Ghostscript),
+`npm run test:advanced`, `npm run test:traducao`, `npm run test:docs`
+e `git diff --check` passaram. `cargo test -p notker -p notker-desktop
+--locked --offline` passou (173 testes, 9 ignorados). A primeira
+verificação de barras encontrou dois comandos com o mesmo ícone na aba
+Texto; a troca por AlignLeft preserva a distinção de ícones. A primeira
+verificação da documentação encontrou referências ao comando de guardar
+da prévia, removido nesta revisão; o manual foi atualizado. Ambas foram
+reexecutadas com sucesso. Permanecem os avisos anteriores sobre chunks
+do Vite e ouvintes na simulação. Ainda é necessário verificar a seleção
+do arquivo, os gestos, a legibilidade e a impressão na janela desktop
+real; não houve publicação nem alteração de versão.
+
+
+### L24 — Reformulação dos livretos integrada ao projeto
+
+**Pendente; última prioridade opcional antes da 1.0.** Decisão do mantenedor
+em 31/12/2026: se não houver tempo hábil, deixar para depois da 1.0.
+O mantenedor relatou «loading error» ao inserir uma imagem na composição
+atual. Não corrigir isoladamente neste momento, pois a arquitetura poderá
+ser substituída. O erro não foi investigado nem reproduzido nesta intervenção.
+
+O objetivo é tratar o livreto como um documento que contém partituras,
+textos e imagens, em vez de apenas associar blocos editoriais às pautas
+de cada canto. A proposta a avaliar é:
+
+- **HTML + CSS como formato principal**, favorecendo liberdade tipográfica
+  e de diagramação; Markdown como opção simplificada de autoria, não como
+  limitação estrutural. Comparar alternativas antes de fixar o formato.
+- Integrar ao projeto um documento editorial (por exemplo, `index.html`),
+  estilos, imagens e referências estáveis aos cantos GABC independentes.
+  O modelo musical Rust continua sendo a fonte de verdade da música; SVG
+  é uma projeção, não uma segunda partitura editável.
+- Proporcionar edição visual de elementos estruturados (texto, imagens,
+  rubricas, partituras, colunas, quebras) e edição direta do código para
+  personalização avançada. Não exigir que o editor visual manipule qualquer
+  HTML/CSS arbitrário na primeira entrega.
+- Separar a escolha do formato de autoria da escolha do motor de
+  diagramação. A conversão Markdown → HTML não elimina diferenças entre
+  os WebViews nativos de Linux, Windows e macOS. Investigar primeiro
+  motores de composição HTML/CSS voltados à impressão: WeasyPrint,
+  Vivliostyle, Paged.js, Chromium Headless ou outras alternativas
+  pertinentes, comparando licenças, empacotamento, consistência,
+  desempenho, manutenção e funcionamento offline. Nenhum motor foi
+  escolhido ainda.
+- Avaliar paginação A4/A5, distribuição de sistemas em várias páginas,
+  capitulares, NABC, colunas, cabeçalhos, rodapés, imagens, fontes
+  personalizadas/subconjuntos, SVG vetorial, GABC incorporado em PDF e
+  equivalência entre prévia e impressão. Comparar as mesmas amostras
+  nos três sistemas operacionais com versões e fontes controladas.
+- Bloquear JavaScript arbitrário nos documentos de projeto, isolar a
+  renderização das permissões Tauri/IPC, sanitizar HTML/SVG e limitar o
+  acesso a recursos locais permitidos; bloquear recursos remotos por
+  padrão. Extensões executáveis ficam fora deste escopo.
+- Preservar a abertura dos projetos existentes, a composição v3 até haver
+  migração segura, histórico, salvamento e exportações. Não alterar o
+  formato .notker nem acrescentar dependências antes de demonstrar a
+  necessidade e viabilidade.
+
+**Ordem e aceite:** protótipo independente com amostras originais;
+comparação de motores; decisão de arquitetura; implementação incremental;
+regressões de edição, reabertura, paginação, exportação e validação desktop.
+Se a investigação ou a implementação ameaçar o congelamento ou a
+publicação, adiar toda a frente L24 para depois da 1.0.
+
+Registro: somente planejamento atualizado; não houve mudança de código,
+correção da imagem ou decisão definitiva sobre o motor.

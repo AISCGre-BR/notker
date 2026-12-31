@@ -40,8 +40,10 @@ globalThis.Document = globalThis.ShadowRoot = class {}
 globalThis.document = {}
 globalThis.window = new EventTarget()
 const asked = []
+let filters
 window.__TAURI_INTERNALS__ = {
-  async invoke(_, { query, mode }) {
+  async invoke(_, { query, mode, usage, notation }) {
+    filters = { usage, notation }
     asked.push(query + '/' + mode)
     const total = (query || mode) && query !== 'xyz' ? 1 : 0
     return { date: '2026-12-29', warning: null, total, hits: [] }
@@ -146,11 +148,11 @@ assert(Object.hasOwn(cleaning().attrs, 'open'))
 await type('')
 const before = asked.length
 await type('puer')
-all((n) => n.type === 'select')[0].attrs['onUpdate:modelValue']('7')
+all((n) => n.attrs['aria-label'] === 'Modo')[0].attrs['onUpdate:modelValue']('7')
 await tick()
 await elapse(2000)
 assert.equal(saved()[0], 'puer/7')
-all((n) => n.type === 'select')[0].attrs['onUpdate:modelValue']('')
+all((n) => n.attrs['aria-label'] === 'Modo')[0].attrs['onUpdate:modelValue']('')
 await type('')
 assert.equal(dump(past()[0]), 'puer · modo 7')
 past()[0].attrs.onClick()
@@ -158,9 +160,15 @@ await tick()
 assert.equal(asked.at(-1), 'puer/7')
 assert(asked.length > before)
 // Limpar esquece tudo.
-all((n) => n.type === 'select')[0].attrs['onUpdate:modelValue']('')
+all((n) => n.attrs['aria-label'] === 'Modo')[0].attrs['onUpdate:modelValue']('')
 await type('')
 all((n) => n.type === 'button' && dump(n) === 'Limpar')[0].attrs.onClick()
 await tick()
 assert.deepEqual([saved(), past().length], [[], 0])
+const usage = all(n => n.attrs['aria-label'] === 'Tipo de canto')[0]
+const notation = all(n => n.attrs['aria-label'] === 'Notação')[0]
+usage.attrs['onUpdate:modelValue']('Hymnus')
+notation.attrs['onUpdate:modelValue']('nabc')
+await tick()
+assert.deepEqual(filters, { usage: 'Hymnus', notation: 'nabc' })
 console.log('Últimas buscas do GregoBase: guardar, repetir e limpar verificados.')

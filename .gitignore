@@ -6,3 +6,6 @@
 /dist/
 sessoes/
 /reference/
+
+# Repositório local descartável para testar a integração Git.
+/git-demo/

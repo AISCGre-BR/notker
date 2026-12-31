@@ -30,6 +30,7 @@ export type LyricRun = {
   text: string
   bold: boolean
   italic: boolean
+  elision?: boolean
   color: boolean
   underline: boolean
   small: boolean
@@ -109,6 +110,7 @@ export function lyricRuns(raw: string, active: Set<Tag>) {
         text: small ? segment.toUpperCase() : segment,
         small,
         bold: active.has('b'),
+        ...(active.has('e') && { elision: true }),
         italic: active.has('i') || active.has('e'),
         color: active.has('c'),
         underline: active.has('ul'),

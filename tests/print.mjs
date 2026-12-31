@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { renderToString } from 'vue/server-renderer'
 import { prepare } from './print-render.mjs'
 const dir = 'target/print'
@@ -26,6 +26,8 @@ const {
   shapeNabc,
   latexSource,
   printable,
+  editorBookletLayout,
+  bookletBefore,
 } = await prepare(dir, [
   'tests/visual/scores/132.gabc',
   'tests/visual/scores/9492.gabc',
@@ -34,6 +36,13 @@ const {
 ])
 const nabc = scores.pop()
 const created = scores.pop()
+const elision = structuredClone(created)
+elision.groups.find(group => group.lyric).lyric = 'A<e>u</e>'
+const reduced = await renderToString(printable(elision, defaults))
+const reducedSpan = reduced.match(/<tspan[^>]*>u<\/tspan>/)?.[0]
+assert(reducedSpan, reduced.match(/<tspan[^>]*>.{0,24}/g))
+assert.match(reducedSpan, /font-style="italic"/)
+assert.match(reducedSpan, /font-size="/)
 const style = {
   ...defaults,
   title: true,
@@ -63,6 +72,58 @@ assert.equal(
   all([scores[0]], { ...printDefaults(style), numbered: false }, style).pages[0].labels.length,
   0,
 )
+// Os blocos editoriais criam fronteiras entre sistemas, não no meio
+// da música. Refluxo A5 conserva o grupo de ancoragem e os glifos.
+const gapStyle = { ...style, initialLines: '1' }
+const gaps = all(scores, a4, gapStyle).gaps
+const gap = gaps.find(g => g.piece === 0 && g.row > 1)
+assert(gap)
+const jpeg = run('python3', ['-c', `from PIL import Image
+import io,base64
+im=Image.new('RGB',(40,20),'#84623a')
+b=io.BytesIO(); im.save(b,format='JPEG')
+print(base64.b64encode(b.getvalue()).decode())`]).trim()
+const blocks = new Map([[scores[0], [
+  {id:1,before:gap.before,kind:'text',text:'Texto editorial de teste.\nUma segunda linha.'},
+  {id:2,before:gap.before,kind:'image',src:'data:image/jpeg;base64,'+jpeg,width:40,height:20,name:'teste.jpg',percentage:40},
+]]])
+// A folha do editor usa as mesmas fronteiras da impressão, deslocando
+// sistemas inteiros e preservando os índices usados pela edição musical.
+const baseSheet=layout(scores[0],gapStyle,false,undefined,undefined,new Set([gap.before]))
+const editor=editorBookletLayout(baseSheet,gapStyle,blocks.get(scores[0]),true,false)
+assert.equal(editor.blocks.length,2)
+assert(editor.gaps.some(g=>g.before===gap.before))
+assert.deepEqual(editor.sheet.systems.map(bookletBefore),baseSheet.systems.map(bookletBefore))
+assert(editor.sheet.height>baseSheet.height)
+for(const b of [...editor.blocks,...editor.gaps])for(const row of editor.sheet.systems)
+  assert(b.y+b.height<=row.y-row.ascent+0.01||b.y>=row.y+row.lyricY+row.below-0.01,'editor sobrepõe pauta')
+const capSheet=layout(scores[0],style)
+const capEditor=editorBookletLayout(capSheet,style,[],true,false)
+assert(!capEditor.gaps.some(g=>g.row<=2),'capitular não pode ser separada')
+for (const paper of [a4,a5]) {
+  const composed = paginate(scores, gapStyle, paper, new Set(), blocks)
+  const printed = composed.pages.flatMap(p=>p.blocks)
+  assert.equal(printed.filter(b=>b.kind==='image').length,1)
+  assert(printed.some(b=>b.kind==='text'&&b.text.includes('Texto editorial')))
+  const rows = composed.pages.flatMap(p=>p.fragments.filter(f=>f.score===scores[0]).flatMap(f=>f.sheet.systems))
+  assert(rows.some(row=>Math.min(row.columns[0].index,row.clefGroup??Infinity)===gap.before))
+  const noteIndices = rows.flatMap(row=>row.columns.flatMap(c=>c.glyphs.filter(g=>g.symbol.kind==='note').map(g=>g.symbol.index)))
+  assert.equal(new Set(noteIndices).size,noteIndices.length)
+  for (const page of composed.pages) for (const block of page.blocks) {
+    const top = block.kind==='text' ? block.y-block.size : block.y
+    const bottom = block.kind==='text' ? block.y : block.y+block.height
+    for (const row of page.fragments.flatMap(f=>f.sheet.systems))
+      assert(bottom <= row.y-row.ascent+0.01 || top >= row.y+row.lyricY+row.below-0.01, 'bloco sobrepõe pauta')
+  }
+  const roots = await Promise.all(composed.pages.map(p=>render(p,gapStyle)))
+  const pdf = await vectorPdf(roots,paper.width,paper.height,gapStyle.musicFont)
+  const file = dir+'/livreto-'+paper.width+'.pdf'
+  writeFileSync(file,new Uint8Array(await pdf.arrayBuffer()))
+  assert.match(run('pdftotext',[file,'-']),/Texto editorial de teste/)
+  assert.match(run('pdfimages',['-list',file]),/40\s+20\s+rgb/)
+  run('gs',['-q','-dBATCH','-dNOPAUSE','-dPDFSTOPONERROR','-sDEVICE=nullpage',file])
+}
+console.log('Livreto: texto e JPEG entre pautas, refluxo A4/A5 e PDF verificados.')
 async function check(key, paper, engraving, pieces) {
   const { pages } = all(pieces, paper, engraving)
   const parts = pages.flatMap((p) => p.fragments)
@@ -83,7 +144,7 @@ async function check(key, paper, engraving, pieces) {
   }
   const roots = await Promise.all(pages.map((p) => render(p, engraving)))
   const file = dir + '/' + key + '.pdf'
-  const pdf = vectorPdf(roots, paper.width, paper.height, engraving.musicFont)
+  const pdf = await vectorPdf(roots, paper.width, paper.height, engraving.musicFont)
   writeFileSync(file, new Uint8Array(await pdf.arrayBuffer()))
   const info = run('pdfinfo', [file])
   assert.equal(Number(info.match(/Pages:\s+(\d+)/)[1]), pages.length)
@@ -94,12 +155,25 @@ async function check(key, paper, engraving, pieces) {
   )
   assert.equal(run('pdfimages', ['-list', file]).trim().split('\n').length, 2)
   const fonts = run('pdffonts', [file]).trim().split('\n').slice(2)
-  assert(fonts.length >= 3 && fonts.every((s) => /yes\s+no\s+yes/.test(s)))
+  assert(fonts.length >= 3 && fonts.every((s) => /yes\s+yes\s+yes/.test(s)))
   const text = run('pdftotext', [file, '-'])
   assert.equal(text.match(/São Paulo/g)?.length, pages.length)
   assert.match(text, /℣/)
   assert.match(text, /℟/)
   run('gs', ['-q', '-dBATCH', '-dNOPAUSE', '-dPDFSTOPONERROR', '-sDEVICE=nullpage', file])
+  if (['A4', 'nabc', 'criacao'].includes(key)) {
+    const baseline = await vectorPdf(roots, paper.width, paper.height, engraving.musicFont, false)
+    const full = dir + '/' + key + '-full.pdf'
+    writeFileSync(full, new Uint8Array(await baseline.arrayBuffer()))
+    assert(pdf.size < baseline.size * 0.5, key + ': redução insuficiente')
+    assert.equal(text, run('pdftotext', [full, '-']))
+    for (let page = 1; page <= pages.length; page++) {
+      for (const [input, tag] of [[file, 'subset'], [full, 'full']])
+        run('pdftoppm', ['-r', '100', '-f', String(page), '-l', String(page), '-singlefile', input, dir + '/' + key + '-' + tag])
+      assert(readFileSync(dir + '/' + key + '-subset.ppm').equals(readFileSync(dir + '/' + key + '-full.ppm')), key + ': alteração visual')
+    }
+    console.log(key, baseline.size, '→', pdf.size, 'bytes; imagem e texto idênticos')
+  }
   console.log(key, pages.length, 'página(s),', count(pages), 'pautas,', fonts.length, 'fontes')
   return pages.length
 }
@@ -263,7 +337,7 @@ async function singleWord(word) {
     attrs: { viewBox: '0 0 100 100' },
     children: [{ tag: 'text', attrs: { x: '10', y: '40' }, children: [word] }],
   }
-  return new Uint8Array(await vectorPdf([root], 100, 100, style.musicFont).arrayBuffer())
+  return new Uint8Array(await (await vectorPdf([root], 100, 100, style.musicFont)).arrayBuffer())
 }
 assert.deepEqual(await singleWord('  ma  '), await singleWord('ma'))
 // A camada de maestro usa as mesmas coordenadas da partitura paginada e exportada.
@@ -278,7 +352,7 @@ assert(!((await renderToString(printable(created,style))).includes('data-maestro
 const maestroPages=all([created],a4,style).pages
 const markedRoots=await Promise.all(maestroPages.map(p=>render(p,style,new Map([[created,conductorMarks]]))))
 const maestroPdf=dir+'/maestro.pdf'
-writeFileSync(maestroPdf,new Uint8Array(await vectorPdf(markedRoots,210,297,style.musicFont).arrayBuffer()))
+writeFileSync(maestroPdf,new Uint8Array(await (await vectorPdf(markedRoots,210,297,style.musicFont)).arrayBuffer()))
 assert.match(run('pdftotext',[maestroPdf,'-']),/Maestro/)
 run('gs',['-q','-dBATCH','-dNOPAUSE','-dPDFSTOPONERROR','-sDEVICE=nullpage',maestroPdf])
 // A partitura moderna vem pronta do Rust: contornos preenchidos, linhas e texto.
@@ -289,7 +363,7 @@ const modernSvg = run('cargo', [
 const modernPdf = dir + '/moderna.pdf'
 writeFileSync(
   modernPdf,
-  new Uint8Array(await vectorPdf([parse(modernSvg)], 210, 297, '').arrayBuffer()),
+  new Uint8Array(await (await vectorPdf([parse(modernSvg)], 210, 297, '')).arrayBuffer()),
 )
 assert.match(run('pdftotext', [modernPdf, '-']), /San/)
 assert.doesNotMatch(run('pdffonts', [modernPdf]), /greciliae/i)

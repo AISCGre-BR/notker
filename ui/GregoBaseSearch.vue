@@ -21,7 +21,7 @@ type Hit = {
   source: string
   nabc: boolean
 }
-type Found = { date: string; warning: string | null; total: number; hits: Hit[] }
+type Found = { date: string; warning: string | null; total: number; hits: Hit[]; usages: string[] }
 
 const neume = character('gregall', 'to')
 const clean = ref(readClean())
@@ -29,6 +29,8 @@ watch(clean, writeClean)
 const chosen = computed(() => cleans(clean.value))
 const query = ref('')
 const mode = ref('')
+const notation = ref('')
+const usage = ref('')
 const found = ref<Found>()
 const loading = ref(false)
 const error = ref('')
@@ -37,7 +39,7 @@ let timer: ReturnType<typeof setTimeout>
 let settled: ReturnType<typeof setTimeout>
 let generation = 0
 
-const blank = computed(() => !query.value.trim() && !mode.value)
+const blank = computed(() => !query.value.trim() && !mode.value && !notation.value && !usage.value)
 // Só entra na lista o que trouxe resultados.
 let answered: Search | undefined
 function remember() {
@@ -47,6 +49,8 @@ function remember() {
 }
 function repeat(search: Search) {
   query.value = search.query
+  usage.value = ''
+  notation.value = ''
   mode.value = search.mode
   input.value?.focus()
 }
@@ -64,12 +68,14 @@ async function search(refresh = false) {
   try {
     const result = await invoke<Found>('gregobase_search', {
       ...asked,
+      notation: notation.value,
+      usage: usage.value,
       refresh,
     })
     if (mine !== generation) return
     found.value = result
     error.value = ''
-    if (result.total) {
+    if (result.total && !notation.value && !usage.value) {
       answered = asked
       // Uma pausa indica que a pessoa terminou de escrever.
       settled = setTimeout(remember, 2000)
@@ -83,7 +89,7 @@ watch(query, () => {
   clearTimeout(timer)
   timer = setTimeout(search, 250)
 })
-watch(mode, () => {
+watch([mode, notation, usage], () => {
   clearTimeout(timer)
   void search()
 })
@@ -115,17 +121,26 @@ onBeforeUnmount(() => {
           placeholder="Título, tipo ou livro. Ex.: puer natus graduale romanum"
           @keydown.enter="remember"
         />
+        <select v-model="usage" class="sc-select" :aria-label="translate('Tipo de canto')">
+          <option value="">{{ translate('Todos os tipos') }}</option>
+          <option v-for="label in found?.usages" :key="label" :value="label">{{ label }}</option>
+        </select>
         <select v-model="mode" class="sc-select" :aria-label="translate('Modo')">
           <option value="">{{ translate('Todos os modos') }}</option>
           <option v-for="n in 8" :key="n" :value="String(n)">Modo {{ n }}</option>
           <option value="outro">{{ translate('Outro ou sem modo') }}</option>
+        </select>
+        <select v-model="notation" class="sc-select" :aria-label="translate('Notação')">
+          <option value="">{{ translate('Toda notação') }}</option>
+          <option value="nabc">{{ translate('Com NABC') }}</option>
+          <option value="plain">{{ translate('Sem NABC') }}</option>
         </select>
       </div>
       <p class="status" role="status">
         <span v-if="loading">{{ translate('Buscando… (o primeiro download do dia pode demorar)') }}</span>
         <span v-else-if="found">
           Base de {{ found.date.split('-').reverse().join('/') }}
-          <template v-if="query.trim() || mode"> · {{ found.total }} resultado(s)</template>
+          <template v-if="!blank"> · {{ found.total }} resultado(s)</template>
           <template v-if="found.total > found.hits.length">
             · mostrando {{ found.hits.length }}, refine a busca
           </template>
@@ -158,6 +173,7 @@ onBeforeUnmount(() => {
           <button class="sc-list__row" :disabled="busy" @click="emit('open', hit.id, clean)">
             <span class="heading">
               <b class="sc-list__name">{{ hit.incipit }}</b>
+              <small>#{{ hit.id }}</small>
               <span v-if="hit.nabc" class="sc-badge sc-badge--rubric" title="Tem notação NABC">
                 <span class="neume" aria-hidden="true">{{ neume }}</span>NABC
               </span>
@@ -202,6 +218,12 @@ onBeforeUnmount(() => {
 .terms {
   display: flex;
   gap: 8px;
+}
+.terms .sc-select { max-width: 24%; }
+@media (max-width: 740px) {
+  .terms { flex-wrap: wrap; }
+  .terms .sc-input { flex-basis: 100%; }
+  .terms .sc-select { flex: 1; max-width: 100%; min-width: 0; }
 }
 .terms .sc-input {
   flex: 1;

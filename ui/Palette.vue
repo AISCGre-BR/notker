@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t as translate } from './i18n'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ChevronRight, Search, X } from '@lucide/vue'
 import Clef from './Clef.vue'
 import Glyph from './Glyph.vue'
@@ -15,7 +15,7 @@ import {
   shapeLabels,
 } from './summary'
 import { accidentals, custos, fontSize } from './greciliae'
-import { simpleShapes, type Action, type Liquescence, type Note, tools, type Tool as InsertionTool } from './model'
+import { signs, simpleShapes, type Action, type Liquescence, type Note, tools, type Tool as InsertionTool } from './model'
 
 const props = defineProps<{
   beginner?: boolean
@@ -26,12 +26,15 @@ const props = defineProps<{
   neume?: { first: Note; last: Note }
   /** Há notas escolhidas: um clique numa forma muda a delas, em vez de inserir. */
   changing: boolean
+  division?: string
+  contextSection?: string
   tool?: InsertionTool
   canInsert: boolean
 }>()
 /** Seções abertas. As outras mostram só o título. */
 const open = defineModel<string[]>('open', { required: true })
 const emit = defineEmits<{
+  replaceDivision: [sign: string]
   insertNotes: []
   edit: [action: Action]
   drag: [action: Action]
@@ -55,16 +58,23 @@ const isDivision = (action: Action) =>
   action in barLabels || ['minima', 'minor', 'maior', 'finalis'].includes(action)
 const isShape = (action: Action): action is keyof typeof simpleShapes => action in simpleShapes
 const changes = (action: Action) => props.changing && !!props.note && isShape(action)
-/** A forma que todas as notas escolhidas já têm. */
-const current = (action: Action) =>
-  changes(action) &&
-  isShape(action) &&
-  props.notes.every((note) => note.shape === simpleShapes[action])
+function barSign(action: Action) {
+  if (props.division && isDivision(action)) return signs[action as keyof typeof signs]
+}
+/** A divisão atual ou a forma comum a todas as notas escolhidas. */
+function current(action: Action) {
+  const sign = barSign(action)
+  if (sign) return sign === props.division
+  return changes(action) &&
+    isShape(action) &&
+    props.notes.every((note) => note.shape === simpleShapes[action])
+}
 const chosenLabel = computed(() =>
   props.notes.length > 1 ? 'as notas selecionadas' : 'a nota selecionada',
 )
 /** O que o clique faz, e o que ele faz com `Shift`. */
 function insertTitle(action: Action, label: string) {
+  if (barSign(action)) return translate('Trocar divisão') + ' · ' + translate(label)
   if (changes(action)) return `Mudar ${chosenLabel.value} para ${label} · Shift + clique para inserir`
   const insert = 'Inserir ' + label
   if (!props.note) return insert
@@ -72,6 +82,11 @@ function insertTitle(action: Action, label: string) {
   return isShape(action) ? insert + ' · Shift + clique para mudar ' + chosenLabel.value : insert
 }
 function choose(action: Action, shift: boolean) {
+  const sign = barSign(action)
+  if (sign) {
+    if (props.division !== sign) emit('replaceDivision', sign)
+    return
+  }
   if (!simple(action)) return emit('edit', action)
   if (shift && props.note && isDivision(action)) return emit('after', action)
   if (props.note && isShape(action) && changes(action) !== shift) {
@@ -214,11 +229,27 @@ const sections: { name: string; tools: Tool[]; signs?: readonly Sign[]; words?: 
   { name: 'Marcas da nota', tools: [], signs: attachments, words: 'nota vazada' },
 ]
 const query = ref('')
-defineExpose({ clearQuery: () => (query.value = '') })
+
+const showAll = ref(false)
+watch(() => !!props.division, (division) => {
+  showAll.value = false
+  if (!division) return
+  const bars = sections.filter(section => section.name.startsWith('Divisões'))
+  open.value = [...new Set([...open.value, ...bars.map(section => section.name)])]
+})
+watch(() => props.contextSection, () => { showAll.value = false })
+const contextual = computed(() => !query.value && (!!props.division || props.changing || !!props.contextSection))
 const filtered = computed(() => {
   const term = fold(query.value).trim()
   const match = (s: string) => fold(s).includes(term) || fold(translate(s)).includes(term)
   return sections
+    .filter(({ name }) => {
+      if (!contextual.value || showAll.value) return true
+      if (props.division || props.contextSection === 'Divisões') return name.startsWith('Divisões')
+      if (props.contextSection && props.contextSection !== 'Neumas simples') return name === props.contextSection
+      // Shift + clique insere uma divisão depois da nota escolhida.
+      return name !== 'Claves e quebras' && name !== 'Acidentes e custos'
+    })
     .map((section) => ({
       ...section,
       tools: section.tools.filter(([, label]) => match(label) || match(section.name)),
@@ -236,7 +267,18 @@ const hint = computed(() => {
   const text = fold(query.value).trim()
   return text
     ? joined.some((name) => name.includes(text))
-    : open.value.includes('Neumas simples')
+    : !props.contextSection && !props.division && open.value.includes('Neumas simples')
+})
+defineExpose({
+  focusSection(name: string) {
+    query.value = ''
+    showAll.value = false
+    if (!open.value.includes(name)) open.value = [...open.value, name]
+  },
+  showSection(name: string) {
+    query.value = ''
+    if (contextual.value && !filtered.value.some(section => section.name === name)) showAll.value = true
+  },
 })
 function toggle(name: string) {
   open.value = open.value.includes(name)
@@ -262,6 +304,9 @@ function toggle(name: string) {
       <X />
     </button>
   </div>
+  <button v-if="contextual" class="sc-btn" :aria-pressed="showAll" @click="showAll = !showAll">
+    {{ translate(showAll ? 'Só ferramentas da seleção' : 'Todas as ferramentas') }}
+  </button>
   <section v-for="section in filtered" :key="section.name" :data-section="section.name">
     <button
       class="heading"

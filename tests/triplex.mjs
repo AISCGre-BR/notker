@@ -111,7 +111,7 @@ for (const [name, i, options] of cases) {
   const paper = printDefaults(style)
   const { pages } = paginate([score], style, paper, new Set())
   assert.equal(pages.length, 1)
-  const pdf = vectorPdf(
+  const pdf = await vectorPdf(
     await Promise.all(pages.map((p) => render(p, style))),
     paper.width,
     paper.height,

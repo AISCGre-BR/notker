@@ -14,3 +14,5 @@ export { findGabc, replaceGabc } from '../ui/gabcSearch'
 export { gabcCompletions } from '../ui/gabcCompletion'
 export { shortcutDefaults, shortcutError, shortcutChord } from '../ui/shortcuts'
 export { moveUnit, changeAddition, replaceUnit } from '../ui/nabcEdit'
+
+export { editorBookletLayout, bookletBefore } from '../ui/booklet'

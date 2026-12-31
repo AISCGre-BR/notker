@@ -86,8 +86,8 @@ import { markTour, tourSeen } from './tour'
 import { useStyles } from './useStyles'
 import { sectionIcons } from './paletteSections'
 import SettingsDialog, { type SettingsSection } from './SettingsDialog.vue'
-import { changeInterfaceProfile, clampTempo, readPreferences, needsInitialSetup, type Preferences, type InterfaceProfile, startViews, symbolDot, breakSide, staffLetters } from './preferences'
-import { readShortcuts, shortcutChord, type ShortcutAction, type Shortcuts } from './shortcuts'
+import { changeInterfaceProfile, clampTempo, readPreferences, needsInitialSetup, rhythmicInterpretationReady, type Preferences, type InterfaceProfile, startViews, symbolDot, breakSide, staffLetters } from './preferences'
+import { readShortcuts, shortcutChord, findShortcut, type Shortcuts } from './shortcuts'
 import InlineLyric from './InlineLyric.vue'
 import { styleHeader, styleText } from './presets'
 import ScoreMenu from './ScoreMenu.vue'
@@ -100,6 +100,8 @@ import { pixelBases } from './layout'
 import { t as localize } from './i18n'
 import NeumesDialog from './NeumesDialog.vue'
 import PrintPreview from './PrintPreview.vue'
+import BookletPanel from './BookletPanel.vue'
+import { bookletImage, type BookletBlock, type BookletTool } from './booklet'
 import ModernBar from './ModernBar.vue'
 import MaestroPanel from './MaestroPanel.vue'
 import { maestroColors, noteAnchor, drawingPath, type MaestroTool, type MaestroDraft, type Point } from './maestro'
@@ -165,6 +167,7 @@ import FirstRun from './FirstRun.vue'
 import HelpDialog from './HelpDialog.vue'
 import AboutDialog from './AboutDialog.vue'
 import UpdateDialog from './UpdateDialog.vue'
+import GitDialog from './GitDialog.vue'
 import { useUpdates } from './useUpdates'
 import FeedbackDialog from './FeedbackDialog.vue'
 import NoticeToast from './NoticeToast.vue'
@@ -180,6 +183,7 @@ import { applyTheme, readTheme, themes, type Theme } from './theme'
 const preferences = ref(readPreferences())
 const firstRunPending = ref(needsInitialSetup())
 const updateDialog = ref(false)
+const gitDialog = ref(false)
 const {
   result: updateResult, available: availableUpdate, checking: checkingUpdates, failed: updateFailed,
   openFailed: updateOpenFailed, opening: updateOpening, showBanner: showUpdateBanner,
@@ -228,7 +232,7 @@ const {
   failed,
   lastError,
   pages,
-  project, projectChange, projectImport, exportCollection, maestro, maestroChange,
+  project, projectChange, projectImport, exportCollection, maestro, maestroChange, booklet, saveBooklet,
   piece,
   score,
   selected,
@@ -255,6 +259,7 @@ const {
   openRecent,
   incoming,
   openIncoming,
+  openDroppedCopy,
   opened,
   imported,
   scanning,
@@ -283,6 +288,16 @@ const {
     return !translationChanged.value
   },
 })
+const bookletOpen = ref(false)
+const bookletTool = ref<BookletTool>()
+const bookletBefore = ref<number>()
+const bookletSelected = ref<number>()
+const bookletGaps = shallowRef<number[]>([])
+const bookletMissing = ref(false)
+const bookletPreparing = ref(false)
+const bookletPanel = ref<InstanceType<typeof BookletPanel>>()
+const currentBooklet = computed(()=>booklet.value[piece.value]??{blocks:[],active:true})
+const activeBooklet = computed(()=>currentBooklet.value.active?currentBooklet.value.blocks:[])
 const maestroOpen = ref(false)
 const maestroTool = ref<MaestroTool>()
 const maestroDrawing = ref(false)
@@ -322,7 +337,7 @@ const { playing, tempo, toggle, stop, audition } = usePlayback(
   selected,
   computed(() => modernOptions.value.transpose + clefOffset(modernOptions.value.modern)),
   preferences.value.tempo,
-  () => preferences.value.rhythm,
+  () => rhythmicInterpretationReady && preferences.value.rhythm,
 )
 const recording = useSession(score, notice)
 const views: { label: string; icon: Component; hint?: string; keywords?: string }[] = [
@@ -404,7 +419,7 @@ async function showSection(name: string) {
   showPanel('notes')
   if (!paletteOpen.value.includes(name)) paletteOpen.value = [...paletteOpen.value, name]
   await nextTick()
-  palettePanel.value?.clearQuery()
+  palettePanel.value?.showSection(name)
   await nextTick()
   paletteScroll.value
     ?.querySelector('[data-section="' + name + '"]')
@@ -451,6 +466,18 @@ const syllableZoom = ref(300)
 // O destino do Teleport muda junto, porque o Vue só o procura de novo nesse caso.
 const docked = computed(() => lockedGroup.value !== undefined && !!syllable.value)
 const gregobase = ref(false)
+const creating = ref(false)
+const creationDialog = ref<HTMLElement>()
+function newScore() {
+  if (busy.value) return
+  creating.value = true
+  void nextTick(() => creationDialog.value?.focus())
+}
+function startScore(action: string) {
+  creating.value = false
+  if (action === 'blank') void blankScore()
+  else invokeAction(action)
+}
 const help = ref(false)
 const about = ref(false)
 const feedback = ref<FeedbackKind>()
@@ -580,6 +607,7 @@ const noteChosen = ref(false)
 // O cursor de navegação permanece quando se clica no vazio, mas deixa de ser alvo de edição.
 const selectionCleared = ref(false)
 function chooseTool(shape?: Tool, keepRange = false, fromMaestro = false) {
+  closeBooklet()
   if (!fromMaestro) maestroTool.value = undefined
   nabcTool.value = undefined
   viewTool.value = undefined
@@ -595,6 +623,7 @@ function chooseTool(shape?: Tool, keepRange = false, fromMaestro = false) {
 }
 /** O que um clique na folha faz agora. A barra, a faixa e a moldura mostram o mesmo modo. */
 const mode = computed(() => {
+  if (bookletTool.value) return 'booklet'
   if (tool.value || nabcTool.value) return 'insert'
   if (erasing.value) return 'erase'
   if (writing.value) return 'above'
@@ -604,6 +633,7 @@ const modeLabel = computed(
   () =>
     ({
       select: '',
+      booklet: localize(bookletTool.value==='image'?'Adicionar imagem':'Adicionar texto'),
       insert: 'Inserindo ' + (tool.value ? tools[tool.value] : 'NABC ' + nabcTool.value?.code),
       erase: 'Borracha',
       above: 'Texto acima da pauta',
@@ -612,6 +642,7 @@ const modeLabel = computed(
     })[mode.value],
 )
 const modeIcons = {
+  booklet: BookImage,
   select: MousePointer2,
   insert: InsertIcon,
   erase: Eraser,
@@ -619,7 +650,7 @@ const modeIcons = {
   hand: Hand,
   zoom: ZoomIn,
 }
-function chooseMode(next: keyof typeof modeIcons) {
+function chooseMode(next: Exclude<keyof typeof modeIcons,'booklet'>) {
   noteChosen.value = false
   if (next === 'erase') return toggleEraser()
   chooseTool(next === 'insert' ? lastTool.value : undefined)
@@ -681,10 +712,12 @@ const dialog = computed(
     (adjusting.value && !!activeNote.value) ||
     splitGroup.value !== undefined ||
     tour.value ||
+    creating.value ||
     gregobase.value ||
     help.value ||
     about.value ||
     updateDialog.value ||
+    gitDialog.value ||
     !!feedback.value ||
     annotationGroup.value !== undefined ||
     !!settings.value ||
@@ -1042,6 +1075,7 @@ function currentKeys() {
   return Array.from({ length: last - first + 1 }, (_, i) => noteKey(first + i))
 }
 function pick(keys: string[], how: PickMode) {
+  closeBooklet()
   closeMenu()
   stop()
   const now = how === 'set' ? [] : currentKeys()
@@ -1050,6 +1084,7 @@ function pick(keys: string[], how: PickMode) {
       ? now.filter((key) => key !== keys[0])
       : [...new Set([...now, ...keys])]
   setElements(next)
+  if (how === 'set' && next.length === 1) focusSelection(next[0])
 }
 function setElements(keys: string[]) {
   selectedBar.value = picked.value = undefined
@@ -1169,6 +1204,7 @@ const sheet = ref<InstanceType<typeof Sheet>>()
 const context = ref<ContextTarget>()
 const paletteDrag = ref<Action>()
 const highlight = ref<Range>()
+const codeMatches = shallowRef<Set<number>>()
 const inlineTarget = ref<number>()
 const inlineLyric = ref<InstanceType<typeof InlineLyric>>()
 const inline = ref<{ group: number; x: number; y: number }>()
@@ -1298,6 +1334,52 @@ function runMenu(command: string) {
       return apply('remove')
   }
 }
+// O clique na pauta encaminha ao painel que já edita aquele tipo de elemento.
+function paletteSection(key: string): string | undefined {
+  const target = readEraseKey(key)
+  switch (target.kind) {
+    case 'note': return 'Neumas simples'
+    case 'control': {
+      const group = score.value?.groups[target.group]
+      const kind = group && groupControls(group)[target.ordinal]?.kind
+      if (kind === 'division') return 'Divisões'
+      if (kind === 'clef' || kind === 'break') return 'Claves e quebras'
+      if (kind === 'accidental' || kind === 'custos') return 'Acidentes e custos'
+      return
+    }
+    case 'mora':
+    case 'horizontal':
+    case 'vertical': return 'Sinais rítmicos'
+    case 'special':
+    case 'bracket': return 'Marcas da nota'
+  }
+}
+const selectionSection = computed(() => {
+  const bar = selectedBar.value
+  if (bar) return bar.symbol.kind === 'division' ? 'Divisões' : 'Claves e quebras'
+  if (elements.value.length === 1) return paletteSection(elements.value[0])
+})
+// Conserva a vista Texto/Inspecionar e a escolha de recolher o painel. Ao expandi-lo,
+// ele já estará no tipo selecionado. Não muda a aba durante inserção ou arraste de ferramentas.
+async function focusSelection(key: string) {
+  if (!editable.value || mode.value !== 'select' || (!docked.value && view.value > 1) || maestroOpen.value) return
+  if (readEraseKey(key).kind === 'nabc') {
+    detail.value = undefined
+    nabcEditing.value = true
+    panel.value = 'nabc'
+    return
+  }
+  const section = paletteSection(key)
+  if (!section) return
+  panel.value = 'notes'
+  if (!paletteOpen.value.includes(section)) paletteOpen.value = [...paletteOpen.value, section]
+  await nextTick()
+  palettePanel.value?.focusSection(section)
+  if (sidebar.value) {
+    await nextTick()
+    paletteScroll.value?.querySelector('[data-section="' + section + '"]')?.scrollIntoView({ block: 'nearest' })
+  }
+}
 // O editor NABC usa o neuma escolhido, inclusive quando a nota do cursor não mudou.
 const detail = shallowRef<{ target: ContextTarget; selected: number; keys: string; score: Score }>()
 const pickedNabcTarget = computed<ContextTarget | undefined>(() => {
@@ -1394,13 +1476,34 @@ function leaveForSheet(event?: PointerEvent) {
   if (event?.ctrlKey || event?.metaKey || event?.shiftKey) return
   selectedBar.value = undefined
 }
+async function replaceDivision(sign: string) {
+  const bar = selectedBar.value
+  if (!editable.value || bar?.symbol.kind !== 'division' || bar.symbol.sign === sign) return
+  const targetPiece = piece.value
+  const targetOpened = opened.value
+  stop()
+  if (!await change({ type: 'replaceDivision', group: bar.group, ordinal: bar.ordinal, sign })) return
+  const revision = score.value
+  // A revisão é nova: referencie o símbolo atual, não o objeto da partitura antiga.
+  await nextTick()
+  if (piece.value !== targetPiece || opened.value !== targetOpened || score.value !== revision ||
+      selectedBar.value || elements.value.length || noteChosen.value || selectionCleared.value) return
+  const group = revision?.groups[bar.group]
+  const symbol = group && groupControls(group)[bar.ordinal]
+  if (symbol?.kind === 'division' && symbol.sign === sign) {
+    selectedBar.value = { group: bar.group, ordinal: bar.ordinal, symbol }
+    closeMenu()
+  }
+}
 function selectBar(bar: NonNullable<typeof selectedBar.value>) {
+  closeBooklet()
   closeMenu()
   stop()
   anchor.value = picked.value = undefined
   noteChosen.value = false
   selectionCleared.value = false
   selectedBar.value = bar
+  if (!erasing.value) void focusSelection(eraseKey('control', bar.group, bar.ordinal))
   if (erasing.value) apply('remove')
 }
 /** A quebra que já existe entre uma sílaba e a seguinte, ou o lugar para uma nova. */
@@ -1445,7 +1548,7 @@ const blank = computed(() => starting.value && !pending.value &&
   notes.value[0].shape === 'Punctum' && fields.value.length === 1 && fields.value[0].lyric === 'A')
 watch([opened, piece], () => (starter.value = ''))
 const starterInput = ref<HTMLInputElement>()
-async function newScore() {
+async function blankScore() {
   const before = opened.value
   await load('new')
   if (opened.value === before || preferences.value.interfaceProfile !== 'beginner') return
@@ -1474,6 +1577,7 @@ async function createSyllables() {
 }
 // Diz o que dá para fazer com o que está selecionado agora.
 const guidance = computed(() => {
+  if (bookletTool.value) return 'Clique no intervalo destacado entre as pautas.'
   if (preferences.value.interfaceProfile === 'beginner') {
     if (viewTool.value === 'hand' || viewTool.value === 'zoom') return 'Arraste ou clique na pauta. Use Voltar a selecionar para editar.'
     if (erasing.value) return 'Clique no elemento que deseja apagar. Use Desfazer para recuperar.'
@@ -1492,7 +1596,7 @@ const guidance = computed(() => {
   if (tool.value) return 'Cada clique na pauta insere. Para selecionar, use Esc ou o botão direito'
   if (nabcTool.value) return 'Clique em uma nota da pauta para inserir o neuma. Para selecionar, use Esc'
   if (selectedBar.value?.symbol.kind === 'break') return 'Quebra de linha selecionada · Delete ou Ctrl+Enter desfaz'
-  if (selectedBar.value) return 'Barra selecionada · Delete apaga · Insert põe uma nota depois · ← → continua'
+  if (selectedBar.value) return 'Escolha outra divisão no painel lateral · Delete apaga · Insert põe uma nota depois'
   if (elements.value.length)
     return 'Delete apaga · clique duplo edita · Ctrl + clique acrescenta ou tira · Shift + clique estende'
   if (range.value) return 'Trecho selecionado · Ctrl+C copia · ↑ ↓ transpõe · Delete apaga'
@@ -1823,12 +1927,11 @@ function stepOverBar(delta: number) {
   if (next.symbol.kind === 'note') move(next.symbol.index)
   else {
     const { group, symbol } = next
-    stop()
-    selectedBar.value = {
+    selectBar({
       group,
       symbol,
       ordinal: groupControls(score.value.groups[group]).indexOf(symbol),
-    }
+    })
   }
   return true
 }
@@ -1846,11 +1949,16 @@ function fit() {
   fitted = true
 }
 function move(index: number, extend = false) {
+  closeBooklet()
   stop()
   selectedBar.value = picked.value = undefined
   select(index, extend)
   selectionCleared.value = false
   noteChosen.value = true
+}
+function selectSheetNote(index: number, extend = false) {
+  move(index, extend)
+  if (!extend) void focusSelection(noteKey(index))
 }
 function goToStart() {
   move(0)
@@ -2001,17 +2109,17 @@ watch([autoSaveReady, pages, savedPath, format, opened], ([ready], _, cleanup) =
   cleanup(() => clearTimeout(timer))
 })
 // O arquivo recebido espera o fim da operação ou do diálogo em andamento.
+let latestNativeFile = -Infinity
+let fallbackDropTimer: ReturnType<typeof setTimeout> | undefined
+watch(incoming, (value) => {
+  if (value) { latestNativeFile = Date.now(); clearTimeout(fallbackDropTimer) }
+}, { flush: 'sync' })
+const canOpenIncoming = computed(() =>
+    !busy.value && !printing.value && !modal.value && !removing.value &&
+    !inline.value && !aboveTarget.value && !context.value && !textTarget.value &&
+    !maestroDrawing.value)
 watch(
-  () =>
-    incoming.value &&
-    !busy.value &&
-    !printing.value &&
-    !modal.value &&
-    !removing.value &&
-    !inline.value &&
-    !aboveTarget.value &&
-    !context.value &&
-    !textTarget.value,
+  () => incoming.value && canOpenIncoming.value,
   (ready) => ready && void openIncoming(),
 )
 watch(incoming, async (value) => {
@@ -2062,89 +2170,71 @@ async function commitField(field: HTMLElement) {
 /** Atalhos de arquivo que valem enquanto se escreve a tradução. */
 function stripShortcut(event: KeyboardEvent): Promise<unknown> | undefined {
   const chord = shortcutChord(event)
-  const keys = shortcuts.value
-  if (!chord) return
-  if (chord === keys.save) return save()
-  if (chord === keys.saveAs) return save(format.value, true)
-  if (chord === keys.new) return load('new')
-  if (chord === keys.open) return load()
+  const action = findShortcut(actionsById.value, shortcuts.value, chord)
+  if (action && !action.disabled && fileKeys.has(action.id) && (event.ctrlKey || event.metaKey || event.altKey) && !/^Ctrl\+(?:A|C|X|V|Z|Y|Shift\+Z)$/.test(chord))
+    return Promise.resolve(action.run())
 }
+const fileKeys = new Set(['file.new', 'file.open', 'file.save', 'file.saveAs', 'file.saveAsGabc', 'file.saveAsGly'])
+const textKeys = new Set([...fileKeys, 'file.print', 'file.metadata', 'notation.keyboard', 'settings.general', 'help.search'])
+const sheetKeys = /^(?:note\.|select\.|lyrics\.|syllable\.|rhythm\.|mark\.|edit\.(?:cut|copy|paste|duplicate|delete)|notation\.break)/
 function keydown(event: KeyboardEvent) {
+  if (event.isComposing || event.defaultPrevented) return
+  if (creating.value) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      creating.value = false
+    }
+    return
+  }
   if (printing.value || dialog.value) return
   if (inline.value || context.value || textTarget.value || aboveTarget.value) return
   if (removing.value) {
     if (event.key === 'Escape') removing.value = undefined
     return
   }
-  if (codeEditor.value?.shortcut(event)) return
   const chord = shortcutChord(event)
-  const command = (Object.keys(shortcuts.value) as ShortcutAction[]).find(
-    (id) => shortcuts.value[id] === chord,
-  )
-  // Um atalho escolhido pelo usuário tem prioridade sobre a busca de ações.
+  const command = findShortcut(actionsById.value, shortcuts.value, chord)
   const locked = lockedGroup.value !== undefined
-  if (!command && chord === 'Ctrl+Shift+P') {
-    event.preventDefault()
-    if (!locked) openSearch()
-    return
-  }
-  if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key === ',') {
-    event.preventDefault()
-    openSettings()
-    return
-  }
   const inCode = event.target instanceof HTMLTextAreaElement
-  const field =
-    event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement
-      ? event.target
-      : undefined
-  const textInput = inCode || !!field
-  if (
-    command &&
-    (!textInput ||
-      ['new', 'open', 'save', 'saveAs', 'print', 'metadata'].includes(command) ||
-      (inCode && codeLoaded.value && command === 'keyboard'))
-  ) {
-    const editing = !inspecting.value && !modern.value && view.value !== 2 && editable.value
-    const commands: Record<ShortcutAction, () => void> = {
-      new: () => {
-        void newScore()
-      },
-      open: () => {
-        void load()
-      },
-      save: () => {
-        void save()
-      },
-      saveAs: () => {
-        void save(format.value, true)
-      },
-      print: () => {
-        void openPrint()
-      },
-      lyrics: () => {
-        if (editing) openLyrics()
-      },
-      keyboard: () => {
-        if (editing || keyboardEntry.value) toggleKeyboard()
-      },
-      metadata: () => {
-        if (editable.value && score.value) metadata.value = 'data'
-      },
-      annotations: () => {
-        if (editing) editAnnotations(lockedGroup.value ?? syllableTarget.value)
-      },
-    }
+  const field = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement ? event.target : undefined
+  const textInput = inCode || !!field || (event.target instanceof HTMLElement && event.target.isContentEditable)
+  const modified = event.ctrlKey || event.metaKey || event.altKey
+  const undoing = field && (field instanceof HTMLSelectElement || ['checkbox', 'radio', 'range', 'color'].includes(field.type))
+  if (codeEditor.value?.closeSearchOnEscape(event)) return
+  // Ctrl+Enter aplica código, enquanto na pauta insere uma quebra.
+  if (inCode && codeLoaded.value && chord === 'Ctrl+Enter') {
     event.preventDefault()
-    if (welcome.value ? ['new', 'open'].includes(command) : !locked || !['new', 'open', 'print'].includes(command)) {
-      if (!field) commands[command]()
-      else if (!busy.value) void commitField(field).then(commands[command])
+    void code.apply()
+    return
+  }
+  const typingEntry = keyboardEntry.value && !modified &&
+      (event.key.length === 1 || ['Backspace', 'Delete', 'Enter'].includes(event.key))
+  const codeCommand = command?.id.startsWith('code.')
+  const history = command?.id === 'edit.undo' || command?.id === 'edit.redo'
+  const nativeEditingChord = /^(Ctrl\+(?:A|C|X|V|Z|Shift\+Z|Y))$/.test(chord)
+  const allowedInField = (!nativeEditingChord || undoing || (history && inCode && codeLoaded.value)) && ((codeCommand && (modified || /^F\d+$/.test(event.key))) ||
+    (modified && (textKeys.has(command?.id ?? '') || (history && inCode && codeLoaded.value && !pending.value))) ||
+    (undoing && history))
+  const blockSheet = (viewTool.value || maestroTool.value || bookletTool.value) && sheetKeys.test(command?.id ?? '')
+  const tabSpace = event.key === ' ' && tabbed && event.target instanceof HTMLElement &&
+    event.target.matches('button, a[href], summary')
+  if (event.key !== 'Escape' && command && !blockSheet && !typingEntry && !tabSpace &&
+      (!textInput || allowedInField)) {
+    if (locked && ['file.new', 'file.open', 'file.print', 'help.search'].includes(command.id)) {
+      event.preventDefault()
+      return
+    }
+    if (!command.disabled) {
+      event.preventDefault()
+      if (field && !codeCommand && !busy.value && !history) void commitField(field).then(() => invokeAction(command.id))
+      else invokeAction(command.id)
     }
     return
   }
   if (welcome.value) return
   if (event.key === 'Escape' && event.target instanceof HTMLElement) event.target.blur()
   if (event.key === 'Escape') {
+    if (bookletOpen.value) { closeBooklet(); event.preventDefault(); return }
     if (maestroTool.value) { maestroTool.value=undefined; event.preventDefault(); return }
     const active =
       mode.value !== 'select' || selectedBar.value || range.value || elements.value.length
@@ -2155,39 +2245,11 @@ function keydown(event: KeyboardEvent) {
     noteChosen.value = false
     return
   }
-  if (
-    event.target instanceof HTMLTextAreaElement &&
-    codeLoaded.value &&
-    (event.ctrlKey || event.metaKey)
-  ) {
-    const key = event.key.toLowerCase()
-    if (key === 'enter') void code.apply()
-    else if (!pending.value && (key === 'z' || key === 'y'))
-      void undo(key === 'y' || event.shiftKey)
-    else return
-    event.preventDefault()
-    return
-  }
-  // Em uma caixa, uma lista ou um controle deslizante não há texto para o próprio campo desfazer.
-  const undoing =
-    field &&
-    (field instanceof HTMLSelectElement ||
-      ['checkbox', 'radio', 'range', 'color'].includes(field.type)) &&
-    (event.ctrlKey || event.metaKey) &&
-    ['z', 'y'].includes(event.key.toLowerCase())
-  if (textInput && !undoing) return
-  // Quem chega a um botão com Tab espera que Espaço o acione. Depois de um clique com o
-  // mouse, Espaço continua a tocar a peça.
-  if (
-    event.key === ' ' &&
-    tabbed &&
-    event.target instanceof HTMLElement &&
-    event.target.matches('button, a[href], summary')
-  )
-    return
+  if (textInput) return
+  if (tabSpace) return
   // Com a Mão ou o Zoom, o teclado não altera a peça. Espaço continua a tocar.
   const onSheet = !inspecting.value && !modern.value && view.value !== 2
-  const editing = onSheet && !viewTool.value && !maestroTool.value && editable.value
+  const editing = onSheet && !viewTool.value && !maestroTool.value && !bookletOpen.value && editable.value
   // Focar o código aqui faz a própria tecla cair nele, já no ponto da nota escolhida.
   if (
     keyboardEntry.value &&
@@ -2213,58 +2275,7 @@ function keydown(event: KeyboardEvent) {
     })
     return
   }
-  const actions: Record<string, () => void> = {
-    ...(editing
-      ? {
-          a: () => {
-            const all = locked ? lockedRange.value : { first: 0, last: notes.value.length - 1 }
-            if (all && notes.value.length) span(all.first, all.last)
-          },
-          c: () => {
-            if (note.value) selectionAction('copy')
-          },
-          x: () => {
-            if (note.value) selectionAction('cut')
-          },
-          d: () => {
-            if (note.value) selectionAction('duplicate')
-          },
-          v: () => selectionAction('paste'),
-          enter: () => toggleBreak(),
-        }
-      : {}),
 
-    z: () => undo(event.shiftKey),
-    y: () => undo(true),
-    '=': () => zoomBy(10),
-    '+': () => zoomBy(10),
-    '-': () => zoomBy(-10),
-    '0': resetZoom,
-  }
-  const notation: Record<string, () => void> = {
-    ArrowUp: () => apply('step', 1),
-    ArrowDown: () => apply('step', -1),
-    ArrowLeft: () => step(-1, event.shiftKey),
-    ArrowRight: () => step(1, event.shiftKey),
-    F2: () => {
-      const group = lockedGroup.value ?? syllableTarget.value
-      if (group >= 0) editInline(group)
-    },
-    Delete: () => apply('remove'),
-    Backspace: () => apply('remove'),
-    Insert: () => apply('insert'),
-    ' ': togglePlayback,
-  }
-  const action =
-    event.ctrlKey || event.metaKey
-      ? actions[event.key.toLowerCase()]
-      : !event.altKey && (editing || (onSheet && editable.value && event.key === ' '))
-        ? notation[event.key]
-        : undefined
-  if (action) {
-    event.preventDefault()
-    action()
-  }
 }
 
 function openSearch() {
@@ -2278,6 +2289,7 @@ function leaveForPanel() {
   else if (view.value > 1) view.value = 1
 }
 function showPanel(value: typeof panel.value) {
+  closeBooklet()
   leaveForPanel()
   panel.value = value
   sidebar.value = true
@@ -2335,6 +2347,89 @@ function toggleMaestro() {
   chooseTool(undefined,true)
   maestroOpen.value = true
 }
+const bookletReady = computed(()=>editable.value && !!score.value && !bookletPreparing.value &&
+  [0,1].includes(view.value) && !lyricsChanged.value && !translationChanged.value &&
+  !starterDraft.value && lockedGroup.value===undefined && !inline.value && !context.value &&
+  !textTarget.value && !aboveTarget.value)
+function closeBooklet() {
+  bookletOpen.value=false
+  bookletTool.value=undefined
+  bookletSelected.value=undefined
+  bookletBefore.value=undefined
+}
+function openBooklet(tool: BookletTool) {
+  if (!bookletReady.value) return
+  const same=bookletOpen.value&&bookletTool.value===tool
+  chooseTool(undefined,true)
+  maestroOpen.value=false
+  leaveKeyboard()
+  if(same)return
+  anchor.value=picked.value=selectedBar.value=undefined
+  selectionCleared.value=true
+  bookletOpen.value=true
+  if(currentBooklet.value.active)bookletTool.value=tool
+}
+function selectBooklet(id:number) {
+  if(!bookletReady.value||!currentBooklet.value.blocks.some(b=>b.id===id))return
+  chooseTool(undefined,true)
+  maestroOpen.value=false
+  leaveKeyboard()
+  anchor.value=picked.value=selectedBar.value=undefined
+  selectionCleared.value=true
+  bookletOpen.value=true
+  bookletSelected.value=id
+}
+function acceptBookletGaps(before:number[]) {
+  bookletGaps.value=before
+  if(bookletBefore.value!==undefined&&!before.includes(bookletBefore.value))bookletBefore.value=undefined
+}
+function selectBookletGap(before:number) {
+  if(!bookletReady.value||!bookletTool.value||!currentBooklet.value.active||!bookletGaps.value.includes(before))return
+  bookletBefore.value=before
+  if(bookletTool.value==='image')void nextTick(()=>bookletPanel.value?.pickImage())
+}
+async function writeBooklet(blocks:BookletBlock[], selectedId?:number) {
+  if(!bookletReady.value)return false
+  const target=piece.value, document=opened.value
+  if(!await saveBooklet(pages.value.map((_,i)=>i===target?blocks:null)))return false
+  if(opened.value!==document||piece.value!==target)return false
+  bookletTool.value=undefined
+  bookletBefore.value=undefined
+  bookletSelected.value=selectedId
+  return true
+}
+type NewBlock = Omit<Extract<BookletBlock,{kind:'text'}>,'id'|'before'> |
+  Omit<Extract<BookletBlock,{kind:'image'}>,'id'|'before'>
+async function addBooklet(content:NewBlock) {
+  if(!bookletReady.value||!currentBooklet.value.active||bookletBefore.value===undefined||!bookletGaps.value.includes(bookletBefore.value)||bookletTool.value!==content.kind)return
+  const blocks=currentBooklet.value.blocks
+  const id=Math.max(0,...blocks.map(b=>b.id))+1
+  await writeBooklet([...blocks,{...content,id,before:bookletBefore.value}],id)
+}
+async function addBookletImage(file:File) {
+  if(!bookletReady.value||bookletBefore.value===undefined)return
+  const target=score.value, before=bookletBefore.value, document=opened.value
+  bookletPreparing.value=true
+  let image:Awaited<ReturnType<typeof bookletImage>>
+  try{image=await bookletImage(file)}
+  catch(error){fail(localize(error instanceof Error?error.message:String(error)));return}
+  finally{bookletPreparing.value=false}
+  if(score.value!==target||opened.value!==document||bookletBefore.value!==before||!bookletOpen.value)return
+  await addBooklet(image)
+}
+function updateBooklet(id:number,change:{text:string}|{percentage:number}) {
+  if(!currentBooklet.value.active)return
+  void writeBooklet(currentBooklet.value.blocks.map(b=>b.id===id?{...b,...change}:b),id)
+}
+function removeBooklet(id:number) {
+  if(!currentBooklet.value.active)return
+  void writeBooklet(currentBooklet.value.blocks.filter(b=>b.id!==id))
+}
+watch([opened,piece,view], closeBooklet)
+watch(currentBooklet,entry=>{
+  if(!entry.active){bookletTool.value=undefined;bookletBefore.value=undefined}
+  if(!entry.blocks.some(b=>b.id===bookletSelected.value))bookletSelected.value=undefined
+})
 const maestroReady = computed(()=>editable.value && !!score.value && !lyricsChanged.value &&
   !translationChanged.value && !starterDraft.value && lockedGroup.value===undefined)
 function circleSelection() {
@@ -2436,24 +2531,30 @@ const menus = computed<Menu[]>(() => {
     !!score.value?.groups[syllableTarget.value]?.nabc || !!score.value?.groups[syllableTarget.value + 1]?.nabc
   const nabcGroup = pickedNabcTarget.value?.group ?? (activeNote.value ? currentGroup.value : -1)
   const noInsertAfter = !editing || (selectedBar.value ? selectedBar.value.symbol.kind !== 'division' : !activeNote.value)
-  const noDelete = !editing || (!activeNote.value && !selectedBar.value && !elements.value.length)
+  const selectedEditorial = bookletSelected.value!==undefined && currentBooklet.value.active
+  const noDelete = selectedEditorial ? !bookletReady.value : !editing || (!activeNote.value && !selectedBar.value && !elements.value.length)
   const hiddenNotesReason = blockedEditing ?? 'Ative as notas na aparência da peça.'
-  const keys = shortcuts.value
   const list: Menu[] = [
     {
       label: 'Arquivo',
       actions: [
-        { id: 'file.new', label: 'Nova partitura', shortcut: keys.new, anytime: true, run: newScore },
-        { id: 'file.open', label: 'Abrir…', shortcut: keys.open, anytime: true, run: () => load() },
+        {
+          id: 'file.reference', label: 'Abrir referência em PDF ou imagem…',
+          anytime: true, searchOnly: true, disabled: busy.value, run: () => load('reference'),
+        },
+        { id: 'file.new', label: 'Nova partitura', anytime: true, disabled: busy.value, run: newScore },
+        { id: 'file.open', label: 'Abrir…', anytime: true, run: () => load() },
         { id: 'file.importMedia', label: 'Copiar de um PDF ou imagem', anytime: true, searchOnly: true, disabled: busy.value, run: () => load('media') },
         {id: 'project.new', label:'Novo projeto…',anytime:true,disabled:busy.value,run:async()=>{
           const before=opened.value
-          await newScore()
+          await blankScore()
           if (before!==opened.value) await projectChange({type:'convert'})
         }},
         {id: 'project.convert', label:'Transformar em projeto',disabled:!editable.value || !!project.value || !score.value,disabledReason: project.value ? 'A peça já faz parte de um projeto.' : blockedEditing ?? needsScore,run:()=>projectChange({type:'convert'})},
         { id: 'project.printAll', label: 'PDF do projeto', searchOnly: true, disabled: !ready || !project.value, disabledReason: locked || busy.value ? blockedEditing : 'Abra ou crie um projeto.', run: () => openPrint(pages.value.map((_, i) => i)) },
-        {id: 'project.saveAs', label:'Salvar projeto como…',disabled:!ready || !project.value,disabledReason: locked || busy.value ? blockedEditing : 'Abra ou crie um projeto.',run:()=>save('notker',true)},
+        { id: 'project.booklet', label: 'Compor livreto…', keywords: 'texto imagem folheto impressão entre pautas',
+          disabled: !ready, disabledReason: blockedEditing ?? needsScore, run: () => openPrint(project.value ? pages.value.map((_,i)=>i) : undefined) },
+        { id: 'file.git', label: 'Histórico e alterações (Git)', keywords: 'git versões branch diff', disabled: !savedPath.value || busy.value, disabledReason: 'Salve a partitura antes de consultar o Git.', run: () => (gitDialog.value = true) },
         {
           id: 'file.gregobase', label: 'Buscar no GregoBase…',
           keywords: 'baixar canto antífona introito gradual kyrie internet',
@@ -2469,14 +2570,14 @@ const menus = computed<Menu[]>(() => {
         },
         {
           id: 'file.save', label: 'Salvar',
-          shortcut: keys.save,
           disabled: busy.value || !pages.value.length,
           separator: true,
           run: () => save(),
         },
+        { id: 'file.saveAs', label: 'Salvar como…', disabled: !editable.value || !pages.value.length,
+          run: () => save(format.value, true) },
         {
           id: 'file.saveAsGabc', label: project.value ? 'Exportar todos os GABC…' : pages.value.length > 1 ? 'Salvar como pasta de GABCs…' : 'Salvar como GABC…',
-          shortcut: format.value === 'gabc' ? keys.saveAs : undefined,
           disabled: !editable.value || !pages.value.length,
           run: () => save('gabc', true),
         },
@@ -2484,7 +2585,6 @@ const menus = computed<Menu[]>(() => {
           ? [
               {
                 id: 'file.saveAsGly', label: 'Salvar como GLY…',
-                shortcut: format.value === 'gly' ? keys.saveAs : undefined,
                 disabled: !editable.value,
                 run: () => save('gly', true),
               },
@@ -2493,7 +2593,6 @@ const menus = computed<Menu[]>(() => {
         {
           id: 'file.print', label: 'Imprimir ou exportar PDF…',
           keywords: 'vetorial várias peças juntas livreto caderno papel A4 A5',
-          shortcut: keys.print,
           disabled: !ready,
           separator: true,
           run: openPrint,
@@ -2521,7 +2620,6 @@ const menus = computed<Menu[]>(() => {
         {
           id: 'file.metadata', label: 'Título e dados da peça…',
           keywords: 'nome autor modo subtítulo metadados cabeçalho',
-          shortcut: keys.metadata,
           disabled: !ready,
           separator: true,
           run: () => (metadata.value = 'data'),
@@ -2542,21 +2640,18 @@ const menus = computed<Menu[]>(() => {
       actions: [
         {
           id: 'edit.undo', label: 'Desfazer',
-          shortcut: 'Ctrl+Z',
           disabled: !canUndo.value || !editable.value,
           disabledReason: locked ? 'Aplique ou corrija o rascunho primeiro.' : busy.value ? 'Aguarde a operação atual terminar.' : 'Não há alterações para desfazer.',
           run: () => undo(),
         },
         {
           id: 'edit.redo', label: 'Refazer',
-          shortcut: 'Ctrl+Shift+Z',
           disabled: !canRedo.value || !editable.value,
           disabledReason: locked ? 'Aplique ou corrija o rascunho primeiro.' : busy.value ? 'Aguarde a operação atual terminar.' : 'Não há alterações para refazer.',
           run: () => undo(true),
         },
         {
           id: 'edit.cut', label: 'Recortar',
-          shortcut: 'Ctrl+X',
           disabled: noPassage,
           disabledReason: blockedEditing ?? 'Selecione notas consecutivas na pauta.',
           separator: true,
@@ -2564,21 +2659,18 @@ const menus = computed<Menu[]>(() => {
         },
         {
           id: 'edit.copy', label: 'Copiar',
-          shortcut: 'Ctrl+C',
           disabled: noPassage,
           disabledReason: blockedEditing ?? 'Selecione notas consecutivas na pauta.',
           run: () => selectionAction('copy'),
         },
         {
           id: 'edit.paste', label: 'Colar',
-          shortcut: 'Ctrl+V',
           disabled: noPaste,
           disabledReason: blockedEditing ?? (!copied.value ? 'Copie ou recorte notas primeiro.' : 'Selecione uma nota na pauta.'),
           run: () => selectionAction('paste'),
         },
         {
           id: 'edit.duplicate', label: 'Duplicar',
-          shortcut: 'Ctrl+D',
           disabled: noPassage,
           disabledReason: blockedEditing ?? 'Selecione notas consecutivas na pauta.',
           run: () => selectionAction('duplicate'),
@@ -2586,10 +2678,9 @@ const menus = computed<Menu[]>(() => {
         {
           id: 'edit.delete', label: 'Excluir',
           keywords: 'apagar deletar remover nota',
-          shortcut: 'Delete',
           disabled: noDelete,
           disabledReason: blockedEditing ?? 'Selecione um elemento para excluir.',
-          run: () => apply('remove'),
+          run: () => selectedEditorial ? removeBooklet(bookletSelected.value!) : apply('remove'),
         },
         {
           id: 'edit.eraser', label: 'Borracha',
@@ -2601,7 +2692,6 @@ const menus = computed<Menu[]>(() => {
         },
         {
           id: 'select.all', label: 'Selecionar tudo',
-          shortcut: 'Ctrl+A',
           disabled: !editing || !notes.value.length || (lockedGroup.value !== undefined && !lockedRange.value),
           disabledReason: blockedEditing ?? 'Insira notas primeiro.',
           run: () => span(lockedRange.value?.first ?? 0, lockedRange.value?.last ?? notes.value.length - 1),
@@ -2620,27 +2710,45 @@ const menus = computed<Menu[]>(() => {
         },
         {
           id: 'note.up', label: 'Subir a altura',
-          shortcut: '↑',
           disabled: noNote,
           disabledReason: needsNote,
           separator: true,
           run: () => apply('step', 1),
         },
-        { id: 'note.down', label: 'Descer a altura', shortcut: '↓', disabled: noNote, disabledReason: needsNote, run: () => apply('step', -1) },
+        { id: 'note.down', label: 'Descer a altura', disabled: noNote, disabledReason: needsNote, run: () => apply('step', -1) },
+        ...([
+          ['note.previous', 'Nota anterior', -1, false],
+          ['note.next', 'Nota seguinte', 1, false],
+          ['select.extendLeft', 'Estender seleção à esquerda', -1, true],
+          ['select.extendRight', 'Estender seleção à direita', 1, true],
+        ] as const).map(([id, label, delta, extend]) => ({
+          id, label, searchOnly: true, disabled: !editing || !notes.value.length,
+          run: () => step(delta, extend),
+        })),
+        { id: 'lyrics.inline', label: 'Editar letra na pauta', searchOnly: true,
+          disabled: noGroup, run: () => editInline(lockedGroup.value ?? syllableTarget.value) },
+        ...([
+          ['code.find', 'Localizar no GABC', () => codeEditor.value?.openSearch()],
+          ['code.replace', 'Substituir no GABC', () => codeEditor.value?.openSearch(true)],
+          ['code.format', 'Formatar GABC', () => codeEditor.value?.formatCode()],
+          ['code.nextMatch', 'Próximo resultado no GABC', () => codeEditor.value?.nextMatch()],
+          ['code.previousMatch', 'Resultado anterior no GABC', () => codeEditor.value?.nextMatch(true)],
+          ['code.apply', 'Aplicar GABC', () => code.apply()],
+          ['code.reset', 'Reverter GABC', () => code.reset()],
+        ] as const).map(([id, label, run]) => ({ id, label, run, searchOnly: true,
+          disabled: !codeLoaded.value || !code.ready.value || (id === 'code.format' && busy.value) })),
         {
           id: 'lyrics.edit', label: 'Editar letra…',
-          shortcut: keys.lyrics,
           disabled: noGroup || !fields.value.length,
           disabledReason: needsGroup,
           separator: true,
-          run: () => editLyric(syllableTarget.value),
+          run: openLyrics,
         },
         {
           id: 'syllable.annotations', label: 'Anotações da sílaba…',
-          shortcut: keys.annotations,
           disabled: noGroup,
           disabledReason: needsGroup,
-          run: () => editAnnotations(syllableTarget.value),
+          run: () => editAnnotations(lockedGroup.value ?? syllableTarget.value),
         },
         {
           id: 'syllable.open', label: 'Abrir sílaba em uma janela',
@@ -2699,7 +2807,6 @@ const menus = computed<Menu[]>(() => {
         },
         {
           id: 'settings.general', label: 'Configurações…',
-          shortcut: 'Ctrl+,',
           anytime: true,
           separator: true,
           run: () => openSettings(),
@@ -2709,17 +2816,20 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Inserir',
       actions: [
+        { id:'booklet.text', label:'Adicionar texto entre pautas', keywords:'livreto rubrica texto livre', disabled:!bookletReady.value,
+          disabledReason:blockedEditing??'Conclua a edição atual primeiro.', checked:bookletTool.value==='text', run:()=>openBooklet('text') },
+        { id:'booklet.image', label:'Adicionar imagem entre pautas', keywords:'livreto foto ilustração', disabled:!bookletReady.value,
+          disabledReason:blockedEditing??'Conclua a edição atual primeiro.', checked:bookletTool.value==='image', run:()=>openBooklet('image') },
+
         {
           id: 'note.insertAfter', label: 'Nota depois da selecionada',
-          shortcut: 'Insert',
           disabled: noInsertAfter,
           disabledReason: blockedEditing ?? 'Selecione uma nota ou uma barra de divisão.',
           run: () => apply('insert'),
         },
         {
           id: 'notation.keyboard', label: 'Entrada por teclado',
-          shortcut: keys.keyboard,
-          disabled: !editing,
+          disabled: !editing && !keyboardEntry.value,
           disabledReason: blockedEditing,
           checked: keyboardEntry.value,
           run: toggleKeyboard,
@@ -2727,7 +2837,6 @@ const menus = computed<Menu[]>(() => {
         {
           id: 'notation.break', label: 'Quebra de linha depois da sílaba',
           keywords: 'nova pauta sistema',
-          shortcut: 'Ctrl+Enter',
           disabled: !editing || selectionCleared.value || (!selectedBar.value && noGroup) || !lineBreak.value || lockedGroup.value !== undefined,
           disabledReason: blockedEditing ?? (lockedGroup.value !== undefined ? 'Feche a janela de melisma primeiro.' : noGroup && !selectedBar.value ? needsGroup : 'Não há música depois desta sílaba para começar outra linha.'),
           checked: lineBreak.value?.ordinal !== undefined,
@@ -2841,7 +2950,6 @@ const menus = computed<Menu[]>(() => {
         },
         {
           id: 'view.select', label: 'Selecionar',
-          shortcut: 'Esc',
           checked: mode.value === 'select',
           disabled: !onSheet,
           separator: true,
@@ -2861,22 +2969,19 @@ const menus = computed<Menu[]>(() => {
         },
         {
           id: 'view.zoomIn', label: 'Aumentar zoom',
-          shortcut: 'Ctrl++',
           disabled: view.value === 2,
           separator: true,
-          run: () => zoomTo(zoom.value + 10),
+          run: () => zoomBy(10),
         },
         {
           id: 'view.zoomOut', label: 'Diminuir zoom',
-          shortcut: 'Ctrl+-',
           disabled: view.value === 2,
-          run: () => zoomTo(zoom.value - 10),
+          run: () => zoomBy(-10),
         },
         {
           id: 'view.zoomReset', label: 'Zoom em 100%',
-          shortcut: 'Ctrl+0',
           disabled: view.value === 2,
-          run: () => magnify(100),
+          run: resetZoom,
         },
         { id: 'view.fit', label: 'Ajustar à largura', disabled: view.value === 2, run: fit },
         ...(Object.keys(themes) as Theme[]).map((id) => ({
@@ -2891,10 +2996,9 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Ouvir',
       actions: [
-        {id: 'play.rhythm', label:'Interpretação rítmica',checked:preferences.value.rhythm,run:()=>preferences.value={...preferences.value,rhythm:!preferences.value.rhythm}},
+        ...(rhythmicInterpretationReady ? [{id: 'play.rhythm', label:'Interpretação rítmica',checked:preferences.value.rhythm,run:()=>preferences.value={...preferences.value,rhythm:!preferences.value.rhythm}}] : []),
         {
-          id: 'play.toggle', label: playing.value ? 'Pausar' : 'Reproduzir',
-          shortcut: 'Espaço',
+          id: 'play.toggle', label: playing.value ? 'Pausar' : 'Reproduzir', keywords: 'reproduzir pausar',
           disabled: !notes.value.length,
           disabledReason: 'Insira notas primeiro.',
           run: togglePlayback,
@@ -2911,7 +3015,7 @@ const menus = computed<Menu[]>(() => {
     {
       label: 'Ajuda',
       actions: [
-        { id: 'help.search', label: 'Buscar ações…', shortcut: 'Ctrl+Shift+P', anytime: true, run: openSearch },
+        { id: 'help.search', label: 'Buscar ações…', anytime: true, run: openSearch },
         { id: 'help.tutorial', label: 'Tutorial', separator: true, anytime: true, run: () => (guide.value = 'tutorial') },
         { id: 'help.manual', label: 'Manual', anytime: true, run: () => (guide.value = 'manual') },
         { id: 'help.example', label: 'Partitura de exemplo', anytime: true, run: () => load('example') },
@@ -2941,6 +3045,7 @@ const menus = computed<Menu[]>(() => {
     label: localize(menu.label),
     actions: menu.actions.map((a) => ({
       ...a,
+      shortcut: shortcuts.value[a.id] || undefined,
       label: localize(a.label),
       heading: a.heading && localize(a.heading),
       disabled: a.disabled || (welcome.value && !a.anytime),
@@ -2951,16 +3056,52 @@ const menus = computed<Menu[]>(() => {
 })
 const actionsById = computed(() => indexActions(menus.value))
 const resolvedToolbar = computed(() => resolveToolbar(actionsById.value))
+function shortcutTitle(label: string, id: string) {
+  const key = shortcuts.value[id]
+  return localize(label) + (key ? ' (' + key + ')' : '')
+}
 function invokeAction(id: string) {
   const action = actionsById.value.get(id)
   if (action) runAction(action)
 }
+// O WebKit tenta navegar até o arquivo mesmo fora das áreas de edição.
+// Arrastos internos (notas, ferramentas e peças) continuam com seus próprios eventos.
+function preventFileNavigation(event: DragEvent) {
+  if (!event.dataTransfer?.types.includes('Files')) return
+  event.preventDefault()
+  event.stopImmediatePropagation() // um arquivo externo não deve acionar a paleta ou a árvore.
+  if (event.type !== 'drop') return
+  // WebView2 precisa do HTML5 para arrastos internos. O File não expõe o caminho
+  // original; abrir uma cópia editável evita adivinhar um destino de gravação.
+  const windows = /Windows/i.test(typeof navigator === 'undefined' ? '' : navigator.userAgent)
+  const files = Array.from(event.dataTransfer.files ?? [])
+  if (!files.length) return
+  if (files.length !== 1) { fail(localize('Solte um arquivo por vez.')); return }
+  const openCopy = () => {
+    if (!canOpenIncoming.value) {
+      fail(localize('Conclua ou feche a janela atual antes de soltar um arquivo.'))
+      return
+    }
+    void openDroppedCopy(files[0])
+  }
+  if (windows) return openCopy()
+  // Se a WebView entregou o File apesar de o handler nativo estar ativo,
+  // aguarde o evento de caminho. Sem ele, ainda podemos recuperar uma cópia.
+  clearTimeout(fallbackDropTimer)
+  if (Date.now() - latestNativeFile < 300) return
+  fallbackDropTimer = setTimeout(openCopy, 250)
+}
 onBeforeUnmount(() => {
+  clearTimeout(fallbackDropTimer)
+  window.removeEventListener('dragover', preventFileNavigation, true)
+  window.removeEventListener('drop', preventFileNavigation, true)
   window.removeEventListener('keydown', keydown)
   for (const type of ['keydown', 'pointerdown']) window.removeEventListener(type, trackFocus, true)
   window.removeEventListener('contextmenu', nativeMenu)
 })
 onMounted(() => {
+  window.addEventListener('dragover', preventFileNavigation, true)
+  window.addEventListener('drop', preventFileNavigation, true)
   window.addEventListener('keydown', keydown)
   for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, trackFocus, true)
   window.addEventListener('contextmenu', nativeMenu)
@@ -3063,6 +3204,7 @@ onMounted(() => {
     :theme="theme"
     :score="!welcome"
     :shortcuts="shortcuts"
+    :menus="menus"
     @update:shortcuts="saveShortcuts"
     @theme="chooseTheme"
     @appearance="openAppearance"
@@ -3198,7 +3340,7 @@ onMounted(() => {
       <button
         class="sc-btn sc-btn--icon"
         :aria-label="localize('Desfazer')"
-        :title="localize('Desfazer (Ctrl+Z)')"
+        :title="shortcutTitle('Desfazer', 'edit.undo')"
         :disabled="!canUndo || !editable"
         data-action-id="edit.undo" @click="invokeAction('edit.undo')"
       >
@@ -3207,7 +3349,7 @@ onMounted(() => {
       <button
         class="sc-btn sc-btn--icon"
         :aria-label="localize('Refazer')"
-        :title="localize('Refazer (Ctrl+Shift+Z)')"
+        :title="shortcutTitle('Refazer', 'edit.redo')"
         :disabled="!canRedo || !editable"
         data-action-id="edit.redo" @click="invokeAction('edit.redo')"
       >
@@ -3217,7 +3359,7 @@ onMounted(() => {
         class="sc-btn sc-btn--icon"
         data-tour="search"
         :aria-label="localize('Buscar ações')"
-        :title="localize('Buscar ações (Ctrl+Shift+P)')"
+        :title="shortcutTitle('Buscar ações', 'help.search')"
         data-action-id="help.search" @click="invokeAction('help.search')"
       >
         <Search />
@@ -3231,7 +3373,7 @@ onMounted(() => {
             data-tour="keyboard"
             :aria-pressed="keyboardEntry"
             :disabled="!editable && !keyboardEntry"
-            :title="localize('Escrever em GABC pelo teclado')+' (' + shortcuts.keyboard + ')'"
+            :title="shortcutTitle('Escrever em GABC pelo teclado', 'notation.keyboard')"
             @click="toggleKeyboard"
           >
             <Keyboard />
@@ -3240,7 +3382,7 @@ onMounted(() => {
             v-if="docked"
             class="sc-btn sc-btn--icon"
             :aria-label="localize('Editar texto')"
-            :title="'Editar texto (' + shortcuts.lyrics + ')'"
+            :title="shortcutTitle('Editar texto', 'lyrics.edit')"
             aria-haspopup="dialog"
             @click="openLyrics"
             :disabled="!editable || !fields.length"
@@ -3253,7 +3395,7 @@ onMounted(() => {
               :aria-label="localize('Selecionar')"
               :aria-pressed="mode === 'select' && !keyboardEntry"
               :title="localize('Selecionar: clique em um elemento ou arraste um retângulo; Ctrl e Shift + clique juntam outros (Esc)')"
-              @click="chooseMode('select')"
+              data-action-id="view.select" @click="invokeAction('view.select')"
             >
               <MousePointer2 />
             </button>
@@ -3261,8 +3403,8 @@ onMounted(() => {
               class="is-icon"
               :aria-label="localize('Mão')"
               :aria-pressed="mode === 'hand'"
-              :title="localize('Mão: só mover e ver a partitura, sem alterar nada')"
-              @click="chooseMode('hand')"
+              :title="shortcutTitle('Mão: só mover e ver a partitura, sem alterar nada', 'view.hand')"
+              data-action-id="view.hand" @click="invokeAction('view.hand')"
             >
               <Hand />
             </button>
@@ -3271,7 +3413,7 @@ onMounted(() => {
               aria-label="Zoom"
               :aria-pressed="mode === 'zoom'"
               :title="localize('Zoom: clique para ampliar ou arraste sobre um trecho (Shift afasta)')"
-              @click="chooseMode('zoom')"
+              data-action-id="view.zoom" @click="invokeAction('view.zoom')"
             >
               <ZoomIn />
             </button>
@@ -3391,7 +3533,13 @@ onMounted(() => {
       @heading="savePanelHeading"
       @data="metadata = 'data'"
     />
-    <MaestroPanel v-if="maestroOpen" :key="opened+':'+piece" :marks="currentMaestro" :ready="maestroReady" :selected="selected"
+    <BookletPanel v-if="bookletOpen" ref="bookletPanel" :key="opened+':'+piece"
+      :blocks="currentBooklet.blocks" :active="currentBooklet.active" :ready="bookletReady"
+      :is-project="!!project" :tool="bookletTool" :before="bookletBefore" :selected="bookletSelected" :has-gaps="bookletGaps.length>0" :missing="bookletMissing" :preparing="bookletPreparing"
+      @close="closeBooklet" @tool="kind=>invokeAction('booklet.'+kind)" @select="selectBooklet"
+      @add-text="text=>addBooklet({kind:'text',text})" @add-image="addBookletImage"
+      @update="updateBooklet" @remove="removeBooklet" @clear="writeBooklet([])" />
+    <MaestroPanel v-else-if="maestroOpen" :key="opened+':'+piece" :marks="currentMaestro" :ready="maestroReady" :selected="selected"
       v-model:tool="maestroTool" v-model:color="maestroColor" v-model:text="maestroText" v-model:visible="maestroVisible" v-model:output="maestroOutput"
       @close="toggleMaestro" @circles="circleSelection" @select="move"
       @update="(index,mark)=>maestroChange({type:'update',index,mark})" @remove="index=>maestroChange({type:'remove',index})" />
@@ -3467,7 +3615,10 @@ onMounted(() => {
             v-model:open="paletteOpen"
             :note="editable ? activeNote : undefined"
             :notes="editable ? chosenNotes : []"
+            :division="editable && selectedBar?.symbol.kind === 'division' ? selectedBar.symbol.sign : undefined"
+            @replace-division="replaceDivision"
             :changing="noteChosen && !selectedBar && mode === 'select'"
+            :context-section="mode === 'select' ? selectionSection : undefined"
             :tool="tool"
             :can-insert="editable && !!score && engraving.notes"
             @drag="dragFromPalette"
@@ -3556,11 +3707,15 @@ onMounted(() => {
               compact
               entry
               :text="code.text.value"
+              :git-path="format === 'gabc' ? savedPath : undefined"
+              :shortcuts="shortcuts"
+              :git-revision="dirty ? 'dirty' : 'saved'"
               :fonts="score ? [tradition(score,engraving,0),tradition(score,engraving,1)] : undefined"
               :groups="code.groups.value"
               :selected="selected"
               :range="range"
               :bar-group="selectedBar?.group"
+              @matches="codeMatches = $event"
               @navigate="navigateCode"
               :ready="code.ready.value"
               :converted="false"
@@ -3615,10 +3770,10 @@ onMounted(() => {
           <template v-else-if="range">
             <strong v-if="elements.length">{{ elements.length }} elementos · {{ count }} nota(s)</strong>
             <strong v-else>{{ range.first + 1 }}–{{ range.last + 1 }} · {{ count }} nota(s)</strong>
-            <button class="sc-btn" :title="localize('Copiar (Ctrl+C)')" @click="selectionAction('copy')">
+            <button class="sc-btn" :title="shortcutTitle('Copiar', 'edit.copy')" @click="selectionAction('copy')">
               {{ localize('Copiar') }}
             </button>
-            <button class="sc-btn" :title="localize('Recortar (Ctrl+X)')" @click="selectionAction('cut')">
+            <button class="sc-btn" :title="shortcutTitle('Recortar', 'edit.cut')" @click="selectionAction('cut')">
               {{ localize('Recortar') }}
             </button>
             <button
@@ -3629,7 +3784,7 @@ onMounted(() => {
             >
               {{ localize('Colar') }}
             </button>
-            <button class="sc-btn" :title="localize('Duplicar (Ctrl+D)')" @click="selectionAction('duplicate')">
+            <button class="sc-btn" :title="shortcutTitle('Duplicar', 'edit.duplicate')" @click="selectionAction('duplicate')">
               {{ localize('Duplicar') }}
             </button>
             <button
@@ -3732,6 +3887,15 @@ onMounted(() => {
               v-else-if="score"
               :score="shownScore"
               :maestro="maestroVisible?activeMaestro:[]"
+              :booklet="activeBooklet"
+              :booklet-tool="bookletTool"
+              :booklet-before="bookletBefore"
+              :booklet-selected="bookletSelected"
+              :booklet-first="piece>0"
+              @booklet-gap="selectBookletGap"
+              @booklet-select="selectBooklet"
+              @booklet-gaps="acceptBookletGaps"
+              @booklet-missing="bookletMissing=$event"
               :engraving="engraving"
               :inspect="inspecting"
               :selected="selectionCleared || selectedBar || elements.length ? -1 : selected"
@@ -3757,13 +3921,14 @@ onMounted(() => {
               @hover="hover = $event"
               @cancel="chooseTool()"
               :zoom="zoom"
-              @select="move"
+              @select="selectSheetNote"
               ref="sheet"
               :palette-drag="paletteDrag"
               :inline="inlineTarget"
               :range="range"
               :anchor="anchor"
               :highlight="highlight"
+              :matches="pending ? undefined : codeMatches"
               @span="span"
               @context="openMenu"
               @nabc="operate"
@@ -3779,6 +3944,8 @@ onMounted(() => {
             <p v-else-if="editable" class="muted">{{ localize('Nenhuma peça para exibir. Abra uma partitura.') }}</p>
           </div>
           <div v-if="!modern" class="readout">
+            <button v-if="!currentBooklet.active || bookletMissing" class="nabc-issue"
+              :disabled="!bookletReady" @click="invokeAction('booklet.text')">{{ localize('Revisar conteúdo entre pautas') }}</button>
             <button
               v-if="issues.length"
               class="nabc-issue"
@@ -3820,7 +3987,7 @@ onMounted(() => {
             <button :aria-label="localize('Aumentar zoom')" :title="localize('Aumentar zoom')" @click="zoomTo(zoom + 10)">
               <Plus />
             </button>
-            <button :title="localize('Restaurar zoom (Ctrl+0)')" @click="zoomTo(100)">{{ Math.round(zoom) }}%</button>
+            <button :title="shortcutTitle('Restaurar zoom', 'view.zoomReset')" @click="zoomTo(100)">{{ Math.round(zoom) }}%</button>
           </div>
         </div>
         <GabcEditor
@@ -3829,12 +3996,16 @@ onMounted(() => {
           :key="piece"
           :class="{ split: view === 1 }"
           :text="code.text.value"
+              :git-path="format === 'gabc' ? savedPath : undefined"
+              :shortcuts="shortcuts"
+              :git-revision="dirty ? 'dirty' : 'saved'"
               :fonts="score ? [tradition(score,engraving,0),tradition(score,engraving,1)] : undefined"
           :groups="code.groups.value"
           :selected="selected"
           :range="range"
           :entry="keyboardEntry"
           :bar-group="keyboardEntry ? selectedBar?.group : undefined"
+          @matches="codeMatches = $event"
           @navigate="navigateCode"
           :ready="code.ready.value"
           :converted="code.converted.value"
@@ -3871,6 +4042,7 @@ onMounted(() => {
   <UpdateDialog v-if="updateDialog" :result="updateResult" :checking="checkingUpdates" :failed="updateFailed"
     :open-failed="updateOpenFailed" :opening="updateOpening" @close="updateDialog = false"
     @check="checkUpdates" @open="openUpdateLink" />
+  <GitDialog v-if="gitDialog" :dirty="dirty" @close="gitDialog = false" />
   <FeedbackDialog
     v-if="feedback"
     :kind="feedback"
@@ -3880,6 +4052,21 @@ onMounted(() => {
   />
   <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
+  <div v-if="creating" class="overlay sc-backdrop" @pointerdown.self="creating = false">
+    <section ref="creationDialog" class="sc-dialog" tabindex="-1" role="dialog"
+      aria-modal="true" aria-labelledby="creation-title">
+      <h2 class="sc-dialog__title" id="creation-title">{{ localize('Nova partitura') }}</h2>
+      <button class="sc-btn sc-btn--filled" data-start="blank" :disabled="busy" @click="startScore('blank')">
+        {{ localize('Começar do zero') }}
+      </button>
+      <button v-for="id in ['file.gregobase', 'file.reference']" :key="id"
+        class="sc-btn sc-btn--elevated" :disabled="actionsById.get(id)?.disabled"
+        @click="startScore(id)">{{ actionsById.get(id)?.label }}</button>
+      <div class="sc-dialog__actions">
+        <button class="sc-btn" @click="creating = false">{{ localize('Cancelar') }}</button>
+      </div>
+    </section>
+  </div>
   <GregoBaseSearch
     v-if="gregobase"
     :busy="busy"
@@ -3936,7 +4123,7 @@ onMounted(() => {
     @cancel="chooseTool()"
     @miss="missed"
     @erase="erase"
-    @select="move"
+    @select="selectSheetNote"
     @shift="shiftNote"
     @history="undo"
     @play="togglePlayback"
@@ -4059,13 +4246,19 @@ onMounted(() => {
     v-if="printing"
     :scores="pages"
     :maestro="maestro"
+    :initial-booklet="booklet"
     v-model:maestro-output="maestroOutput"
     :indices="printIndices"
     :piece="piece"
     :name="name"
     :engraving="engraving"
     @close="printing = false"
-  />
+  >
+    <EngravingPanel v-model="engraving">
+      <PresetPicker label="Estilo" :style="engraving" :presets="presets"
+        @choose="styles.choose($event)" @save="styles.savePreset($event, engraving)" />
+    </EngravingPanel>
+  </PrintPreview>
 </template>
 
 <style scoped>

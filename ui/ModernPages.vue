@@ -110,7 +110,7 @@ async function pdf() {
     const file = await saveExport(
       props.name + ' (moderna)',
       'pdf',
-      await base64(vectorPdf(sheets, 210, 297, '')),
+      await base64(await vectorPdf(sheets, 210, 297, '')),
       [{ title: props.score.title, index: props.piece }],
     )
     if (file) emit('saved', file)

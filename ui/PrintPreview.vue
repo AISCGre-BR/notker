@@ -13,13 +13,14 @@ import {
   Plus,
 } from '@lucide/vue'
 import PrintPage from './PrintPage.vue'
+import { bookletImage, type BookletBlock, type BookletBlocks, type BookletEntry } from './booklet'
 import type { MaestroMark } from './maestro'
 import { paginate, printDefaults } from './pagination'
 import { glySupport, type Score } from './model'
 import type { Engraving } from './engraving'
 import { saveExport, type Attached } from './provenance'
 
-const props = defineProps<{ scores: Score[]; indices?: number[]; piece: number; name: string; engraving: Engraving; maestro?: MaestroMark[][] }>()
+const props = defineProps<{ scores: Score[]; indices?: number[]; piece: number; name: string; engraving: Engraving; maestro?: MaestroMark[][]; initialBooklet?: BookletEntry[] }>()
 const maestroOutput = defineModel<boolean>('maestroOutput',{default:false})
 const markMap = computed(()=>new Map(props.scores.map((score,i)=>[score,maestroOutput.value?(props.maestro?.[i]??[]).filter(m=>m.active).map(m=>m.draft):[]])))
 const emit = defineEmits<{ close: [] }>()
@@ -33,13 +34,54 @@ const format = ref('A4')
 const page = ref(1)
 const breaks = reactive(new Set<string>())
 const selected = ref('')
+const initialScores = [...props.scores]
+const booklet = shallowRef<BookletBlocks>(new Map(initialScores.map((score, index) => [score, props.initialBooklet?.[index]?.blocks ?? []])))
+const compositionChanged = ref(false)
+const stale = new Set(initialScores.filter((_, index) => props.initialBooklet?.[index]?.active === false))
+const isStale = computed(() => items.value.some(score => stale.has(score) && booklet.value.get(score)?.length))
+const gap = ref('')
+const editorialText = ref('')
+let blockId = [...booklet.value.values()].reduce((max, blocks) => blocks.reduce((n, b) => Math.max(n, b.id), max), 0)
+function targetGap() { return result.value.gaps.find(g => g.piece + ':' + g.before === gap.value) }
+function addBlock(content: Omit<Extract<BookletBlock, {kind:'text'}>, 'before' | 'id'> | Omit<Extract<BookletBlock, {kind:'image'}>, 'before' | 'id'>) {
+  const target = targetGap()
+  if (!target) return false
+  const score = items.value[target.piece]
+  const next = new Map(booklet.value)
+  next.set(score, [...(next.get(score) ?? []), { ...content, before: target.before, id: ++blockId }])
+  booklet.value = next
+  compositionChanged.value = true
+  page.value = Math.min(target.page, Math.max(1, total.value))
+  return true
+}
+function addText() {
+  if (!editorialText.value.trim()) return
+  if (addBlock({ kind: 'text', text: editorialText.value.trim() })) editorialText.value = ''
+}
+async function addImage(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  busy.value = true
+  try { addBlock(await bookletImage(file)) }
+  catch(e) { status.value = translate(e instanceof Error ? e.message : String(e)) }
+  finally { input.value = ''; busy.value = false }
+}
+function updateBlock(score: Score, id: number, change?: {text: string} | {percentage: number}) {
+  const next = new Map(booklet.value)
+  const blocks = next.get(score) ?? []
+  next.set(score, change ? blocks.map(b => b.id === id ? {...b, ...change} : b) : blocks.filter(b => b.id !== id))
+  booklet.value = next
+  compositionChanged.value = true
+}
 const busy = ref(false)
 const status = ref('')
 const result = computed(() => {
   try {
-    return { ...paginate(items.value, props.engraving, paper, breaks), error: '' }
+    if (isStale.value) throw new Error(translate('A música mudou desde a composição. Remova os blocos antigos e escolha novamente os intervalos.'))
+    return { ...paginate(items.value, props.engraving, paper, breaks, booklet.value), error: '' }
   } catch (error) {
-    return { pages: [], choices: [], error: error instanceof Error ? error.message : String(error) }
+    return { pages: [], choices: [], gaps: [], error: error instanceof Error ? error.message : String(error) }
   }
 })
 const nabcWarning = computed(() => {
@@ -71,6 +113,7 @@ watch(total, (n) => {
   page.value = Math.max(1, Math.min(page.value, n))
 })
 watch(page, () => stack.value?.scrollTo(0, 0))
+watch(gap, () => { const target = targetGap(); if (target) page.value = target.page })
 watch(format, (key) => {
   if (key === 'custom') return
   paper.width = key === 'A4' ? 210 : 148
@@ -82,6 +125,7 @@ watch([items, () => paper.width, () => paper.margin], () => {
     : ''
   breaks.clear()
   selected.value = ''
+  gap.value = ''
   page.value = 1
 })
 function move(i: number, delta: number) {
@@ -117,7 +161,7 @@ async function perform(action: 'append' | 'pdf' | 'print') {
     const { vectorPdf, drawing } = await import('./vectorPdf')
     const { base64 } = await import('./export')
     const pages = Array.from(stack.value!.querySelectorAll('svg.paper'), drawing)
-    const data = await base64(vectorPdf(pages, paper.width, paper.height, props.engraving.musicFont))
+    const data = await base64(await vectorPdf(pages, paper.width, paper.height, props.engraving.musicFont))
     const pieces = items.value.map((item) => {
       const text = attached.get(item)
       return { title: item.title, text, index: text === undefined ? props.scores.indexOf(item) : undefined }
@@ -185,6 +229,10 @@ onMounted(() => panel.value?.focus())
     <fieldset :disabled="busy" class="print-options dense">
       <div role="status" v-if="status" class="message sc-note">{{ status }}</div>
       <div role="alert" class="message sc-note" v-if="nabcWarning">{{ nabcWarning }}</div>
+      <details v-if="$slots.default">
+        <summary>{{ translate('Estilo') }}</summary>
+        <slot />
+      </details>
       <h3>{{ translate('Papel') }}</h3>
       <div class="pair">
         <label
@@ -235,6 +283,36 @@ onMounted(() => panel.value?.focus())
       <label class="check" v-if="items.length > 1"
         ><input type="checkbox" v-model="paper.separate" />{{ translate('Cada peça em nova página') }}</label
       >
+      <h3>{{ translate('Conteúdo entre pautas') }}</h3>
+      <p>{{ translate('Os blocos valem só para esta impressão e mantêm a separação entre as pautas.') }}</p>
+      <label>{{ translate('Antes da pauta') }}
+        <select v-model="gap" data-booklet-gap>
+          <option value="" disabled>{{ translate('Escolher pauta…') }}</option>
+          <option v-for="g in result.gaps" :key="g.piece + ':' + g.before" :value="g.piece + ':' + g.before">
+            {{ g.piece + 1 }} · {{ items[g.piece]?.title || translate('Sem título') }} · {{ translate('Pauta') }} {{ g.row }}
+          </option>
+        </select>
+      </label>
+      <label>{{ translate('Texto livre') }}
+        <textarea class="sc-textarea" data-booklet-text v-model="editorialText" maxlength="20000" rows="3" :disabled="!gap" />
+      </label>
+      <button class="wide" data-booklet-add :disabled="!gap || !editorialText.trim()" @click="addText"><Plus />{{ translate('Adicionar texto') }}</button>
+      <label>{{ translate('Adicionar imagem') }}
+        <input type="file" accept="image/*" :disabled="!gap" @change="addImage" />
+      </label>
+      <template v-for="(item, index) in items" :key="'blocks-' + index">
+        <div v-for="block in booklet.get(item)" :key="block.id" class="editorial-block">
+          <div class="entry"><span>{{ item.title || translate('Sem título') }} · {{ block.kind === 'text' ? translate('Texto livre') : block.name }}</span>
+            <button class="sc-btn sc-btn--icon" :title="translate('Remover bloco')" @click="updateBlock(item, block.id)"><X /></button>
+          </div>
+          <textarea v-if="block.kind === 'text'" class="sc-textarea" :value="block.text" maxlength="20000" rows="2"
+            @change="updateBlock(item, block.id, { text: ($event.target as HTMLTextAreaElement).value })" />
+          <label v-else>{{ translate('Largura da imagem (%)') }}
+            <input type="number" min="10" max="100" :value="block.percentage" @change="updateBlock(item, block.id, { percentage: Math.round(Math.max(10, Math.min(100, Number(($event.target as HTMLInputElement).value) || 70))) })" />
+          </label>
+        </div>
+      </template>
+      <p v-if="compositionChanged">{{ translate('Para guardar os blocos no projeto, edite o conteúdo na partitura.') }}</p>
       <h3>{{ translate('Quebras de página') }}</h3>
       <label
         >{{ translate('Começar página antes de') }}
@@ -346,6 +424,8 @@ select {
   height: 30px;
   margin-top: 5px;
 }
+.editorial-block { border-top: 1px solid var(--rule-soft); padding: 8px 0; }
+.editorial-block textarea, .print-options textarea { width: 100%; resize: vertical; }
 .wide {
   width: 100%;
   margin-top: 6px;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import MaestroInk from './MaestroInk.vue'
 import type { MaestroDraft } from './maestro'
+import { editorBookletLayout, type BookletBlock, type BookletTool } from './booklet'
 import { t as translate } from './i18n'
 import { computed, inject, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
 import { pitchedSigns } from './summary'
@@ -52,6 +53,11 @@ import { between, frames, groupOf, noteKey, pickedNotes, type Box, type PickMode
 const props = defineProps<{
   score: Score
   maestro?: MaestroDraft[]
+  booklet?: BookletBlock[]
+  bookletTool?: BookletTool
+  bookletBefore?: number
+  bookletSelected?: number
+  bookletFirst?: boolean
   selected: number
   selectedBar?: MusicSymbol
   /** Chaves dos elementos selecionados, quando não são só notas seguidas. */
@@ -68,6 +74,7 @@ const props = defineProps<{
   anchor?: number
   range?: Range
   highlight?: Range
+  matches?: Set<number>
   paletteDrag?: Action
   inline?: number
   previewStep?: PreviewStep
@@ -80,6 +87,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   select: [index: number]
+  bookletGap: [before: number]
+  bookletSelect: [id: number]
+  bookletGaps: [before: number[]]
+  bookletMissing: [missing: boolean]
   shift: [index: number, delta: number]
   hint: [text: string]
   error: [message: string]
@@ -112,18 +123,26 @@ const tool = computed(() =>
   !props.inspect && !clean.value && style.value.notes ? props.tool : undefined,
 )
 const insertingNabc = computed(() => !props.inspect && !clean.value ? props.nabcTool : undefined)
-const sheet = computed(
-  () =>
-    props.printLayout ??
-    layout(props.score, style.value, !!tool.value || props.inline !== undefined, undefined, insertingNabc.value),
-)
+const composition = computed(() => {
+  const blocks = clean.value ? [] : props.booklet ?? []
+  const choosing = !clean.value && !props.inspect && !!props.bookletTool
+  const base = props.printLayout ?? layout(props.score, style.value,
+    !!tool.value || props.inline !== undefined, undefined, insertingNabc.value,
+    new Set(blocks.map(b=>b.before)))
+  return blocks.length || choosing
+    ? editorBookletLayout(base, style.value, blocks, choosing, !!props.bookletFirst)
+    : { sheet:base, gaps:[], blocks:[] }
+})
+const sheet = computed(()=>composition.value.sheet)
+watch(()=>composition.value.gaps.map(g=>g.before),before=>emit('bookletGaps',before),{immediate:true})
+watch(()=>!clean.value&&(props.booklet?.length??0)>composition.value.blocks.length,missing=>emit('bookletMissing',missing),{immediate:true})
 const side = inject(breakSide, ref('after' as const))
 const draggable = computed(
-  () => !!props.previewStep && !props.viewing && !props.inspect && !clean.value && !tool.value && !props.erasing && !props.writing && !insertingNabc.value && style.value.notes,
+  () => !!props.previewStep && !props.viewing && !props.bookletTool && !props.inspect && !clean.value && !tool.value && !props.erasing && !props.writing && !insertingNabc.value && style.value.notes,
 )
 // Fora das ferramentas, o clique seleciona um elemento e o clique duplo abre o editor dele.
 const editable = computed(
-  () => !!props.previewStep && !props.viewing && !props.inspect && !clean.value && !tool.value && !props.erasing && !props.writing && !insertingNabc.value,
+  () => !!props.previewStep && !props.viewing && !props.bookletTool && !props.inspect && !clean.value && !tool.value && !props.erasing && !props.writing && !insertingNabc.value,
 )
 const erasing = computed(() => !!props.erasing && !props.inspect && !clean.value)
 // Cada elemento diz o que é, para a seleção e a borracha. O que se imprime não leva essas marcas.
@@ -144,7 +163,7 @@ function symbolKey(symbol: MusicSymbol) {
 const symbolRuns = (runs: LyricRun[]) =>
   runs.flatMap((run) => splitSymbols(run.text).map((part) => ({ ...run, ...part })))
 const ancient = useNabcDrag(
-  computed(() => !!props.previewStep && !props.viewing && !props.inspect && !clean.value && !tool.value && !props.erasing && !props.writing && !insertingNabc.value),
+  computed(() => !!props.previewStep && !props.viewing && !props.bookletTool && !props.inspect && !clean.value && !tool.value && !props.erasing && !props.writing && !insertingNabc.value),
   (op) => emit('nabc', op),
 )
 const { preview: moving } = ancient
@@ -293,7 +312,7 @@ function down(event: PointerEvent) {
   }
   if (!editable.value || event.button !== 0 || !event.isPrimary) return
   const element = event.target as Element
-  if (element.closest('.title-hint')) return
+  if (element.closest('.title-hint, [data-booklet-block], [data-booklet-insert]')) { pressed=undefined; return }
   // Em janela estreita, a barra de seleção pode deslocar a cifra entre os dois cliques.
   if (event.detail !== 2 || !pressed?.startsWith('chord')) pressed = keyAt(event)
   if (!combined(event)) {
@@ -321,6 +340,7 @@ const menuless = () =>
   tool.value ||
   insertingNabc.value ||
   props.writing ||
+  props.bookletTool ||
   props.viewing ||
   gesture.value ||
   area.value ||
@@ -373,7 +393,7 @@ function controlMenu(event: MouseEvent, symbol: MusicSymbol) {
 let picked = false
 /** Escolhe uma barra ou uma quebra de linha. */
 function pickBar(event: PointerEvent, symbol: MusicSymbol) {
-  if (event.button !== 0 || tool.value || insertingNabc.value || props.viewing || props.inspect) return
+  if (event.button !== 0 || tool.value || insertingNabc.value || props.bookletTool || props.viewing || props.inspect) return
   // Ctrl ou Shift + clique passa para a seleção.
   if (!props.erasing && combined(event)) return
   const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
@@ -387,13 +407,13 @@ function pickBar(event: PointerEvent, symbol: MusicSymbol) {
   emit('bar', { group, ordinal, symbol })
 }
 function dragOver(event: DragEvent) {
-  if (!props.paletteDrag) return
+  if (!props.paletteDrag || props.bookletTool) return
   event.preventDefault()
   if (tool.value) preview.value = locate(event)
   else drag.move(event as unknown as PointerEvent)
 }
 function drop(event: DragEvent) {
-  if (!props.paletteDrag) return
+  if (!props.paletteDrag || props.bookletTool) return
   event.preventDefault()
   dragOver(event)
   if (tool.value && preview.value) emit('insert', preview.value.slot)
@@ -549,6 +569,17 @@ function leave() {
   drag.leave()
 }
 function place(event: MouseEvent) {
+  if (!props.viewing && !props.inspect && !clean.value && !tool.value && !insertingNabc.value && !props.erasing && !props.writing) {
+    const target = event.target as Element
+    const block=target.closest?.('[data-booklet-block]')
+    const gap=target.closest?.('[data-booklet-insert]')
+    if (block || props.bookletTool) {
+      event.stopPropagation()
+      if (block) emit('bookletSelect',Number(block.getAttribute('data-booklet-block')))
+      else if (gap) emit('bookletGap',Number(gap.getAttribute('data-booklet-insert')))
+      return
+    }
+  }
   if (props.erasing) {
     if (picked) {
       picked = false
@@ -610,7 +641,7 @@ function cancel(event: MouseEvent) {
     drag.cancel()
     return
   }
-  if (!tool.value && !insertingNabc.value && !props.writing) return
+  if (!tool.value && !insertingNabc.value && !props.writing && !props.bookletTool) return
   event.preventDefault()
   emit('cancel')
 }
@@ -692,6 +723,21 @@ function ledger(y: number) {
     fill="currentColor"
     xmlns="http://www.w3.org/2000/svg"
   >
+    <g v-for="block in composition.blocks" :key="'booklet-'+block.id" :data-booklet-block="block.id" class="booklet-block">
+      <rect :x="block.x" :y="block.y" :width="block.width" :height="block.height"
+        :class="{ 'booklet-selected': bookletSelected===block.id }" class="booklet-hit"/>
+      <template v-for="(item,i) in block.items" :key="i">
+        <text v-if="item.kind==='text'" :x="item.x" :y="item.y" :font-size="item.size" :fill="style.textColor">{{ item.text }}</text>
+        <image v-else :href="item.src" :x="item.x" :y="item.y" :width="item.width" :height="item.height"/>
+      </template>
+    </g>
+    <g v-for="gap in composition.gaps" :key="'gap-'+gap.before" :data-booklet-insert="gap.before" class="booklet-gap">
+      <rect :x="gap.x" :y="gap.y" :width="gap.width" :height="gap.height" :rx="lineGap/4"
+        :class="{ 'booklet-selected': bookletBefore===gap.before }"/>
+      <text text-anchor="middle" :x="gap.x+gap.width/2" :y="gap.y+gap.height*0.65" :font-size="sheet.textSize">
+        + {{ translate(bookletTool==='image'?'Adicionar imagem':'Adicionar texto') }}
+      </text>
+    </g>
     <template v-if="exportFont">
       <component :is="'style'">
         {{
@@ -1073,6 +1119,7 @@ function ledger(y: number) {
             class="note"
             :class="{
               selected: selected === g.symbol.index,
+              'source-match': matches?.has(g.symbol.index),
               'nabc-target': ghost && g.symbol.index>=ghost.first && g.symbol.index<ghost.end,
               ranged: included(g.symbol.index),
               pointed: target?.note.index === g.symbol.index,
@@ -1326,7 +1373,7 @@ function ledger(y: number) {
                 :font-weight="part.bold ? 'bold' : undefined"
                 :font-style="part.italic ? 'italic' : undefined"
                 :text-decoration="part.underline ? 'underline' : undefined"
-                :font-size="part.small ? col.size * 0.8 : undefined"
+                :font-size="part.small ? col.size * 0.8 : part.elision ? col.size * 0.9 : undefined"
                 :fill="
                   part.symbol
                     ? style.symbolColor
@@ -1569,6 +1616,11 @@ function ledger(y: number) {
   margin: auto;
   user-select: none;
 }
+.booklet-block,.booklet-gap{cursor:pointer}
+.booklet-hit{fill:transparent;stroke:transparent}
+.booklet-gap rect{fill:var(--sheet-insert);fill-opacity:.07;stroke:var(--sheet-insert);stroke-dasharray:8 6;stroke-width:2}
+.booklet-gap text{fill:var(--sheet-insert);pointer-events:none}
+.booklet-block:hover .booklet-hit,.booklet-gap:hover rect,.booklet-hit.booklet-selected,.booklet-gap rect.booklet-selected{stroke:var(--sheet-insert);stroke-width:3}
 .note,
 .syllable {
   cursor: pointer;
@@ -1629,6 +1681,11 @@ function ledger(y: number) {
 }
 .note {
   touch-action: none;
+}
+.source-match .hit {
+  fill: #e7ae3359;
+  stroke: #bc8414;
+  vector-effect: non-scaling-stroke;
 }
 .pointed .hit,
 .selected .hit {

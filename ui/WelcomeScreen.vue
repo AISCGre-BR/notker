@@ -55,7 +55,7 @@ const disabled = (id: string) => props.busy || !props.actions.has(id) || !!props
           <h2 id="welcome-start" class="welcome-greeting">{{ displayName.trim() ? t('Olá, {name}!').replace('{name}', () => displayName.trim()) : t('Começar') }}</h2>
           <button class="card primary" data-action-id="file.new" :disabled="disabled('file.new')" @click="emit('action', 'file.new')">
             <span class="primary-icon"><Plus /></span>
-            <span class="card-copy"><strong>{{ t('Nova partitura') }}</strong><small>{{ t('Escreva a letra e insira as notas.') }}</small></span>
+            <span class="card-copy"><strong>{{ t('Nova partitura') }}</strong><small>{{ t('Comece do zero, busque um canto ou use uma referência.') }}</small></span>
             <ChevronRight class="arrow" />
           </button>
           <div class="cards">

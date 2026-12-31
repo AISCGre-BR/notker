@@ -51,6 +51,11 @@ pub enum Operation {
         after: bool,
         sign: String,
     },
+    ReplaceDivision {
+        group: usize,
+        ordinal: usize,
+        sign: String,
+    },
     RemoveSign {
         group: usize,
         ordinal: usize,
@@ -1182,6 +1187,29 @@ fn change(score: &mut Score, op: Operation) -> Result<(), String> {
             after,
             sign,
         } => sign_at(score, group, anchor, after, sign)?,
+        Operation::ReplaceDivision {
+            group,
+            ordinal,
+            sign,
+        } => {
+            let replacement = parse_events(&sign);
+            let [Event::Division(division)] = replacement.as_slice() else {
+                return Err("Divisão inválida.".into());
+            };
+            let event = score
+                .groups
+                .get_mut(group)
+                .ok_or("Grupo inexistente.")?
+                .segments
+                .iter_mut()
+                .flat_map(|segment| &mut segment.events)
+                .filter(|event| control(event))
+                .nth(ordinal);
+            let Some(Event::Division(current)) = event else {
+                return Err("Selecione uma barra de divisão.".into());
+            };
+            *current = division.clone();
+        }
         Operation::RemoveSign { group, mut ordinal } => {
             let g = score.groups.get_mut(group).ok_or("Grupo inexistente.")?;
             for seg in &mut g.segments {
@@ -1576,6 +1604,42 @@ mod tests {
             invoke(score, json!({"type":"mark","index":1,"sign":sign}));
             assert_eq!(score.groups[2].notation(), format!("gr0{sign}"));
         }
+    }
+
+    #[test]
+    fn replace_only_the_selected_division() {
+        let mut doc = Format::Gabc.parse("%%\n(c4) A(g,h;z)").unwrap();
+        let score = doc.scores_mut().next().unwrap();
+        invoke(
+            score,
+            json!({"type":"replaceDivision","group":1,"ordinal":1,"sign":"::"}),
+        );
+        assert_eq!(score.groups[1].notation(), "g,h::z");
+    }
+
+    #[test]
+    fn consecutive_division_replacements_keep_their_target_and_history() {
+        let mut editor = Editor::default();
+        editor.load(Revision::parse(Format::Gabc, "%%\n(c4) A(g,h;z)").unwrap());
+        let initial = editor.revision();
+        let replace = |sign: &str| {
+            serde_json::from_value(json!({
+                "type": "replaceDivision", "group": 1, "ordinal": 1, "sign": sign
+            })).unwrap()
+        };
+        editor.edit(0, |score| change(score, replace(":"))).unwrap();
+        let first = editor.revision();
+        editor.edit(0, |score| change(score, replace("::"))).unwrap();
+        let second = editor.revision();
+        assert_eq!(second.document.scores().next().unwrap().groups[1].notation(), "g,h::z");
+        editor.history(false);
+        assert!(editor.revision() == first);
+        editor.history(false);
+        assert!(editor.revision() == initial);
+        editor.history(true);
+        assert!(editor.revision() == first);
+        editor.history(true);
+        assert!(editor.revision() == second);
     }
 
     #[test]

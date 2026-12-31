@@ -9,11 +9,13 @@ import { useGabc } from './useGabc'
 import { eraseAll } from './selection'
 import type { SourceGroup } from './gabcPositions'
 import { latexSource } from './latex'
+import { base64 } from './export'
 import { saveExport } from './provenance'
-import { transcribe, type ReferenceSource } from './reference'
+import { transcribe, pickReference, type ReferenceSource } from './reference'
 import type { MaestroMark, MaestroOperation, MaestroDraft } from './maestro'
+import type { BookletEntry, BookletBlock } from './booklet'
 import { readSession, writeSession, type LastSession } from './lastSession'
-import type { Preferences } from './preferences'
+import { readPreferences, type Preferences } from './preferences'
 import { t } from './i18n'
 import { readRecovery, writeRecovery, clearRecovery, type Recovery } from './recovery'
 import {
@@ -37,6 +39,7 @@ type View = {
   canRedo: boolean
   project?: [string,number][] | null
   maestro?: MaestroMark[][]
+  booklet?: BookletEntry[]
 }
 
 type Opened = { name: string; format: Format; view: View; path?: string | null }
@@ -66,6 +69,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
   const pages = shallowRef<Score[]>([])
   const project = ref<[string,number][] | null>(null)
   const maestro = shallowRef<MaestroMark[][]>([])
+  const booklet = shallowRef<BookletEntry[]>([])
   const piece = ref(0)
   const score = computed(() => pages.value[piece.value])
   // A letra inicial substitui apenas o modelo de uma peça nova, nunca
@@ -194,6 +198,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     recoveryGeneration++
     unmounted = true
     stopListening?.()
+    stopDropListening?.()
   })
 
   function dismiss() {
@@ -234,6 +239,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
   function show(view: View) {
     project.value=view.project??null
     maestro.value=view.maestro??[]
+    booklet.value=view.booklet??[]
     if(project.value) format.value='notker'
     else if(format.value==='notker')format.value='gabc'
     pages.value = view.pages
@@ -251,7 +257,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     try {
       return await task()
     } catch (e) {
-      fail(String(e))
+      fail(t(String(e)))
     } finally {
       busy.value = false
     }
@@ -483,6 +489,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
   // Um arquivo aberto pelo sistema enquanto o app já está em uso.
   const incoming = ref(false)
   let stopListening: (() => void) | undefined
+  let stopDropListening: (() => void) | undefined
   let unmounted = false
   listen('incoming-file', () => (incoming.value = true))
     .then((stop) => {
@@ -490,6 +497,23 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
       else stopListening = stop
     })
     .catch(() => {})
+  listen<string>('file-drop-error', (event) => fail(t(event.payload)))
+    .then((stop) => {
+      if (unmounted) stop?.()
+      else stopDropListening = stop
+    })
+    .catch(() => {})
+
+  function openDroppedCopy(file: File) {
+    return replace(async () => {
+      if (file.size > 64 * 1024 * 1024)
+        throw t('Arquivo grande demais para importar ao soltar; use Abrir.')
+      const opened = await invoke<OpenFile>('open_dropped_copy', { name: file.name, data: await base64(file) })
+      await open(opened)
+      if (!('mime' in opened)) notify(t('Cópia aberta. Salve para escolher o arquivo de destino.'))
+    })
+  }
+
   function openIncoming() {
     if (busy.value) return
     incoming.value = false
@@ -499,15 +523,17 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     })
   }
 
-  function load(kind: 'open' | 'media' | 'new' | 'example' = 'open') {
+  function load(kind: 'open' | 'media' | 'reference' | 'new' | 'example' = 'open') {
     return replace(async () => {
-      if (kind === 'new' || kind === 'example') {
+      if (kind === 'new' || kind === 'example' || kind === 'reference') {
+        const reference = kind === 'reference' ? await pickReference() : undefined
+        if (kind === 'reference' && !reference) return
         const example = kind === 'example'
         adopt({
           name: example ? 'Omnes qui in Christo.gabc' : 'Sem título.gabc',
           format: 'gabc',
           view: await invoke<View>('start_document', { example }),
-        })
+        }, reference)
         starting.value = !example
         return
       }
@@ -552,6 +578,14 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
   function maestroChange(operation: MaestroOperation) {
     return run(async () => { show(await invoke<View>('maestro_change', { piece: piece.value, operation })); return true })
   }
+  function saveBooklet(entries: (BookletBlock[] | null)[]) {
+    return run(async () => {
+      show(await invoke<View>('project_booklet', { entries }))
+      name.value = name.value.replace(/\.[^.]*$/, '') + '.notker'
+      notify(t('Composição guardada no projeto. Salve o arquivo para mantê-la.'))
+      return true
+    })
+  }
   function projectChange(operation: Record<string, unknown>, focus?:number) {
     return run(async () => {
       const view = await invoke<View>('project_change', { operation })
@@ -580,13 +614,22 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     })
   }
   function exportCollection() {
-    return run(async()=>{const folder=await invoke<string|null>('export_collection',{name:name.value.replace(/\.[^.]+$/,'')});if(folder)notify('GABC exportados para '+folder)
-    return !!folder})
+    return run(async () => {
+      const preferred = readPreferences().scoreFolder
+      const folder = await invoke<string | null>('export_collection', {
+        name: name.value.replace(/\.[^.]+$/, ''),
+        ...(preferred && { folder: preferred }),
+      })
+      if (folder) notify('GABC exportados para ' + folder)
+      return !!folder
+    })
   }
   function exportCompatible() {
     return run(async () => {
+      const preferred = readPreferences().scoreFolder
       const file = await invoke<string | null>('export_gabc_compatible', {
         name: name.value,
+        ...(preferred && { folder: preferred }),
         piece: piece.value,
       })
       if (file) notify('GABC exportado para ' + file + '.')
@@ -620,10 +663,12 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     return run(async () => {
       autoSaving.value = automatic
       try {
+        const preferred = readPreferences().scoreFolder
         const result = await invoke<Saved | null>('save_score', {
           format: target,
           name: name.value,
           choose,
+          ...(!automatic && preferred && { folder: preferred }),
           ...(automatic && { automatic: true }),
         })
         if (!result) {
@@ -710,7 +755,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     failed,
     lastError,
     pages,
-    project, projectChange, projectImport, exportCollection, maestro, maestroChange,
+    project, projectChange, projectImport, exportCollection, maestro, maestroChange, booklet, saveBooklet,
     piece,
     score,
     selected,
@@ -737,6 +782,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     openRecent,
     incoming,
     openIncoming,
+    openDroppedCopy,
     opened,
     imported,
     scanning,

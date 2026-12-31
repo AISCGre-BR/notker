@@ -7,12 +7,12 @@ export type Piece = { title: string; index?: number; text?: string }
 
 /** Grava a exportação. O Rust acrescenta os metadados e pergunta o destino. */
 export function saveExport(name: string, extension: string, data: string, pieces: Piece[]) {
-  const { author, embedSource } = readPreferences()
+  const { author, includeAuthor, embedSource } = readPreferences()
   return invoke<string | null>('export_score', {
     name,
     extension,
     data,
-    origin: { author, embedSource, pieces },
+    origin: { author: includeAuthor ? author : '', embedSource, pieces },
   })
 }
 

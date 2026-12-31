@@ -400,7 +400,7 @@ type ToolbarTab = { id: ToolbarTabId; label: string; groups: readonly ToolbarGro
 | Aparência · Estilos | Aparência da peça, Gerenciar estilos | `view.appearance`, `settings.styles` |
 | Aparência · Seções | Título, Textos, Pauta e notas, Composição, Dimensões, Notações antigas | `appearance.heading`, `appearance.text`, `appearance.music`, `appearance.layout`, `appearance.spacing`, `appearance.nabc` |
 | Estudo · Leitura | Moderna, Partitura, Letras GABC, Referência | `view.modern`, `view.score`, `view.staffLetters`, `view.reference` |
-| Estudo · Som | Interpretação rítmica, Altura original, Voltar ao início | `play.rhythm`, `play.resetPitch`, `play.start` |
+| Estudo · Som | Altura original, Voltar ao início | `play.resetPitch`, `play.start` |
 | Projeto · Organizar | Novo projeto, Transformar em projeto, Salvar projeto como | `project.new`, `project.convert`, `project.saveAs` |
 | Projeto · Saída | PDF do projeto, Exportar todos os GABC | `project.printAll`, `file.saveAsGabc` |
 

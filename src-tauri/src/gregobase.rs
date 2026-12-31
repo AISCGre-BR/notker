@@ -5,7 +5,7 @@ use crate::clean::{Clean, clean};
 use crate::editor::SharedEditor;
 use crate::files::Opened;
 use notker::document::{Format, Revision};
-use notker_render::{Engraving, Page, render_first_line};
+use notker_render::{Engraving, Page, preview_with_count};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -68,6 +68,7 @@ struct Element {
 
 pub struct Base {
     chants: Vec<Chant>,
+    usages: Vec<String>,
     /// Data de geração da cópia, AAAA-MM-DD.
     date: String,
     /// Preenchido quando não foi possível atualizar.
@@ -95,6 +96,7 @@ pub struct Found {
     warning: Option<String>,
     total: usize,
     hits: Vec<Hit>,
+    usages: Vec<String>,
 }
 
 fn today() -> u64 {
@@ -194,7 +196,17 @@ fn load(dir: &Path, fetch: impl Fn(&str) -> Result<Vec<u8>, String>) -> Result<B
     for (date, path) in backups(dir) {
         if let Ok(chants) = fs::read(&path).map_err(|e| e.to_string()).and_then(|d| parse(&d)) {
             let warning = failure.map(|e| format!("Sem atualizar ({e}). Usando a cópia salva."));
+            let usages = chants
+                .iter()
+                .filter(|c| c.duplicate_of.is_none() && c.gabc.is_some())
+                .filter_map(|c| c.usage_label.as_deref())
+                .filter(|label| !label.is_empty())
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .map(str::to_owned)
+                .collect();
             return Ok(Base {
+                usages,
                 chants,
                 date,
                 warning,
@@ -322,15 +334,28 @@ fn in_mode(chant: &Chant, mode: &str) -> bool {
     }
 }
 
+#[cfg(test)]
 fn search(chants: &[Chant], query: &str, mode: &str) -> (usize, Vec<Hit>) {
+    search_filtered(chants, query, mode, "", "")
+}
+
+fn search_filtered(
+    chants: &[Chant],
+    query: &str,
+    mode: &str,
+    notation: &str,
+    usage: &str,
+) -> (usize, Vec<Hit>) {
     let query = fold(query.trim());
     let words: Vec<_> = query.split_whitespace().collect();
-    if words.is_empty() && mode.is_empty() {
+    if words.is_empty() && mode.is_empty() && notation.is_empty() && usage.is_empty() {
         return (0, Vec::new());
     }
-    let mut found: Vec<_> = chants
+    type Candidate<'a> = (bool, bool, String, &'a Chant, String);
+    let mut found: Vec<Candidate<'_>> = chants
         .iter()
         .filter(|c| c.duplicate_of.is_none() && c.gabc.is_some() && in_mode(c, mode))
+        .filter(|c| usage.is_empty() || c.usage_label.as_deref() == Some(usage))
         .filter_map(|c| {
             let title = fold(c.incipit.as_deref().unwrap_or_default());
             let all = fold(&format!(
@@ -350,22 +375,35 @@ fn search(chants: &[Chant], query: &str, mode: &str) -> (usize, Vec<Hit>) {
                     rest.iter().all(|w| text.contains(**w))
                 })?)
             };
+            if !notation.is_empty() && has_nabc(&music(c)?) != (notation == "nabc") {
+                return None;
+            }
             Some((!title.starts_with(&query), !rest.is_empty(), title, c, place))
         })
         .collect();
-    found.sort_by(|a, b| (a.0, a.1, &a.2, a.3.id).cmp(&(b.0, b.1, &b.2, b.3.id)));
+    // Só os cem primeiros entram na resposta, mesmo numa busca sem título.
     let total = found.len();
+    let rank = |a: &Candidate<'_>, b: &Candidate<'_>| {
+        (a.0, a.1, &a.2, a.3.id).cmp(&(b.0, b.1, &b.2, b.3.id))
+    };
+    if total > 100 {
+        found.select_nth_unstable_by(100, rank);
+        found.truncate(100);
+    }
+    found.sort_by(rank);
     let hits = found
         .into_iter()
-        .take(100)
-        .map(|(_, _, _, c, source)| Hit {
-            id: c.id,
-            incipit: c.incipit.clone().unwrap_or_default(),
-            usage: c.usage_label.clone().unwrap_or_default(),
-            mode: c.mode.clone().unwrap_or_default(),
-            version: c.version.clone().unwrap_or_default(),
-            source,
-            nabc: music(c).is_some_and(|m| has_nabc(&m)),
+        .map(|(_, _, _, c, source)| {
+            let body = music(c).unwrap_or_default();
+            Hit {
+                id: c.id,
+                incipit: c.incipit.clone().unwrap_or_default(),
+                usage: c.usage_label.clone().unwrap_or_default(),
+                mode: c.mode.clone().unwrap_or_default(),
+                version: c.version.clone().unwrap_or_default(),
+                source,
+                nabc: has_nabc(&body),
+            }
         })
         .collect();
     (total, hits)
@@ -401,11 +439,24 @@ pub async fn gregobase_search(
     query: String,
     mode: String,
     refresh: bool,
+    notation: Option<String>,
+    usage: Option<String>,
 ) -> Result<Found, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let base = base(&app, refresh)?;
-        let (total, hits) = search(&base.chants, &query, &mode);
+        let filter = match notation.as_deref() {
+            Some(filter @ ("nabc" | "plain")) => filter,
+            _ => "",
+        };
+        let (total, hits) = search_filtered(
+            &base.chants,
+            &query,
+            &mode,
+            filter,
+            usage.as_deref().unwrap_or_default(),
+        );
         Ok(Found {
+            usages: base.usages.clone(),
             date: base.date.clone(),
             warning: base.warning.clone(),
             total,
@@ -426,11 +477,11 @@ fn revision(chant: &Chant, options: Clean) -> Result<Revision, String> {
     Ok(revision)
 }
 
-fn preview(chant: &Chant, options: Clean) -> Result<String, String> {
+fn preview(chant: &Chant, options: Clean) -> Result<(String, usize), String> {
     let pages = Page::for_document(&revision(chant, options)?.document);
     pages
         .first()
-        .and_then(|page| render_first_line(page, &Engraving::default()))
+        .and_then(|page| preview_with_count(page, &Engraving::default()))
         .ok_or_else(|| "Este registro não tem música.".into())
 }
 
@@ -440,7 +491,7 @@ pub async fn gregobase_preview(
     app: AppHandle,
     id: u64,
     clean: Clean,
-) -> Result<String, String> {
+) -> Result<(String, usize), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let base = base(&app, false)?;
         let chant = base.chants.iter().find(|c| c.id == id);
@@ -571,6 +622,25 @@ mod tests {
     }
 
     #[test]
+    fn keeps_the_first_hundred_in_rank_order() {
+        let chants: Vec<Chant> = (1..=205)
+            .rev()
+            .map(|id| {
+                serde_json::from_value(serde_json::json!({
+                    "id": id, "incipit": "Teste", "usage_label": "Hymnus", "gabc": {"elements":[]}
+                }))
+                .unwrap()
+            })
+            .collect();
+        let (total, hits) = search(&chants, "teste", "");
+        assert_eq!(total, 205);
+        assert_eq!(search_filtered(&chants, "", "", "", "Hymnus").0, 205);
+        assert_eq!(search_filtered(&chants, "", "", "", "Psalmus").0, 0);
+        assert_eq!(hits.len(), 100);
+        assert!(hits.iter().zip(1..=100).all(|(hit, id)| hit.id == id));
+    }
+
+    #[test]
     fn declares_nabc_and_previews_it() {
         let chant = |body: &str| Chant {
             gabc: Some(Gabc {
@@ -586,10 +656,24 @@ mod tests {
         let marked = chant("(c4) A(g|vi|h|ta) (::)");
         assert!(!search(std::slice::from_ref(&plain), "teste", "").1[0].nabc);
         assert!(search(std::slice::from_ref(&marked), "teste", "").1[0].nabc);
+        assert_eq!(
+            search_filtered(std::slice::from_ref(&plain), "", "", "nabc", "").0,
+            0
+        );
+        assert_eq!(
+            search_filtered(std::slice::from_ref(&marked), "", "", "nabc", "").0,
+            1
+        );
+        assert_eq!(preview(&plain, Clean::default()).unwrap().1, 1);
         assert!(!score(&plain).unwrap().contains("nabc-lines"));
         let document = Format::Gabc.parse(&score(&marked).unwrap()).unwrap();
         assert_eq!(document.scores().next().unwrap().notes().count(), 2);
-        assert!(preview(&marked, Clean::default()).unwrap().contains("gregall"));
+        assert!(
+            preview(&marked, Clean::default())
+                .unwrap()
+                .0
+                .contains("gregall")
+        );
     }
 
     /// `GREGOBASE=caminho cargo test -p notker-desktop -- --ignored --nocapture`
@@ -609,7 +693,7 @@ mod tests {
             }
             let start = std::time::Instant::now();
             match preview(chant, Clean::default()) {
-                Ok(svg) => {
+                Ok((svg, _)) => {
                     assert!(!svg.contains("NaN") && !svg.contains("inf\""), "{}", chant.id);
                     drawn += 1;
                     largest = largest.max(svg.len());

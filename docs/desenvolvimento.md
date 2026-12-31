@@ -95,12 +95,31 @@ fonte com as marcas, independentemente da escolha de desenhá-las no resultado.
 Gregorio ignora as linhas reservadas. Alterações estruturais que mudam a
 assinatura exigem reancoragem.
 
-O leitor .notker aceita versões 1 e 2. A primeira implementação guardava
+O leitor .notker aceita versões 1, 2 e 3. A primeira implementação guardava
 marcações num mapa `maestro` de cada grupo; ao ler, o Notker migra esse
 mapa para os GABCs correspondentes, deduplica marcas idênticas e elimina a
 representação separada quando grava. Projetos com marcações mantêm a versão 2
 do formato para proteção em leitores anteriores; sem marcas, um projeto v1
 permanece v1. A numeração do aplicativo não é alterada.
+
+A versão 3 é gravada quando há conteúdo de livreto. Cada grupo guarda
+opcionalmente o vetor `booklet`, alinhado a `chants`: cada entrada contém
+uma assinatura estrutural `basis` e seus `blocks` (texto ou JPEG local com
+dimensões e porcentagem de largura). A referência `before` é o índice do grupo
+musical no começo de uma pauta, não uma coordenada de página. Duplicar,
+mover e remover cantos movimenta seu conteúdo editorial junto. A mudança da
+música invalida a assinatura, exigindo revisão antes de imprimir; não desloca
+o texto silenciosamente. `project_booklet` atualiza a revisão atomicamente,
+sem reescrever o GABC, e permite converter uma partitura avulsa em projeto.
+O editor e a prévia forçam as fronteiras da composição em `layout.ts`.
+`editorBookletLayout` em `booklet.ts` reserva espaço na folha contínua,
+preserva os índices de edição e mostra alvos só durante a inserção.
+`BookletPanel.vue` seleciona e edita blocos pelo mesmo comando
+`project_booklet` do histórico; a prévia mantém somente ajustes temporários
+e pagina `PrintedBlock` em `pagination.ts`. O PDF usa XObjects JPEG e preserva fontes
+vetoriais; o renderizador independente continua responsável só pela partitura.
+A versão 3 impede que um leitor antigo descarte a composição ao gravar.
+Os anexos GABC de PDF não guardam a composição; seu original editável é o .notker.
 
 Projetos ZIP anteriores abrem como rascunhos. A conversão traz os cantos e a ordem,
 os nomes dos grupos e a tradição. A interpretação por nota fica no ZIP original.

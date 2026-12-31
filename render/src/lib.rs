@@ -84,7 +84,13 @@ pub fn render_page(page: &Page, options: &Options) -> String {
 /// Desenha só a primeira pauta, sem as margens do papel. Uma peça sem música
 /// não tem o que mostrar.
 pub fn render_first_line(page: &Page, engraving: &Engraving) -> Option<String> {
+    preview_with_count(page, engraving).map(|(svg, _)| svg)
+}
+
+/// A busca já distribui todas as pautas ao calcular a primeira.
+pub fn preview_with_count(page: &Page, engraving: &Engraving) -> Option<(String, usize)> {
     let mut sheet = layout::layout(page, engraving);
+    let count = sheet.systems.len();
     sheet.systems.truncate(1);
     let row = sheet.systems.first()?;
     let edge = greciliae::LINE_GAP / 2.0;
@@ -96,7 +102,7 @@ pub fn render_first_line(page: &Page, engraving: &Engraving) -> Option<String> {
         row.right - sheet.margin + 2.0 * edge,
         bottom - top,
     ];
-    Some(svg::draw_area(page, engraving, &sheet, "", area))
+    Some((svg::draw_area(page, engraving, &sheet, "", area), count))
 }
 
 fn base64(bytes: &[u8], out: &mut String) {
@@ -124,6 +130,20 @@ mod tests {
     fn svg(source: &str, options: &Options) -> String {
         let document = Format::Gabc.parse(source).unwrap();
         render(document.scores().next().unwrap(), options)
+    }
+
+    #[test]
+    fn elision_uses_small_italic_type_even_without_other_marks() {
+        let image = svg("%%\n(c4) A(g) B<e>u</e>(g) (::)", &Options::default());
+        let span = image
+            .split(">u</tspan>")
+            .next()
+            .unwrap()
+            .rsplit("<tspan")
+            .next()
+            .unwrap();
+        assert!(span.contains("font-style=\"italic\"") && span.contains("font-size="));
+        assert!(image.contains(">u</tspan>"));
     }
 
     #[test]

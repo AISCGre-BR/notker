@@ -5,6 +5,8 @@ export const startScreens = { welcome: 'Tela inicial', blank: 'Partitura em bran
 /** De que lado da sílaba clicada entra a quebra de linha. */
 export const breakSides = { after: 'Depois da sílaba clicada', before: 'Antes da sílaba clicada' } as const
 export type BreakSide = keyof typeof breakSides
+// O motor experimental permanece disponível para testes, não para reprodução normal.
+export const rhythmicInterpretationReady = false
 export type InterfaceProfile = 'beginner' | 'advanced'
 export type Preferences = {
   interfaceProfile: InterfaceProfile
@@ -23,8 +25,11 @@ export type Preferences = {
   breakSide: BreakSide
   /** Nome de tratamento local, não entra nos arquivos. */
   displayName: string
-  /** Nome gravado nos arquivos exportados. Vazio, nada é gravado. */
+  /** Nome de autoria, independente da saudação e da autorização de exportar. */
   author: string
+  includeAuthor: boolean
+  /** Vazio usa a pasta Documentos/Notker resolvida pelo sistema. */
+  scoreFolder: string
   /** Leva o GABC dentro do PDF, PNG ou SVG exportado. */
   embedSource: boolean
   /** Consultar em segundo plano as versões públicas do Notker. */
@@ -46,7 +51,9 @@ export const preferenceDefaults: Preferences = {
   breakSide: 'after',
   displayName: '',
   author: '',
-  embedSource: false,
+  includeAuthor: false,
+  scoreFolder: '',
+  embedSource: true,
   checkUpdates: true,
   autoSave: false,
 }
@@ -69,6 +76,8 @@ export function parsePreferences(raw: string | null): Preferences {
   try {
     const saved = JSON.parse(raw)
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return next
+    // Instalações antigas sem escolha explícita mantêm o comportamento anterior.
+    next.embedSource = false
     next.interfaceProfile = saved.interfaceProfile === 'beginner' || saved.interfaceProfile === 'advanced'
       ? saved.interfaceProfile : 'advanced'
     next.sidebar = next.interfaceProfile === 'beginner'
@@ -79,6 +88,9 @@ export function parsePreferences(raw: string | null): Preferences {
       if (typeof saved[key] === 'boolean') next[key] = saved[key]
     if (typeof saved.displayName === 'string') next.displayName = saved.displayName.trim().slice(0, 80)
     if (typeof saved.author === 'string') next.author = saved.author
+    // Antes desta opção, fornecer um nome já autorizava os metadados.
+    next.includeAuthor = typeof saved.includeAuthor === 'boolean' ? saved.includeAuthor : !!next.author.trim()
+    if (typeof saved.scoreFolder === 'string') next.scoreFolder = saved.scoreFolder
     if (Number.isFinite(saved.tempo)) next.tempo = clampTempo(saved.tempo)
   } catch {
     // Dados ilegíveis usam os padrões.

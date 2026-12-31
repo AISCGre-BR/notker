@@ -1,5 +1,5 @@
 use crate::editor::{SharedEditor, View};
-use notker::document::{Format, ProjectFile, ProjectGroup, Revision};
+use notker::document::{booklet_basis, BookletBlock, BookletEntry, Format, ProjectFile, ProjectGroup, Revision};
 use serde::Deserialize;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
@@ -56,6 +56,7 @@ fn named(name: String) -> Result<String, String> {
 }
 fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
     let groups = &mut project.groups;
+    for g in groups.iter_mut() { g.booklet.resize_with(g.chants.len(), BookletEntry::default); }
     let invalid = || "Grupo ou canto inexistente.".to_string();
     match op {
         Operation::Convert => {}
@@ -73,11 +74,11 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
             }
             groups.remove(group);
         }
-        Operation::AddChant { group } => groups
-            .get_mut(group)
-            .ok_or_else(invalid)?
-            .chants
-            .push("name: Sem título;\n%%\n(c4) A(g) (::)\n".into()),
+        Operation::AddChant { group } => {
+            let group = groups.get_mut(group).ok_or_else(invalid)?;
+            group.chants.push("name: Sem título;\n%%\n(c4) A(g) (::)\n".into());
+            group.booklet.push(BookletEntry::default());
+        },
         Operation::RenameChant { group, index, name } => {
             if name.contains('%') {
                 return Err("Use um nome sem comentários GABC.".into());
@@ -93,6 +94,7 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
             let group = groups.get_mut(group).ok_or_else(invalid)?;
             let chant = group.chants.get(index).ok_or_else(invalid)?.clone();
             group.chants.insert(index + 1, chant);
+            group.booklet.insert(index + 1, group.booklet[index].clone());
         }
         Operation::Remove { group, index } => {
             let group = groups.get_mut(group).ok_or_else(invalid)?;
@@ -100,6 +102,7 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
                 return Err(invalid());
             }
             group.chants.remove(index);
+            group.booklet.remove(index);
         }
         Operation::Move {
             group,
@@ -113,12 +116,14 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
                 return Err(invalid());
             }
             let chant = groups[group].chants.remove(index);
+            let booklet = groups[group].booklet.remove(index);
             let position = if group == target && position > index {
                 position - 1
             } else {
                 position
             };
             groups[target].chants.insert(position, chant);
+            groups[target].booklet.insert(position, booklet);
         }
         Operation::MoveGroup { group, target } => {
             if group >= groups.len() || target >= groups.len() {
@@ -128,6 +133,7 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
             groups.insert(target, value);
         }
     }
+    for g in groups.iter_mut() { if g.booklet.iter().all(|b| b.blocks.is_empty()) { g.booklet.clear(); } }
     if groups.iter().all(|g| g.chants.is_empty()) {
         return Err("O projeto precisa ter pelo menos um canto.".into());
     }
@@ -144,6 +150,38 @@ pub fn project_change(
     apply(&mut project, operation)?;
     Ok(editor.replace(Revision::parse(Format::Project, &project.write()?)?))
 }
+/// Guarda toda a composição de uma só vez, como revisão desfazível. None
+/// preserva os cantos que não participaram desta impressão.
+#[tauri::command]
+pub fn project_booklet(
+    editor: State<'_, SharedEditor>,
+    entries: Vec<Option<Vec<BookletBlock>>>,
+) -> Result<View, String> {
+    let mut editor = editor.lock().unwrap();
+    save_booklet(&mut editor, entries)
+}
+fn save_booklet(editor: &mut crate::editor::Editor, entries: Vec<Option<Vec<BookletBlock>>>) -> Result<View, String> {
+    let revision = editor.revision();
+    let scores: Vec<_> = revision.document.scores().collect();
+    if entries.len() != scores.len() { return Err("A coleção mudou durante a impressão.".into()); }
+    let mut project = revision.project_file()?;
+    let mut i = 0;
+    for group in &mut project.groups {
+        group.booklet.resize_with(group.chants.len(), BookletEntry::default);
+        for entry in &mut group.booklet {
+            if let Some(blocks) = &entries[i] {
+                if blocks.iter().any(|b| b.before >= scores[i].groups.len()) {
+                    return Err("Intervalo de pauta inválido.".into());
+                }
+                *entry = BookletEntry { basis: booklet_basis(scores[i]), blocks: blocks.clone() };
+            }
+            i += 1;
+        }
+        if group.booklet.iter().all(|entry| entry.blocks.is_empty()) { group.booklet.clear(); }
+    }
+    Ok(editor.replace(Revision::parse(Format::Project, &project.write()?)?))
+}
+
 #[tauri::command]
 pub async fn project_import(
     app: AppHandle,
@@ -215,6 +253,36 @@ pub async fn neume_file(app: AppHandle, data: Option<String>) -> Result<Option<S
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn booklet_is_project_only_and_follows_the_chant() {
+        use notker::document::BookletContent;
+        let original = "name: Teste;\n%%\n(c4) A(g) (::) B(h) (::)\n";
+        let mut editor = crate::editor::Editor::default();
+        editor.load(Revision::parse(Format::Gabc, original).unwrap());
+        let block = BookletBlock { id: 1, before: 2, content: BookletContent::Text { text: "Rubrica".into() } };
+        assert!(save_booklet(&mut editor, vec![Some(vec![BookletBlock { before: 400, ..block.clone() }])]).is_err());
+        assert_eq!(editor.revision().format(), Format::Gabc);
+        save_booklet(&mut editor, vec![Some(vec![block.clone()])]).unwrap();
+        let revision = editor.revision();
+        assert_eq!(revision.format(), Format::Project);
+        assert_eq!(revision.gabc_source(0).unwrap(), original);
+        let project = revision.project_file().unwrap();
+        let saved = project.write().unwrap();
+        assert!(saved.contains("\"version\": 3"));
+        let reopened = Revision::parse(Format::Project, &saved).unwrap();
+        assert!(reopened.booklet_views()[0].active);
+        assert_eq!(reopened.booklet_views()[0].blocks, vec![block]);
+        let stale = reopened.with_gabc(0, "%%\n(c4) A(g) B(h) C(i) (::)\n").unwrap();
+        assert!(!stale.booklet_views()[0].active);
+        let mut project = reopened.project_file().unwrap();
+        apply(&mut project, Operation::Duplicate { group: 0, index: 0 }).unwrap();
+        assert_eq!(project.groups[0].booklet.len(), 2);
+        apply(&mut project, Operation::AddGroup { name: "Outro".into() }).unwrap();
+        apply(&mut project, Operation::Move { group: 0, index: 1, target: 1, position: 0 }).unwrap();
+        assert_eq!(project.groups[1].booklet[0].blocks.len(), 1);
+        editor.history(false);
+        assert_eq!(editor.revision().format(), Format::Gabc);
+    }
     #[test]
     fn chant_order_history_source_and_export() {
         let original = "name: Test;\n%%\n(c4) A(h) (::)\n";

@@ -71,10 +71,39 @@ function outline(d: string) {
 }
 
 type Style = { family: string; size: number; anchor: string; color: string; fill: string }
-export function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, musicFont: string) {
+export async function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, musicFont: string, optimize = true) {
   if (!pages.length) throw new Error('Sem páginas para exportar.')
   const pdf = new PdfWriter()
   const fonts = new Map<string, ReturnType<typeof pdfFont>>()
+  const images = new Map<string, { name: string; ref: string }>()
+  function jpeg(src: string) {
+    const existing = images.get(src)
+    if (existing) return existing
+    if (!src.startsWith('data:image/jpeg;base64,')) throw new Error('Imagem incompatível no PDF.')
+    const bytes = Uint8Array.from(atob(src.slice('data:image/jpeg;base64,'.length)), c => c.charCodeAt(0))
+    if (bytes[0] !== 255 || bytes[1] !== 216) throw new Error('JPEG inválido.')
+    let width = 0, height = 0, components = 0
+    for (let i = 2; i + 8 < bytes.length;) {
+      if (bytes[i++] !== 255) break
+      while (bytes[i] === 255) i++
+      const marker = bytes[i++]
+      if (marker === 0xda || marker === 0xd9) break
+      const length = (bytes[i] << 8) | bytes[i + 1]
+      if (length < 2 || i + length > bytes.length) break
+      if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+        height = (bytes[i + 3] << 8) | bytes[i + 4]
+        width = (bytes[i + 5] << 8) | bytes[i + 6]
+        components = bytes[i + 7]
+        break
+      }
+      i += length
+    }
+    if (!width || !height || ![1, 3].includes(components)) throw new Error('JPEG inválido.')
+    const name = 'Im' + (images.size + 1)
+    const ref = pdf.stream(new Blob([bytes]), '/Type /XObject /Subtype /Image /Filter /DCTDecode' +
+      ' /Width ' + width + ' /Height ' + height + ' /BitsPerComponent 8 /ColorSpace ' + (components === 1 ? '/DeviceGray' : '/DeviceRGB'))
+    const image = { name, ref }; images.set(src, image); return image
+  }
   function font(name: string) {
     if (!fonts.has(name)) fonts.set(name, pdfFont(name, 'F' + (fonts.size + 1)))
     return fonts.get(name)!
@@ -182,6 +211,11 @@ export function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, m
         for (const child of node.children)
           if (typeof child !== 'string') paint(child, style, commands)
         break
+      case 'image': {
+        const image = jpeg(a.href ?? a['xlink:href'] ?? '')
+        commands.push(`q ${coordinate('width')} 0 0 ${num(-Number(a.height))} ${coordinate('x')} ${num(Number(a.y) + Number(a.height))} cm /${image.name} Do Q`)
+        break
+      }
       case 'text':
         commands.push(text(node, style))
         break
@@ -227,7 +261,8 @@ export function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, m
     return commands.join('\n')
   })
   const resources =
-    '/Font << ' + Array.from(fonts.values(), (face) => face.embed(pdf)).join(' ') + ' >>'
+    '/Font << ' + (await Promise.all(Array.from(fonts.values(), (face) => face.embed(pdf, optimize)))).join(' ') + ' >>' +
+    (images.size ? ' /XObject << ' + [...images.values()].map(({ name, ref }) => '/' + name + ' ' + ref).join(' ') + ' >>' : '')
   return pdf.finish(
     contents.map((commands) => pdf.page(num(width), num(height), resources, commands)),
   )

@@ -26,6 +26,60 @@ pub struct ProjectGroup {
     /// Mapa legado de projetos v2; migra para comentários GABC ao ler.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub maestro: BTreeMap<usize, Vec<Mark>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub booklet: Vec<BookletEntry>,
+}
+/// Conteúdo editorial guardado no projeto, sem alterar o GABC.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BookletEntry {
+    pub basis: String,
+    pub blocks: Vec<BookletBlock>,
+}
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct BookletBlock {
+    pub id: u64,
+    pub before: usize,
+    #[serde(flatten)]
+    pub content: BookletContent,
+}
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum BookletContent {
+    Text { text: String },
+    Image { src: String, width: u32, height: u32, name: String, percentage: u32 },
+}
+impl BookletBlock {
+    pub fn validate(&self) -> Result<usize, String> {
+        match &self.content {
+            BookletContent::Text { text } if text.len() <= 80_000 => Ok(text.len()),
+            BookletContent::Image { src, width, height, name, percentage }
+                if *width > 0 && *width <= 2400 && *height > 0 && *height <= 2400
+                    && (10..=100).contains(percentage) && name.len() <= 1024
+                    && src.len() <= 12 * 1024 * 1024
+                    && src.strip_prefix("data:image/jpeg;base64,").is_some_and(|bytes|
+                        !bytes.is_empty() && bytes.bytes().all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))) =>
+                Ok(src.len()),
+            _ => Err("Bloco editorial inválido.".into()),
+        }
+    }
+}
+/// Assinatura estrutural: alterações de altura não mudam o intervalo; mudanças
+/// na ordem, letra ou quantidade de eventos exigem revisão antes da impressão.
+pub fn booklet_basis(score: &crate::music::Score) -> String {
+    let mut hash = 0xcbf29ce484222325u64;
+    for group in &score.groups {
+        let key = format!("{:?}:{:?}:{}", group.before, group.lyric,
+            group.segments.iter().map(|s| s.events.len()).sum::<usize>());
+        for b in key.bytes().chain([255]) {
+            hash = (hash ^ u64::from(b)).wrapping_mul(0x100000001b3);
+        }
+    }
+    format!("{hash:016x}")
+}
+#[derive(Debug, serde::Serialize)]
+pub struct BookletView {
+    pub blocks: Vec<BookletBlock>,
+    pub active: bool,
 }
 impl ProjectGroup {
     pub fn new(name: String, chants: Vec<String>) -> Self {
@@ -33,6 +87,7 @@ impl ProjectGroup {
             name,
             chants,
             maestro: BTreeMap::new(),
+            booklet: Vec::new(),
         }
     }
 }
@@ -40,13 +95,30 @@ impl ProjectFile {
     pub fn read(source: &str) -> Result<Self, String> {
         let mut project: Self =
             serde_json::from_str(source).map_err(|e| format!("Projeto inválido: {e}"))?;
-        if !matches!(project.version, 1 | 2)
+        if !matches!(project.version, 1 | 2 | 3)
             || project.groups.is_empty()
             || project.groups.iter().all(|g| g.chants.is_empty())
         {
             return Err("Versão de projeto não suportada ou projeto sem cantos.".into());
         }
+        let mut total = 0usize;
         for group in &mut project.groups {
+            if group.booklet.len() > group.chants.len() {
+                return Err("Blocos fora dos cantos do projeto.".into());
+            }
+            for entry in &group.booklet {
+                if entry.blocks.len() > 200 || entry.basis.len() > 32 {
+                    return Err("Quantidade de blocos editoriais inválida.".into());
+                }
+                let mut ids = std::collections::BTreeSet::new();
+                for block in &entry.blocks {
+                    if !ids.insert(block.id) { return Err("ID de bloco repetido.".into()); }
+                    total += block.validate()?;
+                    if total > 24 * 1024 * 1024 {
+                        return Err("O conteúdo editorial ultrapassa 24 MB.".into());
+                    }
+                }
+            }
             for (index, legacy) in std::mem::take(&mut group.maestro) {
                 if legacy.len() > 2000 {
                     return Err("Quantidade de marcações inválida.".into());
@@ -72,7 +144,9 @@ impl ProjectFile {
     pub fn write(&self) -> Result<String, String> {
         // Projetos sem marcas continuam v1. A versão 2 impede que um Notker
         // antigo abra e descarte silenciosamente a camada ao salvar.
-        let version = if self
+        let version = if self.groups.iter().any(|g| g.booklet.iter().any(|b| !b.blocks.is_empty())) {
+            3
+        } else if self
             .groups
             .iter()
             .any(|g| {
@@ -298,6 +372,20 @@ impl Revision {
                 active: mark.active(&signature, count),
                 draft: mark.draft,
             }).collect()
+        }).collect()
+    }
+
+    pub fn booklet_views(&self) -> Vec<BookletView> {
+        if self.format != Format::Project { return Vec::new() }
+        let Ok(project) = ProjectFile::read(&self.template) else { return Vec::new() };
+        let entries = project.groups.iter().flat_map(|g| (0..g.chants.len()).map(|i| g.booklet.get(i)));
+        self.document.scores().zip(entries).map(|(score, entry)| {
+            let Some(entry) = entry else { return BookletView { blocks: vec![], active: true } };
+            BookletView {
+                active: entry.blocks.is_empty() || (entry.basis == booklet_basis(score)
+                    && entry.blocks.iter().all(|b| b.before < score.groups.len())),
+                blocks: entry.blocks.clone(),
+            }
         }).collect()
     }
 

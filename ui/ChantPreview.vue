@@ -7,6 +7,7 @@ import type { Clean } from './clean'
 const props = defineProps<{ id: number; clean: Clean }>()
 const box = ref<HTMLElement>()
 const svg = ref('')
+const systems = ref(0)
 const failed = ref(false)
 let observer: IntersectionObserver | undefined
 
@@ -15,9 +16,12 @@ let generation = 0
 async function load() {
   const mine = ++generation
   visible = true
+  failed.value = false
   try {
-    const drawing = await invoke<string>('gregobase_preview', { id: props.id, clean: props.clean })
-    if (mine === generation) svg.value = drawing
+    const [image, count] = await invoke<[string, number]>('gregobase_preview', { id: props.id, clean: props.clean })
+    if (mine !== generation) return
+    svg.value = image
+    systems.value = count
   } catch {
     if (mine === generation) failed.value = true
   }
@@ -44,7 +48,10 @@ onBeforeUnmount(() => observer?.disconnect())
 <template>
   <span v-if="failed" class="sc-list__date">{{ translate('Prévia indisponível') }}</span>
   <!-- O SVG vem do renderizador do Notker, que escapa os textos do canto. -->
-  <span v-else ref="box" class="preview" aria-hidden="true" v-html="svg"></span>
+  <span v-if="systems && !failed" class="sc-list__date">
+    {{ systems === 1 ? translate('Só uma pauta') : systems + ' ' + translate('pautas') }}
+  </span>
+  <span v-show="!failed" ref="box" class="preview" aria-hidden="true" v-html="svg"></span>
 </template>
 
 <style scoped>

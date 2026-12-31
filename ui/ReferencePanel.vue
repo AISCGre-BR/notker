@@ -5,7 +5,7 @@ import { X } from '@lucide/vue'
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { useTrackpad, viewGesture, zoomCentre } from './viewTools'
-import { drawPage, imageUrl, loadPdf, type ReferenceSource } from './reference'
+import { pickReference, drawPage, imageUrl, loadPdf, type ReferenceSource } from './reference'
 
 const props = defineProps<{ source?: ReferenceSource }>()
 const review = shallowRef<ReferenceSource['review']>()
@@ -38,11 +38,14 @@ function close() {
   review.value = undefined
   showOmr.value = false
 }
-function pick(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (file) void open({ file })
+async function pick() {
+  const before = generation
+  try {
+    const source = await pickReference()
+    if (source && before === generation) await open(source)
+  } catch (reason) {
+    if (before === generation) error.value = translate(String(reason))
+  }
 }
 async function open(source?: ReferenceSource) {
   close()
@@ -112,10 +115,9 @@ onBeforeUnmount(close)
 <template>
   <div class="reference sc-panel">
     <div class="sc-panel__head">
-      <label class="pick sc-btn sc-btn--elevated">
-        Abrir PDF ou imagem
-        <input type="file" accept=".pdf,image/*" @change="pick" />
-      </label>
+      <button class="pick sc-btn sc-btn--elevated" @click="pick">
+        {{ translate('Abrir PDF ou imagem') }}
+      </button>
       <span class="sc-serif" :title="name">{{ name }}</span>
       <input
         :value="Math.round(zoom)"
@@ -213,11 +215,6 @@ onBeforeUnmount(close)
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.pick input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
 }
 .pick:focus-within {
   outline: 2px solid var(--focus);

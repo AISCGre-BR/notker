@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { t as translate } from './i18n'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ArrowDown, ArrowUp, Replace, X } from '@lucide/vue'
 import type { Span } from './gabcPositions'
-import { findGabc, replaceGabc } from './gabcSearch'
+import { findGabc, replaceGabc, type SearchHit } from './gabcSearch'
 
-const props = defineProps<{ text: string; disabled: boolean }>()
-const emit = defineEmits<{ match: [span?: Span]; edit: [text: string]; close: [] }>()
+import { shortcutDefaults, type Shortcuts } from './shortcuts'
+const props = defineProps<{ text: string; disabled: boolean; shortcuts?: Shortcuts }>()
+function actionTitle(label: string, id: string) {
+  const key = (props.shortcuts ?? shortcutDefaults)[id]
+  return translate(label) + (key ? ' (' + key + ')' : '')
+}
+const emit = defineEmits<{ match: [span?: Span]; hits: [items: SearchHit[]]; edit: [text: string]; close: [] }>()
 const visible = ref(false)
 const replacing = ref(false)
 const input = ref<HTMLInputElement>()
@@ -17,6 +22,7 @@ const regex = ref(false)
 const ignoreCase = ref(false)
 const result = computed(() => findGabc(props.text, query.value, regex.value, ignoreCase.value))
 const hits = computed(() => result.value.hits)
+watch(() => visible.value ? hits.value : [], (items) => emit('hits', items))
 const index = computed(() => hits.value.findIndex((hit) => hit.start === offset.value))
 function show(i: number) {
   const n = hits.value.length
@@ -103,14 +109,14 @@ defineExpose({ visible, open, close, next })
         Aa
       </button>
       <span role="status">{{ hits.length ? index + 1 + '/' + hits.length : '0' }}</span>
-      <button :title="translate('Anterior (Shift+F3)')" :disabled="!hits.length" @click="next(true)">
+      <button :title="actionTitle('Anterior', 'code.previousMatch')" :disabled="!hits.length" @click="next(true)">
         <ArrowUp />
       </button>
-      <button :title="translate('Próximo (F3)')" :disabled="!hits.length" @click="next()">
+      <button :title="actionTitle('Próximo', 'code.nextMatch')" :disabled="!hits.length" @click="next()">
         <ArrowDown />
       </button>
       <button
-        :title="translate('Substituir (Ctrl+H)')"
+        :title="actionTitle('Substituir', 'code.replace')"
         :aria-expanded="replacing"
         @click="replacing = !replacing"
       >

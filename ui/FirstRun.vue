@@ -21,6 +21,20 @@ onMounted(() => dialog.value?.focus())
         <p>{{ t('Escolha como prefere trabalhar. Você pode mudar tudo depois em Configurações.') }}</p>
       </div>
       <div class="setup-body">
+        <InitialPreferences v-model="draft" section="language" :theme="theme" />
+        <fieldset>
+          <legend>{{ t('Identificação') }}</legend>
+          <InitialPreferences v-model="draft" section="identity" :theme="theme" />
+          <InitialPreferences v-model="draft" section="author" :theme="theme" />
+        </fieldset>
+        <fieldset>
+          <legend>{{ t('Salvamento') }}</legend>
+          <InitialPreferences v-model="draft" section="folder" :theme="theme" />
+        </fieldset>
+        <fieldset class="export-field">
+          <legend>{{ t('Arquivos exportados') }}</legend>
+          <InitialPreferences v-model="draft" section="export" :theme="theme" />
+        </fieldset>
         <fieldset>
           <legend>{{ t('Interface') }}</legend>
           <InitialPreferences v-model="draft" section="interface" :theme="theme" @theme="emit('theme', $event)" />
@@ -32,10 +46,6 @@ onMounted(() => dialog.value?.focus())
         <fieldset>
           <legend>{{ t('Som') }}</legend>
           <InitialPreferences v-model="draft" section="sound" :theme="theme" />
-        </fieldset>
-        <fieldset class="export-field">
-          <legend>{{ t('Arquivos exportados') }}</legend>
-          <InitialPreferences v-model="draft" section="export" :theme="theme" />
         </fieldset>
       </div>
       <div class="sc-dialog__actions setup-actions">

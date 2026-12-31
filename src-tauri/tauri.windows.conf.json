@@ -1,0 +1,14 @@
+{
+  "app": {
+    "windows": [
+      {
+        "title": "Notker",
+        "dragDropEnabled": false,
+        "width": 1400,
+        "height": 900,
+        "minWidth": 850,
+        "minHeight": 560
+      }
+    ]
+  }
+}

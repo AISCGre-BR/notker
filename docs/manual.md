@@ -63,8 +63,8 @@ modo. Ao inserir e com a borracha, a mesa também ganha uma moldura colorida.
 
 | Ferramenta | O que o clique faz |
 | --- | --- |
-| **Selecionar** | Escolhe qualquer elemento: nota, sinal, neuma NABC, letra, barra ou título. O clique duplo abre o editor dele. Arrastar uma nota muda a altura; arrastar a partir de um espaço vazio desenha um retângulo de seleção. |
-| **Mão** | Só move a folha. Nem o clique nem as teclas alteram a peça. |
+| **Selecionar** | Escolhe qualquer elemento: nota, sinal, neuma NABC, letra, barra ou título. Um clique em uma nota, clave, divisão ou neuma NABC mostra a paleta correspondente; o painel recolhido continua recolhido. Use **Todas as ferramentas** para acessar as demais paletas. O clique duplo abre o editor do elemento. Arrastar uma nota muda a altura; arrastar a partir de um espaço vazio desenha um retângulo de seleção. |
+| **Mão** (`H`) | Só move a folha. Nem o clique nem as teclas alteram a peça. |
 | **Zoom** | Amplia no ponto clicado, ou o trecho que você arrastar. `Shift` + clique e o botão direito afastam. |
 | **Inserir** | Cada clique na pauta põe a última forma escolhida na paleta. |
 | **Borracha** | Apaga o elemento clicado. |
@@ -78,7 +78,7 @@ Usar **Abrir PDF ou imagem** dentro do painel troca apenas a referência e mant�
 
 ## Arquivos
 
-Na primeira abertura, escolha idioma, nome ou apelido para a saudação, perfil da interface, tema, vista e tela inicial, se deseja ouvir cada nota ao editar e se deseja guardar a partitura editável dentro de PDFs e imagens exportados. Confirme em **Começar a usar**. As mesmas opções ficam em **Configurações**, sem precisar refazer a configuração inicial. Instalações que já guardaram preferências não precisam responder novamente.
+Na primeira abertura, escolha idioma, nome ou apelido para a saudação e, se quiser, o nome do autor da edição a gravar nos metadados dos arquivos exportados. Escolha também a **Pasta do Notker** (Documentos/Notker por padrão), perfil da interface, tema, vista e tela inicial, e se deseja ouvir cada nota ao editar. A opção de guardar a partitura editável dentro de PDFs e imagens exportados começa marcada em instalações novas; pode desmarcá-la. Confirme em **Começar a usar**. As mesmas opções ficam em **Configurações**, sem precisar refazer a configuração inicial. Instalações que já guardaram preferências não precisam responder novamente.
 
 Ao abrir sem arquivo (com a tela inicial selecionada nas preferências), a tela inicial oferece **Nova partitura**, **Novo projeto**, **Abrir…**,
 **Buscar no GregoBase**, **Copiar de um PDF ou imagem**, **Partitura de exemplo** e os últimos arquivos abertos. O exemplo
@@ -91,9 +91,37 @@ Ao abrir sem arquivo (com a tela inicial selecionada nas preferências), a tela 
 | Abrir `.gabc`, `.nabc`, PDF ou imagem | **Arquivo → Abrir…** |
 | Buscar um canto no GregoBase | **Arquivo → Buscar no GregoBase…** |
 | Salvar no arquivo aberto | **Arquivo → Salvar** (`Ctrl+S`) |
-| Salvar com outro nome | **Arquivo → Salvar como GABC…** (`Ctrl+Shift+S`) |
+| Salvar com outro nome | **Arquivo → Salvar como…** (`Ctrl+Shift+S`) |
 | Reabrir um dos últimos arquivos | **Últimos arquivos abertos**, na tela inicial e no fim do menu **Arquivo** |
 | Título, modo, autor e outros cabeçalhos | **Arquivo → Título e dados da peça…** (`Ctrl+Shift+M`), ou clique duplo no título da folha |
+
+**Nova partitura** abre três opções. Escolha **Começar do zero**, procure uma peça
+no GregoBase ou abra um PDF ou uma imagem como referência ao lado da pauta em
+branco. Para trocar só o original durante a edição, use **Abrir PDF ou imagem**
+no painel **Referência**. Também é possível arrastar uma partitura, PDF ou imagem
+do gerenciador de arquivos e soltá-la na janela do editor. Solte um arquivo por
+vez; o Notker confirma a saída de uma peça com alterações. No Linux e macOS,
+uma partitura recebida pelo sistema pode ser vinculada ao arquivo original;
+quando a WebView fornece apenas o conteúdo (inclusive no Windows), soltar
+abre uma cópia editável e o primeiro salvamento pede o destino. Use **Abrir…** para editar o original no Windows ou importar arquivos
+grandes.
+
+### Histórico local com Git
+
+Para uma partitura ou projeto já salvo, use **Arquivo → Histórico e alterações (Git)**
+ou a ação Git na aba **Projeto**. Com o Git instalado e o arquivo em um
+repositório local, o diálogo mostra branch, estado, histórico recente e
+diferenças preparadas e não preparadas do arquivo. A consulta é somente leitura,
+não inclui outros arquivos e mostra o conteúdo salvo no disco, não o rascunho
+do editor. Atualize a consulta após salvar. Ainda não há inicialização de
+repositórios, commits, sincronização remota ou resolução de conflitos pelo Notker.
+
+Na vista Código ou Dividido, um GABC salvo em Git exibe a autoria da linha
+atual abaixo do código: autor, data e horário local, hash abreviado e mensagem
+do commit. Passe o mouse para consultar o hash completo. Linhas novas ou
+alteradas sem commit são indicadas como tal, inclusive alterações ainda não
+salvas; mudar a posição de uma linha intacta não muda sua autoria. Projetos
+.notker não têm essa indicação por linha, pois guardam os GABC em JSON.
 
 ### Abrir PDF ou imagem
 
@@ -121,8 +149,11 @@ O Notker baixa a base de
 últimas cópias, usadas quando não há conexão. A primeira busca precisa de rede.
 Escreva partes do título, do tipo (como *introitus*) ou do livro (como *liber usualis*) e, se quiser,
 escolha o modo ao lado. Só com o modo, a lista traz todos os cantos dele.
-Cada resultado mostra a primeira pauta do canto. O selo vermelho com um neuma
-indica que ele tem notação NABC. Com o campo vazio e sem modo escolhido, a janela mostra as
+Combine a busca com o tipo de canto e o filtro **Com NABC** ou **Sem NABC**.
+Cada resultado mostra o identificador, a primeira pauta e a quantidade de pautas
+calculada com o estilo padrão da prévia. Uma versão com uma única pauta pode
+trazer a melodia de uma estrofe inteira. O selo vermelho indica NABC.
+Com o campo vazio e sem filtros, a janela mostra as
 **Últimas buscas**: clique em uma para repeti-la, ou em **Limpar** para esquecer todas.
 
 **Retirar sinais.** A seção **Retirar sinais ao abrir** começa expandida. Clique no título para
@@ -143,7 +174,9 @@ subtítulo, a referência e o modo; são os mesmos ajustes do painel **Aparênci
 edição exigir reformatar, aparece um aviso antes de gravar.
 
 **Gravação.** Peças novas, recuperadas ou do GregoBase pedem um nome na primeira
-vez. Se o arquivo mudou fora do Notker depois de aberto, o app pergunta antes de
+vez. Para partituras e projetos, a janela sugere a pasta **Notker** em Documentos
+e cria a pasta se necessário. Você pode escolher outro destino. Se o arquivo mudou
+fora do Notker depois de aberto, o app pergunta antes de
 substituí-lo. Arquivos antigos em Windows-1252 são abertos e gravados em UTF-8,
 também com aviso.
 
@@ -158,6 +191,11 @@ e associa os arquivos `.gabc` e `.nabc`.
 <!-- fim -->
 
 ## Notas e neumas
+
+Ao selecionar uma nota, o painel lateral mostra as ferramentas de edição e
+as divisões. Use **Todas as ferramentas** para acessar o restante ou pesquise
+pelo nome. Para trocar uma barra, clique nela e escolha outra divisão na
+paleta. A mesma barra continua marcada depois da troca, permitindo escolher outro tipo sem clicar novamente na pauta. `Ctrl+Z` desfaz a troca.
 
 ### Inserir
 
@@ -476,7 +514,9 @@ Em **Dividido** ou **Código**, o texto válido é aplicado após uma pausa de
 - Ao abrir ou colar GABC com episemas ou moras, escolha se quer retirar os sinais.
   Uma partitura limpa ao abrir entra como rascunho.
 - `Ctrl+F` localiza e `Ctrl+H` substitui; `.*` ativa expressões regulares e
-  `Aa` ignora maiúsculas.
+  `Aa` ignora maiúsculas. Na vista **Dividido**, a pauta destaca as notas de todas
+  as ocorrências enquanto a busca está aberta. Uma ocorrência na letra destaca
+  as notas da sílaba. Os cabeçalhos ficam no código.
 - Um erro mostra linha e coluna; a última pauta válida continua visível.
   **Reverter** descarta o rascunho.
 
@@ -523,6 +563,8 @@ maiúsculas e nenhuma capitular. A Crimson Pro substitui a Minion Pro, que não 
 **Tamanhos.** Os controles deslizantes cobrem a faixa usual. No campo ao lado, digite um valor menor ou
 maior, de 25% a 400% do padrão (as margens vão de 0 a 300%).
 
+Na prévia de impressão, abra **Estilo** para escolher um estilo ou ajustar os
+mesmos controles de aparência do editor. As mudanças também valem ao voltar à partitura.
 Ao imprimir várias peças juntas, todas usam o estilo da peça aberta.
 
 As seções começam fechadas, e o painel lembra as que você deixou abertas.
@@ -575,7 +617,39 @@ Na aba **Início**, clique em **Exportar PDF** ou pressione `Ctrl+P`. O menu
 **Arquivo → Imprimir ou exportar PDF…** abre a mesma prévia. Ajuste o papel,
 as margens, o cabeçalho, o rodapé e a numeração. Use **Imprimir…** para abrir o
 diálogo do sistema ou **Exportar PDF…** para salvar as páginas em PDF vetorial
-com as fontes incorporadas. As notas e letras continuam nítidas ao ampliar.
+com as fontes incorporadas. O exportador reduz as fontes estáticas compatíveis
+aos glifos necessários (incluindo componentes) e comprime os dados quando
+possível. Fontes não compatíveis ou que proíbem subconjuntos são mantidas
+inteiras. As notas e letras continuam nítidas ao ampliar.
+
+### Compor livretos e folhetos
+
+Na vista Partitura ou Dividido, procure **Conteúdo entre pautas** nas abas
+**Início** e **Texto**, ou use o menu **Inserir**. Escolha **Adicionar imagem**
+ou **Adicionar texto** e clique em um dos intervalos destacados na partitura.
+Selecione o arquivo local ou digite o texto no painel lateral e confirme a
+inserção. O Notker reserva a altura necessária, sem dividir uma capitular que
+ocupa várias pautas. Se não houver intervalo disponível, insira uma quebra de
+linha ou ajuste a capitular.
+
+Clique em um bloco da partitura para editar o texto, a largura da imagem ou
+removê-lo pelo painel lateral. Use **Desfazer** e **Refazer** para voltar ou
+repetir a alteração. A imagem é incorporada como JPEG e o texto e as notas
+permanecem vetoriais no PDF. O tamanho máximo da imagem de entrada é 16 MB,
+com redução a 2400 px no maior lado. A coleção mantém até 24 MiB de conteúdo
+editorial.
+
+A inserção transforma uma partitura avulsa em um projeto .notker; salve o
+projeto para conservar o conteúdo. O GABC original não é alterado. Se a
+estrutura musical mudar, revise os blocos antigos antes de imprimir; a
+partitura sinaliza a necessidade de revisão e não os desloca silenciosamente.
+
+Use **Arquivo → Compor livreto…** para definir papel, margens, ordem, quebras
+de página e peças anexadas. O conteúdo salvo no projeto é carregado
+automaticamente. Alterações editoriais feitas apenas nessa prévia valem para
+a impressão atual; para guardá-las, edite o conteúdo na partitura. O conteúdo
+editorial está na composição de PDF e impressão, não nas exportações de uma
+partitura isolada em GABC, LaTeX, SVG ou PNG, nem na vista moderna.
 
 Para exportar a peça ativa, abra a aba **Projeto** e procure o grupo **Exportar**.
 Os mesmos formatos ficam no menu **Arquivo**.
@@ -652,8 +726,7 @@ se preferir fazer a consulta manualmente.
 
 Em **Configurações…**, escolha o idioma da interface. Em **Exibir**, ative **Letras GABC na pauta**
 para consultar as posições de cada linha e espaço durante a edição. A impressão sai sem a legenda.
-Em **Ouvir**, marque **Interpretação rítmica** para variar a duração das notas conforme a divisão,
-a sílaba e os sinais GABC e NABC. O andamento continua a ser ajustado em BPM.
+A reprodução usa durações regulares; o andamento é ajustado em BPM.
 
 **Editar → Configurações…** (`Ctrl+,`). A navegação separa **Geral**, **Edição e som**, **Exportação**, **Estilos**, **Atalhos** e **Memória do Notker**. As mudanças valem na hora e ficam neste computador.
 
@@ -665,15 +738,16 @@ a sílaba e os sinais GABC e NABC. O andamento continua a ser ajustado em BPM.
 | **Ponto depois de ℣, ℟ e Ⱥ** | Põe o ponto ao inserir o símbolo na letra. |
 | **Cor de ℣, ℟ e Ⱥ** | Cor desses símbolos no estilo geral. |
 | **Estilos** | Escolhe e ajusta o estilo geral; cria, renomeia e exclui os seus. |
-| **Autor** | Nome gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado. |
-| **Guardar a partitura editável** | Em **Exportação**, escolha **Sim, guardar** para reabrir o PDF, PNG ou SVG no Notker e editar a partitura. O GABC e os comentários ficam acessíveis a quem receber o arquivo. Vem desligado. |
+| **Nome do autor** | Em Exportação, identifique o trabalho de edição e marque **Incluir meu nome nas partituras exportadas** para gravá-lo nos metadados de PDF, PNG e SVG. Não muda a autoria do canto no GABC. |
+| **Pasta do Notker** | Em Geral, escolha a pasta sugerida ao salvar novas partituras e projetos. O padrão é Documentos/Notker; não move arquivos existentes. |
+| **Guardar a partitura editável** | Em **Exportação**, escolha **Sim, guardar** para reabrir o PDF, PNG ou SVG no Notker e editar a partitura. O GABC e os comentários ficam acessíveis a quem receber o arquivo. Vem ligado para instalações novas; as preferências existentes são preservadas. |
 | **Vista inicial** | Partitura, Dividido ou Código ao abrir o app. |
 | **Começar com** | Tela inicial (padrão), partitura em branco ou **Retomar última sessão**, quando nenhum arquivo é aberto. |
 | **Verificar atualizações automaticamente** | Consulta as versões estáveis em segundo plano. Pode ser desligada; a consulta manual continua disponível. |
 | **Salvamento automático** | Em Geral, permite gravar revisões válidas de documentos já salvos após cinco segundos sem alterações. Vem desligado. |
 | **Ouvir a nota ao editar** | Toca a nota inserida ou movida. |
 | **Andamento padrão, em BPM** | Andamento ao abrir o app. O campo ao lado do botão de tocar vale só para a sessão. |
-| **Atalhos** | Troca as combinações das nove ações principais. |
+| **Atalhos** | Pesquisa e configura os atalhos das ações do registro, mesmo quando indisponíveis na seleção atual. |
 | **Memória do Notker** | **Apagar memória…** volta ao estado da primeira abertura: configurações, atalhos, estilos, cores, últimos arquivos e buscas, última sessão e cópia de recuperação. Se quiser, apaga também a base do GregoBase. As partituras não são alteradas. |
 
 ### Retomar o último trabalho
@@ -736,10 +810,16 @@ de recuperação de rascunhos.
 | Selecionar tudo | `Ctrl+A` |
 | Copiar, recortar, colar, duplicar | `Ctrl+C`, `Ctrl+X`, `Ctrl+V`, `Ctrl+D` |
 | Ouvir ou pausar | `Espaço` |
+| Mão | `H` |
 | Sair da ferramenta ou seleção | `Esc` |
 
-Os nove atalhos das quatro primeiras linhas depois das configurações podem ser trocados em
-**Editar → Configurações…**, aba **Atalhos**.
+Em **Editar → Configurações…**, aba **Atalhos**, pesquise qualquer comando
+do registro por nome, menu ou sinônimo. Clique no campo e pressione a
+combinação desejada; o botão ao lado remove o atalho. Conflitos são rejeitados.
+Atalhos de uma única tecla não interferem na digitação de GABC ou de texto.
+Esc continua a servir como saída de segurança; operações de edição nativa
+de texto e autocompletar preservam suas teclas no contexto correspondente.
+Arquivos recentes são entradas dinâmicas, não comandos configuráveis.
 
 <!-- só no repositório -->
 ## Terminal e biblioteca

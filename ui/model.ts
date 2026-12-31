@@ -172,6 +172,7 @@ export type Operation =
   | { type: 'splitNabc'; index: number }
   | { type: 'alignNabc'; group: number; left: number; count: number | null }
   | { type: 'sign'; group: number; anchor: number | null; after: boolean; sign: string }
+  | { type: 'replaceDivision'; group: number; ordinal: number; sign: string }
   | { type: 'removeSign'; group: number; ordinal: number }
   | {
       type: 'noteExtra'

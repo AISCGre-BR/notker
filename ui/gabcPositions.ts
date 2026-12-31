@@ -5,6 +5,26 @@ import type { Range } from './model'
 export type Span = [number, number]
 export type SourceGroup = { lyric: Span; notes: Span[]; end: number }
 
+/** Percorre ocorrências ordenadas e campos uma só vez, inclusive em expressões regulares. */
+export function matchingNotes(groups: SourceGroup[], hits: { start: number; end: number }[]) {
+  const indices = new Set<number>()
+  let cursor = 0
+  let index = 0
+  function overlaps([from, to]: Span) {
+    while (cursor < hits.length && (hits[cursor].end <= from || hits[cursor].start === hits[cursor].end)) cursor++
+    return from < to && cursor < hits.length && hits[cursor].start < to
+  }
+  for (const group of groups) {
+    if (cursor === hits.length) break
+    const lyric = overlaps(group.lyric)
+    for (const note of group.notes) {
+      if (lyric || overlaps(note)) indices.add(index)
+      index++
+    }
+  }
+  return indices
+}
+
 export function notesAt(groups: SourceGroup[], start: number, end: number, typed = false) {
   let first: number | undefined
   let last = 0

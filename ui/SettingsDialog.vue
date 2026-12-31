@@ -9,11 +9,13 @@ import type { Engraving } from './engraving'
 import type { Preset } from './presets'
 import { breakSides, clampTempo, type Preferences } from './preferences'
 import type { Shortcuts } from './shortcuts'
+import type { Menu } from './actions'
 import type { Theme } from './theme'
 import InitialPreferences from './InitialPreferences.vue'
 
 export type SettingsSection = 'general' | 'editing' | 'export' | 'styles' | 'shortcuts' | 'memory'
 const props = defineProps<{
+  menus: Menu[]
   section: SettingsSection
   theme: Theme
   score: boolean
@@ -87,7 +89,10 @@ function setTempo(event: Event) {
         <div ref="content" class="settings-content">
           <h2 class="section-title">{{ translate(sections[section].label) }}</h2>
           <div v-if="section === 'general'" class="settings-fields">
+            <h3>{{ translate('Identificação') }}</h3>
+            <InitialPreferences v-model="preferences" section="identity" :theme="theme" />
             <h3>{{ translate('Interface') }}</h3>
+            <InitialPreferences v-model="preferences" section="language" :theme="theme" />
             <InitialPreferences v-model="preferences" section="interface" :theme="theme" @theme="emit('theme', $event)" />
             <div class="row">
               <span>{{ translate('Aparência da partitura') }}<small>{{ translate('Fontes, cores, espaços e NABC, ao lado da pauta.') }}</small></span>
@@ -105,6 +110,7 @@ function setTempo(event: Event) {
               <input name="check-updates" type="checkbox" :checked="preferences.checkUpdates" @change="set({ checkUpdates: ($event.target as HTMLInputElement).checked })" />
             </label>
             <h3>{{ translate('Salvamento') }}</h3>
+            <InitialPreferences v-model="preferences" section="folder" :theme="theme" />
             <label class="row">
               <span>{{ translate('Salvamento automático') }}<small>{{ translate('Grava arquivos já salvos após 5 segundos sem alterações. Se houver um conflito, pede que você salve manualmente.') }}</small></span>
               <input name="auto-save" type="checkbox" :checked="preferences.autoSave" @change="set({ autoSave: ($event.target as HTMLInputElement).checked })" />
@@ -161,20 +167,7 @@ function setTempo(event: Event) {
             </label>
           </div>
           <div v-else-if="section === 'export'" class="settings-fields">
-            <label class="row">
-              <span
-                >{{ translate('Autor') }}<small
-                  >{{ translate('Gravado nos metadados do PDF, PNG e SVG. Vazio, nenhum nome é gravado.') }}</small
-                ></span
-              >
-              <input
-                class="sc-input author-input"
-                maxlength="180"
-                :placeholder="translate('Opcional')"
-                :value="preferences.author"
-                @change="set({ author: ($event.target as HTMLInputElement).value.trim() })"
-              />
-            </label>
+            <InitialPreferences v-model="preferences" section="author" :theme="theme" />
             <InitialPreferences v-model="preferences" section="export" :theme="theme" />
           </div>
           <div v-else-if="section === 'memory'" class="settings-fields">
@@ -214,7 +207,7 @@ function setTempo(event: Event) {
             />
           </div>
           <div v-else class="settings-fields">
-            <ShortcutEditor v-model="shortcuts" />
+            <ShortcutEditor v-model="shortcuts" :menus="menus" />
           </div>
         </div>
       </div>
@@ -243,7 +236,7 @@ h3:not(:first-child) { border-top: 1px solid var(--rule-soft); padding-top: 18px
 .row { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 34px; }
 .row > span { min-width: 0; }
 .row small { display: block; color: var(--ink-muted); font-size: 12px; line-height: 1.45; margin-top: 3px; }
-.row .sc-select, .author-input { width: 210px; max-width: 48%; flex-shrink: 0; }
+.row .sc-select { width: 210px; max-width: 48%; flex-shrink: 0; }
 .tempo-input { width: 80px; }
 .reset { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--rubric); border-radius: var(--radius-md); }
 .reset p { margin: 0; line-height: 1.45; }
@@ -257,5 +250,5 @@ h3:not(:first-child) { border-top: 1px solid var(--rule-soft); padding-top: 18px
   .nav-item { min-height: 32px; padding: 7px 9px; gap: 6px; }
   .settings-content { padding: 0 6px 8px; }
 }
-@media (max-width: 450px) { .row { flex-wrap: wrap; gap: 8px; } .row .sc-select, .author-input { max-width: 100%; width: auto; } }
+@media (max-width: 450px) { .row { flex-wrap: wrap; gap: 8px; } .row .sc-select { max-width: 100%; width: auto; } }
 </style>

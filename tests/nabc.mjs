@@ -121,7 +121,7 @@ assert.deepEqual(nabcIssues(broken, { ...defaults, nabcMode: 'hidden' }), [
 const paper = printDefaults(defaults)
 const { pages } = paginate([score], defaults, paper, new Set())
 const roots = await Promise.all(pages.map((p) => render(p, defaults)))
-const pdf = vectorPdf(roots, paper.width, paper.height, defaults.musicFont)
+const pdf = await vectorPdf(roots, paper.width, paper.height, defaults.musicFont)
 writeFileSync(dir + '/notker.pdf', new Uint8Array(await pdf.arrayBuffer()))
 const cache = resolve(dir, 'tex-cache')
 mkdirSync(cache, { recursive: true })

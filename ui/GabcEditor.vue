@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { t as translate } from './i18n'
-import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { Check, Undo2, Search } from '@lucide/vue'
-import { notesAt, errorSpan, sourceSelection, type SourceGroup, type Span } from './gabcPositions'
+import { t as translate, language } from './i18n'
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { Check, Undo2, Search, GitCommitHorizontal } from '@lucide/vue'
+import { matchingNotes, notesAt, errorSpan, sourceSelection, type SourceGroup, type Span } from './gabcPositions'
+import type { SearchHit } from './gabcSearch'
 import type { Range } from './model'
+import { shortcutDefaults, type Shortcuts } from './shortcuts'
 import GabcSearch from './GabcSearch.vue'
 import NeumeDrawing from './NeumeDrawing.vue'
 import { musicFields, nabcContext, noteTooltip } from './gabcContext'
@@ -15,6 +17,9 @@ import { gabcCompletions, type Completion } from './gabcCompletion'
 
 const props = defineProps<{
   text: string
+  shortcuts?: Shortcuts
+  gitPath?: string
+  gitRevision?: number | string
   fonts?: Tradition[]
   groups: SourceGroup[]
   selected: number
@@ -32,15 +37,46 @@ const props = defineProps<{
   /** Grupo da barra selecionada, que recebe o cursor no lugar da nota. */
   barGroup?: number
 }>()
+function actionTitle(label: string, id: string) {
+  const key = (props.shortcuts ?? shortcutDefaults)[id]
+  return translate(label) + (key ? ' (' + key + ')' : '')
+}
 const emit = defineEmits<{
   input: [text: string]
   reset: []
   apply: []
   navigate: [range: Range, typed: boolean]
+  matches: [notes?: Set<number>]
 }>()
 const field = ref<HTMLTextAreaElement>()
 const mirror = ref<HTMLElement>()
 const location = ref('1, coluna 1')
+const currentLine = ref(1)
+type LineBlame = { state: string; commit: string; author: string; timestamp: number; timezone: string; summary: string }
+const blame = ref<LineBlame>()
+let blameTimer: ReturnType<typeof setTimeout>
+let blameGeneration = 0
+function refreshBlame() {
+  clearTimeout(blameTimer)
+  const generation = ++blameGeneration
+  blame.value = undefined
+  const path = props.gitPath, text = props.text, line = currentLine.value
+  if (!path) return
+  blameTimer = setTimeout(async () => {
+    try {
+      const result = await invoke<LineBlame>('git_line_blame', { path, text, line })
+      if (generation === blameGeneration) blame.value = result
+    } catch { /* Git é opcional; não interromper a edição. */ }
+  }, 280)
+}
+watch([() => props.gitPath, () => props.text, currentLine, () => props.gitRevision], refreshBlame, { immediate: true })
+onMounted(() => window.addEventListener('focus', refreshBlame))
+onBeforeUnmount(() => { window.removeEventListener('focus', refreshBlame); clearTimeout(blameTimer); ++blameGeneration })
+const blameDate = computed(() => blame.value?.state === 'committed'
+  ? new Date(blame.value.timestamp * 1000).toLocaleString(language.value, {
+      year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }) : '')
+
 const badLine = computed(() => Number(props.error.match(/linha (\d+)/i)?.[1]))
 const notes = computed(() => props.groups.flatMap((group) => group.notes))
 const linked = computed(() =>
@@ -51,6 +87,14 @@ const linked = computed(() =>
 const errorAt = computed(() => errorSpan(props.text, props.error))
 const search = ref<InstanceType<typeof GabcSearch>>()
 const match = ref<Span>()
+const searchResults = shallowRef<SearchHit[]>([])
+watch(
+  () => props.ready && !props.pending && searchResults.value.length
+    ? matchingNotes(props.groups, searchResults.value)
+    : undefined,
+  notes => emit('matches', notes),
+)
+
 const completion = ref<ReturnType<typeof gabcCompletions>>()
 const completionIndex = ref(0)
 type Diagnostic = {
@@ -360,7 +404,8 @@ function position() {
   const before = props.text.slice(0, el.selectionStart)
   const column = Array.from(before.slice(before.lastIndexOf('\n') + 1)).length + 1
   describeAt(Math.max(0, el.selectionStart - 1))
-  location.value = before.split('\n').length + ', coluna ' + column
+  currentLine.value = before.split('\n').length
+  location.value = currentLine.value + ', coluna ' + column
 }
 function clickSource() {
   completion.value = undefined
@@ -434,13 +479,10 @@ function openSearch(replace = false) {
     document.activeElement === el ? props.text.slice(el.selectionStart, el.selectionEnd) : ''
   search.value?.open(replace, selected.includes('\n') ? '' : selected, el.selectionStart)
 }
-function shortcut(event: KeyboardEvent) {
-  const key = event.key.toLowerCase()
-  if (event.altKey && event.shiftKey && key === 'f' && !props.busy && props.ready) void formatCode()
-  else if ((event.ctrlKey || event.metaKey) && (key === 'f' || key === 'h')) openSearch(key === 'h')
-  else if (key === 'f3') search.value?.next(event.shiftKey)
-  else if (key === 'escape' && search.value?.visible) search.value.close()
-  else return
+function nextMatch(back = false) { search.value?.next(back) }
+function closeSearchOnEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !search.value?.visible) return
+  search.value.close()
   event.preventDefault()
   event.stopPropagation()
   return true
@@ -465,7 +507,7 @@ function enter() {
   el.scrollTop = 0
   reveal('.linked')
 }
-defineExpose({ shortcut, leaveCode, enter })
+defineExpose({ closeSearchOnEscape, openSearch, formatCode, nextMatch, leaveCode, enter })
 function sheetSelection() {
   if (props.entry) {
     const { activeElement } = document
@@ -511,7 +553,10 @@ onMounted(() => {
   sync()
   sheetSelection()
 })
-onBeforeUnmount(() => resize?.disconnect())
+onBeforeUnmount(() => {
+  resize?.disconnect()
+  emit('matches')
+})
 watch(
   () => props.text,
   async (text, old) => {
@@ -544,12 +589,12 @@ watch(
         >{{ translate('Peça do GLY') }}</span
       >
       <div class="actions">
-        <button class="sc-btn" :disabled="!ready || busy" title="Shift+Alt+F" @click="formatCode">
+        <button class="sc-btn" :disabled="!ready || busy" :title="actionTitle('Formatar', 'code.format')" @click="formatCode">
           {{ translate('Formatar') }}
         </button>
         <button
           class="sc-btn sc-btn--icon"
-          :title="translate('Localizar no GABC (Ctrl+F)')"
+          :title="actionTitle('Localizar no GABC', 'code.find')"
           :aria-label="translate('Localizar no GABC')"
           @click="openSearch()"
         >
@@ -578,8 +623,10 @@ watch(
     <GabcSearch
       ref="search"
       :text="text"
+      :shortcuts="shortcuts"
       :disabled="!ready || (busy && !applying)"
       @match="goToMatch"
+      @hits="searchResults = $event"
       @edit="emit('input', $event)"
       @close="field?.focus()"
     />
@@ -664,6 +711,16 @@ watch(
           <small>{{ translate(tooltip.info.source) }}</small>
         </div>
       </template>
+    </div>
+    <div v-if="blame && (blame.state === 'committed' || blame.state === 'uncommitted')" class="line-blame"
+      :title="blame.state === 'committed' ? [blame.author, blameDate, blame.commit, blame.summary, 'UTC' + blame.timezone].join(' · ') : translate('Linha ainda sem commit')">
+      <GitCommitHorizontal :size="14" />
+      <small>{{ translate('Linha') }} {{ currentLine }}</small>
+      <template v-if="blame.state === 'committed'">
+        <strong>{{ blame.author }}</strong><small>{{ blameDate }}</small><code>{{ blame.commit.slice(0, 8) }}</code>
+        <span class="blame-summary">{{ blame.summary }}</span>
+      </template>
+      <small v-else>{{ translate('Linha ainda sem commit') }}</small>
     </div>
     <div class="state" :class="{ error }" role="status">
       <button v-if="badLine" @click="gotoError" :title="translate('Ir para a linha')">
@@ -769,6 +826,18 @@ watch(
   align-items: center;
   gap: 4px;
 }
+.line-blame {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--rule-soft);
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+.line-blame strong { color: var(--ink); }
+.blame-summary { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .state {
   display: flex;
   align-items: center;

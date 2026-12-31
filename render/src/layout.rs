@@ -1238,12 +1238,7 @@ pub fn layout<'a>(page: &'a Page, style: &Engraving) -> Layout<'a> {
         }
         let mut formatted = formatted
             .iter()
-            .any(|r| {
-                Format {
-                    elision: false,
-                    ..r.format
-                } != Format::default()
-            })
+            .any(|r| r.format != Format::default())
             .then_some(formatted);
         let mut symbols = group.symbols.as_slice();
         b.take_clef(&mut symbols);

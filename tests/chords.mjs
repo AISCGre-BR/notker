@@ -50,7 +50,7 @@ for (const [name, style] of [['visible', visible], ['hidden', hidden]]) {
   const paper = printDefaults(style)
   const pages = paginate([score], style, paper, new Set()).pages
   const roots = await Promise.all(pages.map(p=>render(p,style)))
-  writeFileSync(dir + '/' + name + '.pdf', new Uint8Array(await vectorPdf(roots,paper.width,paper.height,style.musicFont).arrayBuffer()))
+  writeFileSync(dir + '/' + name + '.pdf', new Uint8Array(await (await vectorPdf(roots,paper.width,paper.height,style.musicFont)).arrayBuffer()))
   writeFileSync(dir + '/main.tex', latexSource(score,style))
   for (let n=0;n<2;n++) {
     try { tex('lualatex',['-halt-on-error','-interaction=batchmode','-jobname=gregorio-'+name,'main.tex']) }
@@ -66,6 +66,6 @@ const modern = run('cargo',['run','-q','--locked','--offline','-p','notker-rende
 assert(modern.includes('D♯m7/A♯'))
 assert(modern.includes('data-chord-note="4"'))
 assert(modern.includes('F7(♭9)/C') && modern.includes('Tutti') && modern.includes('Final'))
-writeFileSync(dir+'/modern.pdf',new Uint8Array(await vectorPdf([parse(modern)],210,297,'').arrayBuffer()))
+writeFileSync(dir+'/modern.pdf',new Uint8Array(await (await vectorPdf([parse(modern)],210,297,'')).arrayBuffer()))
 assert(tex('pdftotext',['modern.pdf','-']).includes('D♯m7/A♯'))
 console.log('Cifras: SVG, PDF quadrado e moderno, transposição e GregorioTeX conferidos.')

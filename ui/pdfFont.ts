@@ -1,6 +1,7 @@
 import { files } from './export'
 import { fontPath } from './fonts'
 import type { PdfWriter } from './pdf'
+import { subsetFont } from './fontSubset'
 
 export const hex = (n: number) => n.toString(16).padStart(4, '0')
 
@@ -87,20 +88,31 @@ export function pdfFont(family: string, resource: string) {
     })
     return { id, width }
   }
-  function embed(pdf: PdfWriter) {
+  async function embed(pdf: PdfWriter, optimize: boolean) {
     if (!used.size) return ''
     const cff = !!tables['CFF ']
-    const file = pdf.stream(
-      new Blob([bytes]),
-      cff ? '/Subtype /OpenType' : '/Length1 ' + bytes.length,
-    )
+    const subset = optimize ? subsetFont(bytes, used.keys()) : undefined
+    const fontBytes = subset ?? bytes
+    // Each face has a unique subset name within the PDF.
+    const name = subset ? String.fromCharCode(...Array.from({ length: 6 }, (_, i) =>
+      65 + Math.floor(Number(resource.slice(1)) / 26 ** i) % 26)) + '+' + postscript : postscript
+    const data = new Blob([fontBytes.slice().buffer])
+    let stream = data, filter = ''
+    if (optimize && typeof CompressionStream !== 'undefined') {
+      try {
+        const compressed = await new Response(data.stream().pipeThrough(new CompressionStream('deflate'))).blob()
+        if (compressed.size < data.size) { stream = compressed; filter = ' /Filter /FlateDecode' }
+      } catch { /* Uncompressed PDF streams are also valid. */ }
+    }
+    const file = pdf.stream(stream,
+      (cff ? '/Subtype /OpenType' : '/Length1 ' + fontBytes.length) + filter)
     const descriptor = pdf.add(
-      `<< /Type /FontDescriptor /FontName /${postscript} /Flags 4 /FontBBox [${bbox}] /ItalicAngle 0 /Ascent ${ascent} /Descent ${descent} /CapHeight ${ascent} /StemV 80 /FontFile${cff ? 3 : 2} ${file} >>`,
+      `<< /Type /FontDescriptor /FontName /${name} /Flags 4 /FontBBox [${bbox}] /ItalicAngle 0 /Ascent ${ascent} /Descent ${descent} /CapHeight ${ascent} /StemV 80 /FontFile${cff ? 3 : 2} ${file} >>`,
     )
     const entries = [...used].sort(([a], [b]) => a - b)
     const widths = entries.map(([id, g]) => `${id} [${g.width}]`).join(' ')
     const child = pdf.add(
-      `<< /Type /Font /Subtype /${cff ? 'CIDFontType0' : 'CIDFontType2 /CIDToGIDMap /Identity'} /BaseFont /${postscript} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descriptor} /W [${widths}] >>`,
+      `<< /Type /Font /Subtype /${cff ? 'CIDFontType0' : 'CIDFontType2 /CIDToGIDMap /Identity'} /BaseFont /${name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descriptor} /W [${widths}] >>`,
     )
     let mapping =
       '/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Notker-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n'
@@ -116,7 +128,7 @@ export function pdfFont(family: string, resource: string) {
       new Blob([mapping, 'endcmap\nCMapName currentdict /CMap defineresource pop\nend end\n']),
     )
     const font = pdf.add(
-      `<< /Type /Font /Subtype /Type0 /BaseFont /${postscript} /Encoding /Identity-H /DescendantFonts [${child}] /ToUnicode ${unicode} >>`,
+      `<< /Type /Font /Subtype /Type0 /BaseFont /${name} /Encoding /Identity-H /DescendantFonts [${child}] /ToUnicode ${unicode} >>`,
     )
     return `/${resource} ${font}`
   }

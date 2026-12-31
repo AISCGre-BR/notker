@@ -7,6 +7,7 @@ mod feedback;
 mod files;
 mod fonts;
 mod gregobase;
+mod git;
 mod legacy_project;
 mod lyrics;
 mod modern;
@@ -70,6 +71,18 @@ fn main() {
             }
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                match files::dropped_path(paths) {
+                    Ok(Some(path)) => {
+                        window.state::<files::Incoming>().set_path(path);
+                        let _ = window.emit("incoming-file", ());
+                    }
+                    Ok(None) => {}
+                    Err(message) => { let _ = window.emit("file-drop-error", message); }
+                }
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         .manage(editor::SharedEditor::default())
         .manage(passage::Clipboard::default())
@@ -85,10 +98,13 @@ fn main() {
             gregobase::gregobase_preview,
             gregobase::gregobase_open,
             gregobase::reset_memory,
+            git::git_document,
+            git::git_line_blame,
             fonts::system_fonts,
             fonts::system_font,
             set_language,
             files::incoming_file,
+            files::open_dropped_copy,
             files::open_file,
             files::open_recent,
             omr::take_reference,
@@ -97,6 +113,8 @@ fn main() {
             files::recent_files,
             files::print_files,
             files::save_score,
+            files::default_score_folder,
+            files::choose_score_folder,
             files::export_score,
             files::export_latex,
             files::export_gabc_compatible,
@@ -107,6 +125,7 @@ fn main() {
             editor::history,
             project::neume_file,
             project::project_change,
+            project::project_booklet,
             maestro::maestro_change,
             project::project_import,
             files::export_collection,

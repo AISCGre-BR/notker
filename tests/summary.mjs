@@ -33,7 +33,7 @@ const style = { ...defaults, initialLines: '0', rubricColor: '#b22222' }
 const paper = { ...printDefaults(style), numbered: false }
 const { pages } = paginate([score], style, paper, new Set())
 const roots = await Promise.all(pages.map((p) => render(p, style)))
-const pdf = vectorPdf(roots, paper.width, paper.height, style.musicFont)
+const pdf = await vectorPdf(roots, paper.width, paper.height, style.musicFont)
 writeFileSync(dir + '/notker.pdf', new Uint8Array(await pdf.arrayBuffer()))
 writeFileSync(dir + '/main.tex', latexSource(score, style))
 copyFileSync(source, dir + '/partitura.gabc')

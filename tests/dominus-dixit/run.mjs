@@ -21,7 +21,7 @@ for (const [i, score] of scores.entries()) {
   copyFileSync(files[i], cwd + '/partitura.gabc')
   const { pages } = paginate([score], defaults, paper, new Set())
   const roots = await Promise.all(pages.map((p) => render(p, defaults)))
-  const pdf = vectorPdf(roots, paper.width, paper.height, defaults.musicFont)
+  const pdf = await vectorPdf(roots, paper.width, paper.height, defaults.musicFont)
   writeFileSync(cwd + '/notker.pdf', new Uint8Array(await pdf.arrayBuffer()))
   const rows = pages.flatMap((p) => p.fragments.flatMap((f) => f.sheet.systems))
   if (name === 'aleluia') {

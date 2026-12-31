@@ -35,6 +35,7 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
 - **Editor GABC:** complete neumas por código ou nome, veja as notas na clave ativa
   e formate o código. A interface oferece português, inglês e italiano.
 - **Reprodução:** ouça a peça ou só o trecho selecionado para conferir a melodia.
+- **Git local:** consulte o histórico e as alterações do documento salvo em um repositório local, sem modificá-lo.
 - **Impressão e exportação:** PDF vetorial, SVG, PNG e um projeto LaTeX para o GregorioTeX.
 - **Cifras:** escreva acordes por sílaba ou nota do melisma, transponha-os na vista moderna
   e exporte partituras LaTeX com `notker.sty`.
@@ -65,8 +66,8 @@ datas de entrega definidas:
   com tutoriais sobre o Notker.
 - **Extensões, macros, plugins e marketplace (pós-1.0):** ampliar o editor com recursos
   instaláveis e automações seguras, com um catálogo comunitário.
-- **Integração com Git:** primeira etapa local, para consultar alterações e histórico de partituras;
-  planejada para antes da 1.0, condicionada aos testes de estabilidade.
+- **Integração com Git:** ampliar a consulta local com operações explícitas de versionamento; a
+  etapa de consulta de alterações e histórico já está implementada, em validação.
 - **Colaboração (pós-1.0):** sincronização remota, revisão de contribuições e trabalho em equipe.
 
 Enquanto os canais novos são preparados, use as [questões do GitHub](https://github.com/AISCGre-BR/notker/issues)

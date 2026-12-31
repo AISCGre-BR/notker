@@ -102,9 +102,19 @@ type System = {
 
 // Meça em milésimos de em para evitar arredondar cada letra na resolução da tela.
 const measure = document.createElement('canvas').getContext('2d')!
+// Cada distribuição começa com as fontes disponíveis naquele instante.
+// Sílabas e sinais repetidos reutilizam a medida em milésimos de em.
+let widths: Map<string, number> | undefined
 export function textWidth(text: string, size: number, family: string) {
-  measure.font = '1000px ' + textFamily(family)
-  return (measure.measureText(text).width * size) / 1000
+  if (!text) return 0
+  const key = family + '\0' + text
+  let width = widths?.get(key)
+  if (width === undefined) {
+    measure.font = '1000px ' + textFamily(family)
+    width = measure.measureText(text).width
+    widths?.set(key, width)
+  }
+  return (width * size) / 1000
 }
 
 function lyricCenter(text: string, source: string, size: number, style: Engraving) {
@@ -555,6 +565,23 @@ export function layout(
   inserting = false,
   paper?: { width: number; margin: number },
   tool?: NabcTool,
+  forcedBefore?: ReadonlySet<number>,
+) {
+  widths = new Map()
+  try {
+    return distribute(score, style, inserting, paper, tool, forcedBefore)
+  } finally {
+    widths = undefined
+  }
+}
+
+function distribute(
+  score: Score,
+  style: Engraving,
+  inserting: boolean,
+  paper?: { width: number; margin: number },
+  tool?: NabcTool,
+  forcedBefore?: ReadonlySet<number>,
 ) {
   const placement: Placement = {
     ...(tool
@@ -785,6 +812,7 @@ export function layout(
   }
   const tags = new Set<Tag>()
   for (const [index, group] of score.groups.entries()) {
+    if (forcedBefore?.has(index)) flush(false, group.joined)
     const formatted = lyricRuns(group.lyric, tags)
     let lyric = formatted.map((r) => r.text).join('')
     if (initialIndex < 0 && !columns.length && !systems.length && /^\p{L}/u.test(lyric)) {
@@ -817,7 +845,7 @@ export function layout(
         style,
         placement,
       )
-      if (formatted.some((r) => r.bold || r.italic || r.underline || r.small || r.color))
+      if (formatted.some((r) => r.bold || r.italic || r.underline || r.small || r.elision || r.color))
         col.formatted = formatted
       return col
     }

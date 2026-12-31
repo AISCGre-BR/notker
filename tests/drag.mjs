@@ -81,12 +81,14 @@ const commands = []
 let opened = study
 let openedProject = false
 let projectConversions = 0
+let savedBookletEntries
 // Sem resposta, o app começa no editor; null leva à tela inicial.
 let incomingFile
 let source = readFileSync(insertedPath, 'utf8')
 let delayCode
 const codeEdits = []
 let late
+let folderChoice = "/tmp/Partituras"
 let saveError
 let savedName = 'salvo.gabc'
 // O que a pessoa responde quando sai de uma peça com mudanças.
@@ -106,6 +108,10 @@ window.__TAURI_INTERNALS__ = {
   transformCallback: () => 1,
   async invoke(command, args) {
     switch (command) {
+      case 'default_score_folder':
+        return '/tmp/Documentos/Notker'
+      case 'choose_score_folder':
+        return folderChoice
       case 'check_updates':
         return { currentVersion: '0.3.1', available: null }
       case 'print_files':
@@ -160,6 +166,15 @@ window.__TAURI_INTERNALS__ = {
       case 'set_lyrics':
       case 'set_metadata': {
         commands.push(args)
+        if (args.operation?.type === 'replaceDivision') {
+          const { group, ordinal, sign } = args.operation
+          const page = structuredClone(opened)
+          const controls = page.groups[group].symbols.filter(s => ['clef','break','division','accidental','custos'].includes(s.kind))
+          assert.equal(controls[ordinal].kind, 'division')
+          controls[ordinal].sign = sign
+          opened = page
+          return view(page)
+        }
         // A tradução gravada volta na partitura, como no Rust.
         if (args.changes?.some((c) => c.lyric?.endsWith(']'))) {
           const page = structuredClone(study)
@@ -170,12 +185,16 @@ window.__TAURI_INTERNALS__ = {
         const style = (args.changes ?? args.headers)?.find((h) => h.name === 'notker-style' && h.value)
         return view(style ? { ...study, headers: [...(study.headers ?? []), ['notker-style', style.value]] } : study)
       }
+      case 'project_booklet':
+        savedBookletEntries = args.entries.map((entry,i)=>entry??savedBookletEntries?.[i]??[])
+        return { ...view(lines), dirty:true, pages:[lines,lab], project:[['Missa',2]],
+          booklet: savedBookletEntries.map(blocks=>({blocks,active:true})) }
       case 'project_change':
         assert.equal(args.operation.type, 'convert')
         projectConversions++
         return { ...view(original), project: [['Missa', 1]] }
       case 'open_file':
-        if (openedProject) return { name: 'missa.notker', format: 'notker', view: { ...view(original), pages: [original, lab], project: [['Missa', 2]] } }
+        if (openedProject) return { name: 'missa.notker', format: 'notker', view: { ...view(lines), pages: [lines, lab], project: [['Missa', 2]] } }
         return { name: opened.title + '.gabc', format: 'gabc', view: view(opened) }
       case 'save_score':
         if (saveError) throw saveError
@@ -239,6 +258,7 @@ function node(type) {
     },
     scrollTop: 0,
     focus() {},
+    click() {},
     blur() {
       if (document.activeElement === this) document.activeElement = null
     },
@@ -449,7 +469,14 @@ assert(ribbonAction('appearance.nabc'))
 await tabAction('appearance')
 assert(ribbonAction('appearance.spacing'))
 await tabAction('study')
-assert(ribbonAction('play.rhythm'))
+assert(!ribbonAction('play.rhythm'))
+const listenMenu=find((a,n)=>a['aria-haspopup']==='menu'&&n.text==='Ouvir',byClass('menubar'))
+listenMenu.attrs.onClick({detail:1})
+await tick()
+assert(!find(a=>a['data-action-id']==='play.rhythm'))
+assert(!find((a,n)=>n.text?.includes('Interpretação rítmica'),byClass('menubar')))
+listenMenu.attrs.onClick({detail:1})
+await tick()
 await tabAction('project')
 assert(ribbonAction('project.new'))
 for (const id of ['file.svg', 'file.png', 'file.print', 'file.latex'])
@@ -1051,6 +1078,7 @@ search.attrs.onInput({ target: { value: 'g' } })
 await tick()
 assert(byClass('match'))
 assert.equal(selection(), 'g')
+assert(descend(root, n => String(n.attrs.class).includes('source-match')).length > 1)
 await key('F3')
 assert.equal(selection(), 'g')
 assert.equal(byClass('selected').attrs['data-note'], 2)
@@ -1061,6 +1089,7 @@ await tick()
 assert.equal(field().attrs.value, source.split('g').join('$&'))
 await key('Escape')
 assert(!find((a) => a['aria-label'] === 'Localizar texto'))
+assert(!byClass('source-match'))
 action('Restaurar a última')
 await tick()
 assert.equal(field().attrs.value, source)
@@ -1075,10 +1104,17 @@ await cursor(source.indexOf('vi|j'))
 assert.equal(byClass('selected').attrs['data-note'], 0)
 await cursor(source.indexOf('ri('), source.indexOf('ri(') + 2)
 assert(ranged(2) && ranged(3) && !ranged(4))
+// A WebView não deve navegar para um arquivo largado. A paleta usa um tipo próprio.
+for (const type of ['dragover', 'drop']) {
+  const dragEvent = types => Object.assign(new Event(type, { cancelable: true }), { dataTransfer: { types } })
+  assert.equal(window.dispatchEvent(dragEvent(['Files'])), false)
+  assert.equal(window.dispatchEvent(dragEvent(['application/x-notker'])), true)
+}
 // A impressão e os anexos não substituem a peça ou a seleção do editor.
 const beforePrint = field().attrs.value
 await key('p', { ctrlKey: true })
 assert(byClass('print-preview'))
+assert(find(a => a.class?.split(' ').includes('engraving'), byClass('print-preview')))
 assert(byClass('paper'))
 assert(byClass('pager'))
 assert(!find(a => a['aria-label'] === 'Disposição do PDF', byClass('print-preview')))
@@ -1618,6 +1654,26 @@ assert.equal(byClass('selected').attrs['data-note'], 1)
 await key('ArrowLeft')
 await tick()
 assert(byClass('bar-selected'))
+assert(find(a => a.title === 'Trocar divisão · Maior'))
+for (const [label, sign] of [['Maior', ':'], ['Menor', ';']]) {
+  find(a => a.title === 'Trocar divisão · ' + label).attrs.onClick({})
+  await tick(); await tick()
+  assert.deepEqual(commands.at(-1).operation, { type: 'replaceDivision', group:1, ordinal:0, sign })
+  assert(byClass('bar-selected') && !byClass('selected'))
+  assert.equal(find(a => a.title === 'Trocar divisão · ' + label).attrs['aria-pressed'],true)
+}
+// A paleta contextual mantém acesso explícito a todas as ferramentas.
+assert(!find(a => a.title?.startsWith('Inserir Virga')))
+byText('Todas as ferramentas').attrs.onClick()
+await tick()
+opened = barred
+await openFile()
+await key('ArrowRight')
+await tick()
+if (!find(a => a.title?.startsWith('Inserir Virga'))) {
+  byText('Todas as ferramentas').attrs.onClick()
+  await tick()
+}
 // Com o mouse, o espaço entre a barra e a nota seguinte insere depois da barra.
 find((a) => a.title?.startsWith('Inserir Virga')).attrs.onClick({ shiftKey: false })
 await tick()
@@ -1705,8 +1761,8 @@ fire('Pointermove', outside)
 fire('ClickCapture', outside, 0, { stopPropagation() {} })
 await tick()
 assert(find((a, n) => n.text?.startsWith('Modo de inserção: clique')))
-// Com a Mão, clique e teclado não mudam nada. Esc volta a selecionar.
-action('Mão')
+// Com a Mão, clique e teclado não mudam nada. H usa o comando da barra, Esc volta a selecionar.
+await key('h')
 await tick()
 assert(pressedTool('Mão') && !pressedTool('Inserir') && byClass('viewing'))
 const quiet = [commands.length, edits.length]
@@ -1720,6 +1776,17 @@ assert(!byClass('popup') && !byClass('ranged'))
 assert.deepEqual([commands.length, edits.length], quiet)
 await key('Escape')
 assert(pressedTool('Selecionar') && !byClass('viewing'))
+{
+  const typing = Object.assign(new Event('keydown', { cancelable: true }), { key: 'h' })
+  Object.defineProperty(typing, 'target', { value: new HTMLInputElement() })
+  window.dispatchEvent(typing)
+  await tick()
+}
+assert(!pressedTool('Mão'), 'H digitado num campo não ativa a Mão')
+action('Mão')
+await tick()
+assert(pressedTool('Mão'))
+await key('Escape')
 // Pinça no Windows e Ctrl + rolagem: só a partitura muda de tamanho, e a janela nunca.
 const shownZoom = () => Number(find((a) => a.title === 'Restaurar zoom (Ctrl+0)').text.match(/\d+/)[0])
 const wheel = async (over, deltaY) => {
@@ -1837,6 +1904,8 @@ await openFile()
 const ancientKey = find(a => a['data-erase']?.startsWith('nabc:'))?.attrs['data-erase']
 assert(ancientKey, 'neuma visível na pauta')
 await clickKey(ancientKey)
+assert(byClass('nabc-mode'), 'clique no neuma abre diretamente o editor NABC')
+assert.equal(find((a,n) => n.type==='button' && n.text==='Editar',byClass('nabc-mode')).attrs['aria-pressed'],true)
 await blockedNoteActions()
 await checkAvailability('nabc', 'nabc.edit', false)
 ribbonAction('nabc.edit').attrs.onClick()
@@ -1847,6 +1916,20 @@ assert(!byClass('selected'))
 await clickKey(null)
 assert(find((a, n) => n.text === 'Selecione um neuma antigo na pauta para editar.'))
 await checkAvailability('nabc', 'nabc.edit', true)
+// Sair do NABC por um clique na clave mostra só sua família, sem mudar o documento.
+const beforeContext = commands.length
+await clickKey('control:0:0')
+assert(!byClass('nabc-mode'))
+assert(find(a=>a['data-section']==='Claves e quebras'))
+assert(!find(a=>a['data-section']==='Neumas simples'))
+assert(!find(a=>a['data-section']==='Divisões'))
+byText('Todas as ferramentas').attrs.onClick()
+await tick()
+assert(find(a=>a['data-section']==='Neumas simples'))
+await clickNote(0)
+assert(find(a=>a['data-section']==='Neumas simples'))
+assert(!find(a=>a['data-section']==='Claves e quebras'))
+assert.equal(commands.length,beforeContext)
 await tabAction('home')
 opened = structuredClone(lab)
 await openFile()
@@ -2195,6 +2278,8 @@ assert(!firstCard() && translationText() === 'Es-tre-la')
 assert.equal(await goHome('discard'), 1)
 assert(firstCard() && !byClass('text-panel'))
 firstCard().attrs.onClick()
+await tick()
+find(a => a['data-start'] === 'blank').attrs.onClick()
 for (let i = 0; i < 4; i++) await tick()
 assert(!firstCard())
 // Com uma nota escolhida, a paleta muda a forma dela. Sem escolha, com Shift ou já inserindo, insere.
@@ -2660,6 +2745,8 @@ const runCreationAction = async id => {
 await tick()
 assert(newCreation())
 newCreation().attrs.onClick()
+await tick()
+creationFind(a => a['data-start'] === 'blank').attrs.onClick()
 await tick(); await tick()
 assert(starterField())
 assert.equal(creationFind(a=>a.class==='starter').children.some(n=>n.type==='button' && n.attrs.disabled),true)
@@ -2709,7 +2796,14 @@ await tick()
 assert.equal(creationState,3)
 assert.equal(descend(creationRoot,n=>n.attrs['data-note']!==undefined).length,4)
 await creationTab('home')
+const previousSaveStorage=globalThis.localStorage
+globalThis.localStorage={
+  getItem:key=>key==='notker.preferences'?JSON.stringify({interfaceProfile:'beginner',scoreFolder:'/tmp/Partituras'}):previousSaveStorage.getItem(key),
+  setItem:(...args)=>previousSaveStorage.setItem(...args),
+}
 await runCreationAction('file.save')
+assert.equal(creationOperations.at(-1).folder,'/tmp/Partituras')
+globalThis.localStorage=previousSaveStorage
 assert.equal(createdFile,freshSources[3])
 // Exportação pelo comando da faixa: o renderizador Vue simulado entrega ao
 // gerador real de PDF a árvore SVG produzida por PrintPage. Só o diálogo é mock.
@@ -2743,9 +2837,10 @@ const waitExport=async n=>{
   await tick()
 }
 const previousExportStorage = globalThis.localStorage
+let exportPrefs={interfaceProfile:'beginner',displayName:'Nome local',embedSource:true}
 globalThis.localStorage = {
   getItem: key => key === 'notker.preferences'
-    ? JSON.stringify({ interfaceProfile: 'beginner', displayName: 'Nome local', embedSource: true })
+    ? JSON.stringify(exportPrefs)
     : previousExportStorage?.getItem(key) ?? null,
   setItem: (key, value) => previousExportStorage?.setItem(key, value),
 }
@@ -2761,13 +2856,23 @@ assert.deepEqual(exportRequests[0],exportRequests[1])
 assert.equal(exportRequests[1].origin.embedSource,true)
 assert.equal(exportRequests[1].origin.author,'')
 assert(!Object.hasOwn(exportRequests[1].origin,'displayName'))
+exportPrefs={...exportPrefs,author:'Editor Teste',includeAuthor:true,embedSource:false}
+pdfButton().attrs.onClick()
+await waitExport(3)
+assert.equal(exportRequests[2].origin.author,'Editor Teste')
+assert.equal(exportRequests[2].origin.embedSource,false)
+exportPrefs={...exportPrefs,includeAuthor:false}
+pdfButton().attrs.onClick()
+await waitExport(4)
+assert.equal(exportRequests[3].origin.author,'')
+assert.equal(exportRequests[3].origin.embedSource,false)
 globalThis.localStorage = previousExportStorage
 creationFind(a=>a.title?.startsWith('Voltar ao editor')).attrs.onClick()
 await tick()
 assert(!creationFind(a=>a.class?.split(' ').includes('print-preview')))
 await creationTab('project')
 await runCreationAction('file.latex')
-assert.equal(exportRequests.length,3)
+assert.equal(exportRequests.length,5)
 await creationTab('home')
 await runCreationAction('file.open')
 assert(!starterField())
@@ -2779,6 +2884,9 @@ assert(!starterField())
 // Exportar antes de clicar Criar sílabas valida e aplica o rascunho,
 // nunca a letra provisória A, nem um texto inválido.
 await runCreationAction('file.new')
+assert(!starterField())
+creationFind(a => a['data-start'] === 'blank').attrs.onClick()
+await tick(); await tick()
 assert(starterField())
 starterField().attrs['onUpdate:modelValue']('Ky--ri')
 await tick()
@@ -2806,12 +2914,34 @@ await tick()
 const newCard = () => find((a, n) => a.class === 'card primary', welcomeRoot)
 const sheetShown = () => !!find((a) => a.class?.split(' ').includes('sheet'), welcomeRoot)
 assert(newCard() && !sheetShown())
+// O seletor de referência é só para mídias. Cancelar mantém a tela inicial.
+const previousPicker = window.__TAURI_INTERNALS__.invoke
+let referenceOptions
+window.__TAURI_INTERNALS__.invoke = async (command, args) => {
+  if (command === 'open_file') {
+    referenceOptions = args
+    return null
+  }
+  return previousPicker(command, args)
+}
+newCard().attrs.onClick()
+await tick()
+const chooser = find(a => a['aria-labelledby'] === 'creation-title', welcomeRoot)
+find((a,n) => n.type === 'button' && dump(n).includes('PDF'), chooser).attrs.onClick()
+await tick(); await tick()
+assert.equal(referenceOptions?.referenceOnly, true)
+assert(newCard() && !sheetShown())
+window.__TAURI_INTERNALS__.invoke = previousPicker
 const sent = commands.length
 window.dispatchEvent(Object.assign(new Event('keydown'), { key: 's', ctrlKey: true }))
 window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Insert' }))
 await tick()
 assert.equal(commands.length, sent)
 newCard().attrs.onClick()
+await tick()
+assert(newCard() && !sheetShown())
+assert(find(a => a['aria-labelledby'] === 'creation-title', welcomeRoot))
+find(a => a['data-start'] === 'blank', welcomeRoot).attrs.onClick()
 await tick()
 await tick()
 assert(!newCard() && sheetShown())
@@ -2822,6 +2952,10 @@ await home().attrs.onClick()
 await tick()
 assert(newCard() && !sheetShown() && home().attrs.disabled)
 newCard().attrs.onClick()
+await tick()
+assert(newCard() && !sheetShown())
+assert(find(a => a['aria-labelledby'] === 'creation-title', welcomeRoot))
+find(a => a['data-start'] === 'blank', welcomeRoot).attrs.onClick()
 await tick()
 await tick()
 assert(!newCard() && sheetShown())
@@ -2841,14 +2975,81 @@ find((a, n) => n.type === 'button' && a['data-action-id'] === 'file.open', welco
 await tick()
 await tick()
 openedProject = false
+// O editor é o ponto de entrada da composição persistente. O clique
+// escolhe uma fronteira real de sistema, sem alterar a notação.
+find(a => a['data-toolbar-tab'] === 'home', welcomeRoot).attrs.onClick()
+await tick()
+const editorAction = id=>find((a,n)=>n.type==='button'&&a['data-action-id']===id,welcomeRoot)
+const editorSheet=()=>find(a=>a.class?.split(' ').includes('sheet'),welcomeRoot)
+const clickEditorial=(attribute,target)=>{
+  assert(target)
+  editorSheet().attrs.onClickCapture({target:{closest:selector=>selector==='['+attribute+']'?target:null},stopPropagation(){}})
+}
+assert(!editorAction('booklet.text').attrs.disabled)
+editorAction('booklet.text').attrs.onClick()
+await tick()
+const editorialGap=find(a=>Object.hasOwn(a,'data-booklet-insert'),welcomeRoot)
+assert(editorialGap,'intervalo destacado entre pautas')
+clickEditorial('data-booklet-insert',editorialGap)
+await tick()
+find(a=>Object.hasOwn(a,'data-booklet-editor-text'),welcomeRoot).attrs['onUpdate:modelValue']('Rubrica do livreto')
+await tick()
+await find(a=>Object.hasOwn(a,'data-booklet-editor-add'),welcomeRoot).attrs.onClick()
+await tick();await tick()
+assert(savedBookletEntries[0].some(b=>b.text==='Rubrica do livreto'))
+assert(find(a=>Object.hasOwn(a,'data-booklet-block'),editorSheet()))
+// O mesmo alvo aceita uma imagem, normalizada pelo caminho de importação
+// compartilhado. A imagem e o texto permanecem blocos independentes.
+editorAction('booklet.image').attrs.onClick()
+await tick()
+clickEditorial('data-booklet-insert',find(a=>Object.hasOwn(a,'data-booklet-insert'),welcomeRoot))
+await tick()
+const createForBooklet=document.createElement
+const oldImage=globalThis.Image
+globalThis.Image=class {naturalWidth=40;naturalHeight=20;async decode(){}}
+document.createElement=tag=>tag==='canvas'?{
+  getContext:()=>({fillRect(){},drawImage(){}}),
+  toDataURL:()=>'data:image/jpeg;base64,AA==',
+}:createForBooklet(tag)
+const imageFile=new Blob(['test'],{type:'image/jpeg'})
+Object.defineProperty(imageFile,'name',{value:'teste.jpg'})
+try{
+  const imageInput=find(a=>Object.hasOwn(a,'data-booklet-editor-file'),welcomeRoot)
+  imageInput.attrs.onChange({target:{files:[imageFile],value:'teste.jpg'}})
+  await tick();await tick()
+}finally{document.createElement=createForBooklet;globalThis.Image=oldImage}
+assert(savedBookletEntries[0].some(b=>b.kind==='image'&&b.name==='teste.jpg'))
+const imageBlock=savedBookletEntries[0].find(b=>b.kind==='image')
+assert(find((a,n)=>n.type==='image'&&a.href===imageBlock.src,editorSheet()))
+const widthInput=find(a=>Object.hasOwn(a,'data-booklet-editor-width'),welcomeRoot)
+assert(widthInput)
+widthInput.attrs['onUpdate:modelValue'](45)
+await tick()
+await find(a=>Object.hasOwn(a,'data-booklet-editor-update'),welcomeRoot).attrs.onClick()
+await tick();await tick()
+assert.equal(savedBookletEntries[0].find(b=>b.id===imageBlock.id).percentage,45)
+// A impressão já recebe a composição sem operação de guardar adicional.
 find(a => a['data-toolbar-tab'] === 'project', welcomeRoot).attrs.onClick()
 await tick()
-const printProject = find((a, n) => n.type === 'button' && a['data-action-id'] === 'project.printAll', welcomeRoot)
+const printProject=editorAction('project.printAll')
 assert(!printProject.attrs.disabled)
 printProject.attrs.onClick()
 await tick()
-const printOptions = find(a => a.class?.split(' ').includes('print-options'), welcomeRoot)
-assert.equal(printOptions.children.filter(n => n.attrs.class === 'entry').length, 2)
+const printOptions=find(a=>a.class?.split(' ').includes('print-options'),welcomeRoot)
+assert.equal(printOptions.children.filter(n=>n.attrs.class==='entry').length,2)
+assert(dump(welcomeRoot).includes('Rubrica do livreto'))
+assert(find((a,n)=>n.type==='image'&&a.href===imageBlock.src,welcomeRoot))
+assert(!find(a=>Object.hasOwn(a,'data-booklet-save'),printOptions))
+find(a=>a.title==='Voltar ao editor (Esc)',welcomeRoot).attrs.onClick()
+await tick()
+clickEditorial('data-booklet-block',find(a=>a['data-booklet-block']===imageBlock.id,editorSheet()))
+await tick()
+assert(find(a=>Object.hasOwn(a,'data-booklet-editor-width'),welcomeRoot))
+await find(a=>Object.hasOwn(a,'data-booklet-editor-remove'),welcomeRoot).attrs.onClick()
+await tick();await tick()
+assert(!savedBookletEntries[0].some(b=>b.id===imageBlock.id))
+assert(savedBookletEntries[0].some(b=>b.text==='Rubrica do livreto'))
+console.log('Livreto: ferramentas do editor, inclusão de texto e imagem, seleção, largura, remoção e prévia persistente verificadas.')
 fresh.unmount()
 // O editor só troca de documento ao concluir a leitura. O código incorporado dispensa o OMR.
 globalThis.FileReader = class {
@@ -2982,12 +3183,29 @@ selectOption('blank', 'blank')
 await tick()
 selectOption('score', 'split')
 await tick()
-find((a,n) => n.type === 'input' && a.type === 'checkbox', setup()).attrs.onChange({ target: { checked: false } })
+find(a=>a.name==='audition',setup()).attrs.onChange({target:{checked:false}})
+await tick()
+find(a=>a.name==='author',setup()).attrs.onChange({target:{value:' Editor Teste '}})
+await tick()
+find(a=>a.name==='include-author',setup()).attrs.onChange({target:{checked:true}})
+await tick()
+assert(dump(setup()).includes('/tmp/Documentos/Notker'))
+find(a=>a['data-choose-score-folder']!==undefined,setup()).attrs.onClick()
+await tick(); await tick()
+assert(dump(setup()).includes('/tmp/Partituras'))
+folderChoice=null
+find(a=>a['data-choose-score-folder']!==undefined,setup()).attrs.onClick()
+await tick(); await tick()
+assert(dump(setup()).includes('/tmp/Partituras'))
+find(a=>a['data-reset-score-folder']!==undefined,setup()).attrs.onClick()
+await tick()
+assert(dump(setup()).includes('/tmp/Documentos/Notker'))
+folderChoice='/tmp/Partituras'
+find(a=>a['data-choose-score-folder']!==undefined,setup()).attrs.onClick()
+await tick(); await tick()
 find((a,n) => n.type === 'button' && dump(n).includes('Vigília'), setup()).attrs.onClick()
 await tick()
 assert.equal(document.documentElement.dataset.theme, 'dark')
-find(a=>a['data-embed-source']==='true',setup()).attrs.onClick()
-await tick()
 assert.equal(find(a=>a['data-embed-source']==='true',setup()).attrs['aria-pressed'],true)
 assert.equal(initialStore.has('notker.preferences'), false)
 find((a,n) => n.type === 'button' && dump(n).includes('Começar a usar'), setup()).attrs.onClick()
@@ -3001,7 +3219,9 @@ assert.equal(initialPrefs.view, 'split')
 assert.equal(initialPrefs.audition, false)
 assert.equal(initialPrefs.displayName, 'Cantor')
 assert.equal(initialPrefs.embedSource, true)
-assert.equal(initialPrefs.author, '')
+assert.equal(initialPrefs.author, 'Editor Teste')
+assert.equal(initialPrefs.includeAuthor,true)
+assert.equal(initialPrefs.scoreFolder,'/tmp/Partituras')
 assert.equal(initialStore.get('notker.theme'), 'dark')
 setupApp.unmount()
 const againRoot = node('root')
@@ -3038,7 +3258,7 @@ assert(defaultsDialog)
 find((a,n) => n.type === 'button' && dump(n).includes('Começar a usar'), defaultsDialog).attrs.onClick()
 await tick()
 assert(initialStore.has('notker.preferences'))
-assert.equal(JSON.parse(initialStore.get('notker.preferences')).embedSource,false)
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).embedSource,true)
 assert(find(a => a.class === 'card primary', defaultsRoot))
 const recentRows = descend(defaultsRoot,n=>n.attrs.class==='recent-file')
 assert.equal(recentRows.length,3)
@@ -3080,9 +3300,19 @@ const settingSection = async id => {
   await tick()
   assert.equal(find(a=>a['data-settings-section']===id,generalSettings).attrs['aria-current'],'page')
 }
-for (const id of ['editing','styles','shortcuts','memory','export']) await settingSection(id)
+for (const id of ['editing','styles','shortcuts']) await settingSection(id)
+const captureField = id => find(a=>a['data-shortcut-id']===id,generalSettings)
+assert.equal(captureField('view.hand').attrs.value,'H')
+const bind = (id,key) => captureField(id).attrs.onKeydown({key,preventDefault(){},stopPropagation(){}})
+bind('help.about','F8')
+await tick()
+assert.equal(captureField('help.about').attrs.value,'F8')
+assert.equal(JSON.parse(initialStore.get('notker.shortcuts'))['help.about'],'F8')
+assert(captureField('tool.punctum') && captureField('file.git') && captureField('code.format'))
+assert(!captureField('play.rhythm'))
+for (const id of ['memory','export']) await settingSection(id)
 assert(!find(a=>a.name==='display-name',generalSettings))
-assert.equal(find(a=>a['data-embed-source']==='false',generalSettings).attrs['aria-pressed'],true)
+assert.equal(find(a=>a['data-embed-source']==='true',generalSettings).attrs['aria-pressed'],true)
 find(a=>a['data-embed-source']==='true',generalSettings).attrs.onClick()
 await tick()
 assert.equal(JSON.parse(initialStore.get('notker.preferences')).embedSource,true)
@@ -3093,6 +3323,11 @@ assert.equal(JSON.parse(initialStore.get('notker.preferences')).author,'')
 find((a,n)=>n.type==='button'&&hasLabel(n,'Fechar'),generalSettings).attrs.onClick()
 await tick()
 assert(dump(defaultsRoot).includes('Olá, Cecilia!'))
+await key('F8')
+const remappedAbout = find(a=>a['aria-label']==='Sobre o Notker'&&a.role==='dialog',defaultsRoot)
+assert(remappedAbout,'atalho novo executa ação antes sem atalho')
+find((a,n)=>n.type==='button'&&hasLabel(n,'Fechar'),remappedAbout).attrs.onClick()
+await tick()
 recentRows[1].attrs.onClick()
 await tick(); await tick()
 assert.equal(recentOpened,recentFixture[1].path)
@@ -3708,6 +3943,114 @@ chordApp.unmount()
 window.__TAURI_INTERNALS__.invoke=chordInvoke
 incomingFile=null
 console.log('Cifras: comando da barra, edição por sílaba e por nota do melisma e projeção verificadas.')
+// Git e arquivos recebidos usam o documento salvo e o mesmo fluxo de confirmação.
+{
+initialStore.clear()
+initialStore.set('notker.preferences', JSON.stringify({interfaceProfile:'beginner',checkUpdates:false}))
+const previousWindow = globalThis.window
+globalThis.window = Object.assign(new EventTarget(), { innerWidth: 1400, innerHeight: 900,
+  __TAURI_INTERNALS__: previousWindow.__TAURI_INTERNALS__,
+  __TAURI_EVENT_PLUGIN_INTERNALS__: previousWindow.__TAURI_EVENT_PLUGIN_INTERNALS__ })
+const fileRoot=node('root'), fileApp=renderer.createApp(App)
+const originalInvoke=window.__TAURI_INTERNALS__.invoke
+const originalTransform=window.__TAURI_INTERNALS__.transformCallback
+const callbacks=new Map(), eventCallbacks=new Map()
+let callbackId=0, receivedCalls=0, copiedCalls=0, gitCalls=0, blameCalls=0
+let received={name:'git.gabc',format:'gabc',view:view(study),path:'/tmp/git.gabc'}
+window.__TAURI_INTERNALS__.transformCallback=fn=>{callbacks.set(++callbackId,fn);return callbackId}
+window.__TAURI_INTERNALS__.invoke=async(command,args)=>{
+  if(command==='plugin:event|listen') {eventCallbacks.set(args.event,callbacks.get(args.handler));return args.handler}
+  if(command==='incoming_file'){receivedCalls++;return received}
+  if(command==='git_line_blame'){
+    blameCalls++
+    assert.equal(args.path,'/tmp/git.gabc')
+    assert(args.line>0 && typeof args.text==='string')
+    return {state:'committed',author:'Autor Teste',timestamp:1798675200,timezone:'+0000',commit:'abc12345'.repeat(5),summary:'Revisão de teste'}
+  }
+  if(command==='git_document'){
+    gitCalls++
+    return {state:'ready',root:'/tmp/repo',branch:'main',status:' M git.gabc',history:'abc 2026-12-31 Inicial',staged:'',unstaged:'+ A(h)',truncated:false}
+  }
+  if(command==='open_dropped_copy'){
+    copiedCalls++
+    assert.equal(args.name,'copia.gabc')
+    return {name:'copia.gabc',format:'gabc',view:view(study)}
+  }
+  return originalInvoke(command,args)
+}
+fileApp.mount(fileRoot)
+await tick();await tick()
+find(a=>a['data-toolbar-tab']==='project',fileRoot).attrs.onClick()
+await tick()
+const gitButton=()=>find((a,n)=>n.type==='button'&&a['data-action-id']==='file.git',fileRoot)
+assert(gitButton()&&!gitButton().attrs.disabled)
+gitButton().attrs.onClick()
+await tick();await tick()
+const gitBox=()=>find(a=>a['aria-labelledby']==='git-title',fileRoot)
+assert(gitBox() && dump(gitBox()).includes('main') && dump(gitBox()).includes('+ A(h)'))
+assert(dump(gitBox()).includes('O Git mostra a versão salva'))
+assert.equal(gitCalls,1)
+find((a,n)=>n.type==='button' && dump(n).includes('Fechar'),gitBox()).attrs.onClick()
+await tick()
+assert(!gitBox())
+find(a=>a['aria-label']==='Dividido',fileRoot).attrs.onClick()
+await tick(); await tick()
+await new Promise(resolve=>setTimeout(resolve,350))
+await tick()
+assert(blameCalls>0)
+const lineBlame = find(a=>a.class==='line-blame',fileRoot)
+assert(lineBlame && dump(lineBlame).includes('Autor Teste') && dump(lineBlame).includes('abc12345'))
+find(a=>a['aria-label']==='Partitura',fileRoot).attrs.onClick()
+await tick()
+received={name:'novo.gabc',format:'gabc',view:view(original),path:'/tmp/novo.gabc'}
+answer='cancel'
+eventCallbacks.get('incoming-file')({payload:null})
+await tick();await tick()
+assert.equal(receivedCalls,1)
+answer='discard'
+eventCallbacks.get('incoming-file')({payload:null})
+await tick();await tick()
+assert.equal(receivedCalls,2)
+assert(gitButton()&&!gitButton().attrs.disabled)
+eventCallbacks.get('file-drop-error')({payload:'Solte um arquivo por vez.'})
+await tick()
+assert(dump(fileRoot).includes('Solte um arquivo por vez.'))
+// Fallback de File do WebView2: o original não fica vinculado ao Salvar.
+const navigatorDescriptor=Object.getOwnPropertyDescriptor(globalThis,'navigator')
+Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgent:'Windows'}})
+const fileReader=globalThis.FileReader
+globalThis.FileReader=class {
+  readAsDataURL(){this.result='data:application/octet-stream;base64,JSUK';this.onload()}
+}
+window.dispatchEvent(Object.assign(new Event('drop',{cancelable:true}),{dataTransfer:{types:['Files'],files:[{name:'copia.gabc',size:3}]}}))
+await tick();await tick()
+assert.equal(copiedCalls,1)
+assert(gitButton().attrs.disabled)
+// Linux/macOS: também há recuperação por File se o handler nativo não emitir caminho.
+Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgent:'Linux'}})
+const externalDrop=()=>window.dispatchEvent(Object.assign(new Event('drop',{cancelable:true}),{dataTransfer:{types:['Files'],files:[{name:'copia.gabc',size:3}]}}))
+await new Promise(resolve=>setTimeout(resolve,320))
+externalDrop()
+await new Promise(resolve=>setTimeout(resolve,280))
+await tick();await tick()
+assert.equal(copiedCalls,2)
+// O caminho nativo tem prioridade: não abrir uma segunda cópia ao receber ambos.
+externalDrop()
+eventCallbacks.get('incoming-file')({payload:null})
+await new Promise(resolve=>setTimeout(resolve,280))
+await tick();await tick()
+assert.equal(copiedCalls,2)
+assert.equal(receivedCalls,3)
+globalThis.FileReader=fileReader
+if(navigatorDescriptor)Object.defineProperty(globalThis,'navigator',navigatorDescriptor)
+else delete globalThis.navigator
+fileApp.unmount()
+window.__TAURI_INTERNALS__.invoke=originalInvoke
+window.__TAURI_INTERNALS__.transformCallback=originalTransform
+globalThis.window=previousWindow
+incomingFile=null
+console.log('Git: histórico, alterações, arquivos não salvos; soltar: confirmação, erro e cópia verificados.')
+}
 // Nas barras a reprodução respira. A mínima não para, e depois da última nota não há espera.
 const breathing = await import('../target/drag/playback.mjs')
 const sung = (...signs) => [

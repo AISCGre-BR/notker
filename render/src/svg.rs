@@ -100,8 +100,9 @@ pub fn lyric_spans(out: &mut String, runs: &[Run], size: f64, style: &Engraving)
         if underline {
             *out += r#" text-decoration="underline""#;
         }
-        if small {
-            let _ = write!(out, r#" font-size="{}""#, N(size * 0.8));
+        if small || elision {
+            let scale = if small { 0.8 } else { 0.9 };
+            let _ = write!(out, r#" font-size="{}""#, N(size * scale));
         }
         if symbol {
             let _ = write!(out, r#" fill="{}""#, style.symbol_color);

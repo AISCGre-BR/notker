@@ -6,6 +6,15 @@ export type ReferenceSource = {
   review?: { read: number; total: number; warnings: string[]; overlays: Record<number, string> }
 }
 
+export async function pickReference(): Promise<ReferenceSource | undefined> {
+  const media = await invoke<{ name: string; mime: string } | null>('open_file', {
+    referenceOnly: true,
+  })
+  if (!media) return
+  const bytes = await invoke<ArrayBuffer>('take_reference')
+  return { file: new File([bytes], media.name, { type: media.mime }) }
+}
+
 export async function loadPdf(file: File) {
   const lib = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')
