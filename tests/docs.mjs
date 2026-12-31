@@ -10,6 +10,10 @@ import { build } from 'vite'
 import { createSSRApp } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 
+// O README e o tutorial compartilham a captura gerada por npm run docs:imagens.
+assert.match(readFileSync('README.md', 'utf8'), /!\[[^\]]*\]\(docs\/tutorial\/tela\.png\)/)
+assert.match(readFileSync('docs/tutorial.md', 'utf8'), /!\[[^\]]*\]\(tutorial\/tela\.png\)/)
+
 const files = ['docs/tutorial.md', 'docs/manual.md']
 const dir = resolve('target/docs')
 const clean = (text) => text.replace(/\s+/g, ' ').replace(/…\W*$/, '').trim()
