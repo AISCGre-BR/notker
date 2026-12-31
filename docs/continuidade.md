@@ -28,6 +28,7 @@ outro. A prioridade vem do pedido atual.
 
 | Área | Fonte do estado e próximos passos |
 | --- | --- |
+| Landing page (`site/`) | [Roteiro e validação da página](landing-page.md#retomada-da-reformulação). Conferir a rolagem em dispositivos físicos e os pacotes públicos. |
 | Barras e perfis | A seção Progresso de [plano-barras-e-perfis.md](plano-barras-e-perfis.md). Os itens manuais não devem ser marcados como concluídos por testes simulados. |
 | OMR | As seções de estado, corpus e próximos passos de [omr.md](omr.md). Faça uma intervenção mensurável por vez, sem iniciar novo modelo neural por padrão. |
 | Interoperabilidade, gravura e editor | Itens abertos do [checklist.md](checklist.md), conferidos no código e nos testes atuais. Os roteiros numerados de 0.2 a 0.9 são históricos. |

@@ -39,6 +39,21 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
 - **Cuidado com o arquivo:** sem edições, a regravação mantém o original como estava. Há cópia de
   recuperação e aviso antes de reformatar.
 
+## Por que Notker?
+
+O nome do editor homenageia **Notker Balbulus** (c. 840–912), monge e poeta da abadia
+de São Galo (St. Gall). No prefácio do *Liber hymnorum*, sua coletânea de sequências,
+Notker conta como começou a escrever versos para memorizar melodias longas. Essa
+prática ajudou a desenvolver a sequência, gênero de canto litúrgico medieval.
+
+A tradição atribui a Notker uma carta ao irmão Lantbert que explica as **letras
+significativas** escritas junto aos neumas. Por exemplo, o *c* de *celeriter* pedia
+rapidez e o *t* de *tenere* indicava que o cantor devia sustentar o som. O editor
+permite registrar essas indicações na transcrição dos manuscritos de São Galo.
+
+Leia a [carta a Lantbert em latim](https://data.mgh.de/databases/epp9/bin/epp_db_search.xql?id=MK12)
+e o [relato de Notker sobre as sequências no catálogo da Biblioteca da Abadia de São Galo, em alemão](https://www.stiftsbezirk.ch/userdata/Stiftsbibliothek/Verlag%20am%20Klosterhof/PDFs/2010-musik-im-kloster-stgallen-978-3-906616-98-8-pdfa.pdf#page=33).
+
 ## Instalar
 
 Baixe o arquivo para Windows, Linux ou macOS na

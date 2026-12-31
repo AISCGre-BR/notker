@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Notker — Editor de canto gregoriano</title>
+    <meta name="description" content="Escreva canto gregoriano na pauta, ouça a melodia e imprima suas partituras. Conheça o Notker, editor livre para Windows, macOS e Linux.">
+    <link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+    <link rel="canonical" href="https://aiscgre.org.br/notker/">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:title" content="Notker — Editor de canto gregoriano">
+    <meta property="og:description" content="Escreva na pauta, confira a melodia e prepare as partituras do seu coro.">
+    <meta property="og:url" content="https://aiscgre.org.br/notker/">
+    <meta property="og:image" content="https://aiscgre.org.br/notker/assets/compartilhamento.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Notker, editor de canto gregoriano.">
+    <link rel="preload" href="assets/CrimsonPro-Regular.ttf" as="font" type="font/ttf" crossorigin>
+    <link rel="stylesheet" href="styles.css">
+    <script defer src="site.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+      <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    </svg>
+    <header>
+      <nav class="wrap" aria-label="Menu principal">
+        <a class="home" href="#inicio" aria-label="Notker, início"><img src="assets/monograma.svg" alt="" width="48" height="48"></a>
+        <button type="button" class="toggle" aria-expanded="false" aria-controls="menu" aria-label="Menu" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg>
+        </button>
+        <div id="menu">
+          <a href="#inicio">Início</a>
+          <a href="#iniciantes">Para quem</a>
+          <details class="resources">
+            <summary>Recursos <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5"/></svg></summary>
+            <div>
+              <a href="#edicao">Edição na pauta</a>
+              <a href="#gregobase">Busca no GregoBase</a>
+              <a href="#omr">Reconhecimento de partituras</a>
+              <a href="#neumas">Semiologia gregoriana</a>
+              <a href="#impressao">Edição e impressão</a>
+              <a href="#moderna">Notação moderna</a>
+            </div>
+          </details>
+          <a href="#codigo-aberto">Código aberto</a>
+          <a href="#duvidas">Perguntas frequentes</a>
+          <a href="#nome">Por que Notker?</a>
+          <a href="#quem-somos">Quem somos</a>
+          <a href="#licenca">Licença</a>
+        </div>
+        <a class="nav-download" href="#downloads">Downloads <svg aria-hidden="true"><use href="#download"/></svg></a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="decoration" aria-hidden="true"></div>
+      <div class="tour">
+        <div class="story wrap">
+          <section class="hero" id="inicio">
+            <h1>
+              <img src="assets/notker.svg" width="499" height="152" alt="Notker" fetchpriority="high">
+              Um editor <em>gráfico</em> de<br>canto gregoriano
+            </h1>
+            <div class="actions">
+              <a class="button" href="#downloads"><svg aria-hidden="true"><use href="#download"/></svg>Baixar o Notker</a>
+              <a class="more" href="#iniciantes">Conhecer o editor <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+            </div>
+            <p class="systems">Windows, macOS e Linux</p>
+            <a class="signature" href="https://aiscgre.org.br/">
+              <img src="assets/aiscgre.svg" width="48" height="48" alt="">
+              Um projeto da <strong>AISCGre Brasil</strong><svg aria-hidden="true"><use href="#external"/></svg>
+            </a>
+          </section>
+          <figure class="front">
+            <a class="zoom" href="assets/editor.png">
+              <span class="heritage-preview">
+                <img src="assets/editor.png" width="1280" height="850" alt="Editor do Notker com a partitura Omnes qui in Christo e a paleta de neumas." fetchpriority="high">
+                <span class="worn-paper" aria-hidden="true">
+                  <svg width="0" height="0">
+                    <filter id="old-ink" x="24%" y="30%" width="41%" height="66%">
+                      <feTurbulence type="fractalNoise" baseFrequency=".28" numOctaves="3" result="grain"/>
+                      <feDisplacementMap in="SourceGraphic" in2="grain" scale="2.4" xChannelSelector="R" yChannelSelector="G"/>
+                    </filter>
+                  </svg>
+                </span>
+                <img class="desktop-icon" src="assets/notker-desktop.png" width="256" height="256" alt="">
+              </span>
+              <span class="caption">Da folha gasta à partitura limpa <svg aria-label="Ampliar imagem"><use href="#expand"/></svg></span>
+            </a>
+          </figure>
+
+          <section id="iniciantes" class="audience">
+            <div class="verso">
+              <h2 class="eyebrow">Para quem</h2>
+              <div class="readers">
+                <article>
+                  <svg class="reader-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14M5 9c1-.3 3-.2 4 .3M5 12c1-.3 3-.2 4 .3"/></svg>
+                  <h3>Iniciantes</h3>
+                  <p>Abra a partitura de exemplo e ouça a melodia. A paleta mostra o nome de cada neuma para você escrever suas primeiras notas sem conhecer GABC.</p>
+                  <a class="more" href="https://github.com/AISCGre-BR/notker/blob/main/docs/tutorial.md">Seguir o tutorial <svg aria-hidden="true"><use href="#external"/></svg></a>
+                </article>
+                <article id="editores">
+                  <svg class="reader-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m3 21 13-13M5 19l1-7 8-8a4.25 4.25 0 0 1 6 6l-3 3h-5l2 2-2 2-7 2Z"/></svg>
+                  <h3>Editores</h3>
+                  <p>Reúna os cantos de uma celebração em um projeto, defina um estilo para o conjunto e prepare as partituras para o ensaio ou o livreto.</p>
+                  <a class="more" href="#impressao">Preparar para impressão <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+                </article>
+                <article id="pesquisadores">
+                  <svg class="reader-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.2"/><path d="m15.2 15.2 6 6M6.8 8.4H13m-6.2 3.4H11"/></svg>
+                  <h3>Pesquisadores</h3>
+                  <p>Compare os neumas de São Galo e Laon na mesma pauta. Registre letras significativas e confira a transcrição com o código ao lado.</p>
+                  <a class="more" href="#neumas">Explorar a notação antiga <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+                </article>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <section class="feature showcase wrap" id="edicao">
+          <div class="eyebrow">Edição</div>
+          <h2>Escreva direto <em>na pauta.</em></h2>
+          <p>Escolha uma nota e clique na pauta. Arraste para mudar a altura e dê dois cliques na sílaba para editar a letra. Aperte a barra de espaço para ouvir o resultado.</p>
+          <a class="zoom panorama" href="assets/edicao.png">
+            <img src="assets/edicao.png" width="1280" height="720" loading="lazy" alt="Paleta de neumas e nota selecionada na pauta do Notker.">
+            <span class="caption">Ampliar a tela de edição <svg aria-hidden="true"><use href="#expand"/></svg></span>
+          </a>
+          <p>Prefere escrever em GABC? Na vista dividida, cada alteração no código aparece na partitura e vice-versa.</p>
+          <a class="zoom more" href="assets/dividido.png">Ver a vista dividida <svg aria-hidden="true"><use href="#expand"/></svg></a>
+        </section>
+
+        <section class="feature catalogue wrap" id="gregobase">
+          <div>
+            <div class="eyebrow">Biblioteca de cantos</div>
+            <h2>Encontre seu canto <em>no GregoBase.</em></h2>
+            <p>Digite as primeiras palavras, o nome do livro ou a parte da missa. Filtre pelo modo, confira a primeira pauta e abra o canto no Notker para editar.</p>
+            <p>Depois de baixar o catálogo, você pode pesquisar mesmo sem conexão.</p>
+            <a class="more" href="https://github.com/AISCGre-BR/notker/blob/main/docs/manual.md#buscar-no-gregobase">Como buscar no GregoBase <svg aria-hidden="true"><use href="#external"/></svg></a>
+          </div>
+          <figure class="waterfall" aria-label="As iniciais de Nunc dimittis, O filii et filiae, Tantum ergo, Kyrie XVI, Exsultet e Regina caeli formam NOTKER.">
+            <img src="assets/cascata.svg" alt="" width="720" height="844" loading="lazy">
+            <div class="query" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+              Regina caeli
+            </div>
+          </figure>
+        </section>
+
+        <section class="feature recognition" id="omr">
+          <div class="wrap scan-layout">
+            <div>
+              <div class="eyebrow">Reconhecimento óptico de partituras</div>
+              <h2>Da página impressa <em>ao GABC editável.</em></h2>
+              <p>Abra uma foto ou um PDF. O Notker lê a notação quadrada e a letra no seu computador e prepara um rascunho para você editar.</p>
+              <p>O OMR está em fase de testes. Confira as notas e as sílabas com a leitura em vermelho sobre o original antes de salvar.</p>
+              <a class="more" href="https://github.com/AISCGre-BR/notker/blob/main/docs/manual.md#abrir-pdf-ou-imagem">Como revisar a leitura <svg aria-hidden="true"><use href="#external"/></svg></a>
+            </div>
+            <figure class="scan">
+              <a class="zoom" href="assets/leitura-omr.svg">
+                <img src="assets/leitura-omr.svg" alt="Leitura de Ite, missa est pelo OMR, com contornos das notas e letra reconhecida em vermelho." width="1152" height="660" loading="lazy">
+              </a>
+              <figcaption>
+                <span>GABC</span> <code>(f3) I(e)te,(fh) mis(hg)sa(f) est.(g.) (::)</code>
+                <small><i>Ite XV/XVI</i> · GregoBase nº 620 · Clave de fá na 3ª linha</small>
+              </figcaption>
+            </figure>
+          </div>
+        </section>
+
+        <section class="feature sources wrap" id="neumas">
+          <div>
+            <div class="eyebrow">Notação antiga</div>
+            <h2>Semiologia <em>gregoriana.</em></h2>
+            <p>Como a melodia dá expressão à palavra? A semiologia gregoriana investiga o sentido musical dos neumas nos manuscritos e o que esses sinais revelam sobre a interpretação do texto.</p>
+            <p>O Notker oferece suporte à notação <i>triplex</i>. Em <i>Omnes qui in Christo</i>, compare a notação quadrada com os neumas de Laon acima da pauta e os de São Galo em vermelho, junto ao texto.</p>
+            <p>Busque cada sinal pelo nome ou pelo código NABC e ajuste sua posição sobre a sílaba.</p>
+            <a class="more" href="https://github.com/AISCGre-BR/notker/blob/main/docs/manual.md#nota%C3%A7%C3%A3o-antiga-nabc">Consultar o guia de notação <svg aria-hidden="true"><use href="#external"/></svg></a>
+          </div>
+          <figure class="comparison">
+            <a class="zoom codex" href="assets/einsiedeln-121-225.jpg">
+              <img src="assets/einsiedeln-121-225.jpg" width="1218" height="1624" alt="Omnes qui in Christo no manuscrito de Einsiedeln, Codex 121, página 225.">
+            </a>
+            <a class="zoom transcription" href="assets/neumas.png">
+              <img src="assets/neumas.png" width="1400" height="915" loading="lazy" alt="Transcrição de Omnes qui in Christo com os neumas de Laon e São Galo no Notker.">
+            </a>
+            <figcaption>Omnes qui in Christo <span>·</span> <a href="https://www.e-codices.unifr.ch/en/sbe/0121/225">Einsiedeln 121, p. 225</a><br>Foto de e-codices <span>·</span> <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></figcaption>
+          </figure>
+        </section>
+
+        <section class="feature production wrap" id="impressao">
+          <div class="eyebrow">Edição e impressão</div>
+          <h2>Uma partitura, <em>muitos estilos.</em></h2>
+          <p>Veja como muda <i>Omnes qui in Christo</i> com outras fontes, cores e proporções. Parta de um estilo pronto ou crie o seu e salve para o próximo livreto.</p>
+          <div class="proofs" id="aparencia">
+            <article>
+              <a class="zoom" href="assets/vaticano.png"><img src="assets/vaticano.png" width="900" height="940" loading="lazy" alt="Ampliar Omnes qui in Christo no estilo Livretos do Vaticano."></a>
+              <h3>Livretos do Vaticano</h3>
+              <p>Rubricas em magenta, modo em maiúsculas e texto sem capitular.</p>
+            </article>
+            <article>
+              <a class="zoom" href="assets/medieval.png"><img src="assets/medieval.png" width="900" height="940" loading="lazy" alt="Ampliar Omnes qui in Christo no estilo Inspiração medieval."></a>
+              <h3>Inspiração medieval</h3>
+              <p>A capitular ornamentada em azul acompanha apenas a primeira pauta de linhas vermelhas.</p>
+            </article>
+            <article>
+              <a class="zoom" href="assets/ampliada.png"><img src="assets/ampliada.png" width="900" height="940" loading="lazy" alt="Ampliar Omnes qui in Christo no estilo Leitura ampliada."></a>
+              <h3>Leitura ampliada</h3>
+              <p>Notas maiores, linhas mais fortes e letra sem serifa para ler à distância.</p>
+            </article>
+          </div>
+          <div class="print-links">
+            <a class="zoom more" href="assets/aparencia.png">Ver opções de gravura <svg aria-hidden="true"><use href="#expand"/></svg></a>
+            <a class="zoom more" href="assets/impressao.png">Ver prévia de impressão <svg aria-hidden="true"><use href="#expand"/></svg></a>
+          </div>
+        </section>
+
+        <section class="feature export wrap" id="moderna">
+          <div>
+            <div class="eyebrow">Para organistas e coros</div>
+            <h2>Exporte a melodia <em>em notação moderna.</em></h2>
+            <p>Na vista <strong>Moderna</strong>, o Notker transcreve o canto para uma pauta de cinco linhas. Escolha a clave e transponha a melodia para o tom do ensaio.</p>
+            <p>Imprima a partitura ou salve o PDF para compartilhar com o grupo. A edição em notação quadrada permanece intacta.</p>
+            <a class="more" href="https://github.com/AISCGre-BR/notker/blob/main/docs/manual.md#notação-moderna">Como exportar em PDF <svg aria-hidden="true"><use href="#external"/></svg></a>
+          </div>
+          <figure class="notation">
+            <div class="scores">
+              <img src="assets/quadrada.svg" width="480" height="180" alt="Kyrie XVI em notação quadrada." loading="lazy">
+              <img src="assets/moderna.svg" width="480" height="180" alt="A mesma frase em clave de sol na pauta de cinco linhas." loading="lazy">
+            </div>
+            <figcaption>Kyrie XVI
+              <button type="button" hidden>Ver notação quadrada</button>
+            </figcaption>
+          </figure>
+        </section>
+      </div>
+
+      <section id="codigo-aberto" class="open-source">
+        <div class="wrap open-grid">
+          <div>
+            <div class="eyebrow">Código aberto</div>
+            <h2>Um patrimônio comum.<br><em>Uma ferramenta de todos.</em></h2>
+            <p>A transmissão do canto gregoriano depende de gerações que estudam, corrigem e compartilham o repertório. O Notker oferece à comunidade uma ferramenta que ela própria pode estudar, melhorar e manter.</p>
+            <a class="button" href="https://github.com/AISCGre-BR/notker">Explorar o código-fonte <svg aria-hidden="true"><use href="#external"/></svg></a>
+          </div>
+          <div class="open-values">
+            <article><h3>Liberdade para usar</h3><p>Disponível gratuitamente sob a GNU GPL v3, para scholae, pesquisadores e estudantes.</p></article>
+            <article><h3>Preservação das partituras</h3><p>O arquivo GABC continua legível, editável e interoperável. Seu trabalho pode ser levado a outras ferramentas.</p></article>
+            <article><h3>Construção em comunidade</h3><p>Relate problemas, proponha melhorias, ajude com traduções ou contribua com código. A evolução do editor pode acompanhar as necessidades de quem canta e pesquisa.</p></article>
+            <a class="more" href="https://github.com/AISCGre-BR/notker/issues">Participar do projeto <svg aria-hidden="true"><use href="#external"/></svg></a>
+          </div>
+        </div>
+      </section>
+
+      <section id="downloads" class="band">
+        <div class="wrap">
+          <div class="eyebrow">Downloads</div>
+          <h2>Baixe o Notker</h2>
+          <p>Software livre para computador · <span id="release">Versão de testes</span></p>
+          <div class="platforms">
+            <section data-platform="windows">
+              <div class="platform-heading"><img src="assets/windows.svg" alt="" width="64" height="64"><h3>Windows</h3></div>
+              <p>Extraia o ZIP e abra <strong>Notker-Windows.exe</strong>. Mantenha os arquivos na mesma pasta.</p>
+              <a hidden data-asset="Notker-Windows.zip">Baixar ZIP</a>
+            </section>
+            <section data-platform="macos">
+              <div class="platform-heading"><img src="assets/apple.svg" alt="" width="64" height="64"><h3>macOS</h3></div>
+              <p>Escolha o DMG para o seu processador. Abra a imagem e arraste o Notker para Aplicativos.</p>
+              <a hidden data-asset="Notker-macOS-Apple-Silicon.dmg">Apple Silicon</a>
+              <a hidden data-asset="Notker-macOS-Intel.dmg">Intel</a>
+            </section>
+            <section data-platform="linux">
+              <div class="platform-heading"><img src="assets/linux.svg" alt="" width="64" height="64"><h3>Linux</h3></div>
+              <p>Baixe o AppImage. Nas propriedades do arquivo, permita a execução como programa e abra o Notker.</p>
+              <a hidden data-asset="Notker-Linux.AppImage">Baixar AppImage</a>
+            </section>
+          </div>
+          <a class="button all-downloads" href="https://github.com/AISCGre-BR/notker/releases/latest">Ver arquivos no GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+      </section>
+
+      <section class="wrap info" id="duvidas">
+        <h2>Perguntas frequentes</h2>
+        <div>
+          <details>
+            <summary>Preciso aprender GABC ou instalar TeX?</summary>
+            <p>Você pode editar, ouvir e imprimir só com o Notker. O GABC é o arquivo de texto que guarda a partitura. Você pode abri-lo em outro editor quando quiser.</p>
+          </details>
+          <details>
+            <summary>Como encontro um canto que já existe?</summary>
+            <p>Na tela inicial, escolha <strong>Buscar no GregoBase</strong> e procure pelo começo do texto. Depois de baixar o catálogo pela primeira vez, você pode pesquisar sem conexão.</p>
+          </details>
+          <details>
+            <summary>Posso editar um PDF ou uma imagem?</summary>
+            <p>Se o arquivo tiver GABC incorporado, o Notker recupera o código. Caso contrário, o reconhecimento óptico experimental gera um rascunho. Confira as notas e as sílabas com o original ao lado.</p>
+          </details>
+          <details>
+            <summary>O resultado é igual ao do GregorioTeX?</summary>
+            <p>O Notker usa um renderizador próprio. Alguns neumas complexos e sinais especiais podem sair simplificados. Para compor com GregorioTeX, exporte o projeto LaTeX com o GABC.</p>
+          </details>
+          <details>
+            <summary>Como posso enviar uma sugestão?</summary>
+            <p>No Notker, abra <strong>Ajuda → Enviar sugestão ou problema</strong>. Você também pode <a href="https://github.com/AISCGre-BR/notker/issues">abrir uma questão no GitHub</a>.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="wrap info" id="nome">
+        <h2>Por que <em>Notker?</em></h2>
+        <div>
+          <p>O nome homenageia <strong>Notker Balbulus</strong> (c. 840–912), monge e poeta da abadia de São Galo (St. Gall). Quando jovem, ele começou a escrever versos para memorizar melodias longas. Com esses poemas cantados, reunidos no <i>Liber hymnorum</i>, ajudou a desenvolver um gênero de canto litúrgico chamado sequência.</p>
+          <p>A tradição atribui a Notker uma carta ao irmão Lantbert sobre as <strong>letras significativas</strong>. Escritas junto aos neumas, elas orientavam os cantores. Um <i>c</i> pedia rapidez, enquanto um <i>t</i> indicava que se devia sustentar o som.</p>
+          <p>Hoje, ao transcrever um manuscrito no Notker, você pode colocar essas mesmas letras junto aos neumas de São Galo.</p>
+          <a class="more" href="https://data.mgh.de/databases/epp9/bin/epp_db_search.xql?id=MK12">Ler a carta em latim <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+      </section>
+
+      <section class="wrap info association" id="quem-somos">
+        <img src="assets/aiscgre.svg" width="2200" height="2200" loading="lazy" alt="AISCGre Brasil">
+        <div>
+          <div class="eyebrow">Quem somos</div>
+          <h2>O Notker e a <em>AISCGre Brasil</em></h2>
+          <p>O Notker é um projeto da Seção Brasileira da Associação Internacional de Estudo do Canto Gregoriano (AISCGre). A seção reúne cantores, regentes, estudantes e pesquisadores de diversas regiões do país.</p>
+          <p>Seguimos a orientação de Dom Eugène Cardine, OSB, que via a palavra e a melodia como inseparáveis. Nos cursos e na prática dos coros, o estudo dos manuscritos orienta a interpretação do canto gregoriano na liturgia.</p>
+          <a class="more" href="https://aiscgre.org.br/">Conheça a Seção Brasileira <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+      </section>
+      <section class="wrap info" id="licenca">
+        <h2>Licença e créditos</h2>
+        <div>
+          <p>Gabriel Bernardo criou o primeiro Notker. A versão atual é desenvolvida por Giovanni Del Chiaro e integra o <i>gregorio-lsp</i>, de Laércio de Sousa, para revisar o código GABC.</p>
+          <p>O Notker é distribuído sob a <a href="https://github.com/AISCGre-BR/notker/blob/main/LICENSE">GNU GPL v3</a>. As fontes mantêm suas <a href="https://github.com/AISCGre-BR/notker/tree/main/public/fonts">licenças próprias</a>.</p>
+          <p><a href="assets/FONTES.md">Créditos das imagens</a></p>
+          <p>A partitura <a href="https://github.com/AISCGre-BR/notker/blob/main/examples/omnes-qui-in-christo.gabc"><i>Omnes qui in Christo</i></a> foi adaptada da documentação do Gregorio (GPL v3), com transcrição de Andrew Hinkley e Jakub Jelínek.</p>
+        </div>
+      </section>
+    </main>
+    <dialog aria-label="Captura ampliada">
+      <form method="dialog"><button aria-label="Fechar imagem">×</button></form>
+      <img alt="">
+    </dialog>
+    <footer class="wrap">
+      <a class="home" href="#inicio" aria-label="Voltar ao início"><img src="assets/monograma.svg" width="46" height="46" alt=""></a>
+      <a href="https://github.com/AISCGre-BR/notker/blob/main/docs/tutorial.md">Tutorial</a>
+      <a href="https://github.com/AISCGre-BR/notker/blob/main/docs/manual.md">Manual</a>
+      <a href="https://github.com/AISCGre-BR/notker">Código-fonte</a>
+    </footer>
+  </body>
+</html>

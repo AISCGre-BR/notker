@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 850" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="paper" cx=".48" cy=".48" r=".64">
+      <stop stop-color="#fffdf6"/>
+      <stop offset=".72" stop-color="#f4efdf"/>
+      <stop offset="1" stop-color="#d4c6ad"/>
+    </radialGradient>
+    <filter id="grain">
+      <feTurbulence type="fractalNoise" baseFrequency=".38" numOctaves="3"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="1.6" intercept="-.76"/>
+      </feComponentTransfer>
+    </filter>
+    <filter id="cracks">
+      <feTurbulence type="fractalNoise" baseFrequency=".085" numOctaves="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="19" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <rect x="315" y="258" width="491" height="552" fill="url(#paper)"/>
+  <rect x="315" y="258" width="491" height="552" filter="url(#grain)"/>
+  <g fill="none" stroke="#75644b" opacity=".48" filter="url(#cracks)">
+    <path stroke-width="2.4" d="M308 334 392 365 438 357 485 392 546 405 M313 692 385 663 409 624 475 571 493 503 M570 250 601 292 594 323 648 357 685 356 725 385 M504 826 533 732 586 713 632 646 706 614"/>
+    <path d="M328 274 357 302 392 365 370 414 389 459 354 510 309 523 M370 414 414 410 485 392 492 358 463 316 482 252 M389 459 467 470 493 503 554 496 595 461 M354 510 373 559 409 624 351 623 309 592 M385 663 437 712 465 804 M437 712 461 678 522 686 533 732 608 807 M522 686 550 631 525 595 475 571 M550 631 632 646 614 589 641 559 M586 713 616 735 684 736 M601 292 659 283 706 254 M648 357 612 401 642 441 M685 356 720 307 808 331"/>
+  </g>
+</svg>

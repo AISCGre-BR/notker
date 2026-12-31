@@ -30,6 +30,27 @@ Para desenvolver com recarga automática, use `npm ci` e `npm run tauri dev`.
 Esse modo inicia o Vite e a janela nativa. A página do Vite sozinha não tem
 acesso aos comandos Rust.
 
+## Site do Notker
+
+O [site estático](../site/index.html) fica em `site/`. Para conferir a publicação
+sob o caminho `/notker/`, rode na raiz do repositório:
+
+```sh
+mkdir -p target/pages-preview
+ln -sfn "$PWD/site" target/pages-preview/notker
+python3 -m http.server 8000 --bind 127.0.0.1 --directory target/pages-preview
+```
+
+Abra [a prévia local](http://127.0.0.1:8000/notker/). Use caminhos relativos para
+arquivos do site, por exemplo `assets/logo.png`.
+
+O GitHub Pages usa GitHub Actions como fonte. O [workflow do site](../.github/workflows/pages.yml)
+publica `site/` depois de mudanças nessa pasta ou no próprio workflow na `main`.
+Também é possível iniciar o workflow manualmente na `main`. O ambiente `github-pages`
+aceita apenas essa branch. O endereço público fica no domínio da organização, em
+[aiscgre.org.br/notker/](https://aiscgre.org.br/notker/), e a URL do deploy aparece
+no ambiente do workflow.
+
 ## Gerar os arquivos para baixar
 
 `npx tauri build` gera os pacotes do sistema em uso, em `target/release/bundle`:
