@@ -60,7 +60,7 @@ export const preferenceDefaults: Preferences = {
   author: '',
   includeAuthor: false,
   scoreFolder: '',
-  embedSource: true,
+  embedSource: false,
   checkUpdates: true,
   autoSave: false,
 }
@@ -84,8 +84,6 @@ export function parsePreferences(raw: string | null): Preferences {
   try {
     const saved = JSON.parse(raw)
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return next
-    // Instalações antigas sem escolha explícita mantêm o comportamento anterior.
-    next.embedSource = false
     next.interfaceProfile = saved.interfaceProfile === 'beginner' || saved.interfaceProfile === 'advanced'
       ? saved.interfaceProfile : 'advanced'
     next.sidebar = next.interfaceProfile === 'beginner'

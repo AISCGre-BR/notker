@@ -54,7 +54,7 @@ assert.deepEqual(parseShortcuts(JSON.stringify(customized)), customized)
 
 assert.deepEqual(parsePreferences(null), preferenceDefaults)
 assert.equal(parsePreferences(null).sidebar, true)
-assert.equal(parsePreferences(null).embedSource, true)
+assert.equal(parsePreferences(null).embedSource, false)
 assert.equal(parsePreferences(null).includeAuthor, false)
 assert.equal(parsePreferences(null).scoreFolder, '')
 for (const sidebar of [false, true]) {

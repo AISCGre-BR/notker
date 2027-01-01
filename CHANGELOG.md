@@ -2,6 +2,34 @@
 
 O que mudou para quem usa o Notker, da versão mais nova para a mais antiga.
 
+## 0.3.3 (01/01/2027)
+
+### Novidades
+
+- **Histórico local com Git (consulta):** em uma partitura ou projeto salvo num repositório, veja histórico e diferenças em **Arquivo → Histórico e alterações (Git)**; na vista Código, a autoria da linha atual aparece sob o GABC. Nada é gravado no repositório.
+- **Texto e imagem entre pautas:** componha livretos com blocos inseridos entre os sistemas, em **Conteúdo entre pautas**.
+- **Folheto em HTML e CSS (experimental):** monte um folheto do projeto editando o código, com prévia e PDF. Não há edição visual; no Windows e no macOS a saída passa pelo diálogo de impressão do sistema e ainda não foi testada.
+- **Elisões do Gregorio 6.2.0:** ligaduras sob, sobre ou dos dois lados das vogais.
+- **Claves editáveis na pauta:** mude a linha e o tipo de uma clave escrita.
+- **Arrastar e soltar:** solte uma partitura, PDF ou imagem na janela para abrir.
+- **Relato de problemas:** opcionalmente anexe a partitura ou o projeto, e os dados técnicos passam a incluir os últimos erros.
+
+### Melhorias
+
+- **Fluidez:** a ferramenta Mão, o zoom no trackpad, a lupa e o passar do mouse sobre as notas engasgam muito menos em peças longas; editar uma nota redesenha menos pautas.
+- **Nova partitura** oferece começar do zero, buscar no GregoBase ou usar um PDF ou imagem como referência; projetos passam a ter seções.
+- **Painel lateral** mostra as ferramentas do elemento selecionado.
+- **Atalhos:** qualquer comando pode receber um; a Mão passa a usar `H`.
+- **GregoBase:** filtros por tipo e por NABC, com identificador e número de pautas.
+- **Arquivos:** há uma pasta sugerida (**Documentos/Notker**), nome do autor separado da saudação e PDFs menores, só com os glifos usados.
+- **Mensagens de erro** dizem a operação e o arquivo; diálogos funcionam melhor pelo teclado; mais textos traduzidos.
+
+### Mudanças de comportamento
+
+- A **Interpretação rítmica** da reprodução foi desativada por enquanto; as durações são regulares.
+- A seta vertical aparece só sobre a nota, e a Mão não mostra mais o cursor de mão fechada.
+- Projetos `.notker` com folheto não abrem em versões anteriores. Guarde uma cópia antes de experimentar.
+
 ## 0.3.2 (31/12/2026)
 
 ### Novidades

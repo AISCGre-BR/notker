@@ -33,7 +33,7 @@ export function useFolio(options: Options) {
   const error = ref('')
   const status = ref('')
   const composing = ref(false)
-  const includeSource = ref(true)
+  const includeSource = ref(false)
   const pdf = shallowRef<{ bytes: Blob; source: string }>()
   // Só o WebKitGTK gera o PDF direto. Nos demais, a prévia é o HTML corrido e o
   // PDF sai pelo diálogo de impressão do sistema.

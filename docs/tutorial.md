@@ -29,7 +29,7 @@ Na busca do GregoBase, essas opções já aparecem em **Retirar sinais ao abrir*
 
 ## 1. Criar a partitura
 
-Na primeira abertura, escolha as preferências iniciais, incluindo como quer ser chamado, nome do autor da edição (e se deve entrar nos metadados exportados), pasta do Notker e se deseja guardar a partitura editável dentro de PDFs e imagens exportados (marcado por padrão em novas instalações), e clique em **Começar a usar**. Se escolher a tela inicial, clique em **Nova partitura**; se escolher a partitura em branco, já estará no editor.
+Na primeira abertura, escolha as preferências iniciais, incluindo como quer ser chamado, nome do autor da edição (e se deve entrar nos metadados exportados), pasta do Notker e se deseja guardar a partitura editável dentro de PDFs e imagens exportados (desligado por padrão), e clique em **Começar a usar**. Se escolher a tela inicial, clique em **Nova partitura**; se escolher a partitura em branco, já estará no editor.
 Para recomeçar em qualquer momento, use **Arquivo → Nova partitura** (`Ctrl+N`).
 
 Acima da pauta aparece **Comece pela letra**. Digite:

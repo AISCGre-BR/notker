@@ -78,7 +78,7 @@ Usar **Abrir PDF ou imagem** dentro do painel troca apenas a referência e mant�
 
 ## Arquivos
 
-Na primeira abertura, escolha idioma, nome ou apelido para a saudação e, se quiser, o nome do autor da edição a gravar nos metadados dos arquivos exportados. Escolha também a **Pasta do Notker** (Documentos/Notker por padrão), perfil da interface, tema, vista e tela inicial, e se deseja ouvir cada nota ao editar. A opção de guardar a partitura editável dentro de PDFs e imagens exportados começa marcada em instalações novas; pode desmarcá-la. Confirme em **Começar a usar**. As mesmas opções ficam em **Configurações**, sem precisar refazer a configuração inicial. Instalações que já guardaram preferências não precisam responder novamente.
+Na primeira abertura, escolha idioma, nome ou apelido para a saudação e, se quiser, o nome do autor da edição a gravar nos metadados dos arquivos exportados. Escolha também a **Pasta do Notker** (Documentos/Notker por padrão), perfil da interface, tema, vista e tela inicial, e se deseja ouvir cada nota ao editar. A opção de guardar a partitura editável dentro de PDFs e imagens exportados começa desligada; marque-a se quiser. Confirme em **Começar a usar**. As mesmas opções ficam em **Configurações**, sem precisar refazer a configuração inicial. Instalações que já guardaram preferências não precisam responder novamente.
 
 Ao abrir sem arquivo (com a tela inicial selecionada nas preferências), a tela inicial oferece **Nova partitura**, **Novo projeto**, **Abrir…**,
 **Buscar no GregoBase**, **Copiar de um PDF ou imagem**, **Partitura de exemplo** e os últimos arquivos abertos. O exemplo
@@ -825,7 +825,7 @@ A reprodução usa durações regulares; o andamento é ajustado em BPM.
 | **Estilos** | Escolhe e ajusta o estilo geral; cria, renomeia e exclui os seus. |
 | **Nome do autor** | Em Exportação, identifique o trabalho de edição e marque **Incluir meu nome nas partituras exportadas** para gravá-lo nos metadados de PDF, PNG e SVG. Não muda a autoria do canto no GABC. |
 | **Pasta do Notker** | Em Geral, escolha a pasta sugerida ao salvar novas partituras e projetos. O padrão é Documentos/Notker; não move arquivos existentes. |
-| **Guardar a partitura editável** | Em **Exportação**, escolha **Sim, guardar** para reabrir o PDF, PNG ou SVG no Notker e editar a partitura. O GABC e os comentários ficam acessíveis a quem receber o arquivo. Vem ligado para instalações novas; as preferências existentes são preservadas. |
+| **Guardar a partitura editável** | Em **Exportação**, escolha **Sim, guardar** para reabrir o PDF, PNG ou SVG no Notker e editar a partitura. O GABC e os comentários ficam acessíveis a quem receber o arquivo. Vem desligado. |
 | **Vista inicial** | Partitura, Dividido ou Código ao abrir o app. |
 | **Começar com** | Tela inicial (padrão), partitura em branco ou **Retomar última sessão**, quando nenhum arquivo é aberto. |
 | **Verificar atualizações automaticamente** | Consulta as versões estáveis em segundo plano. Pode ser desligada; a consulta manual continua disponível. |

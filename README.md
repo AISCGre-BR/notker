@@ -13,7 +13,7 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
 
 **[Tutorial](docs/tutorial.md)** · **[Manual](docs/manual.md)** · **[Desenvolvimento](docs/desenvolvimento.md)**
 
-> **Versão 0.3.2**, para testes com usuários. Neumas complexos e sinais especiais
+> **Versão 0.3.3**, para testes com usuários. Neumas complexos e sinais especiais
 > podem sair simplificados em relação ao GregorioTeX. Veja os [limites](docs/manual.md#limites).
 
 ## O que ele faz
@@ -36,6 +36,7 @@ com Laon acima da pauta e São Galo entre a pauta e a letra.*
   e formate o código. A interface oferece português, inglês e italiano.
 - **Reprodução:** ouça a peça ou só o trecho selecionado para conferir a melodia.
 - **Git local:** consulte o histórico e as alterações do documento salvo em um repositório local, sem modificá-lo.
+- **Livretos:** insira textos e imagens entre as pautas; o folheto em HTML e CSS é experimental.
 - **Impressão e exportação:** PDF vetorial, SVG, PNG e um projeto LaTeX para o GregorioTeX.
 - **Cifras:** escreva acordes por sílaba ou nota do melisma, transponha-os na vista moderna
   e exporte partituras LaTeX com `notker.sty`.
@@ -54,11 +55,6 @@ O Notker está sendo preparado para a versão 1.0. Estes são os próximos objet
 do projeto; os recursos abaixo ainda não estão todos disponíveis e não têm
 datas de entrega definidas:
 
-- **Restauração de sessão:** retomar o último documento salvo, com peça, vista, zoom e seleção.
-  Em validação para a 1.0.
-- **Salvamento automático:** opção para gravar revisões válidas de arquivos já salvos
-  após cinco segundos sem alterações, suspendendo em caso de conflito. Em validação para a 1.0.
-- **Instalador Windows:** distribuição com instalador próprio e versão portátil como alternativa.
 - **Instalação integrada de atualizações:** nas instalações compatíveis, baixar e atualizar pelo
   próprio Notker, sem perder o trabalho aberto. As versões portáteis continuam com o aviso e
   o download manual.
@@ -66,8 +62,7 @@ datas de entrega definidas:
   com tutoriais sobre o Notker.
 - **Extensões, macros, plugins e marketplace (pós-1.0):** ampliar o editor com recursos
   instaláveis e automações seguras, com um catálogo comunitário.
-- **Integração com Git:** ampliar a consulta local com operações explícitas de versionamento; a
-  etapa de consulta de alterações e histórico já está implementada, em validação.
+- **Integração com Git:** acrescentar operações de versionamento à consulta que já existe.
 - **Colaboração (pós-1.0):** sincronização remota, revisão de contribuições e trabalho em equipe.
 
 Enquanto os canais novos são preparados, use as [questões do GitHub](https://github.com/AISCGre-BR/notker/issues)
