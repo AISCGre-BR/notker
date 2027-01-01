@@ -3,7 +3,7 @@ import MaestroInk from './MaestroInk.vue'
 import type { MaestroDraft } from './maestro'
 import { editorBookletLayout, type BookletBlock, type BookletTool } from './booklet'
 import { language, t as translate } from './i18n'
-import { computed, inject, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, inject, ref, shallowRef, watch, onMounted, onBeforeUnmount, type VNode } from 'vue'
 import { pitchedSigns } from './summary'
 import { bracketPath } from './brackets'
 import { choralSign, fixedLedger, nabcChoral } from './noteExtras'
@@ -674,6 +674,31 @@ const maestroByNote = computed(() => {
   }
   return marks
 })
+// A posição da pauta fica fora do `v-memo`: uma nota mais alta desloca todas
+// as pautas seguintes, que não precisam ser redesenhadas por isso.
+const rowElements = new Map<Element, number>()
+const keepRow = (vnode: VNode, index: number) => rowElements.set(vnode.el as Element, index)
+const dropRow = (vnode: VNode) => rowElements.delete(vnode.el as Element)
+watch(
+  () => sheet.value.systems.map((row) => row.y).join(),
+  () => {
+    for (const [element, index] of rowElements) {
+      const row = sheet.value.systems[index]
+      if (row) element.setAttribute('transform', 'translate(0 ' + row.y + ')')
+    }
+  },
+  { flush: 'post' },
+)
+// Registrar ouvintes de ponteiro custa caro na WebKitGTK (ver `preparePan`); na
+// navegação a folha é só leitura e não registra nenhum.
+const pointers = {
+  pointerdown: down,
+  pointermove: hover,
+  pointerup: up,
+  pointerleave: leave,
+  pointercancel: lost,
+  lostpointercapture: lost,
+}
 function rowMemo(row: Row) {
   // Registre endereços mesmo quando a ferramenta atual não desenha alvos
   // data-erase (por exemplo borracha sobre uma divisão).
@@ -687,9 +712,9 @@ function rowMemo(row: Row) {
   return [
     // A chave só atravessa revisões de geometria e contexto iguais.
     // A altura absoluta pode mudar mesmo com a gravura interna intacta.
-    rowVisualKey(row), row.y, sheet.value.bottom, sheet.value.textSize, props.score.lines,
+    rowVisualKey(row), sheet.value.bottom, sheet.value.textSize, props.score.lines,
     clean.value ? props.score : undefined, styleSnapshot.value, language.value,
-    clean.value, props.inspect, marking.value, erasing.value, editable.value,
+    clean.value, props.inspect, !!props.viewing, marking.value, erasing.value, editable.value,
     letters.value, props.printLayout, maestroSnapshot.value, props.selectedBar,
     // Estados transitórios afetam somente a própria pauta.
     notes.get(props.selected) === row ? props.selected : undefined,
@@ -890,16 +915,11 @@ function ledger(y: number) {
     :ref="tile.header ? bindSvg : undefined"
     class="sheet"
     :data-sheet-tile="tile.tiled ? tile.key : undefined"
-    :class="{ 'sheet-tile': tile.tiled, erasing, viewing, inspecting: inspect, inserting: tool || insertingNabc || writing, 'inserting-nabc': insertingNabc, dragging: gesture, invalid, pointing: target }"
-    @pointerdown="down"
+    :class="{ 'sheet-tile': tile.tiled, erasing, viewing, inspecting: inspect, inserting: tool || insertingNabc || writing, 'inserting-nabc': insertingNabc, dragging: gesture, invalid }"
+    v-on="viewing ? {} : pointers"
     @dragover="dragOver"
     @drop="drop"
     @dragleave="leave"
-    @pointermove="hover"
-    @pointerup="up"
-    @pointerleave="leave"
-    @pointercancel="lost"
-    @lostpointercapture="lost"
     @click.capture="place"
     @dblclick="open"
     @contextmenu="cancel"
@@ -1038,6 +1058,8 @@ function ledger(y: number) {
       v-memo="rowMemo(row)"
       :data-box="translate('Sistema ') + (r + 1)"
       :transform="'translate(0 ' + row.y + ')'"
+      @vue:mounted="keepRow($event, r)"
+      @vue:unmounted="dropRow"
     >
       <line
         v-for="i in style.staff ? score.lines : 0"
@@ -1143,7 +1165,7 @@ function ledger(y: number) {
         class="break-marker"
         :class="{ 'break-selected': selectedBar === row.forced }"
         :data-erase="symbolKey(row.forced)"
-        @pointerdown="pickBar($event, row.forced)"
+        :onPointerdown="viewing ? undefined : (e: PointerEvent) => pickBar(e, row.forced!)"
         @contextmenu="controlMenu($event, row.forced)"
       >
         ↵
@@ -1170,7 +1192,7 @@ function ledger(y: number) {
           :fill="layerColor(style, item.font)"
           :font-size="item.size"
           :font-family="item.font"
-          @pointerdown="ancientDown($event, col.index, item)"
+          :onPointerdown="viewing ? undefined : (e: PointerEvent) => ancientDown(e, col.index, item)"
           @click="ancientClick($event, col.index, item)"
           @dblclick.stop="editable && ancientMenu($event, col.index, item)"
           @contextmenu="ancientMenu($event, col.index, item)"
@@ -1269,7 +1291,7 @@ function ledger(y: number) {
             :width="noteWidth * 0.8"
             :height="bottom + lineGap / 2"
             fill="transparent"
-            @pointerdown="pickBar($event, g.symbol)"
+            :onPointerdown="viewing ? undefined : (e: PointerEvent) => pickBar(e, g.symbol)"
           />
           <rect
             v-if="!clean && g.symbol.kind === 'clef'"
@@ -1834,6 +1856,14 @@ function ledger(y: number) {
 .syllable {
   cursor: pointer;
 }
+/* Cursor fixo na nota: mudar o da folha inteira ao aproximar o mouse obrigava a
+   WebKitGTK a recalcular tudo (cerca de 100 ms por vez). */
+.note {
+  cursor: ns-resize;
+}
+.erasing .note {
+  cursor: pointer;
+}
 .nabc {
   cursor: pointer;
 }
@@ -1880,10 +1910,6 @@ function ledger(y: number) {
 .syllable.target {
   fill: var(--sheet-insert);
   text-decoration: underline;
-}
-.pointing,
-.pointing .note {
-  cursor: ns-resize;
 }
 .invalid {
   cursor: not-allowed;

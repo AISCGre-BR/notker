@@ -15,6 +15,21 @@ export function scrollSheet(el: HTMLElement, dx: number, dy: number) {
   el.scrollTo(Math.round(el.scrollLeft + dx), Math.round(el.scrollTop + dy))
 }
 
+// Na WebKitGTK, registrar ou remover um ouvinte de ponteiro com a folha na tela
+// obriga a recalcular as regiões de evento dela inteira (cerca de 100 ms). Os
+// ouvintes da Mão e da lupa ficam fixos; o arrasto só diz quem os atende. Trocar o cursor
+// para a mão fechada custava o mesmo, porque ele é herdado.
+type Drag = { move: (p: PointerEvent) => void; end: (p: PointerEvent) => void }
+const drags = new WeakMap<HTMLElement, Drag>()
+const prepared = new WeakSet<HTMLElement>()
+export function preparePan(el: HTMLElement) {
+  if (prepared.has(el)) return
+  prepared.add(el)
+  el.addEventListener('pointermove', (p) => drags.get(el)?.move(p))
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const)
+    el.addEventListener(type, (p) => drags.get(el)?.end(p))
+}
+
 /** Arrasta a folha dentro da área rolável. */
 export function pan(event: PointerEvent, el: HTMLElement) {
   const x = el.scrollLeft + event.clientX
@@ -39,18 +54,11 @@ export function pan(event: PointerEvent, el: HTMLElement) {
     if (p.type === 'pointerup') latest = { x: p.clientX, y: p.clientY }
     if (frame !== undefined) cancelAnimationFrame(frame)
     draw()
-    el.style.cursor = ''
-    el.removeEventListener('pointermove', move)
-    el.removeEventListener('pointerup', end)
-    el.removeEventListener('pointercancel', end)
-    el.removeEventListener('lostpointercapture', end)
+    drags.delete(el)
   }
-  el.style.cursor = 'grabbing'
   el.setPointerCapture(pointer)
-  el.addEventListener('pointermove', move)
-  el.addEventListener('pointerup', end)
-  el.addEventListener('pointercancel', end)
-  el.addEventListener('lostpointercapture', end)
+  preparePan(el)
+  drags.set(el, { move, end })
 }
 
 /** Muda o zoom e leva o ponto `from` da folha para o ponto `to` da janela. */
@@ -317,9 +325,7 @@ function magnifier(
   }
   function finish() {
     frame.remove()
-    el.removeEventListener('pointermove', move)
-    el.removeEventListener('pointerup', up)
-    el.removeEventListener('lostpointercapture', finish)
+    drags.delete(el)
     window.removeEventListener('keydown', escape, true)
   }
   function escape(key: KeyboardEvent) {
@@ -329,6 +335,8 @@ function magnifier(
   }
   function up(p: PointerEvent) {
     finish()
+    // Gesto cancelado pelo sistema: não mude o zoom.
+    if (p.type !== 'pointerup') return
     const { left, top, width, height } = area(p)
     if (away || width < 8 || height < 8)
       return void zoomAround(el, () => set(away ? zoom / 1.5 : zoom * 1.5), start)
@@ -342,9 +350,8 @@ function magnifier(
     )
   }
   el.setPointerCapture(event.pointerId)
-  el.addEventListener('pointermove', move)
-  el.addEventListener('pointerup', up)
-  el.addEventListener('lostpointercapture', finish)
+  preparePan(el)
+  drags.set(el, { move, end: up })
   window.addEventListener('keydown', escape, true)
 }
 

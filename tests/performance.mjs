@@ -91,6 +91,9 @@ function node(type, text) {
     setPointerCapture(id) { this.pointer = id },
     hasPointerCapture(id) { return this.pointer === id },
     releasePointerCapture() { this.pointer = undefined },
+    setAttribute(name, value) {
+      this.attrs[name] = value
+    },
     getAttribute(name) {
       return this.attrs[name] ?? null
     },
@@ -271,13 +274,22 @@ for (const [i, score] of pages.entries()) {
   selected.value = index
   await nextTick()
   const edits = []
+  const positions = []
   for (let step = 0; step < 12; step++) {
     const edited = step % 2 === 0
     const next = structuredClone(edited ? updated : score)
+    changedRows = new Set()
     const editStart = performance.now()
     revision.value = next
     await nextTick()
     if (step >= 2) edits.push(performance.now() - editStart)
+    // Uma nota alterada redesenha a própria pauta (e no máximo a vizinha, pelo
+    // custos); as deslocadas só mudam de posição.
+    assert(changedRows.size <= 2, 'edição local redesenhou ' + changedRows.size + ' pautas')
+    changedRows = undefined
+    const placed = () => all(svg, (n) => n.attrs['data-box']?.startsWith('Sistema ')).map((n) => n.attrs.transform)
+    positions[edited ? 0 : 1] ??= placed()
+    assert.deepEqual(placed(), positions[edited ? 0 : 1], 'pautas fora de posição')
     const after = all(svg, n => n.attrs['data-note'] !== undefined)
     assert.equal(after.length, notes.length)
     assert(hasClass(after[index], 'selected'))
@@ -363,6 +375,10 @@ for (const [i, score] of pages.entries()) {
     const viewingCount = all(svg, () => true).length
     const viewingRows = presentRows().length
     assert(viewingRows < rows.length && viewingCount < nodeCount)
+    // Na navegação a folha não registra ouvintes de ponteiro: cada registro
+    // custa um recálculo da folha inteira na WebKitGTK.
+    assert.equal(all(svg, (n) => Object.keys(n.attrs).some((k) => /^on(Pointer|Lostpointer)/.test(k) && n.attrs[k])).length, 0,
+      'folha de navegação com ouvintes de ponteiro')
     let maxRows = viewingRows
     for (const row of [rows.at(-1), rows[4], rows[0], rows.at(-2)]) {
       scrollTop = Math.max(0, rowPosition(row) * factor - 80)

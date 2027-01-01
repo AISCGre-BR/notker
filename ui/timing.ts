@@ -21,7 +21,8 @@ async function send<T>(command: string, args?: InvokeArgs): Promise<T> {
 
 export async function invoke<T>(command: string, args?: InvokeArgs): Promise<T> {
   const listener = report
-  if (!listener) return send<T>(command, args)
+  // Medir o próprio registro geraria outro registro, sem fim.
+  if (!listener || command === 'session_log') return send<T>(command, args)
   const start = performance.now()
   const result = await send<T>(command, args)
   const answered = performance.now()

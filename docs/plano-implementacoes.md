@@ -1831,6 +1831,41 @@ falha com texto novo fora do tradutor ou chave sem catálogo. `ui/dialog.ts`
 **Falta aceite:** revisão das traduções por falante (são novas), frases montadas
 em partes, larguras em inglês/italiano e o foco na janela real.
 
+**L15 — edição que muda a altura da pauta (01/01).** A posição da pauta
+entrava no `v-memo`: uma nota mais alta redesenhava todas as pautas seguintes
+(10 de 18). Agora `Sheet.vue` só atualiza o `transform` delas. Em
+`tests/performance.mjs` com Vue de produção, edição em 1.200 notas: 24–26 →
+8 ms (quadrada) e 30–33 → 10–14 ms (Triplex); DOM simulado, sem pintura.
+**Falta aceite na janela:** posição das pautas após editar, desfazer e trocar
+de peça, em edição, Mão/Zoom e exportação SVG/PNG.
+
+**L15 — janela de pautas na Mão (01/01).** `stepWindow` monta no máximo uma
+pauta por lado e por quadro, com margem de 0,75 da vista, e conserva até 4 já
+montadas além dela; o visível entra de imediato. Custo: ~30–40% mais nós em
+Mão/Zoom que antes no ensaio (ainda metade da folha integral). Fluidez não
+medida na janela; se o zoom piorar, reduzir margem e reserva em
+`ui/viewportRows.ts`.
+
+**L15 — causa do travamento da Mão (01/01).** Medido no app real (WebKitGTK,
+monitor virtual 1920×1080, peça de 29 pautas): registrar ou remover qualquer
+ouvinte de ponteiro custa ~100 ms com a folha na tela, assim como trocar o
+cursor da área. A Mão fazia os dois ao apertar e ao soltar, e cada pauta montada
+registrava ouvintes (60–140 ms). Agora `pan` usa ouvintes fixos, sem cursor de
+mão fechada, e a folha de navegação não registra nenhum. Quadro mais longo em
+cinco arrastos: 100–200 → 17–31 ms. A troca por `transform` foi medida sem
+efeito e retirada. **Falta:** aceite na máquina do mantenedor.
+
+**Registro de 01/01 (lupa e edição).** A lupa passou a usar os mesmos ouvintes
+fixos. Na edição, aproximar o mouse de uma nota trocava o cursor da folha
+inteira: quadro máximo 146 → 38 ms com a seta vertical fixa na própria nota
+(ela deixa de aparecer no vão ao redor; o realce continua). **Aberto:** arrastar
+nota mantém quadros de 40–60 ms (JS e estilo abaixo de 8 ms; provável pintura);
+a primeira nota inserida leva ~550 ms e a segunda ~190 ms, sem causa medida.
+
+**Registro de 01/01 (sessão gravada).** Com `NOTKER_SESSAO`, o tempo de cada
+`session_log` gerava outro, sem fim; corrigido em `ui/timing.ts`. Sessões
+gravadas antes disso não servem para diagnosticar lentidão.
+
 **Registro de 01/01 (planejamento):** `npm run test:docs` e
 `git diff --check` passaram. Em seguida foi implementada L24a, registrada
 acima. Não houve mudança de formato, escolha de motor ou correção do

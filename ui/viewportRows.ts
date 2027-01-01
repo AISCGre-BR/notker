@@ -5,6 +5,8 @@ import { lineGap } from './greciliae'
 import type { SheetLayout } from './layout'
 
 type Window = { first: number; end: number }
+/** Pautas já montadas que se conservam além da margem, para ir e voltar. */
+const spare = 4
 type Band = { top: number; bottom: number }
 type Row = SheetLayout['systems'][number]
 
@@ -23,7 +25,7 @@ export function rowWindow(rows: readonly Row[], view: Band, previous?: Window): 
     }
     return first < end ? { first, end } : { first: 0, end: 0 }
   }
-  const wanted = bounds(Math.max(span * 0.5, 3 * lineGap))
+  const wanted = bounds(Math.max(span * 0.75, 3 * lineGap))
   // Não remonte pautas ao cruzar cada pixel. Renove a margem quando a
   // vista chega perto do limite, ou quando o zoom torna a janela grande.
   const guard = bounds(Math.max(span * 0.15, lineGap))
@@ -31,6 +33,37 @@ export function rowWindow(rows: readonly Row[], view: Band, previous?: Window): 
     && previous.end - previous.first <= wanted.end - wanted.first + 2)
     return previous
   return wanted
+}
+
+/**
+ * Aproxima a janela montada da desejada sem engasgar a rolagem: no máximo uma
+ * pauta nova de cada lado por quadro. O que está à vista entra de uma vez.
+ * `settled` falso pede mais um quadro.
+ */
+export function stepWindow(rows: readonly Row[], view: Band, previous?: Window) {
+  const target = rowWindow(rows, view, previous)
+  const seen = rows.flatMap((row, i) =>
+    row.y - row.ascent - 2 * lineGap <= view.bottom && row.y + row.lyricY + row.below + 2 * lineGap >= view.top
+      ? [i] : [])
+  // Primeira janela ou salto para longe: não há o que conservar.
+  if (!previous || target === previous || (seen.length
+    && (seen[0] >= previous.end || seen.at(-1)! < previous.first)))
+    return { range: target, settled: true }
+  let first = Math.max(target.first, previous.first - 1)
+  let end = Math.min(target.end, previous.end + 1)
+  if (seen.length) {
+    first = Math.min(first, seen[0])
+    end = Math.max(end, seen.at(-1)! + 1)
+  }
+  const settled = first <= target.first && end >= target.end
+  // Conserve o que já está montado, até o limite, descartando o lado distante.
+  let from = Math.min(first, previous.first), to = Math.max(end, previous.end)
+  while (to - from > target.end - target.first + spare) {
+    if (first - from > to - end) from++
+    else if (to > end) to--
+    else break
+  }
+  return { range: { first: from, end: to }, settled }
 }
 
 export function useViewportRows(
@@ -72,9 +105,10 @@ export function useViewportRows(
       return
     }
     const previous = windowed.value?.sheet === current ? windowed.value.range : undefined
-    const range = rowWindow(current.systems, { top, bottom }, previous)
+    const { range, settled } = stepWindow(current.systems, { top, bottom }, previous)
     if (range !== previous && (!previous || range.first !== previous.first || range.end !== previous.end))
       windowed.value = { sheet: current, range }
+    if (!settled) schedule()
   }
   function schedule() {
     if (!enabled.value || frame !== undefined) return

@@ -11,7 +11,7 @@ await build({
     rollupOptions: { external: ['vue'] },
   },
 })
-const { IntervalIndex, nearestNote, applyPagePatch, lineGap, noteWidth, rowWindow, pan, smoothZoom } =
+const { IntervalIndex, nearestNote, applyPagePatch, lineGap, noteWidth, rowWindow, stepWindow, pan, smoothZoom } =
   await import('../target/performance/spatial/index.mjs')
 const frames = Array.from({ length: 30000 }, (_, i) => {
   const row = Math.floor(i / 100)
@@ -173,6 +173,27 @@ for (let i = 0; i < 500; i++) {
   }
   prior = range
 }
+// Rolando devagar, entra no máximo uma pauta de cada lado por quadro, o que está
+// à vista nunca falta e o montado não cresce sem limite.
+{
+  let mounted
+  for (let top = 0; top < tallRows.at(-1).y; top += 130) {
+    const view = { top, bottom: top + 900 }
+    for (let frame = 0, settled = false; !settled; frame++) {
+      assert(frame < 40, 'janela não estabilizou')
+      const step = stepWindow(tallRows, view, mounted)
+      if (mounted) assert(step.range.end - mounted.end <= 1 && mounted.first - step.range.first <= 1,
+        'várias pautas montadas no mesmo quadro')
+      mounted = step.range
+      settled = step.settled
+      for (const [r, row] of tallRows.entries())
+        if (row.y - row.ascent <= view.bottom && row.y + row.lyricY + row.below >= view.top)
+          assert(r >= mounted.first && r < mounted.end, 'pauta visível ausente')
+    }
+    const wanted = rowWindow(tallRows, view)
+    assert(mounted.end - mounted.first <= wanted.end - wanted.first + 4, 'janela cresceu demais')
+  }
+}
 // A mão agrupa dezenas de eventos de ponteiro por quadro e aplica a última
 // posição mesmo quando o botão é solto antes de requestAnimationFrame.
 const scheduled = new Map()
@@ -200,6 +221,16 @@ assert.deepEqual(positions, [[1120,2240], [1160,2320]])
 assert.equal(scheduled.size, 0)
 host.dispatchEvent(pointer('pointermove', 0, 0))
 assert.equal(positions.length, 2)
+// Registrar ou remover ouvintes durante o arrasto engasga a WebView: um segundo
+// arrasto na mesma área não pode fazer nem um nem outro.
+const add = host.addEventListener, remove = host.removeEventListener
+host.addEventListener = host.removeEventListener = () => assert.fail('a Mão mudou os ouvintes')
+pan(pointer('pointerdown', 10, 10), host)
+host.dispatchEvent(pointer('pointermove', 20, 20))
+host.dispatchEvent(pointer('pointerup', 20, 20))
+host.addEventListener = add
+host.removeEventListener = remove
+scheduled.clear()
 console.log('Janela de pautas: 500 vistas com alturas variáveis. Mão: 120 eventos → 1 rolagem por quadro, fim exato.')
 
 // O mesmo tempo físico produz a mesma escala, qualquer que seja a taxa

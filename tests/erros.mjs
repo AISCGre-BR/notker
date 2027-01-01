@@ -17,3 +17,18 @@ assert.match(lines.at(-1), /\[save_score\] sem permissão em ~\/x$/)
 assert.equal(failedAction('sem permissão em /home/maria/x'), 'Salvar')
 assert.equal(failedAction('outra coisa'), undefined)
 console.log('Registro de erros confere.')
+
+// Numa sessão gravada, registrar o tempo não pode ser ele mesmo medido.
+await build({ logLevel: 'error', build: { outDir: outDir + '/timing', lib: { entry: 'ui/timing.ts', formats: ['es'], fileName: () => 'timing.mjs' } } })
+globalThis.window = { __TAURI_INTERNALS__: { invoke: async () => true } }
+globalThis.requestAnimationFrame = (frame) => setTimeout(frame)
+const { invoke, onTiming } = await import(`../${outDir}/timing/timing.mjs`)
+const timed = []
+onTiming((command) => {
+  timed.push(command)
+  if (timed.length < 5) void invoke('session_log', { line: command })
+})
+await invoke('edit_note')
+await new Promise((done) => setTimeout(done, 50))
+assert.deepEqual(timed, ['edit_note'])
+console.log('Tempos não medem o próprio registro.')

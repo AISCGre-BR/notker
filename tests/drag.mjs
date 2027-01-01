@@ -286,6 +286,9 @@ function node(type) {
     type,
     attrs: {},
     children: [],
+    setAttribute(name, value) {
+      this.attrs[name] = value
+    },
     style: {
       setProperty(name, value) { this[name] = value },
       removeProperty(name) { delete this[name] },
@@ -430,7 +433,10 @@ function point(index) {
   return { clientX: 93 + scale * (left + x * stretch), clientY: -44 + scale * (top + y) }
 }
 function fire(type, p, steps = 0, extra = {}) {
-  byClass('sheet').attrs['on' + type]({
+  const handler = byClass('sheet').attrs['on' + type]
+  // Na navegação a folha não registra ouvintes de ponteiro: nada acontece.
+  if (!handler) return assert(byClass('viewing'), 'folha de edição sem ' + type)
+  handler({
     target: sheet,
     pointerId: 7,
     button: 0,

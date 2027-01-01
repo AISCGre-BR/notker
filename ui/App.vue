@@ -53,7 +53,7 @@ import {
   TextIcon,
 } from './scoreIcons'
 import { sessionViews, writeSession } from './lastSession'
-import { useTrackpad, viewGesture, zoomCentre, type ViewTool } from './viewTools'
+import { preparePan, useTrackpad, viewGesture, zoomCentre, type ViewTool } from './viewTools'
 import GabcEditor from './GabcEditor.vue'
 import ProjectPanel from './ProjectPanel.vue'
 import MetadataEditor from './MetadataEditor.vue'
@@ -2657,6 +2657,7 @@ function cancelMaestroStroke() {
   maestroDrawing.value=false
 }
 onBeforeUnmount(cancelMaestroStroke)
+watch(workspace, (element) => element && preparePan(element), { flush: 'post' })
 function workspacePress(event:PointerEvent) {
   const tool=maestroOpen.value?maestroTool.value:undefined
   if(!tool) return leaveForSheet(event)
