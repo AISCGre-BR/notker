@@ -123,6 +123,7 @@ fn main() {
             editor::recovery_text,
             editor::restore_recovery,
             editor::history,
+            editor::editor_view,
             project::neume_file,
             project::project_change,
             project::project_booklet,

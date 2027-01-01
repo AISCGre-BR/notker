@@ -366,9 +366,12 @@ impl Revision {
 
     pub fn maestro_views(&self) -> Vec<Vec<MarkView>> {
         self.document.scores().map(|score| {
+            let marks = maestro::marks(score).unwrap_or_default();
+            // Sem marcações, não há uma assinatura musical para validar.
+            if marks.is_empty() { return Vec::new() }
             let signature = maestro::basis(score);
             let count = score.notes().count();
-            maestro::marks(score).unwrap_or_default().into_iter().map(|mark| MarkView {
+            marks.into_iter().map(|mark| MarkView {
                 active: mark.active(&signature, count),
                 draft: mark.draft,
             }).collect()

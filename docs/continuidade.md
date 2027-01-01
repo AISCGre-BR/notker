@@ -30,7 +30,7 @@ outro. A prioridade vem do pedido atual.
 | --- | --- |
 | Landing page (`site/`) | [Roteiro e validação da página](landing-page.md#retomada-da-reformulação). Conferir a rolagem em dispositivos físicos e os pacotes públicos. |
 | Barras e perfis | A seção Progresso de [plano-barras-e-perfis.md](plano-barras-e-perfis.md). Os itens manuais não devem ser marcados como concluídos por testes simulados. |
-| Pendências relatadas em 31/12 | [Usabilidade, gravura e áudio](plano-implementacoes.md#pendências-relatadas-pelo-mantenedor-em-3112--usabilidade-gravura-e-áudio): L15 (travamentos e desempenho, investigar prioritariamente), L17–L19 (boas-vindas, ocultação da interpretação rítmica, seleção de barras e painel contextual: implementação inicial e testes simulados, aceite desktop pendente), L20–L23 (elisão, sílabas e voz). L4/L5/L8 preservam o roadmap de comunidade e extensibilidade. |
+| Pendências relatadas em 31/12 | [Usabilidade, gravura e áudio](plano-implementacoes.md#pendências-relatadas-pelo-mantenedor-em-3112--usabilidade-gravura-e-áudio): L15 (atualização SVG por pauta, inicialização, seleção, diagramação incremental, índice espacial, patch IPC, projeções de edição de nota em threads auxiliares e janela de pautas, transformação de zoom provisório e superfícies SVG por pauta em Mão/Zoom implementados; GPU confirmada e navegação aceita provisoriamente pelo mantenedor; suavização temporal compartilhada da pinça/Ctrl+roda implementada e a validar na sessão física, demais otimizações adiadas), L17–L19 (boas-vindas, ocultação da interpretação rítmica, seleção de barras e painel contextual: implementação inicial e testes simulados, aceite desktop pendente), L20, L22–L23 (elisão e voz); L21a/L21b retiradas das tarefas ativas e guardadas como rascunhos pós-1.0. L4/L5/L8 preservam o roadmap de comunidade e extensibilidade. |
 | Cifras | L7 no [plano de implementação](plano-implementacoes.md); `src/chords.rs`, `src-tauri/src/lyrics.rs`, `ui/AbovePopover.vue`, `latex/notker.sty`. Conferir legibilidade em melismas densos, quebras de pauta e impressão. Diretivas por nota passam por `src-tauri/src/tools.rs`. |
 | PDFs, Git local e soltar arquivos | L14, L10a e L16 no [plano de implementação](plano-implementacoes.md); `ui/fontSubset.ts`, `ui/pdfFont.ts`, `src-tauri/src/git.rs`, `ui/GitDialog.vue`, `src-tauri/src/files.rs` e `ui/useDocument.ts`. Conferir arrasto nativo e fallback, Git e exportação na janela desktop. |
 | Livretos | Composição editorial: `ui/booklet.ts`, `ui/BookletPanel.vue`, `ui/Sheet.vue`, `ui/PrintPreview.vue`, `ui/pagination.ts`, `ui/vectorPdf.ts`, `src/document.rs`, `src-tauri/src/project.rs`. Conferir reabertura .notker v3, refluxo e edição por mouse. [L24 — reformulação dos livretos](plano-implementacoes.md#l24--reformulação-dos-livretos-integrada-ao-projeto): última tarefa opcional antes da 1.0; adiar se faltar tempo. Erro de carregamento de imagem relatado, a investigar ao retomar a frente. |
@@ -54,10 +54,11 @@ correspondentes. Os comandos completos e opcionais ficam em
 | Alteração | Testes direcionados |
 | --- | --- |
 | Modelo, GABC, GLY | `cargo test -p notker` |
-| Edição/backend Tauri | `cargo test -p notker-desktop`; `npm run test:drag` |
+| Edição/backend Tauri | `cargo test -p notker-desktop`; `npm run test:drag`; patch de projeção em `npm run test:performance` |
 | Barra, menus, perfis, tour | `npm run test:toolbar`; `npm run test:drag`; `npm run test:docs` |
 | Código, NABC e sugestões | `npm run test:editor`; `npm run test:nabc`; `npm run test:buscas` |
 | Renderizador e gravura | `cargo test -p notker-render`; `npm run test:render` |
+| Desempenho SVG, inicialização, diagramação e índice espacial | `npm run test:performance`; `npm run build` seguido de `npm run test:startup`; `npm run test:drag`; medições na janela desktop conforme L15 |
 | Texto, tradução, interface | `npm run test:traducao`; `npm run test:drag`; `npm run test:docs` |
 | Restauração de sessão, recuperação e salvamento automático | `cargo test -p notker --locked --offline`; `cargo test -p notker-desktop --locked --offline`; `npm run test:toolbar`; `npm run test:drag`; `npm run test:docs` |
 | Detecção de atualizações | `cargo test -p notker-desktop --locked --offline updates::tests`; `npm run test:toolbar`; `npm run test:drag`; `npm run test:docs` |

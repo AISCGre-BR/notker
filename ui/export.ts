@@ -1,20 +1,31 @@
 import { h, render } from 'vue'
 import Sheet from './Sheet.vue'
 import type { MaestroDraft } from './maestro'
-import { fontPath, fontRoles } from './fonts'
+import { fontRoles } from './fonts'
+import { fontData } from './fontData'
 import { defaults, type Engraving } from './engraving'
 import { hasChords, type Score } from './model'
 import { nabcFonts, nabcPlacement } from './nabc'
 import { t } from './i18n'
 
-export const files = import.meta.glob<string>('./fonts/*.{otf,ttf}', {
-  eager: true,
-  import: 'default',
-  query: '?inline',
-})
-export function printable(score: Score, engraving: Engraving = defaults, marks: MaestroDraft[] = []) {
+export async function printable(
+  score: Score,
+  engraving: Engraving = defaults,
+  marks: MaestroDraft[] = [],
+) {
   const { above, below } = nabcPlacement(nabcFonts(score, engraving), engraving)
   const layers = [above, below].filter((font) => font !== undefined)
+  const names = [
+    ...new Set([
+      ...fontRoles.map(([key]) => engraving[key]),
+      ...(engraving.chords && hasChords(score) ? ['TeX Gyre Pagella'] : []),
+      ...layers,
+    ]),
+  ]
+  const [exportFont, ...texts] = await Promise.all([
+    fontData(engraving.musicFont),
+    ...names.map(fontData),
+  ])
   return h(Sheet, {
     score,
     maestro: marks,
@@ -22,11 +33,11 @@ export function printable(score: Score, engraving: Engraving = defaults, marks: 
     zoom: 100,
     inspect: false,
     engraving,
-    exportFont: files[fontPath(engraving.musicFont)],
-    exportTextFont: [...new Set([...fontRoles.map(([key]) => engraving[key]), ...(engraving.chords && hasChords(score) ? ['TeX Gyre Pagella'] : []), ...layers])]
+    exportFont,
+    exportTextFont: names
       .map(
-        (name) =>
-          `@font-face{font-family:"${name}";src:url(${files[fontPath(name)]}) format('${layers.some((f) => f === name) ? 'truetype' : 'opentype'}')}`,
+        (name, index) =>
+          `@font-face{font-family:"${name}";src:url(${texts[index]}) format('${layers.some((f) => f === name) ? 'truetype' : 'opentype'}')}`,
       )
       .join('\n'),
   })
@@ -53,7 +64,7 @@ async function pngData(svg: SVGSVGElement) {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error(t('Não foi possível criar a imagem. Tente exportar em SVG.'))
   const image = new Image()
-  image.src = 'data:image/svg+xml;base64,' + await svgData(svg)
+  image.src = 'data:image/svg+xml;base64,' + (await svgData(svg))
   await image.decode()
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
   const png = canvas.toDataURL('image/png').split(',')[1]
@@ -61,9 +72,14 @@ async function pngData(svg: SVGSVGElement) {
   return png
 }
 
-export async function exportData(score: Score, extension: 'svg' | 'png', engraving: Engraving, marks: MaestroDraft[] = []) {
+export async function exportData(
+  score: Score,
+  extension: 'svg' | 'png',
+  engraving: Engraving,
+  marks: MaestroDraft[] = [],
+) {
   const host = document.createElement('div')
-  render(printable(score, engraving, marks), host)
+  render(await printable(score, engraving, marks), host)
   try {
     const svg = host.querySelector('svg')!
     return await (extension === 'svg' ? svgData(svg) : pngData(svg))

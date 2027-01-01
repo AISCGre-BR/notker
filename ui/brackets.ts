@@ -22,7 +22,7 @@ export function bracketPath({ kind, x, end, y }: Omit<Bracket, 'note'>) {
 export function brackets(mm: number) {
   let pending = ''
   let opened = 0
-  return (points: { code: string; x: number; note: number }[], left: number, right: number, y: number) => {
+  const draw = (points: { code: string; x: number; note: number }[], left: number, right: number, y: number) => {
     const arcs: Bracket[] = []
     let from = left
     for (const { code, x, note } of points) {
@@ -44,4 +44,12 @@ export function brackets(mm: number) {
     if (pending) arcs.push({ kind: pending, x: from, end: right, y, note: opened })
     return arcs
   }
+  // Um checkpoint de pauta só é equivalente se o arco aberto também for.
+  return Object.assign(draw, {
+    state: () => ({ pending, opened: pending ? opened : 0 }),
+    restore: (state: { pending: string; opened: number }) => {
+      pending = state.pending
+      opened = state.opened
+    },
+  })
 }

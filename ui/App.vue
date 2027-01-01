@@ -1886,25 +1886,41 @@ function updateTempo(event: Event) {
 
 /** A folha segue a largura da janela até alguém escolher um zoom. */
 let fitted = true
+const clampZoom = (value: number) => Math.max(30, Math.min(400, Math.round(value * 10) / 10))
 function magnify(value: number) {
   fitted = false
-  zoom.value = Math.max(30, Math.min(400, Math.round(value * 10) / 10))
+  zoom.value = clampZoom(value)
 }
-const zoomTo = (value: number) => zoomCentre(workspace.value, () => magnify(value))
-useTrackpad(() =>
+const zoomTo = (value: number) => {
+  trackpad.finish()
+  zoomCentre(workspace.value, () => magnify(value))
+}
+const trackpad = useTrackpad(() =>
   lockedGroup.value === undefined
-    ? { el: workspace.value, zoom: () => zoom.value, set: magnify }
+    ? {
+        el: workspace.value, limits: [30, 400], zoom: () => zoom.value, set: magnify,
+        direct: viewTool.value && !modern.value ? (value: number) => {
+          const zoom = clampZoom(value)
+          fitted = false
+          return { zoom, width: paperWidth * zoom / 100 }
+        } : undefined,
+      }
     : {
         el: syllable.value?.paper,
+        limits: [100, 500],
         zoom: () => syllableZoom.value,
         set: (value) => syllable.value?.setZoom(value),
       },
 )
+// Antes de voltar à seleção ou trocar de superfície, fixe o último zoom.
+watch([viewTool, view, piece, opened, lockedGroup], trackpad.finish, { flush: 'sync' })
 function zoomBy(step: number) {
+  trackpad.finish()
   if (lockedGroup.value === undefined) zoomTo(zoom.value + step)
   else syllableZoom.value = Math.max(100, Math.min(500, syllableZoom.value + 2 * step))
 }
 function resetZoom() {
+  trackpad.finish()
   if (lockedGroup.value === undefined) zoomTo(100)
   else syllableZoom.value = 300
 }
@@ -3883,64 +3899,69 @@ onMounted(() => {
               @error="fail"
               @saved="notify('PDF salvo em ' + $event)"
             />
-            <Sheet
-              v-else-if="score"
-              :score="shownScore"
-              :maestro="maestroVisible?activeMaestro:[]"
-              :booklet="activeBooklet"
-              :booklet-tool="bookletTool"
-              :booklet-before="bookletBefore"
-              :booklet-selected="bookletSelected"
-              :booklet-first="piece>0"
-              @booklet-gap="selectBookletGap"
-              @booklet-select="selectBooklet"
-              @booklet-gaps="acceptBookletGaps"
-              @booklet-missing="bookletMissing=$event"
-              :engraving="engraving"
-              :inspect="inspecting"
-              :selected="selectionCleared || selectedBar || elements.length ? -1 : selected"
-              :elements="elements"
-              @pick="pick"
-              :selected-bar="selectedBar?.symbol"
-              @bar="selectBar"
-              :erasing="erasing"
-              :writing="writing"
-              :viewing="!!viewTool"
-              @erase="erase"
-              @miss="missed"
-              :tool="tool"
-              :nabc-tool="nabcTool"
-              @insert-nabc="insertNabc"
-              :preview-step="
-                editable && !lyricsChanged && !translationDraft.length && !inline && !context && !textTarget ? previewStep : undefined
-              "
-              @shift="shiftNote"
-              @hint="noteHint = $event"
-              @error="fail"
-              @insert="place"
-              @hover="hover = $event"
-              @cancel="chooseTool()"
-              :zoom="zoom"
-              @select="selectSheetNote"
-              ref="sheet"
-              :palette-drag="paletteDrag"
-              :inline="inlineTarget"
-              :range="range"
-              :anchor="anchor"
-              :highlight="highlight"
-              :matches="pending ? undefined : codeMatches"
-              @span="span"
-              @context="openMenu"
-              @nabc="operate"
-              @drop-action="onNote"
-              @lyric="editInline"
-              title-hint
-              @title="editHeading"
-              @text="openText"
-              @above="editAbove"
-              @translation="translate"
-              @comment="editComment"
-            />
+            <div v-else-if="score" class="sheet-frame" :style="{
+              width: 'var(--notker-gesture-width, ' + paperWidth * zoom / 100 + 'px)',
+              height: sheet ? 'var(--notker-gesture-height, ' + sheet.paperHeight * zoom / 100 + 'px)' : undefined,
+            }">
+              <Sheet
+                navigation-surface
+                :score="shownScore"
+                :maestro="maestroVisible ? activeMaestro : undefined"
+                :booklet="activeBooklet"
+                :booklet-tool="bookletTool"
+                :booklet-before="bookletBefore"
+                :booklet-selected="bookletSelected"
+                :booklet-first="piece>0"
+                @booklet-gap="selectBookletGap"
+                @booklet-select="selectBooklet"
+                @booklet-gaps="acceptBookletGaps"
+                @booklet-missing="bookletMissing=$event"
+                :engraving="engraving"
+                :inspect="inspecting"
+                :selected="selectionCleared || selectedBar || elements.length ? -1 : selected"
+                :elements="elements"
+                @pick="pick"
+                :selected-bar="selectedBar?.symbol"
+                @bar="selectBar"
+                :erasing="erasing"
+                :writing="writing"
+                :viewing="!!viewTool"
+                @erase="erase"
+                @miss="missed"
+                :tool="tool"
+                :nabc-tool="nabcTool"
+                @insert-nabc="insertNabc"
+                :preview-step="
+                  editable && !lyricsChanged && !translationDraft.length && !inline && !context && !textTarget ? previewStep : undefined
+                "
+                @shift="shiftNote"
+                @hint="noteHint = $event"
+                @error="fail"
+                @insert="place"
+                @hover="hover = $event"
+                @cancel="chooseTool()"
+                :zoom="zoom"
+                @select="selectSheetNote"
+                ref="sheet"
+                :palette-drag="paletteDrag"
+                :inline="inlineTarget"
+                :range="range"
+                :anchor="anchor"
+                :highlight="highlight"
+                :matches="pending ? undefined : codeMatches"
+                @span="span"
+                @context="openMenu"
+                @nabc="operate"
+                @drop-action="onNote"
+                @lyric="editInline"
+                title-hint
+                @title="editHeading"
+                @text="openText"
+                @above="editAbove"
+                @translation="translate"
+                @comment="editComment"
+              />
+            </div>
             <p v-else-if="editable" class="muted">{{ localize('Nenhuma peça para exibir. Abra uma partitura.') }}</p>
           </div>
           <div v-if="!modern" class="readout">

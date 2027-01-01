@@ -5,7 +5,7 @@ import { listen } from '@tauri-apps/api/event'
 export type ViewTool = 'hand' | 'zoom'
 type Point = { x: number; y: number }
 /** O que muda de tamanho dentro da área rolável: a folha ou as páginas da referência. */
-const paper = '.sheet, .modern-pages, .reference-pages'
+const paper = '.sheet-frame, .sheet, .modern-pages, .reference-pages'
 
 /**
  * Rola em pixels inteiros. Com frações, o WebKitGTK desenha a folha acima de onde recebe os
@@ -16,19 +16,40 @@ export function scrollSheet(el: HTMLElement, dx: number, dy: number) {
 }
 
 /** Arrasta a folha dentro da área rolável. */
-function pan(event: PointerEvent, el: HTMLElement) {
+export function pan(event: PointerEvent, el: HTMLElement) {
   const x = el.scrollLeft + event.clientX
   const y = el.scrollTop + event.clientY
-  const move = (p: PointerEvent) =>
-    scrollSheet(el, x - p.clientX - el.scrollLeft, y - p.clientY - el.scrollTop)
-  function end() {
+  let latest: Point | undefined
+  let frame: number | undefined
+  const pointer = event.pointerId
+  function draw() {
+    frame = undefined
+    const point = latest
+    latest = undefined
+    if (point) el.scrollTo(Math.round(x - point.x), Math.round(y - point.y))
+  }
+  function move(p: PointerEvent) {
+    if (p.pointerId !== pointer) return
+    latest = { x: p.clientX, y: p.clientY }
+    if (frame === undefined) frame = requestAnimationFrame(draw)
+  }
+  function end(p: PointerEvent) {
+    if (p.pointerId !== pointer) return
+    // O último deslocamento não deve se perder ao soltar antes do quadro.
+    if (p.type === 'pointerup') latest = { x: p.clientX, y: p.clientY }
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    draw()
     el.style.cursor = ''
     el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerup', end)
+    el.removeEventListener('pointercancel', end)
     el.removeEventListener('lostpointercapture', end)
   }
   el.style.cursor = 'grabbing'
-  el.setPointerCapture(event.pointerId)
+  el.setPointerCapture(pointer)
   el.addEventListener('pointermove', move)
+  el.addEventListener('pointerup', end)
+  el.addEventListener('pointercancel', end)
   el.addEventListener('lostpointercapture', end)
 }
 
@@ -55,90 +76,221 @@ export function zoomCentre(el: HTMLElement | undefined, change: () => void) {
   })
 }
 
-type Surface = { el?: HTMLElement; zoom: () => number; set: (value: number) => void }
+// Suavização em log(zoom): a proporção, não os pontos percentuais,
+// determina a sensação de movimento. O passo só depende do tempo real.
+export function smoothZoom(shown: number, target: number, elapsedMs: number) {
+  const remaining = Math.log(target / shown) * Math.exp(-Math.max(0, elapsedMs) / 24)
+  // Termine sem cauda infinita: menos de 0,05% da escala visual.
+  return Math.abs(remaining) <= 0.0005 ? target : target * Math.exp(-remaining)
+}
+
+type Surface = {
+  el?: HTMLElement
+  limits: readonly [number, number]
+  zoom: () => number
+  set: (value: number) => void
+  // Na vista não editável, dimensione a moldura sem redimensionar o SVG.
+  direct?: (value: number) => { zoom: number; width: number }
+}
+type Gesture = {
+  surface: Surface
+  el: HTMLElement
+  page: Element
+  from: number
+  target: number
+  filtered: number
+  applied: number
+  lastFrame?: number
+  released: boolean
+  height: number
+  rx: number
+  ry: number
+  at: Point
+  source: 'wheel' | 'pinch'
+}
+const directOwner = new WeakMap<Element, Gesture>()
 /**
- * Pinça e Ctrl + rolagem ampliam a partitura, ou a referência, sob o ponteiro, sem mexer no resto da janela. No
- * Windows, a pinça chega como Ctrl + rolagem.
+ * Pinça e Ctrl + rolagem ampliam somente a superfície sob o ponteiro.
+ * Em modo Mão/Zoom, não faça toda a árvore Vue reagir a cada quadro.
  */
 export function useTrackpad(surface: () => Surface) {
-  let gesture:
-    | {
-        el: HTMLElement
-        page: Element
-        from: number
-        zoom: number
-        rx: number
-        ry: number
-        at: Point
-      }
-    | undefined
-  let frame = 0
+  let gesture: Gesture | undefined
+  let frame: number | undefined
   let ending: ReturnType<typeof setTimeout>
+  let disposed = false
 
-  function begin(at: Point) {
+  function current(active: Gesture) {
+    return !disposed && surface().el === active.el && active.el.contains(active.page)
+  }
+  function anchor(active: Gesture) {
+    const box = active.page.getBoundingClientRect()
+    scrollSheet(active.el, box.left + active.rx * box.width - active.at.x,
+      box.top + active.ry * box.height - active.at.y)
+    active.el.dispatchEvent(new Event('notker-viewport-change'))
+  }
+  function drawDirect(active: Gesture, zoom: number) {
+    if (!current(active) || zoom === active.applied) return
+    const next = active.surface.direct!(zoom)
+    if (next.zoom === active.applied) return
+    active.applied = next.zoom
+    const frame = active.page as HTMLElement
+    if (directOwner.get(active.page) !== active) {
+      directOwner.set(active.page, active)
+      frame.setAttribute('data-gesture', '')
+    }
+    const factor = next.zoom / active.from
+    frame.style.setProperty('--notker-gesture-width', next.width + 'px')
+    frame.style.setProperty('--notker-gesture-height', active.height * factor + 'px')
+    frame.style.setProperty('--notker-gesture-scale', String(factor))
+    anchor(active)
+  }
+  async function drawNormal(active: Gesture, zoom: number, final = false) {
+    if (!current(active) || zoom === active.applied) return
+    active.surface.set(zoom)
+    const applied = active.surface.zoom()
+    if (applied === active.applied) return
+    active.applied = applied
+    await nextTick()
+    // Não recentre uma revisão de zoom que já perdeu a validade.
+    if ((gesture === active || (final && !gesture)) && current(active)
+      && active.applied === applied && active.surface.zoom() === applied) anchor(active)
+  }
+  function schedule(active: Gesture) {
+    if (frame !== undefined) return
+    active.lastFrame ??= performance.now()
+    frame = requestAnimationFrame(time => draw(active, time))
+  }
+  function draw(active: Gesture, time: number) {
+    if (gesture !== active) return
+    frame = undefined
+    if (!current(active)) return finish(false)
+    const elapsed = time - (active.lastFrame ?? time)
+    active.lastFrame = time
+    // O filtro é contínuo; a superfície pode arredondar o zoom exibido
+    // (0,1 ponto percentual), mas não deve interromper a convergência.
+    active.filtered = smoothZoom(active.filtered, active.target, elapsed)
+    const settled = active.filtered === active.target
+    if (settled && active.released) return finish()
+    if (active.surface.direct) drawDirect(active, active.filtered)
+    else void drawNormal(active, active.filtered)
+    if (!settled) schedule(active)
+    else active.lastFrame = undefined
+  }
+  // O fim natural da pinça (ou a pausa da roda) deixa convergir a escala.
+  // Uma mudança de ferramenta, clique ou superfície exige conclusão já.
+  function release() {
+    clearTimeout(ending)
+    const active = gesture
+    if (!active) return
+    active.released = true
+    if (active.filtered === active.target) finish()
+    else schedule(active)
+  }
+  function finish(commit = true) {
+    clearTimeout(ending)
+    const active = gesture
+    if (frame !== undefined) cancelAnimationFrame(frame)
+    frame = undefined
+    gesture = undefined
+    if (!active) return
+    if (!active.surface.direct) {
+      if (commit) void drawNormal(active, active.target, true)
+      return
+    }
+    if (commit && current(active)) {
+      drawDirect(active, active.target)
+      active.surface.set(active.applied)
+    }
+    // O valor reativo assume o mesmo tamanho antes de retirar a variável.
+    // Uma pinça nova pode começar antes desse nextTick.
+    void nextTick(() => {
+      if (directOwner.get(active.page) === active) {
+        directOwner.delete(active.page)
+        const style = (active.page as HTMLElement).style
+        for (const key of ['width', 'height', 'scale'])
+          style.removeProperty('--notker-gesture-' + key)
+        active.page.removeAttribute('data-gesture')
+        active.el.dispatchEvent(new Event('notker-viewport-change'))
+      }
+    })
+  }
+  function begin(at: Point, source: Gesture['source']) {
     finish()
-    const { el, zoom } = surface()
+    const target = surface()
+    const el = target.el
     const page = el?.querySelector(paper)
     if (!el || !page || !el.contains(document.elementFromPoint(at.x, at.y))) return
     const box = page.getBoundingClientRect()
+    if (!(box.width > 0 && box.height > 0)) return
+    const zoom = target.zoom()
     gesture = {
-      el,
-      page,
-      at,
-      from: zoom(),
-      zoom: zoom(),
+      surface: target, el, page, at, source, from: zoom,
+      target: zoom, filtered: zoom, applied: zoom, released: false, height: box.height,
       rx: (at.x - box.left) / box.width,
       ry: (at.y - box.top) / box.height,
     }
   }
-  function finish() {
-    clearTimeout(ending)
-    if (frame) cancelAnimationFrame(frame)
-    frame = 0
-    gesture = undefined
-  }
-  // Vários eventos podem chegar antes de um quadro. O ponto da folha é sempre o do começo do
-  // gesto, para que os arredondamentos da rolagem não se somem.
-  async function draw() {
-    frame = 0
-    if (!gesture) return
-    const { el, page, zoom, rx, ry, at } = gesture
-    surface().set(zoom)
-    // Quem guarda o zoom impõe os limites.
-    gesture.zoom = surface().zoom()
-    await nextTick()
-    const box = page.getBoundingClientRect()
-    scrollSheet(el, box.left + rx * box.width - at.x, box.top + ry * box.height - at.y)
-  }
   function change(zoom: number) {
-    if (!gesture) return
-    gesture.zoom = zoom
-    if (!frame) frame = requestAnimationFrame(draw)
+    const active = gesture
+    if (!active || !Number.isFinite(zoom) || zoom <= 0) return
+    const [min, max] = active.surface.limits
+    // Acumule a entrada (não o zoom atrasado pelo filtro) e descarte
+    // o excesso no limite para poder imediatamente inverter o sentido.
+    active.target = Math.max(min, Math.min(max, zoom))
+    active.released = false
+    if (active.filtered !== active.target) schedule(active)
   }
   function wheel(event: WheelEvent) {
-    if (!event.ctrlKey) return
+    if (!event.ctrlKey) {
+      if (gesture?.source === 'wheel') finish()
+      return
+    }
     event.preventDefault()
     const at = { x: event.clientX, y: event.clientY }
-    if (!gesture || Math.hypot(gesture.at.x - at.x, gesture.at.y - at.y) > 2) begin(at)
+    if (!gesture || gesture.source !== 'wheel' || !current(gesture)) begin(at, 'wheel')
+    else if (Math.hypot(gesture.at.x - at.x, gesture.at.y - at.y) > 2) {
+      // O centro da pinça pode se mover. Reancore no tamanho visível,
+      // conservando a escala acumulada e sem confirmar um zoom por evento.
+      if (!gesture.el.contains(document.elementFromPoint(at.x, at.y))) finish()
+      else {
+        const box = gesture.page.getBoundingClientRect()
+        if (!(box.width > 0 && box.height > 0)) finish()
+        else {
+          gesture.at = at
+          gesture.rx = (at.x - box.left) / box.width
+          gesture.ry = (at.y - box.top) / box.height
+        }
+      }
+    }
     if (!gesture) return
-    // Uma volta da roda do mouse vale no máximo 15%. O trackpad manda passos bem menores.
     const delta = (event.deltaMode ? 16 : 1) * event.deltaY
     const step = Math.max(-0.15, Math.min(0.15, -delta / 150))
-    change(gesture.zoom * Math.exp(step))
+    change(gesture.target * Math.exp(step))
     clearTimeout(ending)
-    ending = setTimeout(() => (gesture = undefined), 300)
+    ending = setTimeout(release, 180)
   }
-  onMounted(() => window.addEventListener('wheel', wheel, { passive: false }))
-  const stop = listen<{ scale: number | null } & Point>('pinch', ({ payload }) => {
-    const { scale, x, y } = payload
-    if (scale === null) begin({ x, y })
-    else if (gesture) change(gesture.from * scale)
+  function settle() { finish() }
+  onMounted(() => {
+    window.addEventListener('wheel', wheel, { passive: false })
+    window.addEventListener('pointerdown', settle, true)
+    window.addEventListener('blur', settle)
+  })
+  const stop = listen<{ scale: number | null; end?: boolean } & Point>('pinch', ({ payload }) => {
+    const { scale, x, y, end } = payload
+    if (end) {
+      if (gesture?.source === 'pinch') release()
+    } else if (scale === null) begin({ x, y }, 'pinch')
+    else if (gesture?.source === 'pinch' && !gesture.released) change(gesture.from * scale)
   }).catch(() => undefined)
   onBeforeUnmount(() => {
-    finish()
+    disposed = true
+    finish(false)
     window.removeEventListener('wheel', wheel)
+    window.removeEventListener('pointerdown', settle, true)
+    window.removeEventListener('blur', settle)
     void stop.then((off) => off?.())
   })
+  return { finish: settle }
 }
 
 /** Um clique aproxima; Shift, Alt ou o botão direito afastam. Um arrasto enche a janela com a área. */

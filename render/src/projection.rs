@@ -3,6 +3,7 @@ use notker::music::*;
 #[cfg(feature = "serde")]
 use serde::Serialize;
 
+#[derive(PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct Page {
     pub comments: Vec<String>,
@@ -17,6 +18,7 @@ pub struct Page {
     pub nabc_lines: usize,
 }
 
+#[derive(PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct Column {
     pub nabc: bool,
@@ -31,6 +33,7 @@ pub struct Column {
     pub layout_controls: Vec<String>,
 }
 
+#[derive(PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct ChordView {
     pub text: String,
@@ -38,6 +41,7 @@ pub struct ChordView {
     pub rubric: String,
 }
 
+#[derive(PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct SegmentView {
     pub first: usize,
@@ -46,6 +50,7 @@ pub struct SegmentView {
 }
 
 /// Só a primeira nota leva os dados do glifo. Todas conservam o índice de edição.
+#[derive(PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct GlyphStart {
     pub kind: String,
@@ -56,6 +61,7 @@ pub struct GlyphStart {
     pub new_element: bool,
 }
 
+#[derive(PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 pub struct NoteView {
     pub index: usize,
@@ -83,6 +89,7 @@ pub struct NoteView {
     pub liquescence: Option<&'static str>,
 }
 
+#[derive(PartialEq)]
 #[cfg_attr(feature = "serde", derive(Serialize))]
 #[cfg_attr(feature = "serde", serde(tag = "kind", rename_all = "lowercase"))]
 pub enum Symbol {
@@ -134,6 +141,15 @@ fn comment_texts(comments: &[Comment]) -> Vec<String> {
 }
 
 impl Page {
+    /// Uma peça com os mesmos comentários do documento que for_document.
+    pub fn for_piece(document: &Document, piece: usize) -> Option<Self> {
+        let mut page = Self::from(document.scores().nth(piece)?);
+        if piece == 0 {
+            page.comments.splice(..0, comment_texts(&document.comments));
+        }
+        Some(page)
+    }
+
     pub fn for_document(document: &Document) -> Vec<Self> {
         let mut pages: Vec<_> = document.scores().map(Self::from).collect();
         if let Some(first) = pages.first_mut() {

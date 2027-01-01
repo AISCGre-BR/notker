@@ -24,9 +24,10 @@ let observer: IntersectionObserver | undefined
 
 const setZoom = (value: number) => (zoom.value = Math.max(50, Math.min(400, value)))
 // Os mesmos gestos da partitura: a pinça e Ctrl + roda ampliam sob o ponteiro.
-useTrackpad(() => ({ el: content.value, zoom: () => zoom.value, set: setZoom }))
+const trackpad = useTrackpad(() => ({ el: content.value, limits: [50, 400], zoom: () => zoom.value, set: setZoom }))
 
 function close() {
+  trackpad.finish()
   generation++
   observer?.disconnect()
   void pdf.value?.loadingTask.destroy()
@@ -127,6 +128,7 @@ onBeforeUnmount(close)
         aria-label="Zoom da referência"
         title="Zoom · também com Ctrl + roda do mouse ou pinça"
         @input="
+          trackpad.finish();
           zoomCentre(content, () => setZoom(Number(($event.target as HTMLInputElement).value)))
         "
       />

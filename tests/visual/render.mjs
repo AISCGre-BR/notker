@@ -32,7 +32,7 @@ const {
   lyricFields,
 } = await import('../../target/visual/bundle/sheet.mjs')
 async function renderSvg(score, style) {
-  const html = await renderToString(printable(score, style))
+  const html = await renderToString(await printable(score, style))
   const svg = html
     .slice(html.indexOf('<svg'), html.lastIndexOf('</svg>') + 6)
     .replace(/ data-v-[a-f0-9]+(?=[ >])/g, '')

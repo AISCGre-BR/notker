@@ -4,6 +4,7 @@ use notker::document::Revision;
 use notker::music::*;
 use notker_render::{Column, Page};
 use serde::Deserialize;
+use tauri::Manager;
 
 #[derive(Deserialize)]
 #[serde(remote = "Shape", rename_all = "lowercase")]
@@ -177,7 +178,7 @@ fn projected_step(
 }
 
 #[tauri::command]
-pub fn preview_step(
+pub async fn preview_step(
     editor: tauri::State<'_, SharedEditor>,
     piece: usize,
     group: usize,
@@ -185,20 +186,28 @@ pub fn preview_step(
     delta: i8,
 ) -> Result<Column, String> {
     let revision = editor.lock().unwrap().revision();
-    projected_step(&revision, piece, group, index, delta)
+    tauri::async_runtime::spawn_blocking(move || projected_step(&revision, piece, group, index, delta))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-pub fn edit_note(
-    editor: tauri::State<'_, SharedEditor>,
+pub async fn edit_note(
+    app: tauri::AppHandle,
     piece: usize,
     index: usize,
     edit: Edit,
+    base_revision: Option<u64>,
 ) -> Result<View, String> {
-    editor
-        .lock()
-        .unwrap()
-        .edit(piece, |score| edit_group(score, index, edit))
+    tauri::async_runtime::spawn_blocking(move || {
+        let editor = app.state::<SharedEditor>();
+        let pending = editor.lock().unwrap()
+            .prepare_note_edit(piece, base_revision, |score| edit_group(score, index, edit))?;
+        // O guard já foi liberado; a projeção usa apenas revisões imutáveis.
+        Ok(pending.finish())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[derive(Deserialize)]

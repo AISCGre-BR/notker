@@ -9,6 +9,19 @@ export type Tradition = keyof typeof traditions
 // uma das fontes. No automático, vale a ordem que deixa menos campos sem desenho.
 // O empate fica com São Galo, como no Gregorio. O renderizador em Rust repete a regra.
 const detected = new WeakMap<Score, Tradition>()
+// A decisão é global, mas a validade do código em cada tradição é local e
+// depende só das tabelas estáticas. Não redesenhe todos os campos a cada IPC.
+const validity = new Map<string, boolean>()
+function unsupported(source: string, font: Tradition) {
+  const key = font + '\0' + source
+  let missing = validity.get(key)
+  if (missing === undefined) {
+    missing = shapeNabc(source, font, 1).unsupported.length > 0
+    if (validity.size >= 2048) validity.clear()
+    validity.set(key, missing)
+  }
+  return missing
+}
 function detect(score: Score): Tradition {
   const family = score.headers?.find(([key]) => key === 'x-notker-family')?.[1]
   if (family === 'laon') return 'grelaon'
@@ -20,7 +33,7 @@ function detect(score: Score): Tradition {
       segments.flatMap((s) =>
         s.fields.slice(0, 2).filter((source, layer) => {
           const font = layer === 0 ? first : otherTradition(first)
-          return shapeNabc(source, font, 1).unsupported.length
+          return unsupported(source, font)
         }),
       ).length
     first = missing('grelaon') < missing('gregall') ? 'grelaon' : 'gregall'

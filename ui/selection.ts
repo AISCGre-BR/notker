@@ -22,10 +22,18 @@ export const consecutive = (notes: number[]) =>
 
 /** Tira os sinais cuja nota também está na seleção. A nota já os leva consigo. */
 export function withoutAttached(keys: string[], always = false) {
+  // Retângulos grandes podem conter milhares de notas e sinais. Indexe
+  // as chaves uma vez (e somente se houver um sinal a conferir).
+  let present: Set<string> | undefined
   return keys.filter((key) => {
-    const target = readEraseKey(key)
-    if (!attached.includes(target.kind) || !('index' in target)) return true
-    return !always && !keys.includes(noteKey(target.index))
+    const colon = key.indexOf(':')
+    const kind = colon < 0 ? key : key.slice(0, colon)
+    if (!attached.includes(kind)) return true
+    if (always) return false
+    // As quatro marcas anexas têm exatamente o índice da nota como campo.
+    // Não materialize um EraseTarget para cada marca em cada movimento.
+    const index = Number(key.split(':', 2)[1])
+    return !(present ??= new Set(keys)).has(noteKey(index))
   })
 }
 
@@ -44,25 +52,41 @@ export function groupOf(target: EraseTarget, groups: Group[]) {
  * da partitura.
  */
 export function between(keys: string[], from: string, to: string, groups: Group[]) {
-  const sort = (key: string) => {
-    const target = readEraseKey(key)
-    return target.kind === 'nabc' ? 'nabc' + target.layer : target.kind
-  }
-  const all = [...new Set(keys)]
-  const kinds = [sort(from), sort(to)]
-  const same = all.filter((key) => kinds.includes(sort(key)))
+  const sort = (target: EraseTarget) =>
+    target.kind === 'nabc' ? 'nabc' + target.layer : target.kind
+  const aTarget = readEraseKey(from)
+  const bTarget = readEraseKey(to)
+  const kinds = [sort(aTarget), sort(bTarget)]
+  const same = [...new Set(keys)]
+    .map((key) => ({ key, target: readEraseKey(key) }))
+    .filter(({ target }) => kinds.includes(sort(target)))
   if (kinds[0] === kinds[1]) {
-    const ends = [same.indexOf(from), same.indexOf(to)].sort((a, b) => a - b)
-    return ends[0] < 0 ? [from, to] : same.slice(ends[0], ends[1] + 1)
+    const ends = [same.findIndex(({ key }) => key === from), same.findIndex(({ key }) => key === to)]
+      .sort((a, b) => a - b)
+    return ends[0] < 0 ? [from, to] : same.slice(ends[0], ends[1] + 1).map(({ key }) => key)
   }
-  const place = (key: string) => groupOf(readEraseKey(key), groups)
-  const a = place(from)
-  const b = place(to)
+  // O grupo de cada nota só precisa ser procurado uma vez. Preservamos a
+  // primeira ocorrência, como em groupOf, sem repetir a busca para cada chave.
+  let noteGroups: Map<number, number> | undefined
+  function place(target: EraseTarget) {
+    if ('group' in target) return target.group
+    if (!('index' in target)) return
+    if (!noteGroups) {
+      noteGroups = new Map()
+      for (const [group, { symbols }] of groups.entries())
+        for (const symbol of symbols)
+          if (symbol.kind === 'note' && !noteGroups.has(symbol.index))
+            noteGroups.set(symbol.index, group)
+    }
+    return noteGroups.get(target.index)
+  }
+  const a = place(aTarget)
+  const b = place(bTarget)
   if (a === undefined || b === undefined) return [from, to]
-  return same.filter((key) => {
-    const group = place(key)
+  return same.filter(({ target }) => {
+    const group = place(target)
     return group !== undefined && group >= Math.min(a, b) && group <= Math.max(a, b)
-  })
+  }).map(({ key }) => key)
 }
 
 /** O que apagar, do fim para o começo: um grupo que fica vazio sai da peça. */

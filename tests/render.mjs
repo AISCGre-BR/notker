@@ -293,7 +293,7 @@ async function check(file, page, name) {
   assert.doesNotMatch(actual, /NaN|inf/, file)
   assert.equal(wasm.renderSync(readFileSync(file, 'utf8'), settings), actual, 'WASM · ' + file)
   // As fontes embutidas ocupam megabytes e não entram na comparação.
-  const { type, props } = printable(page, style)
+  const { type, props } = await printable(page, style)
   const sheet = h(type, { ...props, exportFont: 'data:,', exportTextFont: '' })
   const html = await renderToString(sheet)
   const reference = html.slice(html.indexOf('<svg'), html.lastIndexOf('</svg>') + 6)

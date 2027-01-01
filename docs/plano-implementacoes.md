@@ -38,7 +38,7 @@ frente com exemplos locais autorizados, sem distribuir cópias de cantos de terc
 | --- | --- | --- |
 | [ ] L7a | L7, cifras por nota | Acrescentar **Tocar cifras** em Ouvir. Usar somente as cifras escritas, respeitar inversões, extensões, transposição, pausas e troca no meio de um melisma. Testar início no meio de uma seleção, parada e ausência de cifras. |
 | [x] L14 | Exportador vetorial | Incorporar subconjuntos de fontes TrueType e CFF com os glifos compostos, preservando mapa Unicode, caracteres privados, licenças e GABC incorporado. Comparar tamanho, texto extraído e imagem das mesmas páginas com e sem subconjunto. |
-| [ ] L15 | E1 | **Prioridade de estabilidade:** investigar o travamento relatado pelo mantenedor em laptop Ryzen 7 com 32 GB de RAM. Medir abertura, paginação, zoom, seleção, arrasto, digitação e exportação no desktop com peças curtas, longas e Triplex. Registrar mediana, p95, quadros perdidos, memória, CPU/GPU, tempo na thread da UI e na distribuição/atualização do SVG. Separar medição de otimização; avaliar paralelização e GPU conforme a subseção abaixo, mantendo precisão de clique, fontes e saída vetorial. |
+| [ ] L15 | E1 | **Prioridade de estabilidade:** gargalos de atualização Vue, inicialização e seleção corrigidos e medidos em ensaios locais; ainda investigar o travamento relatado pelo mantenedor em laptop Ryzen 7 com 32 GB de RAM. Medir abertura, paginação, zoom, seleção, arrasto, digitação e exportação no desktop com peças curtas, longas e Triplex. Registrar mediana, p95, quadros perdidos, memória, CPU/GPU, tempo na thread da UI e na distribuição/atualização do SVG. Separar medição de otimização; avaliar paralelização e GPU conforme a subseção abaixo, mantendo precisão de clique, fontes e saída vetorial. |
 | [ ] L16 | E2 | Implementado; aceite desktop pendente. Encaminhar arquivos externos pelo fluxo de abertura com confirmação de rascunhos. Conferir vários arquivos, cancelamento, tipos incompatíveis e arrastos internos no desktop. |
 
 **Estado das mudanças menores.** Nova partitura oferece criação em branco,
@@ -89,8 +89,6 @@ uma proposta, sujeita ao congelamento de funcionalidades e ao aceite desktop.
 | [ ] L19a | E2 | Implementado para a troca do tipo; aceite desktop pendente. Ao trocar/editar uma barra de divisão, manter selecionada a mesma barra na partitura e no painel lateral, mesmo após receber uma nova revisão do modelo. Usar identidade/posição musical estável, testar edições consecutivas, desfazer/refazer e seleção quando o elemento deixa de existir. |
 | [ ] L19b | L19a, tarefa 6 das barras | Encaminhamento contextual implementado para nota, NABC, controles e marcas; revisão dos demais alvos e aceite desktop pendentes. Tornar o painel lateral contextual ao elemento selecionado, tanto quanto possível mostrando primeiro somente as propriedades e ações relevantes. Clicar em uma nota/neuma quadrado abre seus controles; em neuma NABC abre o próprio neuma e sua família; em clave abre os controles de clave; em uma divisão abre os tipos de barra. Aplicar a mesma regra aos demais elementos selecionáveis. Reutilizar o painel e os comandos já existentes, sem um segundo menu concorrente; testar mudança de seleção, seleção múltipla, inserção versus edição, e preservação da navegação manual. |
 | [ ] L20 | G1–G3 | Rever a renderização de elisão tomando Gregorio 6.2.0 como referência. A gravura atual já aplica itálico reduzido; confirmar se não reproduz corretamente a elisão pretendida, usando exercícios mínimos originais e comparação visual. Corrigir desenho, largura e alinhamento nos dois renderizadores e na prévia/PDF/SVG, mantendo o GABC e os índices de edição. |
-| [ ] L21a | Editor de texto | Separar sílabas automaticamente na aba Texto, avaliando a integração com o programa do mantenedor identificado como gigiodelchiaro. Confirmar projeto/API, licença, idiomas suportados e funcionamento local antes de escolher a integração. Preservar acentos, elisões, separação manual, NABC e revisão/desfazer. |
-| [ ] L21b | L21a | Avaliar duas alternativas para a criação musical a partir do texto: inserir uma nota inicial automaticamente por sílaba, **ou** mostrar sílabas ainda sem nota com espaço de edição ampliado (grande retângulo e nota pontilhados, como indicação provisória). Na segunda proposta, ao inserir a primeira nota, a sílaba volta à gravura normal. Não inventar notas reais para a prévia nem exportar as indicações de edição. Decidir entre as alternativas depois de testar a experiência de criação. |
 | [ ] L22 | Player, licenças | Melhorar o timbre do player com uma voz simples que vocalize “oh”. Investigar uma voz do MuseScore ou alternativa open source, verificando a licença específica da amostra/banco de som, direitos de redistribuição, atribuição e compatibilidade com o Notker antes de incorporar qualquer áudio. O mantenedor se dispõe a gravar a própria voz, se necessário. Testar sustento, transposição, duração, pausas, latência e estabilidade da reprodução offline; manter fallback simples. |
 | [ ] L23 | L22, roadmap futuro | Investigar síntese vocal com letra (sílabas reais, pronúncia latina e demais idiomas, melismas, duração e alturas). Não bloquear a 1.0 nem prometer um modelo ou tecnologia antes de avaliar licenças, qualidade, custo e funcionamento local. |
 
@@ -124,6 +122,524 @@ Antes de reformular a arquitetura:
    congelamentos reproduzíveis, manter resposta durante tarefas pesadas e
    registrar ganho de latência e memória sem regressão na gravura/salvamento.
 
+**L15 — primeiro diagnóstico e otimização localizada (31/12, base
+`fff465d`).** Estado: implementado e verificado em simulação; aceite desktop
+pendente. Em `ui/Sheet.vue`, cada alteração do destaque de nota reconstruía
+os VNodes de todas as pautas. A projeção já distribuída agora é indexada
+por nota, grupo e transcrição; `v-memo` preserva as pautas não afetadas
+pela seleção, pelo ponteiro ou pelas prévias de gestos. O estilo, idioma,
+revisão, modo e mudanças globais continuam invalidando as pautas conforme
+necessário. Não altera modelo musical, histórico, geometria ou saída
+vetorial. `App.vue` não passa uma nova lista vazia de marcas a cada
+atualização quando a camada do maestro está oculta.
+
+Ensaio reproduzível: `npm run test:performance` gera três GABC sintéticos
+originais em `target/performance/`, projeta-os com Rust e mede a montagem
+e 45 atualizações de ponteiro e de seleção da mesma folha Vue, com DOM e
+canvas simulados, após aquecimento. Fedora 45, Ryzen 7 5825U, 16 CPUs
+lógicas, 30 GiB de RAM reportados pelo sistema, Node 22.23.4,
+WebKitGTK instalado 2.54.5 (não utilizado pelo ensaio). Valores em ms,
+mediana / p95, antes e última execução depois:
+
+| Exercício | Notas / pautas | Ponteiro antes → depois | Seleção antes → depois |
+| --- | --- | --- | --- |
+| Curto | 48 / 1 | 1,70 / 3,34 → 1,85 / 4,23 | 1,65 / 2,95 → 1,87 / 3,42 |
+| Longo | 1.200 / 18 | 48,88 / 54,10 → 2,78 / 6,67 | 47,06 / 55,49 → 2,52 / 6,99 |
+| Triplex | 1.200 / 21 | 49,49 / 61,94 → 5,50 / 8,87 | 41,56 / 47,39 → 3,12 / 9,76 |
+
+A montagem inicial variou (curto 58,65 → 62,34 ms; longo 170,92 →
+201,17 ms; Triplex 208,08 → 255,31 ms); não há ganho demonstrado nessa
+etapa. Os números são ilustrativos da camada Vue, não latência de tela,
+FPS, tempo de IPC, pintura WebKit, GPU ou memória do aplicativo. A primeira
+execução após a alteração também mostrou ganho no ponteiro/seleção das
+peças longas (medianas 2,47/2,56 e 3,56/2,53 ms). O teste verifica
+destaques em pautas distintas, seleção múltipla, intervalo, busca, zoom,
+modo de exportação sem alvos de edição e que uma interação local não
+atualize mais de duas pautas. Não impõe limite de tempo dependente de
+hardware.
+
+Verificação: passaram `npm run build`, `npm run test:performance`,
+`npm run test:drag`, `npm run test:print`, `npm run test:render`
+(175 desenhos e 32.493 primitivas, também em WASM), `npm run test:toolbar`,
+`npm run test:docs` e `git diff --check`. No preparo, a chamada Node
+síncrona a cargo retornou EPERM apesar de produzir a projeção; a chamada
+assíncrona passou. O primeiro teste de inspeção tentou montar um Teleport
+e medir CTM não simulados; foi substituído por verificação de entrada e
+saída do modo de exportação, com a inspeção exercitada no teste existente
+de arrasto. Avisos prévios sobre chunks do Vite e ouvintes de teclado
+permanecem. `dbus-run-session -- true` falhou por diretório somente
+leitura e bind de socket proibido; não houve captura de perfil nativo.
+
+**L15 — segunda intervenção, inicialização e seleção (31/12).**
+Estado: implementado e verificado no build e nos testes simulados;
+aceite desktop permanece pendente.
+
+- O build carregava as 15 fontes autocontidas como Base64 no módulo
+  inicial, além dos recursos usados pela WebView. Em `ui/fontData.ts`,
+  cada fonte passa a ser um módulo local importado sob demanda, com
+  cache e deduplicação de requisições concorrentes. SVG/PNG aguardam
+  somente as fontes do estilo e das camadas presentes; PDF identifica
+  famílias dos textos e carrega também os dois fallbacks. Preserva a
+  incorporação vetorial, os subconjuntos, fontes do sistema e o Junicode
+  de fallback. A consulta de disponibilidade não carrega fontes nem pede
+  ao Rust as que já são distribuídas. Não há rede externa, mudança de
+  CSP, dependência ou formato.
+- `withoutAttached` em `ui/selection.ts` repetia busca linear em todas
+  as chaves para cada sinal, e `between` repetia a busca dos grupos para
+  cada nota. Constrói-se um Set/Map por operação quando necessário;
+  preservam-se ordem, seleção mista, camadas NABC, índices, sinais órfãos
+  e comportamento da borracha. `useMarquee.ts` evita recalcular o
+  retângulo quando não mudou e compara a seleção diretamente, sem
+  concatenar todas as chaves a cada movimento.
+
+Antes/depois do build de produção: JavaScript inicial de 13.466.828 para
+1.032.596 bytes (redução de 92,3%; gzip de 3.339.105 para
+295.479 bytes). `npm run test:startup` verifica ausência de Base64 de
+fontes nos scripts iniciais e a existência de todos os 15 módulos locais.
+O tamanho total do `dist/` permanece próximo de 26,4 MB; a alteração
+reduz o carregamento inicial, não o tamanho dos instaladores. A
+primeira exportação passa a carregar seus módulos; não foi medido o
+tempo de abertura da janela ou da primeira exportação nativa.
+
+`npm run test:performance` também executa `tests/selection-performance.mjs`.
+Ensaio sintético isolado da seleção, com quatro marcas por nota, nove
+amostras após aquecimento. Mediana / máximo em ms:
+
+| Notas / chaves | Filtrar sinais anexos antes → depois | Intervalo misto antes → depois |
+| --- | --- | --- |
+| 1.200 / 6.000 | 12,22 / 15,47 → 3,65 / 5,42 | 8,97 / 10,86 → 3,60 / 4,24 |
+| 6.000 / 30.000 | 183,92 / 188,24 → 13,12 / 15,89 | 166,95 / 177,14 → 13,13 / 15,29 |
+
+São tempos dos algoritmos em Node, não da captura do ponteiro ou do DOM
+real. Variam com carga da CPU. O teste verifica resultado e ordem,
+seleções de tipo misto, camadas NABC, duplicatas, marcas sem nota,
+seleção inválida e limita estruturalmente as leituras das listas,
+sem limite absoluto de tempo dependente de hardware. A coleta inicial
+de retângulos SVG com `getBoundingClientRect` continua pendente de
+medição real.
+
+Verificação: passaram `npm run build`, `npm run test:startup`,
+`npm run test:performance`, `npm run test:traducao`, `npm run test:drag`,
+`npm run test:print`, `npm run test:chords`, `npm run test:render`
+(175 desenhos e 32.493 primitivas, também em WASM),
+`npm run test:advanced`, `npm run test:toolbar`, `npm run test:docs`
+e `git diff --check`.
+Os avisos anteriores sobre chunks e ouvintes de teclado permanecem.
+O teste de impressão verifica também o carregamento seletivo, o cache,
+requisições simultâneas de fonte e a atribuição de uma fonte do sistema.
+A tentativa de sessão D-Bus voltou a falhar por restrições de diretório
+e socket, impedindo a medição da janela desktop neste ambiente.
+
+**L15 — terceira intervenção, diagramação incremental (31/12).**
+Estado: três etapas implementadas e verificadas no build, na diagramação
+integral e na integração simulada; aceite desktop pendente.
+
+- Cache de geometria por grupo, limitado à última revisão de cada folha.
+  Os moldes não recebem a justificação, o posicionamento vertical nem o
+  custos. Compara-se o conteúdo projetado pelo Rust, incluindo índices,
+  e reatam-se os símbolos à revisão atual. Mudanças de gravura, papel,
+  modo de inserção, tradição NABC e fontes invalidam o contexto. A detecção
+  de tradição reutiliza a validade dos códigos nas tabelas estáticas.
+- `append` separa a posição vertical absoluta da geometria interna de
+  cada sistema, inclusive quando uma edição muda a altura de uma pauta.
+  A progressão vertical preserva a ordem das operações numéricas.
+- Checkpoints de pauta fora da capitular registram a clave, as marcas
+  de texto abertas e o arco pendente. Retoma-se o prefixo antes das
+  dependências de antecipação (dois grupos e regiões de quebra protegida).
+  O sufixo só é reaproveitado se a fronteira, o estado e toda a entrada
+  restante coincidirem, inclusive as restrições de quebra. Uma mudança
+  de índices por inserção/exclusão pode impedir a convergência. O custos
+  é recalculado para trás sobre todas as pautas da revisão atual.
+
+O fluxo sem cache continua disponível para impressão/exportação e para
+servir de oráculo. `tests/layout-performance.mjs` compara exatamente 250
+resultados completos (incluindo coordenadas, quebras, justificação,
+tradução, capital, arcos, claves, custos e comentários), além de conferir
+identidade de notas e controles da revisão atual. Inclui inserção, exclusão,
+desfazer/refazer, mudança de fonte/papel e regiões protegidas. As duas
+peças grandes são exercícios originais projetados pelo Rust; os casos
+menores são os exemplos e fixtures de regressão existentes.
+
+Ensaio de cálculo em Node, canvas simulado, mediana de 12 amostras após
+três de aquecimento (mesma implementação, sem cache / com cache):
+
+| Notação (1.200 notas) | Edição local (ms) | Refluxo até o final (ms) | Pautas recalculadas na edição local |
+| --- | --- | --- | --- |
+| Quadrada | 7,26 → 3,13 | 7,36 → 3,98 | 1 de 18 |
+| Triplex | 12,26 → 3,65 | 12,50 → 4,63 | 2 de 21 |
+
+Na edição de largura sem convergência, 11 de 19 pautas quadradas e 12 de
+21 pautas Triplex foram redistribuídas no último ensaio, mas só um grupo
+precisou ter sua geometria reconstruída em cada caso. A comparação é
+de cálculo, não de tempo de tela: ainda há uma leitura linear da projeção,
+religação dos símbolos e cálculo do custos. A interface já tinha o SVG em
+grupos traduzidos por pauta, mas seus VNodes ainda são invalidados na troca
+de revisão, preservando os handlers de edição atuais. Não houve mudança
+de contrato IPC, virtualização, GPU ou paralelismo. A ocupação de memória
+do cache e a latência na WebView precisam de perfil real.
+
+`tests/performance.mjs` agora também substitui a projeção inteira da folha
+Vue em 12 edições/desfazeres alternados, verificando coordenadas, seleção
+e alvos de edição após cada revisão. Mediana / p95 de 10 amostras após
+duas de aquecimento: 38,95 / 52,07 ms (quadrada), 55,55 / 65,69 ms
+(Triplex), incluindo a atualização dos VNodes e DOM simulado. Uma
+execução do bundle anterior mediu 61,27 / 96,10 e 99,43 / 135,31 ms,
+mas a montagem e o hover também variaram substancialmente entre as
+execuções; esses números não isolam o efeito da otimização nem medem
+pintura nativa. A comparação isolada da diagramação acima é mais adequada.
+
+Verificação: passaram `npm run build`, `npm run test:startup`,
+`npm run test:performance` (incluindo as 250 comparações integrais),
+`npm run test:drag`, `npm run test:render` (175 desenhos, 32.493 primitivas,
+também WASM), `npm run test:print`, `npm run test:advanced`,
+`npm run test:chords`, `npm run test:nabc`, `npm run test:traducao`,
+`npm run test:docs` e `git diff --check`. O ensaio de revisões Vue foi
+executado novamente após estender a quantidade de amostras. Mantêm-se
+os avisos de chunks do Vite e de ouvintes do Node. Não foi possível
+iniciar sessão gráfica: `dbus-run-session -- true` falhou novamente
+por diretório somente leitura e socket proibido.
+
+**L15 — quarta intervenção, SVG, IPC e índice espacial (31/12).**
+Estado: implementado e verificado no build, testes Rust e integração
+simulada; aceite desktop pendente.
+
+- `layout.ts` atribui identidade visual leve às pautas de checkpoint
+  reaproveitadas, apenas quando os custos internos/finais e comentários
+  permanecem iguais. `Sheet.vue` usa essa identidade, altura absoluta,
+  gravura e estados de interação no `v-memo`, sem invalidar todo o SVG
+  só porque chegou uma nova projeção ou uma lista de marcas idêntica.
+  Uma pauta deslocada verticalmente ainda precisa atualizar seus VNodes.
+  Os callbacks de barras/quebras resolvem grupo e ordinal para o símbolo
+  da revisão atual; os gestos de NABC resolvem o campo atual por segmento
+  e camada. Índices de controles e marcas do maestro evitam buscas repetidas.
+- `edit_note` pode receber `baseRevision` e devolver um intervalo de grupos
+  projetados (`patch`) com revisão e peça, preservando os metadados de View.
+  O Rust compara as projeções reais, não supõe que só uma nota mudou.
+  O histórico e o modelo musical não mudam. Uma base obsoleta é recusada
+  sem editar e recebe a projeção integral; uma mudança fora dos grupos
+  ou um intervalo quase integral numa peça só também usa a resposta integral.
+  `pagePatch.ts` valida e aplica o intervalo à projeção derivada em memória;
+  falha de encaixe pede `editor_view` integral. Clientes sem base e os
+  demais comandos continuam usando View integral. Não há mudança de formato
+  de arquivo. Neste estágio ainda se calculam a projeção anterior da peça
+  e o View novo no Rust: a redução medida é de bytes transmitidos, não
+  de CPU nativa ou latência total de IPC.
+- `spatial.ts` indexa intervalos verticais sobrepostos mantendo a ordem
+  original da partitura. `useNoteDrag.ts` consulta as pautas candidatas
+  pela geometria e conserva as tolerâncias/empates anteriores; o índice
+  é descartável com a folha e independe do zoom. `useMarquee.ts` constrói
+  um índice das caixas no início de cada gesto e consulta só as candidatas
+  do retângulo. Quando ele abrange toda a altura, usa a lista original.
+  Ainda é necessário medir as caixas iniciais do DOM em sessão gráfica.
+
+Medições em exercícios originais e projeções simuladas:
+
+| Operação | Antes | Depois |
+| --- | --- | --- |
+| Edição local, quadrada, 1.200 notas (mediana Vue/DOM simulado) | 38,95 ms | 30,90 ms |
+| Edição local, Triplex, 1.200 notas (mediana Vue/DOM simulado) | 55,55 ms | 34,98 ms |
+| IPC edição de altura, 1.200 notas (JSON Rust) | 515.316 bytes | 1.119 bytes |
+| IPC inserção no meio (renumeração de notas) | 515.716 bytes | 258.382 bytes |
+| Consulta local, 30.001 caixas (mediana de 9 rodadas, 200 consultas por rodada) | 0,2931 ms | 0,0144 ms |
+
+As medidas Vue são de execuções separadas, sensíveis à carga da máquina;
+uma revisão idêntica de 18/21 pautas não atualizou atributos de nenhuma
+pauta. O índice foi comparado com busca linear, incluindo limites de zoom,
+empates, caixas que se sobrepõem e um retângulo integral. O custo da
+construção do índice e da medição DOM não entra no tempo de consulta.
+Ainda não foram medidos pintura, GPU, memória e IPC na WebView nativa.
+
+Verificação: passaram `npm run build`, `npm run test:startup`,
+`cargo test -p notker-desktop --locked --offline`, `npm run test:performance`,
+`npm run test:drag` (inclusive edição com patch na criação de peça),
+`npm run test:render` (175 desenhos, 32.493 primitivas, também WASM),
+`npm run test:print`, `npm run test:advanced` e `npm run test:docs`.
+Depois da bateria, testes direcionados adicionais de patch em coleção,
+fallback por metadados, callback de barra após nova projeção e prévia NABC
+em pauta reaproveitada passaram. A sessão D-Bus continua bloqueada por
+diretório somente leitura e socket proibido. Os avisos prévios do Vite
+e Node não foram ocultados.
+
+**L15 — quinta intervenção, concorrência na edição (31/12).**
+Estado: implementado; verificado em Rust e integração simulada, aceite
+desktop pendente. Sem dependências, formatos ou versões novos.
+
+- `edit_note` e `preview_step` passaram para o runtime assíncrono do
+  Tauri com `spawn_blocking`. A edição ainda valida e publica atomicamente
+  sob o mutex do editor. A resposta captura as duas revisões imutáveis
+  compartilhadas (`Arc`), número de revisão e estados de histórico; termina
+  a projeção fora do mutex. A prévia de arrasto continua somente leitura.
+- A resposta compacta não projeta mais as outras peças da coleção.
+  `PagePatch::between` compara a peça antes/depois inteira, incluindo
+  contexto de glifos, alturas e renumeração. Preserva os retornos integrais
+  para metadados diferentes, base obsoleta, cliente sem base ou intervalo
+  quase integral em peça única; neste último caso reaproveita a página
+  nova já calculada. A projeção completa dos demais comandos não mudou.
+- Com pelo menos 512 grupos na peça e mais de um núcleo disponível,
+  calcula as projeções antiga e nova em paralelo (duas threads no máximo
+  por edição, com retorno serial se não puder criar a segunda).
+  Peças pequenas fazem os dois cálculos na mesma thread auxiliar. O limiar
+  inicial é heurístico; a medição abaixo mostra que, em peças pequenas, o
+  custo de criar a thread pode superar o benefício.
+- `useNoteDrag.ts` limita a uma prévia pendente por folha; durante a
+  chamada, não dispara outras para posições intermediárias. A última
+  altura solicitada é projetada quando a chamada termina; resultados
+  obsoletos são descartados. Esc, cancelamento e mudança de documento
+  não disparam a prévia que aguardava. Reutiliza a cache do gesto.
+- `maestro_views` não calcula assinatura nem contagem de notas em peças
+  sem marcações. O estado das marcações e blocos editoriais continua
+  incluído a partir da revisão capturada.
+
+Ensaio Rust `cargo test --release -p notker-desktop --locked --offline
+projection_pair_benchmark -- --ignored --nocapture`: mediana de nove
+rodadas de cinco operações com exercícios originais em projetos válidos.
+O caminho anterior é reproduzido projetando a peça antiga e todo o
+documento novo; a comparação é exclusivamente da construção/descarte
+dessas projeções, sem edição, serialização, IPC, pintura nem latência
+total. As projeções seriais e paralelas foram comparadas por igualdade.
+
+| Projeto | Antes (integral) | Só a peça, serial | Só a peça, paralelo |
+| --- | ---: | ---: | ---: |
+| 128 notas | 0,129 ms | 0,118 ms | 0,185 ms |
+| 1.200 notas | 1,879 ms | 1,811 ms | 1,306 ms |
+| 4.800 notas | 9,272 ms | 8,607 ms | 5,896 ms |
+| 12 peças × 1.200 notas | 14,620 ms | 0,912 ms | 0,830 ms |
+
+O ganho da coleção se deve principalmente à eliminação do trabalho, não
+ao multithreading. O ensaio foi repetido também em debug; as duas
+execuções release confirmam a direção dos resultados, com variação
+de carga. Não se trata de ganho de FPS nem de tempo total por clique.
+
+Verificação: passaram os testes de `notker`, `notker-desktop` (110
+passaram, 5 ignorados, incluindo o benchmark executado separadamente) e
+`notker-render` com `--locked --offline`, `npm run build`,
+`npm run test:startup`, `npm run test:performance` (250 comparações
+integrais), `npm run test:drag`, `npm run test:render` (175 desenhos,
+32.493 primitivas, também em WASM) e `npm run test:docs`. Testes de regressão
+comparam o patch reconstruído com a projeção integral, verificam a
+resposta capturada mesmo depois de desfazer, falhas atômicas,
+metadados e o coalescimento de prévias. A tentativa de nova sessão
+D-Bus continua bloqueada por diretório somente leitura e socket proibido.
+Os avisos do Vite e Node permanecem.
+
+**L15 — sexta intervenção, navegação com Mão/Zoom e trackpad (31/12).**
+O mantenedor informou que a seleção melhorou, mas ainda sente lentidão
+ao mover rapidamente a folha e ampliar/reduzir com o trackpad. Por isso
+esta intervenção precede o Web Worker de diagramação: mover e ampliar
+não deveriam redistribuir a música; o custo está no caminho de vista,
+DOM/SVG, eventos e pintura. Não se afirma que esse seja o único gargalo
+sem medir a janela real.
+
+- `viewportRows.ts` mantém uma janela de pautas do SVG, calculada pela
+  matriz atual e pela altura do contêiner rolável, com margem extra e
+  histerese. O scroll e o redimensionamento agendam no máximo uma
+  consulta por quadro. `Sheet.vue` usa os índices absolutos das pautas
+  e mantém a pauta de seleção atual mesmo distante da janela para
+  preservar o acompanhamento por `scrollIntoView`. A distribuição,
+  altura da folha, cabeçalhos e capitular continuam integrais.
+  A janela só vale para Mão/Zoom em peças com mais de seis pautas;
+  seleção/edição, inspeção, impressão/exportação, livretos com blocos
+  e marcações livres do maestro usam o SVG integral. Se não houver
+  viewport ou matriz válidos, também usa o SVG integral.
+- `viewTools.ts` agrupa os movimentos de mão por `requestAnimationFrame`,
+  usa a última posição absoluta do ponteiro e aplica o último
+  deslocamento antes de liberar a captura. Não perde o soltar entre quadros.
+- Na vista Mão/Zoom da partitura quadrada/NABC, a pinça (inclusive
+  Ctrl+roda) atualiza somente uma variável CSS para a largura do SVG,
+  mantém a âncora no ponteiro e atualiza o viewport. Ao fim do gesto,
+  confirma o zoom no estado Vue e retira a variável, sem uma mudança
+  visual de tamanho. O percentual mostrado também é confirmado ao fim;
+  outras superfícies e a edição conservam o zoom reativo. Troca de modo,
+  documento/superfície, clique e perda de foco concluem o gesto.
+  O GTK passa a enviar fim/cancelamento da pinça além de início e escala;
+  a roda confirma após 180 ms sem eventos. Não muda a escala musical
+  nem o arquivo. Ainda há layout/pintura do SVG ao alterar largura:
+  a redução de nós e a retirada da atualização Vue de cada quadro
+  não são uma promessa de aceleração por GPU.
+
+Ensaio de Vue/DOM simulado (1.200 notas, viewport de 470 px, zoom inicial
+125% e final 250%; inclui nós de texto/comentário do renderizador de teste):
+
+| Peça | SVG integral | Vista inicial Mão | Em zoom maior |
+| --- | ---: | ---: | ---: |
+| Quadrada, 18 pautas | 52.009 nós | 20.542 nós, 7 pautas | 11.707 nós |
+| Triplex, 21 pautas | 62.872 nós | 18.651 nós, 6 pautas | 9.228 nós |
+
+O ensaio saltou entre o começo, meio e fim, confirmou todas as pautas
+visíveis, seleção preservada fora da janela, exportação integral e
+restauração exata das posições/chaves editáveis. O teste isolado compara
+500 vistas com alturas variáveis e comprova que 120 movimentos antes de
+um quadro resultam em uma rolagem, com a posição final exata ao soltar.
+O zoom provisório mantém a âncora com arredondamento de até um pixel e
+é confirmado ao voltar à seleção. Ainda não se mediram FPS, quadros
+perdidos nem memória da WebView; D-Bus segue bloqueado no ambiente.
+
+Verificação: `cargo test -p notker-desktop --locked --offline` (110
+passaram, 5 ignorados), `npm run build`, `npm run test:startup`,
+`npm run test:drag`, `npm run test:performance` (250 comparações
+de diagramação, janela de navegação e índices), teste espacial estendido
+`node tests/spatial-performance.mjs`, `npm run test:render` (175 desenhos
+e 32.493 primitivas, também WASM), `npm run test:print`,
+`npm run test:docs` e `git diff --check`. A pinça GTK compilou, mas
+não foi exercitada no ambiente gráfico nativo. Mantêm-se os avisos
+preexistentes do Vite e Node.
+
+**L15 — sétima intervenção, composição gráfica em Mão/Zoom (31/12).**
+Estado: implementado, verificado em simulação e aceito provisoriamente
+pelo mantenedor na sessão desktop (melhora perceptível; sem medição de FPS).
+O mantenedor mediu a GPU na sessão física, com AMD Barcelo/amdgpu e
+WebKitGTK 2.54.5 (política padrão `ALWAYS`; o Notker não a desativa).
+Os contadores DRM `drm-engine-gfx` dos processos Notker e WebKit
+registraram juntos 106,131 ms em 5 s de repouso e 1.257,214 ms em 15 s
+de pan/pinça (21,23 e 83,81 ms/s, respectivamente). Isso confirma
+atividade da GPU, não representa utilização global nem permite descartar
+picos ou identificar o custo de CPU de cada quadro. O diagnóstico local
+somente leitura foi executado pelo mantenedor fora do sandbox. Após
+relatar melhora mas ainda alguma lentidão, pediu prosseguir nesta frente.
+
+- A folha principal ganhou uma moldura HTML (`App.vue`, `style.css`).
+  `viewTools.ts` muda durante a pinça suas dimensões físicas, necessárias
+  para a rolagem, e uma escala de transformação; a largura, altura e
+  viewBox do SVG conservam a resolução anterior até a confirmação.
+  A moldura recorta o overflow da caixa original durante a redução,
+  conserva a âncora do ponteiro e libera a transformação no mesmo ciclo
+  da confirmação reativa. Não aplica transformação permanente ou
+  `will-change` à folha integral.
+- Em Mão/Zoom da folha quadrada/NABC longa, quando a janela virtual é válida,
+  `Sheet.vue` divide as pautas em SVGs irmãos, com viewBoxes deslocados,
+  largura e escala iguais à folha, sem recalcular a música. Um SVG de
+  cabeçalho permanece na origem. A posição de cada bloco é escalada
+  junto com a transformação, e os blocos recebem dica de composição
+  apenas durante o gesto. Pautas adjacentes permanecem montadas pela
+  margem existente; `v-memo` mantém as superfícies retidas na rolagem.
+  Não há cópias de glifos, rasterização manual ou cache de bitmaps
+  persistente. A WebView decide o cache e a composição efetivos.
+- A divisão não se aplica a peças de até seis pautas, seleção de
+  elementos não-nota/quebras, inspeção, livretos com blocos,
+  marcações livres do maestro, ferramentas de edição e saída
+  vetorial; conserva a superfície convencional nesses casos.
+  As coordenadas absolutas, índices e a pauta selecionada são preservados.
+  Ao sair da navegação, a edição usa o SVG integral. O viewport da
+  folha principal lê a caixa da moldura, inclusive se a matriz SVG
+  não refletir a transformação CSS, e atualiza sua janela no mesmo
+  quadro do zoom direto.
+
+Ensaio simulado com 1.200 notas, viewport de 470 px e zoom de 250%,
+comparando a altura do viewBox integral com a maior superfície SVG
+montada (mesma largura e escala; não é uso de VRAM nem tempo de pintura):
+
+| Peça | Altura integral | Maior bloco | Superfícies iniciais |
+| --- | ---: | ---: | ---: |
+| Quadrada (18 pautas) | 13.673,91 | 1.479,76 (10,8%) | 5 |
+| Triplex (21 pautas) | 21.476,09 | 1.753,86 (8,2%) | 4 |
+
+Durante saltos de rolagem, respectivamente 18 e 12 ocorrências de pautas
+retidas preservaram identidade DOM sem atualizar atributos. As posições
+musicais foram comparadas exatamente; o teste exercita afastamento rápido
+sem alterar o zoom Vue, exportação integral e retorno à edição.
+`test:drag` testa ampliação e redução com dimensões do SVG fixas,
+âncora e confirmação/limpeza da transformação. Os testes são simulados;
+não garantem que as superfícies sejam promovidas, nem medem FPS/latência
+ou qualidade visual no WebKit nativo. A WebView da sessão gráfica não é
+acessível pelo sandbox (sem dispositivos /dev/dri e sem acesso aos
+processos desktop). O mantenedor retestou e relatou melhora substancial
+na navegação. A suspeita para o pequeno resíduo de irregularidade na
+pinça é a amostragem/coalescência dos eventos, e não mais a pintura;
+essa hipótese ainda não foi medida. Considerou o resultado suficiente
+por ora; adiar novas otimizações nesta frente.
+
+Verificação: `npm run build`, `npm run test:startup` (1.046.429 bytes
+iniciais, gzip 300.816, 15 módulos de fonte sob demanda),
+`npm run test:performance` (250 comparações de diagramação e testes de
+janela/superfícies), `npm run test:drag`, `npm run test:render` (175
+desenhos, 32.493 primitivas, também WASM), `npm run test:print`,
+`npm run test:docs`, `git diff --check` e
+`cargo build --release --locked --offline -p notker-desktop` (32,42 s).
+Binário local atualizado em `target/release/notker-desktop`; fechar a
+instância anterior antes de testar. Os avisos preexistentes do Vite e Node
+permanecem.
+
+**L15 — oitava intervenção, suavização temporal da pinça e Ctrl+roda
+(31/12).** Estado: implementado, testado em simulação; aceite desktop
+pendente. Após aceitar provisoriamente o ganho da composição gráfica,
+o mantenedor pediu suavizar a entrada de zoom, mesmo que a amostragem
+do trackpad seja baixa, usando o mesmo mecanismo para Ctrl+roda.
+
+- `ui/viewTools.ts` separa o alvo acumulado da entrada, o valor
+  filtrado contínuo e o valor efetivamente aplicado pela superfície.
+  O filtro exponencial em log(zoom) usa a constante de tempo de 24 ms
+  e o tempo decorrido do `requestAnimationFrame`, não um passo fixo
+  por evento/quadro. Converge exatamente ao alvo quando a diferença
+  relativa fica abaixo de aproximadamente 0,05%; não prevê movimento
+  futuro nem aumenta a frequência física de amostragem.
+- A pinça GTK continua fornecendo escala desde o início; Ctrl+roda
+  acumula todos os deltas no alvo não arredondado. Limita o alvo
+  antes do filtro (folha 30–400%, sílaba 100–500%, referência 50–400%),
+  permitindo inverter o sentido sem acumular excesso nos limites.
+  No caminho Mão/Zoom da folha principal conserva a transformação
+  gráfica provisória e o ponto sob o ponteiro; demais superfícies
+  continuam no caminho reativo existente. Nenhuma mudança no
+  renderizador musical, no GABC ou nas dependências.
+- A animação agenda no máximo um quadro; continua entre as amostras
+  até atingir o valor desejado e então deixa de solicitar quadros.
+  O fim natural GTK ou 180 ms de silêncio da roda confirma após
+  convergir. Clique, troca de ferramenta/superfície, rolagem ordinária
+  e comandos de zoom liquidam o alvo imediatamente para não cruzar
+  gestos. Desmontagem cancela sem confirmar valores em outra superfície.
+  A referência e a janela da sílaba também respeitam os limites
+  próprios e não deixam a animação anterior sobrescrever zoom explícito.
+- O ensaio isolado em `tests/spatial-performance.mjs` compara a
+  escala após o mesmo tempo a 60, 120 e 144 Hz, em ampliação e redução,
+  comprova convergência exata sem ultrapassar o alvo e simetria
+  multiplicativa. `tests/drag.mjs` simula uma amostra da roda gerando
+  vários quadros, ambos os caminhos normal e provisório, âncora
+  preservada, várias amostras GTK no mesmo quadro, fim natural sem
+  salto, redução, troca para seleção, pausa da roda, limite/inversão
+  e cancelamento da fila ao confirmar. A primeira execução acusou
+  uma expectativa errada de 90% no indicador: o alvo de 90,5% é
+  exibido como 91%. Ajustada a asserção, os testes passaram.
+  Não é uma medição de FPS, jitter de hardware ou latência na WebView.
+  A suavização é um compromisso de resposta temporal, não uma
+  correção comprovada da taxa de amostragem do dispositivo.
+
+Verificação: `npm run build`, `npm run test:startup` (1.047.232 bytes
+iniciais, gzip 301.193, 15 módulos de fonte sob demanda),
+`npm run test:drag`, `npm run test:performance` (250 comparações de
+diagramação e ensaios da vista), ensaio isolado
+`node tests/spatial-performance.mjs`, `npm run test:docs`,
+`git diff --check` e
+`cargo build --release --locked --offline -p notker-desktop` (38,84 s).
+Avisos preexistentes do Vite e Node permanecem. Repetir a pinça e Ctrl+roda
+no binário desktop atualizado (`target/release/notker-desktop`); ajustar
+a constante de tempo somente conforme percepção e medições.
+
+**Retomada de L15 (demais otimizações adiadas a pedido do mantenedor):**
+se persistir irregularidade, medir a cadência e latência dos eventos de
+pinça do GTK (`src-tauri/src/pinch.rs`) até a aplicação da escala via
+`requestAnimationFrame` (`ui/viewTools.ts`), comparando intervalos dos
+eventos, quadros e coalescência. Não confundir baixa frequência de entrada
+com atraso de renderização. Repetir a interação com peças curtas e longas
+em janela desktop real, confrontar latência de entrada, quadros e CPU/memória
+por thread com o ensaio; verificar abertura, zoom, arrasto, código,
+exportação, patches de edição de nota e respostas integrais pelo IPC.
+O Notker mantém o SVG completo na edição/exportação e uma janela de pautas
+com superfícies SVG por pauta em Mão/Zoom quando aplicável; a diagramação retoma checkpoints quando possível,
+e uma alteração global ou quebra sem convergência pode exigir refluxo
+até o fim da peça.
+O Rust já usa tarefas bloqueantes assíncronas para OMR, rede, diagnósticos
+e edição/prévia de notas; demais operações de edição e projeção integral
+não foram deslocadas nesta intervenção. A diagramação Vue ainda é
+síncrona, mede fontes pelo canvas e depende da identidade dos símbolos
+atuais. Avaliar Web Worker para cálculo de geometria/distribuição com
+métricas de fontes equivalentes, descarte por revisão e fallback;
+se a navegação em Mão/Zoom ainda for lenta, medir composição/pintura da
+WebView e thread da UI durante pan/pinça, confirmar a transformação em
+camadas e avaliar cache gráfico persistente ou renderizador acelerado
+somente se o perfil justificar.
+Na edição, avaliar medição de caixas e virtualização apenas com seleção
+e exportação integral preservadas.
+Não introduzir GPU/workers para o gargalo de VNodes já corrigido.
+
 Pontos de entrada confirmados: `ui/preferences.ts`, `ui/WelcomeScreen.vue`,
 `ui/SettingsDialog.vue`, `ui/App.vue` (registro `play.rhythm`,
 `selectBar`, `replaceDivision`, `createSyllables`, `pickedNabcTarget`),
@@ -131,7 +647,7 @@ Pontos de entrada confirmados: `ui/preferences.ts`, `ui/WelcomeScreen.vue`,
 `ui/markup.ts`, `ui/layout.ts`, `ui/Sheet.vue`, `render/src/svg.rs`,
 `ui/usePlayback.ts` (player atualmente baseado em osciladores).
 
-Verificar L17–L19 e L21 conforme tarefa 6, `npm run test:toolbar`,
+Verificar L17–L19 conforme tarefa 6, `npm run test:toolbar`,
 `npm run test:drag`, `npm run test:docs` e os testes de texto/edição
 aplicáveis; L20 conforme G1–G3, `test:render` e `test:print`; L22–L23
 com regressões da reprodução, teste auditivo e documentação de licenças.
@@ -156,7 +672,7 @@ ou ao editor NABC, mantendo a escolha de recolher o painel e o modo Texto;
 **Todas as ferramentas** restitui o catálogo. As claves e acidentes mantêm
 as ferramentas existentes de inserção; a substituição direta de outros
 controles e a revisão dos alvos textuais não fazem parte desta entrega.
-O diagnóstico de L15 continua pendente.
+O diagnóstico nativo de L15 continua pendente; ver o ensaio parcial registrado abaixo.
 
 **Verificação L17–L19:** passaram `npm run build`, `npm run test:toolbar`,
 `npm run test:drag`, `npm run test:docs`, `cargo test -p notker-desktop`
@@ -184,6 +700,19 @@ uma indicação suficiente para sua escolha.
 | --- | --- | --- |
 | [ ] L11 | Editor e histórico | Permitir escolher um trecho que se repete nos hinos, numerar as estrofes e associar o texto digitado pelo usuário às sílabas. Sinalizar incompatibilidades antes de gravar. Preservar NABC, comentários e letra em GABC e projeto, com desfazer em uma ação. |
 | [ ] L12 | L11 | Oferecer quatro apresentações das estrofes adicionais. Empilhar as letras sob a melodia, ocultar, mostrar como texto corrido ou expandir com a pauta repetida. Verificar reabertura, paginação e PDF, inclusive quando a última estrofe tem outra terminação. |
+
+### Rascunhos de edição de texto — pós-1.0
+
+Por decisão do mantenedor em 31/12/2026, L21a e L21b foram retiradas da
+lista de tarefas ativas. São ideias a reconsiderar depois da versão 1.0,
+sem compromisso de implementação ou prazo:
+
+- **Silabificação automática na aba Texto**: avaliar o programa do mantenedor,
+  sua API, licença, idiomas e funcionamento local; preservar acentos, elisões,
+  separação manual, NABC e histórico.
+- **Criação musical a partir de texto**: explorar uma nota inicial por sílaba
+  ou indicações provisórias de edição para sílabas sem notas, sem exportar
+  os indicadores. A experiência e a alternativa ficam por decidir.
 
 ### Critérios de lançamento
 

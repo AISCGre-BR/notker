@@ -12,6 +12,7 @@ use tauri::{Emitter, WebviewWindow};
 struct Pinch {
     /// Ampliação desde o começo do gesto. No começo, não há valor.
     scale: Option<f64>,
+    end: bool,
     x: f64,
     y: f64,
 }
@@ -44,13 +45,21 @@ pub fn forward(window: &WebviewWindow) -> tauri::Result<()> {
                 );
             }
         }
+        let finish = target.clone();
         let send = move |gesture: &gtk::GestureZoom, scale| {
             if let Some((x, y)) = gesture.bounding_box_center() {
-                let _ = target.emit("pinch", Pinch { scale, x, y });
+                let _ = target.emit("pinch", Pinch { scale, end: false, x, y });
             }
         };
         let begin = send.clone();
         gesture.connect_begin(move |gesture, _| begin(gesture, None));
         gesture.connect_scale_changed(move |gesture, scale| send(gesture, Some(scale)));
+        // A última escala vira o zoom persistente quando o gesto termina,
+        // inclusive quando o GTK cancela a sequência.
+        let end = move |_: &gtk::GestureZoom, _: Option<&gtk::gdk::EventSequence>| {
+            let _ = finish.emit("pinch", Pinch { scale: None, end: true, x: 0., y: 0. });
+        };
+        gesture.connect_end(end.clone());
+        gesture.connect_cancel(end);
     })
 }

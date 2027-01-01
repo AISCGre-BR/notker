@@ -19,6 +19,8 @@ const {
   layout,
   lineGap,
   files,
+  fontData,
+  knownFont,
   fontPath,
   loadedFonts,
   musicFonts,
@@ -38,7 +40,16 @@ const nabc = scores.pop()
 const created = scores.pop()
 const elision = structuredClone(created)
 elision.groups.find(group => group.lyric).lyric = 'A<e>u</e>'
-const reduced = await renderToString(printable(elision, defaults))
+assert.deepEqual(Object.keys(files), [], 'fontes não devem ser incorporadas na inicialização')
+assert(knownFont('gregorio-op') && knownFont('TeX Gyre Termes'))
+assert(!knownFont('Fonte inexistente do teste'))
+await assert.rejects(fontData('Fonte inexistente do teste'), /indisponível/)
+const reduced = await renderToString(await printable(elision, defaults))
+assert.deepEqual(Object.keys(files).sort(), [fontPath(defaults.musicFont), fontPath(defaults.textFont)].sort())
+assert.equal(files[fontPath('gregorio-op')], undefined)
+const simultaneous = await Promise.all([fontData('gregorio-op'), fontData('gregorio-op')])
+assert.equal(simultaneous[0], simultaneous[1])
+assert.match(simultaneous[0], /^data:font\/ttf;base64,/)
 const reducedSpan = reduced.match(/<tspan[^>]*>u<\/tspan>/)?.[0]
 assert(reducedSpan, reduced.match(/<tspan[^>]*>.{0,24}/g))
 assert.match(reducedSpan, /font-style="italic"/)
@@ -264,7 +275,7 @@ assert(shapeNabc('vihh', 'gregall', 100).signs[0].y < 0)
 assert.deepEqual(shapeNabc('pe!vi/visu2cllsc3', 'gregall', 100).unsupported, [])
 assert.deepEqual(shapeNabc('un/pecllti2', 'grelaon', 100).unsupported, [])
 assert.deepEqual(shapeNabc('zz', 'gregall', 100).unsupported, ['zz'])
-const svg = await renderToString(printable(nabc, style))
+const svg = await renderToString(await printable(nabc, style))
 assert.equal(svg.match(/data:font\/ttf;base64,/g).length, 3)
 assert(svg.includes('data-segment="1"'))
 const tex = latexSource(nabc, style)
@@ -281,7 +292,7 @@ assert(bottomTex.includes('gresetnabc{1}{invisible}'))
 assert(bottomTex.includes('gresetnabc{2}{visible}'))
 assert(bottomTex.includes('gresetnabcfont[2]{grelaon}'))
 assert(bottomTex.includes('\\ifnum#1=2\\relax\\NotkerNeumes{1}'))
-const bottomSvg = await renderToString(printable(nabc, bottomOnly))
+const bottomSvg = await renderToString(await printable(nabc, bottomOnly))
 assert(!bottomSvg.includes('gregall') && bottomSvg.includes('grelaon'))
 assert(
   latexSource(nabc, { ...style, nabcMode: 'hidden' }).includes(
@@ -307,7 +318,7 @@ await check('A4', a4, style, scores)
 await check('criacao', a4, style, [created])
 // O SSR emite atributos de escopo no formato HTML; o XMLSerializer do
 // navegador escreve valores vazios neles. Remova-os como em print-render.mjs.
-const createdSvg = (await renderToString(printable(created, style))).replace(/ data-v-[a-f0-9]+(?=[ >])/g, '')
+const createdSvg = (await renderToString(await printable(created, style))).replace(/ data-v-[a-f0-9]+(?=[ >])/g, '')
 assert(createdSvg.includes('data:font/'))
 assert.doesNotMatch(createdSvg, /NaN|Infinity/)
 parse(createdSvg) // a saída SVG é XML válido
@@ -322,13 +333,13 @@ for (const [i, musicFont] of musicFonts.entries()) {
 // Uma fonte do sistema usa os mesmos caminhos das embutidas depois de carregada.
 const system = 'Fonte do Sistema 3'
 assert.equal(preferences({ initialFont: system }).initialFont, defaults.initialFont)
-files[fontPath(system)] = files[fontPath('TeX Gyre Termes')]
+files[fontPath(system)] = await fontData('TeX Gyre Termes')
 loadedFonts.add(system)
 assert.equal(preferences({ initialFont: system }).initialFont, system)
 const capital = { ...style, initialFont: system }
 await check('sistema', a4, capital, [scores[0]])
 assert.match(run('pdffonts', [dir + '/sistema.pdf']), /TeXGyreTermes/)
-const systemSvg = (await renderToString(printable(scores[0], capital))).replaceAll('&quot;', '"')
+const systemSvg = (await renderToString(await printable(scores[0], capital))).replaceAll('&quot;', '"')
 assert(systemSvg.includes(`@font-face{font-family:"${system}";src:url(data:`))
 // O compilador Vue pode inserir espaços de formatação antes da letra.
 async function singleWord(word) {
@@ -346,9 +357,9 @@ const conductorMarks=[
   {note:1,color:'#2459b7',shape:{type:'text',text:'Maestro',at:[0,-160]}},
   {note:2,color:'#227749',shape:{type:'draw',points:[[0,0],[100,-100],[200,0]]}},
 ]
-const maestroSVG=await renderToString(printable(created,style,conductorMarks))
+const maestroSVG=await renderToString(await printable(created,style,conductorMarks))
 assert.equal((maestroSVG.match(/data-maestro-mark=/g)??[]).length,3)
-assert(!((await renderToString(printable(created,style))).includes('data-maestro-mark=')))
+assert(!((await renderToString(await printable(created,style))).includes('data-maestro-mark=')))
 const maestroPages=all([created],a4,style).pages
 const markedRoots=await Promise.all(maestroPages.map(p=>render(p,style,new Map([[created,conductorMarks]]))))
 const maestroPdf=dir+'/maestro.pdf'

@@ -2,7 +2,7 @@
 use crate::source::{SourceGroup, positions};
 use notker::document::{Format, Revision};
 use notker::music::Score;
-use notker_render::Page;
+use notker_render::{Column, Page};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::VecDeque,
@@ -13,6 +13,7 @@ pub type SharedEditor = Mutex<Editor>;
 
 pub struct Editor {
     current: Arc<Revision>,
+    generation: u64,
     saved: Option<Arc<Revision>>,
     past: VecDeque<Arc<Revision>>,
     future: Vec<Arc<Revision>>,
@@ -28,6 +29,11 @@ pub struct Editor {
 #[serde(rename_all = "camelCase")]
 pub struct View {
     pages: Vec<Page>,
+    revision: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    patch: Option<PagePatch>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stale: Option<bool>,
     dirty: bool,
     can_undo: bool,
     can_redo: bool,
@@ -36,12 +42,124 @@ pub struct View {
     booklet: Vec<notker::document::BookletView>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PagePatch {
+    base_revision: u64,
+    piece: usize,
+    start: usize,
+    remove: usize,
+    groups: Vec<Column>,
+}
+
+impl PagePatch {
+    // Devolve a página nova intacta quando o intervalo não pode substituí-la.
+    fn between(base_revision: u64, piece: usize, count: usize, mut before: Page, mut after: Page) -> Result<Self, Page> {
+        let old = std::mem::take(&mut before.groups);
+        let new = std::mem::take(&mut after.groups);
+        if before != after {
+            after.groups = new;
+            return Err(after);
+        }
+        let start = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+        let end = old[start..].iter().rev().zip(new[start..].iter().rev())
+            .take_while(|(a, b)| a == b).count();
+        let remove = old.len() - start - end;
+        let insert = new.len() - start - end;
+        if count == 1 && insert >= new.len().saturating_sub(1) {
+            after.groups = new;
+            return Err(after);
+        }
+        Ok(Self { base_revision, piece, start, remove,
+            groups: new.into_iter().skip(start).take(insert).collect() })
+    }
+}
+
+/// Estado imutável da resposta no instante do commit, sem projeções caras
+/// dentro do mutex. A revisão musical continua pertencendo ao Editor.
+struct ViewSnapshot {
+    current: Arc<Revision>,
+    generation: u64,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+}
+
+impl ViewSnapshot {
+    fn with_pages(self, pages: Vec<Page>, patch: Option<PagePatch>, stale: Option<bool>) -> View {
+        View {
+            pages,
+            revision: self.generation,
+            patch,
+            stale,
+            dirty: self.dirty,
+            can_undo: self.can_undo,
+            can_redo: self.can_redo,
+            project: self.current.project_groups(),
+            maestro: self.current.maestro_views(),
+            booklet: self.current.booklet_views(),
+        }
+    }
+
+    fn full(self, stale: Option<bool>) -> View {
+        let pages = Page::for_document(&self.current.document);
+        self.with_pages(pages, None, stale)
+    }
+}
+
+pub(crate) struct PendingNoteView {
+    snapshot: ViewSnapshot,
+    previous: Option<(u64, usize, Arc<Revision>)>,
+    stale: Option<bool>,
+}
+
+// As projeções de duas revisões imutáveis são independentes. Para peças
+// grandes use no máximo duas threads; abaixo do limiar evite criar outra.
+fn project_pair(before: &Revision, after: &Revision, piece: usize, parallel: bool) -> (Option<Page>, Option<Page>) {
+    let old = || Page::for_piece(&before.document, piece);
+    let new = || Page::for_piece(&after.document, piece);
+    if parallel {
+        std::thread::scope(|scope| {
+            match std::thread::Builder::new().spawn_scoped(scope, old) {
+                Ok(previous) => {
+                    let next = new();
+                    (previous.join().expect("projeção anterior falhou"), next)
+                }
+                // Limites do sistema não devem impedir uma edição válida.
+                Err(_) => (old(), new()),
+            }
+        })
+    } else {
+        (old(), new())
+    }
+}
+
+impl PendingNoteView {
+    pub(crate) fn finish(self) -> View {
+        let Self { snapshot, previous, stale } = self;
+        let Some((base, piece, before)) = previous else { return snapshot.full(stale) };
+        let count = snapshot.current.document.scores().count();
+        let parallel = snapshot.current.document.scores().nth(piece)
+            .is_some_and(|score| score.groups.len() >= 512)
+            && std::thread::available_parallelism().is_ok_and(|n| n.get() > 1);
+        let (Some(old), Some(new)) = project_pair(&before, &snapshot.current, piece, parallel) else {
+            return snapshot.full(stale);
+        };
+        match PagePatch::between(base, piece, count, old, new) {
+            Ok(patch) => snapshot.with_pages(Vec::new(), Some(patch), stale),
+            Err(page) if count == 1 => snapshot.with_pages(vec![page], None, stale),
+            Err(_) => snapshot.full(stale),
+        }
+    }
+}
+
 impl Default for Editor {
     fn default() -> Self {
         let current = Arc::new(Revision::parse(Format::Gabc, "%%\n").expect("GABC vazio válido"));
         Self {
             saved: Some(current.clone()),
             current,
+            generation: 0,
             past: VecDeque::new(),
             future: Vec::new(),
             file: None,
@@ -59,6 +177,7 @@ impl Editor {
     }
 
     fn reset(&mut self, document: Revision) {
+        self.generation += 1;
         self.current = Arc::new(document);
         self.saved = None;
         self.past.clear();
@@ -87,6 +206,15 @@ impl Editor {
         piece: usize,
         change: impl FnOnce(&mut Score) -> Result<(), String>,
     ) -> Result<View, String> {
+        self.commit_edit(piece, change)?;
+        Ok(self.view())
+    }
+
+    fn commit_edit(
+        &mut self,
+        piece: usize,
+        change: impl FnOnce(&mut Score) -> Result<(), String>,
+    ) -> Result<(), String> {
         // Só publicamos a nova versão quando a operação inteira teve sucesso.
         let mut next = (*self.current).clone();
         let score = next
@@ -104,7 +232,31 @@ impl Editor {
         {
             return Err(error);
         }
-        Ok(self.replace(next))
+        self.commit(next);
+        Ok(())
+    }
+
+    /// O cliente só pode aplicar um intervalo sobre a revisão que recebeu.
+    /// A edição continua atômica e a comparação usa a projeção real, inclusive
+    /// efeitos em grupos vizinhos, alterações, alturas e renumeração.
+    pub(crate) fn prepare_note_edit(
+        &mut self,
+        piece: usize,
+        base_revision: Option<u64>,
+        change: impl FnOnce(&mut Score) -> Result<(), String>,
+    ) -> Result<PendingNoteView, String> {
+        if base_revision.is_some_and(|base| base != self.generation) {
+            return Ok(PendingNoteView { snapshot: self.snapshot(), previous: None, stale: Some(true) });
+        }
+        let previous = base_revision.map(|base| (base, piece, self.revision()));
+        self.commit_edit(piece, change)?;
+        Ok(PendingNoteView { snapshot: self.snapshot(), previous, stale: None })
+    }
+
+    #[cfg(test)]
+    fn edit_compact(&mut self, piece: usize, base_revision: Option<u64>,
+        change: impl FnOnce(&mut Score) -> Result<(), String>) -> Result<View, String> {
+        Ok(self.prepare_note_edit(piece, base_revision, change)?.finish())
     }
 
     /// Várias mudanças em uma só revisão. Se uma falhar, nenhuma vale.
@@ -121,41 +273,51 @@ impl Editor {
     }
 
     pub fn replace(&mut self, next: Revision) -> View {
+        self.commit(next);
+        self.view()
+    }
+
+    fn commit(&mut self, next: Revision) {
         if next != *self.current {
             self.past.push_back(self.current.clone());
             if self.past.len() > 100 {
                 self.past.pop_front();
             }
             self.current = Arc::new(next);
+            self.generation += 1;
             self.future.clear();
         }
-        self.view()
     }
 
     pub(crate) fn history(&mut self, redo: bool) -> View {
         if redo {
             if let Some(next) = self.future.pop() {
+                self.generation += 1;
                 self.past
                     .push_back(std::mem::replace(&mut self.current, next));
             }
         } else if let Some(previous) = self.past.pop_back() {
+            self.generation += 1;
             self.future
                 .push(std::mem::replace(&mut self.current, previous));
         }
         self.view()
     }
 
-    fn view(&self) -> View {
-        View {
-            pages: Page::for_document(&self.current.document),
+    fn snapshot(&self) -> ViewSnapshot {
+        ViewSnapshot {
+            current: self.revision(),
+            generation: self.generation,
             dirty: self.saved.as_ref() != Some(&self.current),
             can_undo: !self.past.is_empty(),
             can_redo: !self.future.is_empty(),
-            project: self.current.project_groups(),
-            maestro: self.current.maestro_views(),
-            booklet: self.current.booklet_views(),
         }
     }
+
+    fn view(&self) -> View {
+        self.snapshot().full(None)
+    }
+
 }
 
 // Barras vizinhas sem espaço mudam de leitura: duas maiores viram a final.
@@ -270,6 +432,11 @@ pub fn history(editor: tauri::State<'_, SharedEditor>, redo: bool) -> View {
 }
 
 #[tauri::command]
+pub fn editor_view(editor: tauri::State<'_, SharedEditor>) -> View {
+    editor.lock().unwrap().view()
+}
+
+#[tauri::command]
 pub fn gabc_source(
     editor: tauri::State<'_, SharedEditor>,
     piece: usize,
@@ -374,6 +541,133 @@ pub fn apply_gabc(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_note_revisions_reconstruct_the_full_projection() {
+        use crate::edit::{Edit, edit_group};
+        let mut editor = Editor::default();
+        let source = format!("name: Exercício;\n%%\n(c4) {} (::)", "A(gh) la(ih) ".repeat(300));
+        let initial = editor.load(Revision::parse(Format::Gabc, &source).unwrap());
+        let mut client = initial.pages;
+        let mut revision = initial.revision;
+        for action in [Edit::Step(1), Edit::Vertical, Edit::Insert, Edit::Remove, Edit::Step(-1)] {
+            let view = editor.edit_compact(0, Some(revision), |score| edit_group(score, 600, action)).unwrap();
+            let bytes = serde_json::to_vec(&view).unwrap().len();
+            let full = editor.view();
+            let full_bytes = serde_json::to_vec(&full).unwrap().len();
+            if let Some(patch) = view.patch {
+                assert_eq!(patch.base_revision, revision);
+                let groups = &mut client[patch.piece].groups;
+                groups.splice(patch.start..patch.start + patch.remove, patch.groups);
+                assert!(bytes < full_bytes);
+            } else {
+                client = view.pages;
+            }
+            assert!(client == full.pages, "a projeção reconstruída divergiu");
+            println!("IPC: {full_bytes} → {bytes} bytes");
+            revision = view.revision;
+        }
+        let old = editor.revision();
+        let stale = editor.edit_compact(0, Some(revision - 1), |_| panic!("base antiga editou documento")).unwrap();
+        assert_eq!(stale.stale, Some(true));
+        assert!(stale.patch.is_none());
+        assert!(Arc::ptr_eq(&old, &editor.revision()));
+        let undone = editor.history(false);
+        assert!(undone.revision > revision && undone.patch.is_none());
+        let redone = editor.history(true);
+        assert!(redone.revision > undone.revision && redone.patch.is_none());
+        assert!(redone.pages == client);
+        let reset = editor.load(Revision::parse(Format::Gabc, "%%\n(c4) A(g)").unwrap());
+        assert!(reset.revision > redone.revision);
+    }
+
+    #[test]
+    fn compact_revisions_keep_other_pieces_and_fall_back_for_page_metadata() {
+        use crate::edit::{Edit, edit_group};
+        let mut editor = Editor::default();
+        let original = editor.load(Revision::parse(Format::Gly, include_str!("../../examples/edicao-03.gly")).unwrap());
+        let mut pages = original.pages;
+        let response = editor.edit_compact(1, Some(original.revision), |score| edit_group(score, 0, Edit::Vertical)).unwrap();
+        let patch = response.patch.expect("outra peça não precisa ser enviada");
+        assert_eq!(patch.piece, 1);
+        pages[1].groups.splice(patch.start..patch.start + patch.remove, patch.groups);
+        assert!(pages == editor.view().pages);
+        // Alterar o cabeçalho deve invalidar o contrato de patch de grupos.
+        let before = Page::for_piece(&editor.current.document, 1).unwrap();
+        let altered = editor.edit_compact(1, Some(response.revision), |score| {
+            score.headers.iter_mut().find(|h| h.name == "name").unwrap().value.push_str(" — teste");
+            Ok(())
+        }).unwrap();
+        assert!(altered.patch.is_none() && altered.pages.len() > 1);
+        assert_ne!(altered.pages[1].title, before.title);
+    }
+
+    #[test]
+    fn pending_note_view_is_independent_of_later_history() {
+        use crate::edit::{Edit, edit_group};
+        let mut editor = Editor::default();
+        let source = format!("%%\n(c4) {} (::)", "A(gh) la(ih) ".repeat(300));
+        let initial = editor.load(Revision::parse(Format::Gabc, &source).unwrap());
+        let pending = editor.prepare_note_edit(0, Some(initial.revision), |score| edit_group(score, 600, Edit::Step(1))).unwrap();
+        let expected = editor.view();
+        // O worker pode terminar mesmo depois de o mutex atender outra operação.
+        let undo = editor.history(false);
+        assert!(undo.revision > expected.revision);
+        let response = std::thread::spawn(move || pending.finish()).join().unwrap();
+        assert_eq!(response.revision, expected.revision);
+        assert_eq!(response.can_undo, expected.can_undo);
+        assert_eq!(response.can_redo, expected.can_redo);
+        assert_eq!(response.dirty, expected.dirty);
+        let patch = response.patch.unwrap();
+        let mut pages = initial.pages;
+        pages[0].groups.splice(patch.start..patch.start + patch.remove, patch.groups);
+        assert!(pages == expected.pages);
+        assert!(pages != undo.pages);
+        let before = editor.revision();
+        let rejected = editor.prepare_note_edit(0, Some(undo.revision), |score| {
+            score.groups.clear();
+            Err("falha".to_owned())
+        });
+        assert!(rejected.is_err() && Arc::ptr_eq(&before, &editor.revision()));
+    }
+
+    #[test]
+    #[ignore = "medição local, sem limiar de tempo dependente da máquina"]
+    fn projection_pair_benchmark() {
+        use crate::edit::{Edit, edit_group};
+        use notker::document::{ProjectFile, ProjectGroup};
+        use std::{hint::black_box, time::Instant};
+        for (pieces, repeats) in [(1, 32), (1, 300), (1, 1200), (12, 300)] {
+            let source = format!("%%\n(c4) {} (::)", "A(gh) la(ih) ".repeat(repeats));
+            let project = ProjectFile { version: 3, groups: vec![ProjectGroup::new("Exercício".into(), vec![source; pieces])] };
+            let old = Revision::parse(Format::Project, &project.write().unwrap()).unwrap();
+            let mut new = old.clone();
+            let piece = pieces / 2;
+            edit_group(new.document.scores_mut().nth(piece).unwrap(), repeats * 2, Edit::Step(1)).unwrap();
+            let serial = project_pair(&old, &new, piece, false);
+            assert!(serial == project_pair(&old, &new, piece, true));
+            let mut times = [Vec::new(), Vec::new(), Vec::new()];
+            for _ in 0..9 {
+                for (mode, durations) in times.iter_mut().enumerate() {
+                    let start = Instant::now();
+                    for _ in 0..5 {
+                        let pair = if mode == 0 {
+                            // Caminho anterior: calculava toda a coleção antes do patch.
+                            let before = Page::for_piece(&old.document, piece);
+                            let mut all = Page::for_document(&new.document);
+                            (before, Some(all.remove(piece)))
+                        } else {
+                            project_pair(&old, &new, piece, mode == 2)
+                        };
+                        black_box(pair);
+                    }
+                    durations.push(start.elapsed().as_secs_f64() * 200.0);
+                }
+            }
+            let ms = times.map(|mut t| { t.sort_by(f64::total_cmp); t[t.len()/2] });
+            println!("{pieces} peça(s) × {} notas — integral {:.3} ms, par serial {:.3} ms, par paralelo {:.3} ms", repeats * 4, ms[0], ms[1], ms[2]);
+        }
+    }
 
     #[test]
     fn metadata_uses_one_revision_and_leaves_music_and_unknown_fields_intact() {

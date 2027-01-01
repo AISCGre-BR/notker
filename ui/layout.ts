@@ -100,6 +100,67 @@ type System = {
   forced?: Extract<MusicSymbol, { kind: 'break' }>
 }
 
+// A identidade da geometria não é a identidade dos símbolos editáveis.
+// Uma pauta reaproveitada recebe símbolos da revisão atual, mas pode manter
+// os VNodes se também conservar os custos e comentários finais.
+const visualRows = new WeakMap<System, object>()
+export function rowVisualKey(row: System) {
+  let key = visualRows.get(row)
+  if (!key) visualRows.set(row, key = {})
+  return key
+}
+
+// Cache privado de uma folha: somente a revisão anterior. As coordenadas
+// internas das colunas não dependem da posição da pauta na página.
+type Geometry = { column: Column; ordinals: number[] }
+type Checkpoint = {
+  index: number
+  row: number
+  tags: Tag[]
+  clef: Clef
+  arcs: ReturnType<ReturnType<typeof brackets>['state']>
+  initial: string
+  initialIndex: number
+  initialWidth: number
+}
+type CachedLayout = {
+  signature: string
+  score: Score
+  keys: string[]
+  protectedAfter: Set<number>
+  geometry: (Map<string, Geometry> | undefined)[]
+  checkpoints: Checkpoint[]
+  rows: System[]
+}
+export function createLayoutCache() {
+  return {
+    previous: undefined as CachedLayout | undefined,
+    stats: { groupsComputed: 0, groupsReused: 0, groupsVisited: 0, systemsComputed: 0, prefixReused: 0, suffixReused: 0 },
+  }
+}
+type LayoutCache = ReturnType<typeof createLayoutCache>
+
+// Também invalida o cache quando uma fonte já carregada é adicionada ao
+// FontFaceSet (fontes do sistema), sem depender apenas de loadingdone.
+const fontIds = new WeakMap<FontFace, number>()
+let nextFont = 0
+function fontSignature() {
+  return Array.from(document.fonts ?? [], face => {
+    if (!fontIds.has(face)) fontIds.set(face, ++nextFont)
+    return [fontIds.get(face), face.status]
+  })
+}
+
+function geometryCopy(col: Column, symbol: (g: Glyph, i: number) => MusicSymbol): Column {
+  return {
+    ...col,
+    comments: [...col.comments],
+    above: col.above.map(a => ({ ...a })),
+    runs: col.runs.map(r => ({ ...r })),
+    glyphs: col.glyphs.map((g, i) => ({ ...g, symbol: symbol(g, i) })),
+  }
+}
+
 // Meça em milésimos de em para evitar arredondar cada letra na resolução da tela.
 const measure = document.createElement('canvas').getContext('2d')!
 // Cada distribuição começa com as fontes disponíveis naquele instante.
@@ -566,10 +627,11 @@ export function layout(
   paper?: { width: number; margin: number },
   tool?: NabcTool,
   forcedBefore?: ReadonlySet<number>,
+  cache?: LayoutCache,
 ) {
   widths = new Map()
   try {
-    return distribute(score, style, inserting, paper, tool, forcedBefore)
+    return distribute(score, style, inserting, paper, tool, forcedBefore, cache)
   } finally {
     widths = undefined
   }
@@ -582,6 +644,7 @@ function distribute(
   paper?: { width: number; margin: number },
   tool?: NabcTool,
   forcedBefore?: ReadonlySet<number>,
+  cache?: LayoutCache,
 ) {
   const placement: Placement = {
     ...(tool
@@ -621,6 +684,49 @@ function distribute(
   let startClef = clef
   let clefGroup: number | undefined
 
+  const stats = cache && (cache.stats = { groupsComputed: 0, groupsReused: 0, groupsVisited: 0, systemsComputed: 0, prefixReused: 0, suffixReused: 0 })
+  const signature = cache ? JSON.stringify([style, score.lines, score.mode, placement, inserting,
+    paper, tool, [...(forcedBefore ?? [])].sort((a, b) => a - b), fontSignature()]) : ''
+  const previous = cache && cache.previous?.signature === signature ? cache.previous : undefined
+  // A revisão Tauri chega com novas identidades de objeto. Compare conteúdo
+  // completo (incluindo os índices de edição), nunca apenas o texto ou a nota.
+  const keys = cache ? score.groups.map(g => JSON.stringify(g)) : []
+  const geometry = keys.map((key, i) => key === previous?.keys[i] ? previous.geometry[i] : undefined)
+  const checkpoints: Checkpoint[] = []
+  const reusedRows: [System, System][] = []
+  function measured(index: number, group: Group, lyric: string) {
+    if (!cache || index >= keys.length) return column(index, group, lyric, score.lines, textSize, style, placement)
+    let variants = geometry[index] ?? (geometry[index] = new Map())
+    // Só makeColumn retira a clave inicial; as consultas de antecipação
+    // usam o grupo inteiro. A letra depende das marcas abertas e capitular.
+    const key = JSON.stringify([lyric, group.symbols.length])
+    let entry = variants.get(key)
+    if (!entry) {
+      // Copy-on-write: não duplique centenas de mapas só para ler moldes.
+      if (variants === previous?.geometry[index]) variants = geometry[index] = new Map(variants)
+      const col = column(index, group, lyric, score.lines, textSize, style, placement)
+      const ordinals = new Map(group.symbols.map((s, i) => [s, i]))
+      entry = { column: col, ordinals: col.glyphs.map(g => ordinals.get(g.symbol)!) }
+      // Uma quantidade limitada de variantes por grupo, sem histórico de revisões.
+      if (variants.size >= 4) variants.clear()
+      variants.set(key, entry)
+      stats!.groupsComputed++
+    } else stats!.groupsReused++
+    // flush, band e advance alteram as posições. Jamais altere o molde.
+    // As referências de símbolos devem pertencer à revisão atual, inclusive
+    // para a borracha, os controles de quebra e o custos explícito.
+    return geometryCopy(entry.column, (_, i) => group.symbols[entry!.ordinals[i]])
+  }
+
+  // Separação da geometria interna e da coordenada vertical absoluta.
+  // Preserve inclusive a ordem das operações de ponto flutuante.
+  function append(row: System) {
+    y += row.ascent
+    row.y = y
+    systems.push(row)
+    y += row.lyricY + row.below + (((lineGap * 3) / 4 + textSize / 4) * style.systemGap) / 100
+  }
+
   function left() {
     return margin + (systems.length < Math.max(1, initialLines) ? initialWidth : 0)
   }
@@ -631,6 +737,7 @@ function distribute(
 
   function flush(last: boolean, continued = false, forced?: System['forced']) {
     if (!columns.length) return
+    if (stats) stats.systemsComputed++
     const end = columns.at(-1)!
     const limit = right - (!last && (forced?.custos ?? style.custos) ? lineGap : 0)
     // Uma sílaba longa pode avançar sob a barra final.
@@ -728,7 +835,6 @@ function distribute(
       for (const col of columns) col.aboveY = -ascent - textSize * 0.3
       ascent += (Math.max(...columns.flatMap((c) => c.above.map((a) => a.size))) * 1.2) / 0.85
     }
-    y += ascent
     // Uma sílaba maior que as outras afasta a letra da pauta inteira.
     const tall = Math.max(textSize, ...columns.map((c) => (c.lyric ? c.size : 0)))
     // A faixa inferior fica entre a pauta e a letra, que desce para dar lugar a ela.
@@ -766,13 +872,13 @@ function distribute(
       below += textSize * 1.3 + grown * 1.3
     }
     const short = last && style.lastLine === 'short'
-    systems.push({
+    append({
       nabcY: tool ? (tool.font === placement.above ? upper.y : lower.y) : undefined,
       arcs,
       clefComments,
       left: left(),
       right: short ? Math.min(right, used) : right,
-      y,
+      y: 0,
       ascent,
       below,
       lyricY,
@@ -783,7 +889,6 @@ function distribute(
       forced,
       clefGroup,
     })
-    y += lyricY + below + (((lineGap * 3) / 4 + textSize / 4) * style.systemGap) / 100
     clefComments = []
     columns = []
     startClef = clef
@@ -811,8 +916,106 @@ function distribute(
     } else if (noBreak) protectedAfter.add(i)
   }
   const tags = new Set<Tag>()
-  for (const [index, group] of score.groups.entries()) {
+  const previousPoints = new Map(previous?.checkpoints.map(p => [p.index, p]))
+  let prefix = 0
+  let suffix = keys.length
+  const equalAt = (i: number) => keys[i] === previous?.keys[i] &&
+    protectedAfter.has(i) === previous?.protectedAfter.has(i)
+  if (previous) {
+    while (prefix < Math.min(keys.length, previous.keys.length) && equalAt(prefix)) prefix++
+    // Os índices continuam sendo os da revisão Rust. Inserções/exclusões
+    // que renumeram notas podem impedir a convergência; nunca adivinhe IDs.
+    if (keys.length === previous.keys.length)
+      while (suffix > 0 && equalAt(suffix - 1)) suffix--
+  }
+  let symbolsByRevision: Map<MusicSymbol, MusicSymbol> | undefined
+  function currentSymbol<T extends MusicSymbol>(symbol: T): T {
+    if (!previous) return symbol
+    if (!symbolsByRevision) {
+      symbolsByRevision = new Map()
+      for (let i = 0; i < keys.length; i++) {
+        if (keys[i] !== previous.keys[i]) continue
+        previous.score.groups[i].symbols.forEach((s, j) => symbolsByRevision!.set(s, score.groups[i].symbols[j]))
+      }
+    }
+    return (symbolsByRevision.get(symbol) ?? symbol) as T
+  }
+  function reuseRows(from: number, to: number) {
+    for (let i = from; i < to; i++) {
+      const old = previous!.rows[i]
+      const row = { ...old, columns: old.columns.map(col => {
+        const copy = geometryCopy(col, g => currentSymbol(g.symbol))
+        // O custos é uma dependência para trás, calculada novamente para
+        // todas as pautas depois de reunir prefixo, miolo e sufixo.
+        for (const g of copy.glyphs) delete g.custos
+        return copy
+      }), clef: currentSymbol(old.clef), endClef: currentSymbol(old.endClef),
+      clefComments: [...old.clefComments], forced: old.forced && currentSymbol(old.forced) }
+      delete row.custos
+      append(row)
+      reusedRows.push([row, old])
+    }
+  }
+  function sameContext(a: Checkpoint, b: Checkpoint) {
+    return JSON.stringify([a.tags, a.clef, a.arcs, a.initial, a.initialIndex, a.initialWidth]) ===
+      JSON.stringify([b.tags, b.clef, b.arcs, b.initial, b.initialIndex, b.initialWidth])
+  }
+  // Uma pausa segura fica depois da justificação, antes de iniciar outro
+  // grupo, fora da capitular. O estado do arco e as marcas abertas são parte
+  // da fronteira; a posição vertical e o número absoluto da pauta não são.
+  function checkpoint(index: number, beforeTags: Tag[]) {
+    if (!cache || columns.length || clefComments.length || clefGroup !== undefined ||
+      systems.length < Math.max(1, initialLines)) return false
+    const point: Checkpoint = { index, row: systems.length, tags: [...beforeTags].sort(),
+      clef, arcs: drawArcs.state(), initial, initialIndex, initialWidth }
+    checkpoints.push(point)
+    if (!previous || index < suffix || index >= keys.length ||
+      protectedAfter.has(index - 1) !== previous.protectedAfter.has(index - 1)) return false
+    const old = previousPoints.get(index)
+    if (!old || old.row >= previous.rows.length || !sameContext(point, old)) return false
+    // O restante da entrada, as restrições de quebra e o contexto inicial
+    // são iguais. Reaproveite o sufixo e recoloque cada pauta na nova altura.
+    reuseRows(old.row, previous.rows.length)
+    const delta = point.row - old.row
+    for (const p of previous.checkpoints)
+      if (p.index > index) checkpoints.push({ ...p, row: p.row + delta, clef: currentSymbol(p.clef) })
+    stats!.suffixReused = previous.rows.length - old.row
+    return true
+  }
+  let startIndex = 0
+  if (previous) {
+    // As decisões de quebra olham até dois grupos adiante e podem reservar
+    // uma região <nlba>/tradução inteira. Retome ANTES dessas dependências.
+    let safe = Math.max(0, prefix - 3)
+    while (safe > 0 && (protectedAfter.has(safe - 1) || previous.protectedAfter.has(safe - 1))) safe--
+    // A própria fronteira no início da região pode ter sido criada pela
+    // reserva de sua largura inteira. Não reutilize essa quebra automática.
+    if (safe > 0 && (protectedAfter.has(safe) || previous.protectedAfter.has(safe))) safe--
+    let point: Checkpoint | undefined
+    for (let i = previous.checkpoints.length - 1; i >= 0; i--) {
+      const p = previous.checkpoints[i]
+      if (p.index <= safe && p.row < previous.rows.length) { point = p; break }
+    }
+    if (point) {
+      reuseRows(0, point.row)
+      stats!.prefixReused = point.row
+      startIndex = point.index
+      initial = point.initial
+      initialIndex = point.initialIndex
+      initialWidth = point.initialWidth
+      clef = startClef = currentSymbol(point.clef)
+      drawArcs.restore(point.arcs)
+      for (const tag of point.tags) tags.add(tag)
+      for (const p of previous.checkpoints)
+        if (p.index < startIndex) checkpoints.push({ ...p, clef: currentSymbol(p.clef) })
+    }
+  }
+  for (let index = startIndex; index < score.groups.length; index++) {
+    const group = score.groups[index]
     if (forcedBefore?.has(index)) flush(false, group.joined)
+    const beforeTags = cache ? [...tags] : []
+    if (checkpoint(index, beforeTags)) break
+    if (stats) stats.groupsVisited++
     const formatted = lyricRuns(group.lyric, tags)
     let lyric = formatted.map((r) => r.text).join('')
     if (initialIndex < 0 && !columns.length && !systems.length && /^\p{L}/u.test(lyric)) {
@@ -836,14 +1039,10 @@ function distribute(
         clefGroup = index
         symbols.shift()
       }
-      const col = column(
+      const col = measured(
         index,
         { ...group, symbols },
         lyric,
-        score.lines,
-        textSize,
-        style,
-        placement,
       )
       if (formatted.some((r) => r.bold || r.italic || r.underline || r.small || r.elision || r.color))
         col.formatted = formatted
@@ -876,14 +1075,10 @@ function distribute(
           ((prev.bar && bar.kind === 'division' && bar.sign === '::') ||
             (lastSyllable && !col.joined && next.lyric))
         ) {
-          const second = column(
+          const second = measured(
             index + 1,
             next,
             plainText(next.lyric),
-            score.lines,
-            textSize,
-            style,
-            placement,
           )
           advance([col], second, style)
           reserve =
@@ -897,7 +1092,7 @@ function distribute(
           reserve = lineGap * (style.barGap / 100 + 1 / 2)
           const after = score.groups[index + 2]
           if (next.joined && after?.joined && !after.lyric) {
-            const tail = column(index + 2, after, '', score.lines, textSize, style, placement)
+            const tail = measured(index + 2, after, '')
             reserve += tail.musicLeft + tail.musicRight
           }
         }
@@ -905,14 +1100,10 @@ function distribute(
           const future = [col]
           for (let j = index + 1; j < score.groups.length && protectedAfter.has(j - 1); j++) {
             const g = score.groups[j]
-            const following = column(
+            const following = measured(
               j,
               g,
               plainText(g.lyric),
-              score.lines,
-              textSize,
-              style,
-              placement,
             )
             advance(future, following, style)
             future.push(following)
@@ -933,6 +1124,9 @@ function distribute(
           col.x - col.shrink + Math.max(col.musicRight, col.textRight) + reserve > limit
         ) {
           flush(false, col.joined)
+          // Uma clave escrita que acaba de cair na nova pauta tem um caminho
+          // especial no código abaixo. Não retome no meio desse tratamento.
+          if (symbols[0]?.kind !== 'clef' && checkpoint(index, beforeTags)) break
           // A clave escrita no início da nova pauta substitui a repetição automática.
           if (symbols[0]?.kind === 'clef') {
             col = makeColumn()
@@ -982,7 +1176,15 @@ function distribute(
   const top = annotation ? modeY - (modeSize * 2) / 3 : capTop
   const offset = initial ? Math.max(0, margin + header - top) : 0
   for (const row of systems) row.y += offset
+  for (const [row, old] of reusedRows) {
+    if (row.custos === old.custos && row.columns.every((col, i) =>
+      col.comments.length === old.columns[i].comments.length &&
+      col.comments.every((comment, j) => comment === old.columns[i].comments[j]) &&
+      col.glyphs.every((glyph, j) => glyph.custos === old.columns[i].glyphs[j].custos)))
+      visualRows.set(row, rowVisualKey(old))
+  }
   const height = Math.ceil(paperWidth * Math.max(297 / 210, (y + offset + margin) / width))
+  if (cache) cache.previous = { signature, score, keys, protectedAfter, geometry, checkpoints, rows: systems }
   return {
     placement,
     systems,

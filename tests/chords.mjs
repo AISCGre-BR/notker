@@ -40,7 +40,7 @@ assert.deepEqual(events.slice(-5).map(m => m[1]), [
 ])
 assert(events.at(-4)[2].includes('E♭7(♭9)/B♭') && events.at(-2)[2].includes('Final'))
 for (const [name, style] of [['visible', visible], ['hidden', hidden]]) {
-  const svg = await renderToString(printable(score, style))
+  const svg = await renderToString(await printable(score, style))
   writeFileSync(dir + '/' + name + '.svg', svg)
   const painted = [...svg.matchAll(/<text[^>]*class="above-annotation"[^>]*>([\s\S]*?)<\/text>/g)].map(m=>m[1]).join(' ')
   assert(!painted.includes('NotkerCifra'))

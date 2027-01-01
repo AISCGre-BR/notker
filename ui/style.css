@@ -350,6 +350,38 @@ aside > .sc-panel__head > .sc-panel__title {
 .workspace .sheet {
   max-width: none;
 }
+/* A moldura conserva as dimensões de rolagem. O SVG mantém a resolução
+   vetorial anterior à pinça até que o zoom seja confirmado. */
+.sheet-frame {
+  position: relative;
+  margin: auto;
+  background: white;
+  box-shadow: var(--elev-2);
+}
+.workspace .sheet-frame > .sheet {
+  margin: 0;
+  box-shadow: none;
+  transform-origin: 0 0;
+  transform-box: border-box;
+}
+.sheet-frame[data-gesture] {
+  /* O overflow da caixa anterior à transformação não pode aumentar a rolagem. */
+  overflow: clip;
+}
+.sheet-frame[data-gesture] > .sheet {
+  transform: translateY(calc(var(--notker-tile-y, 0px) * (var(--notker-gesture-scale) - 1)))
+    scale(var(--notker-gesture-scale));
+}
+.workspace .sheet-frame > .sheet-tile {
+  position: absolute;
+  left: 0;
+  top: var(--notker-tile-y, 0px);
+  background: transparent;
+  overflow: visible;
+}
+.sheet-frame[data-gesture] > .sheet-tile {
+  will-change: transform;
+}
 
 /* Faixa de contexto: orientação ou ações da seleção. */
 .context-strip {

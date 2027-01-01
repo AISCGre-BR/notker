@@ -28,7 +28,9 @@
     "tauri": "tauri",
     "dev": "vite --port 1420 --strictPort",
     "build": "node tools/build.mjs",
-    "test:toolbar": "node tests/toolbar.mjs"
+    "test:toolbar": "node tests/toolbar.mjs",
+    "test:performance": "node tests/performance.mjs && node tests/selection-performance.mjs && node tests/layout-performance.mjs && node tests/spatial-performance.mjs",
+    "test:startup": "node tests/startup.mjs"
   },
   "dependencies": {
     "@fontsource-variable/source-sans-3": "^5.3.2",

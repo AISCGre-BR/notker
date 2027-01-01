@@ -2,9 +2,22 @@ import { computed, onBeforeUnmount, shallowRef, watch, type Ref } from 'vue'
 import { lineGap, noteWidth } from './greciliae'
 import { pitchNames, plainText, staffIndex, type Group, type Note, type Score } from './model'
 import type { layout } from './layout'
+import { IntervalIndex } from './spatial'
 
 type Sheet = ReturnType<typeof layout>
 type Target = { group: number; note: Note }
+type Row = Sheet['systems'][number]
+const rows = new WeakMap<Sheet, IntervalIndex<Row>>()
+function nearRows(sheet: Sheet, y: number, margin: number) {
+  let index = rows.get(sheet)
+  if (!index) {
+    index = new IntervalIndex(sheet.systems, row => [row.y - 2 * lineGap, row.y + sheet.bottom + 2 * lineGap])
+    rows.set(sheet, index)
+  }
+  // A conferência abaixo usa a expressão original, inclusive nos limites.
+  const epsilon = Math.max(1, Math.abs(y), Math.abs(margin)) * Number.EPSILON * 8
+  return index.query(y - margin - epsilon, y + margin + epsilon)
+}
 export type PreviewStep = (group: number, index: number, delta: number) => Promise<Group>
 
 // A margem mínima é em pixels de tela. No pes, as áreas de duas notas
@@ -13,7 +26,7 @@ export function nearestNote(sheet: Sheet, x: number, y: number, scale: number) {
   let best: Target | undefined
   let distance = Infinity
   const margin = 5 / scale
-  for (const row of sheet.systems) {
+  for (const row of nearRows(sheet, y, margin)) {
     if (y < row.y - 2 * lineGap - margin || y > row.y + sheet.bottom + 2 * lineGap + margin)
       continue
     for (const col of row.columns) {
@@ -107,19 +120,35 @@ export function useNoteDrag(
     delta.value = dragDelta(active.startY - event.clientY, active.stepPixels)
   }
 
+  // Uma prévia pesada por vez. Ao mover rapidamente, apenas a última altura
+  // ainda desejada entra na fila; alturas intermediárias não ocupam o Rust.
+  let inFlight: Promise<Group> | undefined
   // Ignore respostas tardias, inclusive após Esc ou troca de documento.
   watch(delta, async (steps, _, cleanup) => {
     projection.value = undefined
     const active = gesture.value
-    if (!active || !steps || invalid.value || !props.previewStep) return
+    const preview = props.previewStep
+    if (!active || !steps || invalid.value || !preview) return
     let stale = false
     cleanup(() => {
       stale = true
     })
     try {
-      const pending =
-        active.cache.get(steps) ?? props.previewStep(active.group, active.note.index, steps)
-      active.cache.set(steps, pending)
+      let pending = active.cache.get(steps)
+      while (!pending && inFlight) {
+        await inFlight.catch(() => {})
+        if (stale || gesture.value !== active) return
+        pending = active.cache.get(steps)
+      }
+      if (!pending) {
+        pending = preview(active.group, active.note.index, steps)
+        active.cache.set(steps, pending)
+        inFlight = pending
+        const release = () => {
+          if (inFlight === pending) inFlight = undefined
+        }
+        void pending.then(release, release)
+      }
       const group = await pending
       if (!stale && gesture.value === active) projection.value = group
     } catch (error) {

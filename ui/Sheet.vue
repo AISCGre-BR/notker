@@ -2,7 +2,7 @@
 import MaestroInk from './MaestroInk.vue'
 import type { MaestroDraft } from './maestro'
 import { editorBookletLayout, type BookletBlock, type BookletTool } from './booklet'
-import { t as translate } from './i18n'
+import { language, t as translate } from './i18n'
 import { computed, inject, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
 import { pitchedSigns } from './summary'
 import { bracketPath } from './brackets'
@@ -17,16 +17,19 @@ import { accidentals, baseline, clefWidth, custos, fontSize, hollowInk, noteWidt
 import {
   type SheetLayout,
   type Transcription,
+  createLayoutCache,
   layout,
   lineGap,
   paperWidth,
   previewGlyphs,
+  rowVisualKey,
   staffY,
   textFamily,
 } from './layout'
 import { splitSymbols, type LyricRun } from './markup'
 import { useNabcDrag } from './useNabcDrag'
 import { useMarquee } from './useMarquee'
+import { useViewportRows } from './viewportRows'
 import { useNoteDrag, type PreviewStep, nearestNote } from './useNoteDrag'
 import { defaults, type Engraving } from './engraving'
 import {
@@ -67,6 +70,8 @@ const props = defineProps<{
   writing?: boolean
   /** Mão ou zoom: a folha só é vista, e nada nela responde ao clique. */
   viewing?: boolean
+  /** Só a folha principal tem uma moldura rolável para a navegação. */
+  navigationSurface?: boolean
   zoom: number
   inspect: boolean
   tool?: Tool
@@ -116,6 +121,11 @@ const emit = defineEmits<{
   bar: [bar: { group: number; ordinal: number; symbol: MusicSymbol }]
 }>()
 const svg = ref<SVGSVGElement>()
+// Em navegação, a superfície de cabeçalho começa em (0, 0) e conserva
+// a mesma matriz da folha. Em edição/exportação é o único SVG.
+function bindSvg(value: unknown) {
+  svg.value = (value ?? undefined) as SVGSVGElement | undefined
+}
 const style = computed(() => props.engraving ?? defaults)
 const letters = inject(staffLetters,ref(false))
 const clean = computed(() => !!props.exportFont || !!props.printLayout)
@@ -123,17 +133,26 @@ const tool = computed(() =>
   !props.inspect && !clean.value && style.value.notes ? props.tool : undefined,
 )
 const insertingNabc = computed(() => !props.inspect && !clean.value ? props.nabcTool : undefined)
+const layoutCache = createLayoutCache()
 const composition = computed(() => {
   const blocks = clean.value ? [] : props.booklet ?? []
   const choosing = !clean.value && !props.inspect && !!props.bookletTool
   const base = props.printLayout ?? layout(props.score, style.value,
     !!tool.value || props.inline !== undefined, undefined, insertingNabc.value,
-    new Set(blocks.map(b=>b.before)))
+    new Set(blocks.map(b=>b.before)), clean.value ? undefined : layoutCache)
   return blocks.length || choosing
     ? editorBookletLayout(base, style.value, blocks, choosing, !!props.bookletFirst)
     : { sheet:base, gaps:[], blocks:[] }
 })
 const sheet = computed(()=>composition.value.sheet)
+// Só a vista de navegação pode omitir DOM fora da tela. Seleção de
+// retângulo, edição, impressão e exportação ainda precisam da folha inteira.
+// Marcações livres podem ultrapassar a altura de qualquer pauta.
+const virtualizing = computed(() => !!props.viewing && !clean.value && !props.inspect
+  && !props.booklet?.length && !props.bookletTool && !props.maestro?.length
+  && sheet.value.systems.length > 6)
+const visibleWindow = useViewportRows(svg, sheet, virtualizing, () => props.zoom)
+
 watch(()=>composition.value.gaps.map(g=>g.before),before=>emit('bookletGaps',before),{immediate:true})
 watch(()=>!clean.value&&(props.booklet?.length??0)>composition.value.blocks.length,missing=>emit('bookletMissing',missing),{immediate:true})
 const side = inject(breakSide, ref('after' as const))
@@ -149,16 +168,37 @@ const erasing = computed(() => !!props.erasing && !props.inspect && !clean.value
 const marking = computed(() => !props.inspect && !clean.value)
 const erasable = (...key: Parameters<typeof eraseKey>) =>
   marking.value ? eraseKey(...key) : undefined
+// Os callbacks dos VNodes reaproveitados podem ter sido criados antes da
+// última revisão. Endereços (grupo/ordinal) são estáveis enquanto a pauta
+// é visualmente igual; sempre resolva o símbolo atual na hora do evento.
+const oldControls = new WeakMap<MusicSymbol, { group: number; ordinal: number }>()
+const controls = computed(() => {
+  const index = new Map<MusicSymbol, { group: number; ordinal: number }>()
+  const groups = props.score.groups.map((group, i) => groupControls(group).map((symbol, ordinal) => {
+    const place = { group: i, ordinal }
+    index.set(symbol, place)
+    oldControls.set(symbol, place)
+    return symbol
+  }))
+  return { index, groups }
+})
+function currentControl(symbol: MusicSymbol) {
+  const { index, groups } = controls.value
+  const place = index.get(symbol) ?? oldControls.get(symbol)
+  const current = place && groups[place.group]?.[place.ordinal]
+  return place && current && (current === symbol || JSON.stringify(current) === JSON.stringify(symbol))
+    ? { ...place, symbol: current } : undefined
+}
 function erasableSymbol(group: number, symbol: MusicSymbol) {
   // Com a borracha, as barras já respondem ao clique em pickBar.
   if (!marking.value || symbol.kind === 'note') return
   if (erasing.value && symbol.kind === 'division') return
-  const ordinal = groupControls(props.score.groups[group]).indexOf(symbol)
-  return ordinal < 0 ? undefined : eraseKey('control', group, ordinal)
+  const place = controls.value.index.get(symbol)
+  return place?.group === group ? eraseKey('control', group, place.ordinal) : undefined
 }
 function symbolKey(symbol: MusicSymbol) {
-  const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
-  return group < 0 ? undefined : erasableSymbol(group, symbol)
+  const place = controls.value.index.get(symbol)
+  return place && erasableSymbol(place.group, symbol)
 }
 const symbolRuns = (runs: LyricRun[]) =>
   runs.flatMap((run) => splitSymbols(run.text).map((part) => ({ ...run, ...part })))
@@ -170,7 +210,10 @@ const { preview: moving } = ancient
 // Com Ctrl ou Shift, o gesto é da seleção.
 const combined = (event: MouseEvent) => event.ctrlKey || event.metaKey || event.shiftKey
 function ancientDown(event: PointerEvent, group: number, item: Transcription) {
-  if (!combined(event)) ancient.down(event, group, item)
+  if (combined(event)) return
+  const current = rowsByElement.value.columns.get(group)?.runs.find(r =>
+    r.segment === item.segment && r.layer === item.layer)
+  if (current) ancient.down(event, group, current)
 }
 function ancientClick(event: MouseEvent, group: number, item: Transcription) {
   if (!editable.value || combined(event)) return
@@ -225,7 +268,7 @@ function included(index: number) {
 // As notas e as barras têm o contorno próprio. Os demais elementos ganham uma caixa.
 const boxes = shallowRef<Box[]>([])
 watch(
-  [shown, barKey, sheet, svg, marking],
+  [shown, barKey, sheet, svg, marking, () => props.viewing],
   () => {
     const keys = new Set(shown.value.filter((key) => !key.startsWith('note:')))
     if (barKey.value && props.selectedBar?.kind === 'break') keys.add(barKey.value)
@@ -385,10 +428,8 @@ function context(
   })
 }
 function controlMenu(event: MouseEvent, symbol: MusicSymbol) {
-  const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
-  if (group < 0) return
-  const ordinal = groupControls(props.score.groups[group]).indexOf(symbol)
-  if (ordinal >= 0) context(event, group, undefined, ordinal)
+  const hit = currentControl(symbol)
+  if (hit) context(event, hit.group, undefined, hit.ordinal)
 }
 let picked = false
 /** Escolhe uma barra ou uma quebra de linha. */
@@ -396,15 +437,14 @@ function pickBar(event: PointerEvent, symbol: MusicSymbol) {
   if (event.button !== 0 || tool.value || insertingNabc.value || props.bookletTool || props.viewing || props.inspect) return
   // Ctrl ou Shift + clique passa para a seleção.
   if (!props.erasing && combined(event)) return
-  const group = props.score.groups.findIndex((g) => g.symbols.includes(symbol))
-  if (group < 0) return
-  const ordinal = groupControls(props.score.groups[group]).indexOf(symbol)
+  const hit = currentControl(symbol)
+  if (!hit) return
   // Sem isso, o arrasto de seleção captura o ponteiro e escolhe uma nota.
   event.stopPropagation()
   // O clique que vem depois não pode apagar também a nota mais próxima.
   picked = !!props.erasing
-  pivot = pressed = eraseKey('control', group, ordinal)
-  emit('bar', { group, ordinal, symbol })
+  pivot = pressed = eraseKey('control', hit.group, hit.ordinal)
+  emit('bar', hit)
 }
 function dragOver(event: DragEvent) {
   if (!props.paletteDrag || props.bookletTool) return
@@ -473,7 +513,8 @@ function locateAbove(event: MouseEvent) {
     top = end
   }
 }
-defineExpose({ lyricPoint, abovePoint })
+const paperHeight = computed(() => sheet.value.height)
+defineExpose({ lyricPoint, abovePoint, paperHeight })
 
 const ancientTargets=computed(()=>nabcSlots(sheet.value,props.score))
 const ghost=shallowRef<ReturnType<typeof previewNabc>>()
@@ -511,6 +552,146 @@ const targets = computed(() => {
 })
 const preview = shallowRef<ReturnType<typeof snap>>()
 
+// A geometria de uma pauta só muda com a distribuição. O ponteiro, a
+// seleção e os fantasmas não devem reconstruir todos os seus glifos SVG.
+// Indexar a projeção (não o modelo musical) também é válido para impressão.
+type Row = SheetLayout['systems'][number]
+const rowsByElement = computed(() => {
+  const notes = new Map<number, Row>()
+  const groups = new Map<number, Row>()
+  const runs = new Map<Transcription, Row>()
+  const rowNotes = new Map<Row, number[]>()
+  const columns = new Map<number, Row['columns'][number]>()
+  for (const row of sheet.value.systems) {
+    const indices: number[] = []
+    for (const col of row.columns) {
+      groups.set(col.index, row)
+      columns.set(col.index, col)
+      for (const item of col.runs) runs.set(item, row)
+      for (const { symbol } of col.glyphs) {
+        if (symbol.kind !== 'note') continue
+        notes.set(symbol.index, row)
+        indices.push(symbol.index)
+      }
+    }
+    rowNotes.set(row, indices)
+  }
+  return { notes, groups, runs, rowNotes, columns }
+})
+// Índices absolutos preservam a identidade da pauta enquanto ela entra e
+// sai da janela. A pauta selecionada continua disponível ao scrollIntoView
+// do teclado/player; não é preciso montar as pautas entre ela e o viewport.
+const renderedRows = computed(() => {
+  const rows = sheet.value.systems
+  const range = visibleWindow.value
+  if (!range) return rows.map((row, index) => ({ row, index }))
+  const selected = rowsByElement.value.notes.get(props.selected)
+  const control = props.selectedBar && controls.value.index.get(props.selectedBar)
+  const bar = props.selectedBar && (rows.find(row => row.forced === props.selectedBar)
+    ?? (control && rowsByElement.value.groups.get(control.group)))
+  return rows.flatMap((row, index) =>
+    (index >= range.first && index < range.end) || row === selected || row === bar
+      ? [{ row, index }] : [])
+})
+// Cada pauta visível tem uma superfície SVG independente durante a
+// navegação. Não separe marcas livres, caixas de seleção de elementos ou
+// conteúdo editorial: esses casos continuam na superfície convencional.
+// A moldura HTML conserva o tamanho integral, sem precisar de um SVG alto
+// como a peça inteira no compositor.
+const tiled = computed(() => !!props.navigationSurface && virtualizing.value && !!visibleWindow.value
+  && !props.elements?.some(key => !key.startsWith('note:'))
+  && props.selectedBar?.kind !== 'break'
+  && !props.erasing && !props.writing && !tool.value && !insertingNabc.value && !props.paletteDrag)
+type Tile = {
+  key: string
+  header: boolean
+  show: boolean
+  tiled: boolean
+  top: number
+  span: number
+  rows: { row: Row; index: number }[]
+}
+const tiles = computed<Tile[]>(() => {
+  const current = sheet.value
+  const height = current.width * current.height / paperWidth
+  if (!tiled.value) return [{ key: 'full', header: true, show: true, tiled: false,
+    top: 0, span: height, rows: renderedRows.value }]
+  const shown = new Set(renderedRows.value.map(({ index }) => index))
+  const header = Math.max(1, current.margin,
+    current.initialY + 2 * lineGap, current.modeY + 2 * lineGap,
+    ...current.headings.map(line => current.margin + line.y + line.size))
+  // As superfícies usam a coordenada musical absoluta (viewBox com origem
+  // deslocada); não subtraia a altura da pauta de cada elemento gráfico.
+  // O cabeçalho permanece como referência de coordenadas mesmo longe da vista.
+  return [{ key: 'header', header: true, show: true, tiled: true,
+    top: 0, span: Math.min(header, height), rows: [] },
+    ...current.systems.map((row, index) => {
+      const top = Math.max(0, row.y - row.ascent - 2 * lineGap)
+      const end = Math.min(height, row.y + row.lyricY + row.below + 2 * lineGap)
+      return { key: 'row:' + index, header: false, show: shown.has(index), tiled: true,
+        top, span: Math.max(1, end - top), rows: [{ row, index }] }
+    })]
+})
+function tileMemo(tile: Tile) {
+  // Mantenha os índices das pautas no v-for (também as não montadas).
+  // Ao deslocar a janela, apenas as superfícies que entram/saem mudam.
+  if (!tile.show) return [false]
+  if (!tile.tiled || tile.header) return [{}]
+  return [true, tile.top, tile.span, sheet.value.width, props.zoom, ...rowMemo(tile.rows[0].row)]
+}
+function tilePixels(units: number) {
+  return units * paperWidth * props.zoom / (100 * sheet.value.width)
+}
+// Uma mudança de seleção recalcula apenas assinaturas de índices, não VNodes.
+// Um movimento do ponteiro não invalida nem mesmo essas assinaturas.
+const rowSelection = computed(() => {
+  const signatures = new Map<Row, string>()
+  for (const [row, indices] of rowsByElement.value.rowNotes)
+    signatures.set(row, indices.filter(included).join(',') + '|' +
+      indices.filter(index => props.matches?.has(index)).join(','))
+  return signatures
+})
+// O estilo é reativo e pode mudar sem ganhar outra identidade (ex.: cor).
+const styleSnapshot = computed(() => JSON.stringify(style.value))
+const maestroSnapshot = computed(() => JSON.stringify(props.maestro ?? []))
+const maestroByNote = computed(() => {
+  const marks = new Map<number, MaestroDraft[]>()
+  for (const mark of props.maestro ?? []) {
+    const list = marks.get(mark.note) ?? []
+    list.push(mark)
+    marks.set(mark.note, list)
+  }
+  return marks
+})
+function rowMemo(row: Row) {
+  // Registre endereços mesmo quando a ferramenta atual não desenha alvos
+  // data-erase (por exemplo borracha sobre uma divisão).
+  void controls.value
+  const { notes, groups, runs } = rowsByElement.value
+  const pointed = target.value?.note.index
+  const projected = gesture.value && groups.get(gesture.value.group) === row
+  const inserting = preview.value?.slot.group
+  const nabc = ghost.value
+  const nabcMove = moving.value
+  return [
+    // A chave só atravessa revisões de geometria e contexto iguais.
+    // A altura absoluta pode mudar mesmo com a gravura interna intacta.
+    rowVisualKey(row), row.y, sheet.value.bottom, sheet.value.textSize, props.score.lines,
+    clean.value ? props.score : undefined, styleSnapshot.value, language.value,
+    clean.value, props.inspect, marking.value, erasing.value, editable.value,
+    letters.value, props.printLayout, maestroSnapshot.value, props.selectedBar,
+    // Estados transitórios afetam somente a própria pauta.
+    notes.get(props.selected) === row ? props.selected : undefined,
+    pointed !== undefined && notes.get(pointed) === row ? pointed : undefined,
+    rowSelection.value.get(row),
+    projected ? projection.value : undefined,
+    projected ? projectedGlyphs.value : undefined,
+    inserting !== undefined && groups.get(inserting) === row ? inserting : undefined,
+    nabc && groups.get(nabc.operation.group) === row ? nabc : undefined,
+    nabcMove && runs.get(nabcMove.item) === row ? nabcMove : undefined,
+  ]
+}
+
 function locate(event: MouseEvent) {
   if (!tool.value || (event.target as Element).closest('foreignObject')) return
   const matrix = svg.value?.getScreenCTM()
@@ -533,6 +714,7 @@ function locate(event: MouseEvent) {
 let pointerX = 0
 let pointerY = 0
 function hover(event: PointerEvent) {
+  if (props.viewing) return
   if (ancient.move(event) || marquee.move(event)) return
   pointerX = event.clientX
   pointerY = event.clientY
@@ -559,6 +741,7 @@ function clear() {
 }
 /** No trackpad, a folha ainda desliza quando vem o clique. Só um arrasto em curso se cancela. */
 function scrolled() {
+  if (props.viewing) return
   if (moving.value || drag.moving()) return clear()
   leave()
 }
@@ -645,7 +828,7 @@ function cancel(event: MouseEvent) {
   event.preventDefault()
   emit('cancel')
 }
-watch([sheet, tool, () => props.zoom], clear)
+watch([sheet, tool, () => props.zoom, () => props.viewing], clear)
 watch(preview, (hit) => emit('hover', hit?.slot))
 onMounted(() => {
   if (clean.value) return
@@ -690,10 +873,13 @@ function ledger(y: number) {
 </script>
 
 <template>
+  <template v-for="tile in tiles" :key="tile.key" v-memo="tileMemo(tile)">
   <svg
-    ref="svg"
+    v-if="tile.show"
+    :ref="tile.header ? bindSvg : undefined"
     class="sheet"
-    :class="{ erasing, viewing, inspecting: inspect, inserting: tool || insertingNabc || writing, 'inserting-nabc': insertingNabc, dragging: gesture, invalid, pointing: target }"
+    :data-sheet-tile="tile.tiled ? tile.key : undefined"
+    :class="{ 'sheet-tile': tile.tiled, erasing, viewing, inspecting: inspect, inserting: tool || insertingNabc || writing, 'inserting-nabc': insertingNabc, dragging: gesture, invalid, pointing: target }"
     @pointerdown="down"
     @dragover="dragOver"
     @drop="drop"
@@ -709,20 +895,20 @@ function ledger(y: number) {
     :style="{
       '--music-font': style.musicFont,
       width: printLayout ? undefined : (paperWidth * zoom) / 100 + 'px',
+      height: tile.tiled ? tilePixels(tile.span) + 'px' : undefined,
+      '--notker-tile-y': tile.tiled ? tilePixels(tile.top) + 'px' : undefined,
     }"
     :width="printLayout ? sheet.width : paperWidth"
-    :height="printLayout ? sheet.height : exportFont ? sheet.height : undefined"
-    :viewBox="
-      printLayout
-        ? undefined
-        : '0 0 ' + sheet.width + ' ' + (sheet.width * sheet.height) / paperWidth
-    "
-    :aria-label="score.title"
+    :height="printLayout ? sheet.height : exportFont ? sheet.height : tile.tiled ? tilePixels(tile.span) : undefined"
+    :viewBox="printLayout ? undefined : '0 ' + tile.top + ' ' + sheet.width + ' ' + tile.span"
+    :preserveAspectRatio="tile.tiled ? 'none' : undefined"
+    :aria-label="tile.header ? score.title : undefined"
     :font-family="textFamily(style.textFont, !!printLayout)"
     :color="style.musicColor"
     fill="currentColor"
     xmlns="http://www.w3.org/2000/svg"
   >
+    <template v-if="tile.header">
     <g v-for="block in composition.blocks" :key="'booklet-'+block.id" :data-booklet-block="block.id" class="booklet-block">
       <rect :x="block.x" :y="block.y" :width="block.width" :height="block.height"
         :class="{ 'booklet-selected': bookletSelected===block.id }" class="booklet-hit"/>
@@ -834,9 +1020,11 @@ function ledger(y: number) {
       :y="sheet.modeY - sheet.modeSize * 0.85"
       :height="sheet.modeSize * 1.1"
     />
+    </template>
     <g
-      v-for="(row, r) in sheet.systems"
+      v-for="{ row, index: r } in tile.rows"
       :key="r"
+      v-memo="rowMemo(row)"
       :data-box="'Sistema ' + (r + 1)"
       :transform="'translate(0 ' + row.y + ')'"
     >
@@ -1247,7 +1435,7 @@ function ledger(y: number) {
               stroke="currentColor"
               :stroke-width="lineGap / 10"
             />
-            <MaestroInk v-for="(mark, mi) in (maestro ?? []).filter(m=>m.note===(g.symbol.kind==='note'?g.symbol.index:-1))" :key="'maestro'+mi" :mark="mark" :unit="lineGap" />
+            <MaestroInk v-for="(mark, mi) in maestroByNote.get(g.symbol.index) ?? []" :key="'maestro'+mi" :mark="mark" :unit="lineGap" />
             <rect
               v-if="!clean"
               class="hit"
@@ -1401,6 +1589,7 @@ function ledger(y: number) {
         </g>
       </g>
     </g>
+    <template v-if="!tile.tiled">
     <g
       v-if="spot && writing"
       class="above-ghost"
@@ -1532,7 +1721,9 @@ function ledger(y: number) {
     >
       Esta peça não contém uma melodia.
     </text>
+    </template>
   </svg>
+  </template>
   <Inspector v-if="inspect && svg" :svg="svg" :sheet="sheet" :score="score" />
 </template>
 

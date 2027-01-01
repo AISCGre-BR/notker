@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef, watch, onBeforeUnmount, type Ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { applyPagePatch, type PagePatch } from './pagePatch'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import type { LyricChange } from './lyrics'
 import type { Clean } from './clean'
@@ -34,6 +35,9 @@ import {
 
 type View = {
   pages: Score[]
+  revision?: number
+  patch?: PagePatch
+  stale?: boolean
   dirty: boolean
   canUndo: boolean
   canRedo: boolean
@@ -67,6 +71,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
   const failed = ref(false)
   const lastError = ref('')
   const pages = shallowRef<Score[]>([])
+  let revisionNumber: number | undefined
   const project = ref<[string,number][] | null>(null)
   const maestro = shallowRef<MaestroMark[][]>([])
   const booklet = shallowRef<BookletEntry[]>([])
@@ -242,6 +247,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     booklet.value=view.booklet??[]
     if(project.value) format.value='notker'
     else if(format.value==='notker')format.value='gabc'
+    revisionNumber = view.revision
     pages.value = view.pages
     changed.value = view.dirty
     canUndo.value = view.canUndo
@@ -274,7 +280,19 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
       const edit =
         type in simpleShapes ? { type: 'shape', value: { shape: type } } : { type, value }
       const target = piece.value
-      show(await invoke<View>('edit_note', { piece: target, index, edit }))
+      let view = await invoke<View>('edit_note', { piece: target, index, edit,
+        ...(revisionNumber === undefined ? {} : { baseRevision: revisionNumber }),
+      })
+      if (view.patch) {
+        const next = applyPagePatch(pages.value, revisionNumber, view.patch)
+        if (next) view = { ...view, pages: next }
+        else view = await invoke<View>('editor_view')
+      }
+      show(view)
+      if (view.stale) {
+        fail(t('A partitura mudou. Tente novamente.'))
+        return
+      }
       if (piece.value !== target) return
       if (type === 'step') {
         select(index)

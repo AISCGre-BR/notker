@@ -1,5 +1,6 @@
 import { PdfWriter } from './pdf'
 import { hex, pdfFont } from './pdfFont'
+import { pdfFontData, knownFont } from './fontData'
 
 // Subconjunto gerado por PrintPage, Sheet e render/src/modern.rs. Não interpreta SVG de arquivos externos.
 type Drawing = { tag: string; attrs: Record<string, string>; children: (string | Drawing)[] }
@@ -73,6 +74,24 @@ function outline(d: string) {
 type Style = { family: string; size: number; anchor: string; color: string; fill: string }
 export async function vectorPdf(pages: Drawing[], widthMM: number, heightMM: number, musicFont: string, optimize = true) {
   if (!pages.length) throw new Error('Sem páginas para exportar.')
+  // Descubra as famílias realmente presentes antes de calcular os avanços e
+  // os índices dos glifos. As duas fontes de fallback continuam disponíveis.
+  const familyOf = (attrs: Drawing['attrs'], parent: string, music: boolean) =>
+    music ? musicFont : (attrs['font-family']?.split(',')[0].replace(/["']/g, '') ?? parent)
+  const required = new Set(['Junicode', 'TeX Gyre Termes'])
+  function collectFonts(node: Drawing, parent: string) {
+    const { attrs, tag } = node
+    if (attrs.visibility === 'hidden' || tag === 'title') return
+    const family = familyOf(attrs, parent, !!attrs.class?.split(/\s+/).includes('greciliae'))
+    if (tag === 'text') {
+      if (knownFont(family)) required.add(family)
+    } else if (tag === 'svg' || tag === 'g') {
+      for (const child of node.children)
+        if (typeof child !== 'string') collectFonts(child, family)
+    }
+  }
+  for (const page of pages) collectFonts(page, 'Latin Modern Roman')
+  await Promise.all([...required].map(pdfFontData))
   const pdf = new PdfWriter()
   const fonts = new Map<string, ReturnType<typeof pdfFont>>()
   const images = new Map<string, { name: string; ref: string }>()
@@ -195,9 +214,7 @@ export async function vectorPdf(pages: Drawing[], widthMM: number, heightMM: num
     const ink = a.color ?? parent.color
     const inherited = (fill: string) => (fill === 'currentColor' ? ink : fill)
     const style = {
-      family: music
-        ? musicFont
-        : (a['font-family']?.split(',')[0].replace(/["']/g, '') ?? parent.family),
+      family: familyOf(a, parent.family, !!music),
       size: Number(a['font-size'] ?? parent.size),
       anchor: a['text-anchor'] ?? parent.anchor,
       color: ink,

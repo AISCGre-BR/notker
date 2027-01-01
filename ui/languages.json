@@ -1,4 +1,5 @@
 {
+  "Fonte de exportação indisponível:": ["Export font unavailable:", "Carattere di esportazione non disponibile:"],
   "Identificação": ["Identity", "Identità"],
   "Nome do autor": ["Author name", "Nome dell’autore"],
   "Nome usado para identificar seu trabalho de edição, separado da saudação.": ["Name credited for your editing work, separate from your greeting.", "Nome attribuito al tuo lavoro di edizione, distinto dal saluto."],
@@ -3505,6 +3506,10 @@
   "Há avisos que precisam ser confirmados ao salvar.": [
     "There are warnings that need confirmation when saving.",
     "Ci sono avvisi da confermare durante il salvataggio."
+  ],
+  "A partitura mudou. Tente novamente.": [
+    "The score has changed. Please try again.",
+    "La partitura è cambiata. Riprova."
   ],
   "A partitura mudou durante o salvamento.": [
     "The score changed while saving.",

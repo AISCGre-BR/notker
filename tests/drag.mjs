@@ -102,12 +102,24 @@ globalThis.requestAnimationFrame = () => 1
 globalThis.cancelAnimationFrame = () => {}
 globalThis.HTMLElement = class {}
 globalThis.window = Object.assign(new EventTarget(), { innerWidth: 1400, innerHeight: 900 })
-window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} }
+const nativeCallbacks = new Map()
+const nativeEvents = new Map()
+let nativeCallbackId = 0
+window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener(event, id) {
+  nativeEvents.get(event)?.delete(id)
+  nativeCallbacks.delete(id)
+} }
 window.__TAURI_INTERNALS__ = {
   metadata: { currentWindow: { label: 'main' } },
-  transformCallback: () => 1,
+  transformCallback: fn => { nativeCallbacks.set(++nativeCallbackId, fn); return nativeCallbackId },
   async invoke(command, args) {
     switch (command) {
+      case 'plugin:event|listen': {
+        const listeners = nativeEvents.get(args.event) ?? new Map()
+        listeners.set(args.handler, nativeCallbacks.get(args.handler))
+        nativeEvents.set(args.event, listeners)
+        return args.handler
+      }
       case 'default_score_folder':
         return '/tmp/Documentos/Notker'
       case 'choose_score_folder':
@@ -249,7 +261,10 @@ function node(type) {
     type,
     attrs: {},
     children: [],
-    style: {},
+    style: {
+      setProperty(name, value) { this[name] = value },
+      removeProperty(name) { delete this[name] },
+    },
     clientWidth: 920,
     getRootNode: () => document,
     setSelectionRange(start, end) {
@@ -273,6 +288,8 @@ function node(type) {
     getAttribute(name) {
       return this.attrs[name] ?? null
     },
+    setAttribute(name, value) { this.attrs[name] = value },
+    removeAttribute(name) { delete this.attrs[name] },
     querySelector(selector) {
       const names = selector.match(/(?<=\.)[\w-]+/g) ?? []
       return this.children.map((c) => descend(c, (n) =>
@@ -297,10 +314,12 @@ function node(type) {
         right: 93 + scale * right,
         top: -44 + scale * top,
         bottom: -44 + scale * (top + tall),
+        width: scale * +width, height: scale * tall,
       }
     },
     closest: () => null,
     scrollTo() {},
+    dispatchEvent() {},
     scrollBy() {},
     scrollIntoView() {},
     contains(other) {
@@ -681,19 +700,41 @@ for (const reason of [
   assert.equal(capture, undefined)
   assert.deepEqual(point(1), p)
 }
-// Arraste uma nota diferente da seleção atual e inverta a ordem de chegada
-// das duas prévias para garantir que a resposta atrasada seja ignorada.
+// Cancelar também descarta a altura que aguardava a prévia em execução.
+const cancelledPreviews = previews.length
+fire('Pointerdown', p)
+fire('Pointermove', p, 2)
+await tick()
+fire('Pointermove', p, -1)
+await tick()
+window.dispatchEvent(Object.assign(new Event('keydown'), { key: 'Escape' }))
+await tick()
+late(up.groups[1])
+await tick()
+assert.equal(previews.length, cancelledPreviews + 1)
+assert(!byClass('projected'))
+assert.equal(capture, undefined)
+assert.deepEqual(edits, [])
+// Arraste uma nota diferente da seleção atual. Atrase uma prévia e faça
+// várias mudanças de altura: só a última entra na fila, sem mostrar a antiga.
 fire('Pointerdown', point(0))
 fire('Pointerup', point(0))
 await tick()
 assert.equal(byClass('selected').attrs['data-note'], 0)
 fire('Pointerdown', p)
+const previewCount = previews.length
 fire('Pointermove', p, 2)
 await tick()
-fire('Pointermove', p, 1)
-await tick()
+for (const steps of [-1, -2, 1]) {
+  fire('Pointermove', p, steps)
+  await tick()
+}
+assert.equal(previews.length, previewCount + 1, 'não acumule projeções durante o arrasto')
+assert(!byClass('projected'))
 late(down.groups[1])
 await tick()
+await tick()
+assert.equal(previews.length, previewCount + 2, 'apenas a última altura precisa ser projetada')
 assert(byClass('projected'))
 assert(point(1).clientY < p.clientY)
 assert.deepEqual(edits, [])
@@ -1789,24 +1830,182 @@ assert(pressedTool('Mão'))
 await key('Escape')
 // Pinça no Windows e Ctrl + rolagem: só a partitura muda de tamanho, e a janela nunca.
 const shownZoom = () => Number(find((a) => a.title === 'Restaurar zoom (Ctrl+0)').text.match(/\d+/)[0])
-const wheel = async (over, deltaY) => {
+const previousRaf = globalThis.requestAnimationFrame
+const previousCancelRaf = globalThis.cancelAnimationFrame
+const zoomFrames = new Map()
+let zoomFrameId = 0, zoomTime = performance.now()
+globalThis.requestAnimationFrame = draw => { zoomFrames.set(++zoomFrameId, draw); return zoomFrameId }
+globalThis.cancelAnimationFrame = id => zoomFrames.delete(id)
+const zoomFrame = async (dt = 1000/60) => {
+  const callbacks = [...zoomFrames.values()]
+  zoomFrames.clear()
+  zoomTime += dt
+  callbacks.forEach(draw => draw(zoomTime))
+  await tick()
+}
+const drainZoom = async () => {
+  let frames = 0
+  while (zoomFrames.size) {
+    assert(++frames < 50, 'animação de zoom não terminou')
+    await zoomFrame()
+  }
+  return frames
+}
+const sendWheel = (over, deltaY, x = 400 + deltaY) => {
+  if (!zoomFrames.size) zoomTime = performance.now()
   document.elementFromPoint = () => over
-  const before = globalThis.requestAnimationFrame
-  globalThis.requestAnimationFrame = (draw) => (queueMicrotask(draw), 1)
   const event = Object.assign(new Event('wheel', { cancelable: true }), {
-    ctrlKey: true, deltaMode: 0, deltaY, clientX: 400 + deltaY, clientY: 300,
+    ctrlKey: true, deltaMode: 0, deltaY, clientX: x, clientY: 300,
   })
   window.dispatchEvent(event)
-  await tick()
-  globalThis.requestAnimationFrame = before
   assert(event.defaultPrevented)
+}
+const wheel = async (over, deltaY, settle = true) => {
+  sendWheel(over, deltaY)
+  if (settle) await drainZoom()
+  else await zoomFrame()
   return shownZoom()
 }
+const pinch = (payload) => {
+  const listeners = nativeEvents.get('pinch')
+  assert(listeners?.size, 'falta receptor da pinça nativa')
+  for (const [id, listener] of listeners)
+    listener({ event: 'pinch', id, payload: {x: 385, y: 300, ...payload} })
+}
 const initialZoom = shownZoom()
-const larger = await wheel(byClass('sheet'), -15)
-assert(larger > initialZoom && larger <= initialZoom * 1.12)
+const firstNormalZoom = await wheel(byClass('sheet'), -15, false)
+assert(firstNormalZoom > initialZoom)
+assert(await drainZoom() > 0)
+const larger = shownZoom()
+assert(larger > firstNormalZoom && larger <= initialZoom * 1.12)
 assert.equal(await wheel(body, -90), larger)
 assert(await wheel(byClass('sheet'), 400) < larger)
+await key('0', { ctrlKey: true })
+assert.equal(shownZoom(), 100)
+// Mão: ajuste a moldura de rolagem, não a largura do SVG. O zoom
+// visual é uma transformação até o fim do gesto ou a saída do modo.
+action('Mão')
+await tick()
+const transientSheet = byClass('sheet')
+const transientFrame = byClass('sheet-frame')
+const svgWidth = transientSheet.attrs.style.width
+const transientHost = byClass('workspace')
+const oldSheetRect = transientFrame.getBoundingClientRect
+const oldScrollTo = transientHost.scrollTo
+transientHost.scrollLeft = 100
+transientHost.scrollTop = 300
+transientHost.scrollTo = (x, y) => {
+  transientHost.scrollLeft = x
+  transientHost.scrollTop = y
+}
+transientFrame.getBoundingClientRect = () => {
+  const width = parseFloat(transientFrame.style['--notker-gesture-width']) || parseFloat(byClass('sheet').attrs.style.width)
+  const height = parseFloat(transientFrame.style['--notker-gesture-height']) || width * 2
+  return { left: 93 - transientHost.scrollLeft, top: -44 - transientHost.scrollTop, width, height }
+}
+const anchorPoint = { x: 385, y: 300 }
+const originalRect = transientFrame.getBoundingClientRect()
+const rx = (anchorPoint.x-originalRect.left)/originalRect.width
+const ry = (anchorPoint.y-originalRect.top)/originalRect.height
+assert.equal(await wheel(transientSheet, -15, false), 100)
+const firstWidth = parseFloat(transientFrame.style['--notker-gesture-width'])
+const wheelTarget = 920 * (Math.round(100 * Math.exp(0.1) * 10) / 10) / 100
+assert(firstWidth > 920 && firstWidth < wheelTarget)
+assert.equal(zoomFrames.size, 1)
+await zoomFrame()
+assert(parseFloat(transientFrame.style['--notker-gesture-width']) > firstWidth)
+assert(await drainZoom() > 0, 'um único evento deve gerar vários quadros')
+assert.equal(zoomFrames.size, 0, 'não há animação quando chega ao alvo')
+const transientWidth = transientFrame.style['--notker-gesture-width']
+assert(Math.abs(parseFloat(transientWidth) - wheelTarget) < 1e-8)
+assert.equal(transientSheet.attrs.style.width, svgWidth)
+assert.equal(+transientFrame.style['--notker-gesture-scale'], parseFloat(transientWidth) / 920)
+assert.equal(transientFrame.getAttribute('data-gesture'), '')
+const zoomedRect = transientFrame.getBoundingClientRect()
+assert(Math.abs(zoomedRect.left + rx * zoomedRect.width - anchorPoint.x) <= 1)
+assert(Math.abs(zoomedRect.top + ry * zoomedRect.height - anchorPoint.y) <= 1)
+await wheel(transientSheet, -12)
+assert(parseFloat(transientFrame.style['--notker-gesture-width']) > parseFloat(transientWidth))
+assert.equal(transientSheet.attrs.style.width, svgWidth)
+const beforeCommit = transientFrame.getBoundingClientRect()
+await key('Escape')
+await tick()
+assert(shownZoom() > 100 && !byClass('viewing'))
+for (const key of ['width', 'height', 'scale'])
+  assert.equal(transientFrame.style['--notker-gesture-' + key], undefined)
+assert.equal(transientFrame.getAttribute('data-gesture'), null)
+assert(parseFloat(byClass('sheet').attrs.style.width) > parseFloat(svgWidth))
+const afterCommit = transientFrame.getBoundingClientRect()
+assert(Math.abs(afterCommit.width - beforeCommit.width) < 0.01)
+assert(Math.abs(afterCommit.height - beforeCommit.height) < 0.01)
+assert.equal(afterCommit.left, beforeCommit.left)
+assert.equal(afterCommit.top, beforeCommit.top)
+// Afastar também muda só a moldura. Sem o clip, a caixa SVG antiga
+// poderia manter uma área de rolagem maior que o papel reduzido.
+await key('0', { ctrlKey: true })
+action('Mão')
+await tick()
+const shrinkSheet = byClass('sheet')
+assert.equal(await wheel(shrinkSheet, 15, false), 100)
+assert(+transientFrame.style['--notker-gesture-scale'] < 1)
+assert(parseFloat(transientFrame.style['--notker-gesture-width']) < 920)
+assert.equal(shrinkSheet.attrs.style.width, '920px')
+assert.equal(transientFrame.getAttribute('data-gesture'), '')
+await key('Escape')
+await tick()
+assert.equal(shownZoom(), 91, 'sair do modo deve confirmar o alvo exato, não o filtro')
+assert.equal(transientFrame.getAttribute('data-gesture'), null)
+assert.equal(zoomFrames.size, 0)
+
+// A mesma fila e filtro para pinça GTK: três amostras no mesmo quadro,
+// fim natural com cauda curta, sem salto e sem perder o último valor.
+await key('0', { ctrlKey: true })
+action('Mão')
+await tick()
+document.elementFromPoint = () => byClass('sheet')
+zoomTime = performance.now()
+pinch({ scale: null })
+pinch({ scale: 1.08 })
+pinch({ scale: 1.18 })
+pinch({ scale: 1.3 })
+assert.equal(zoomFrames.size, 1)
+await zoomFrame()
+const pinchWidth = parseFloat(transientFrame.style['--notker-gesture-width'])
+assert(pinchWidth > 920 && pinchWidth < 1196)
+pinch({ scale: null, end: true })
+assert.equal(parseFloat(transientFrame.style['--notker-gesture-width']), pinchWidth)
+assert.equal(shownZoom(), 100)
+assert(await drainZoom() > 0)
+assert.equal(shownZoom(), 130)
+assert.equal(transientFrame.getAttribute('data-gesture'), null)
+assert.equal(zoomFrames.size, 0)
+
+// A roda também termina sozinha, sem manter o rAF ocioso.
+await key('0', { ctrlKey: true })
+assert.equal(await wheel(byClass('sheet'), -15), 100)
+assert.equal(zoomFrames.size, 0)
+await new Promise(resolve => setTimeout(resolve, 200))
+await tick()
+assert.equal(shownZoom(), 111)
+assert.equal(transientFrame.getAttribute('data-gesture'), null)
+
+// Acumulação no alvo, inclusive várias amostras antes de um quadro.
+// Saturar e inverter o sentido antes de desenhar não gera zona morta.
+await key('0', { ctrlKey: true })
+for (let i = 0; i < 20; i++) sendWheel(byClass('sheet'), -22.5, 385)
+sendWheel(byClass('sheet'), 15, 385)
+assert.equal(zoomFrames.size, 1)
+await key('Escape')
+await tick()
+assert.equal(shownZoom(), 362)
+assert.equal(zoomFrames.size, 0)
+assert.equal(transientFrame.getAttribute('data-gesture'), null)
+globalThis.requestAnimationFrame = previousRaf
+globalThis.cancelAnimationFrame = previousCancelRaf
+console.log('Pinça e Ctrl + roda: quadros intermediários, âncora, fim natural/forçado, limites e parada da animação verificados.')
+transientFrame.getBoundingClientRect = oldSheetRect
+transientHost.scrollTo = oldScrollTo
+transientHost.scrollLeft = transientHost.scrollTop = 0
 await key('0', { ctrlKey: true })
 assert.equal(shownZoom(), 100)
 // O clique seleciona qualquer elemento. Ctrl acrescenta ou tira, e Shift estende.
@@ -2666,7 +2865,7 @@ let creationState = 0
 let cancelExport = true
 const creationOperations = []
 const exportRequests = []
-const creationView = () => ({pages:[createdPage], dirty:createdDirty, canUndo:createdDirty})
+const creationView = () => ({pages:[createdPage], revision:creationState, dirty:createdDirty, canUndo:createdDirty})
 window.__TAURI_INTERNALS__.invoke = async (command, args) => {
   switch (command) {
     case 'start_document':
@@ -2692,9 +2891,14 @@ window.__TAURI_INTERNALS__.invoke = async (command, args) => {
       assert.equal(creationState, 2)
       assert.equal(args.index, 0)
       assert.deepEqual(args.edit, {type:'shape',value:{shape:'virga'}})
+      assert.equal(args.baseRevision, 2)
       creationOperations.push(args)
+      const oldGroups = createdPage.groups
       createdPage = shapedScore; createdSource = freshSources[3]; creationState = 3; createdDirty = true
-      return creationView()
+      const start = oldGroups.findIndex((g, i) => JSON.stringify(g) !== JSON.stringify(createdPage.groups[i]))
+      assert(start >= 0)
+      return {...creationView(), pages:[], patch:{baseRevision:2,piece:0,start,
+        remove:oldGroups.length-start,groups:createdPage.groups.slice(start)}}
     case 'save_score':
       assert.equal(args.format, 'gabc')
       creationOperations.push(args)

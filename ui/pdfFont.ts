@@ -1,5 +1,4 @@
-import { files } from './export'
-import { fontPath } from './fonts'
+import { dataPath, files, unavailableFont } from './fontData'
 import type { PdfWriter } from './pdf'
 import { subsetFont } from './fontSubset'
 
@@ -8,8 +7,9 @@ export const hex = (n: number) => n.toString(16).padStart(4, '0')
 // Somente as fontes distribuídas pelo aplicativo. O PDF usa o próprio índice
 // do glifo como CID, sem recodificar o alfabeto privado das fontes gregorianas.
 export function pdfFont(family: string, resource: string) {
-  const path = family === 'Junicode' ? './fonts/Junicode-Regular.otf' : fontPath(family)
-  const bytes = Uint8Array.from(atob(files[path].split(',')[1]), (c) => c.charCodeAt(0))
+  const source = files[dataPath(family)]
+  if (!source) throw unavailableFont(family)
+  const bytes = Uint8Array.from(atob(source.split(',')[1]), (c) => c.charCodeAt(0))
   const data = new DataView(bytes.buffer)
   const u16 = (at: number) => data.getUint16(at)
   const u32 = (at: number) => data.getUint32(at)

@@ -1,6 +1,7 @@
 import { onBeforeUnmount, shallowRef, watch, type Ref } from 'vue'
 import { scrollSheet } from './viewTools'
 import { frames, withoutAttached, type Box, type Frame } from './selection'
+import { IntervalIndex } from './spatial'
 
 /** Arrastar desenha um retângulo e seleciona tudo o que ele tocar. Sem arrasto, é um clique. */
 export function useMarquee(
@@ -14,7 +15,7 @@ export function useMarquee(
   let start: PointerEvent | undefined
   let origin: { x: number; y: number } | undefined
   let latest: PointerEvent | undefined
-  let elements: Frame[] = []
+  let elements: IntervalIndex<Frame> | undefined
   let frame = 0
 
   function locate(event: PointerEvent) {
@@ -24,7 +25,7 @@ export function useMarquee(
   function cancel() {
     const active = start
     start = latest = origin = area.value = touched.value = undefined
-    elements = []
+    elements = undefined
     if (frame) cancelAnimationFrame(frame)
     frame = 0
     window.removeEventListener('blur', cancel)
@@ -56,15 +57,20 @@ export function useMarquee(
       top: Math.min(origin.y, point.y),
       bottom: Math.max(origin.y, point.y),
     }
+    const previous = area.value
+    if (previous && previous.left === box.left && previous.right === box.right &&
+      previous.top === box.top && previous.bottom === box.bottom) return
     area.value = box
-    const keys = elements
+    const keys = (elements?.query(box.top, box.bottom) ?? [])
       .filter(
         ({ box: b }) =>
           b.left <= box.right && b.right >= box.left && b.top <= box.bottom && b.bottom >= box.top,
       )
       .map(({ key }) => key)
     const next = withoutAttached([...new Set(keys)])
-    if (next.join() !== touched.value?.join()) touched.value = next
+    const before = touched.value
+    if (!before || before.length !== next.length || !next.every((key, i) => key === before[i]))
+      touched.value = next
   }
   function scroll() {
     frame = 0
@@ -84,7 +90,7 @@ export function useMarquee(
     if (!start || start.pointerId !== event.pointerId) return false
     if (!area.value) {
       if (Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <= 3) return true
-      if (svg.value) elements = frames(svg.value)
+      if (svg.value) elements = new IntervalIndex(frames(svg.value), ({ box }) => [box.top, box.bottom])
     }
     latest = event
     draw(event)
