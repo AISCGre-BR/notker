@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { onMounted, ref } from 'vue'
 import { ArrowRight } from '@lucide/vue'
 import { t } from './i18n'
@@ -14,7 +15,7 @@ onMounted(() => dialog.value?.focus())
 
 <template>
   <div class="overlay sc-backdrop first-run-backdrop">
-    <section ref="dialog" class="sc-dialog first-run" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="first-run-title">
+    <section v-dialog ref="dialog" class="sc-dialog first-run" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="first-run-title">
       <div class="setup-header">
         <span class="notker-logo" role="img" aria-label="Notker"></span>
         <h1 id="first-run-title">{{ t('Bem-vindo ao Notker') }}</h1>

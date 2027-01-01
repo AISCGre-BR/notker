@@ -24,12 +24,12 @@ const transpose = (by: number) =>
     >
       <option v-for="(label, id) in modernClefs" :key="id" :value="id">{{ label }}</option>
     </select>
-    <div class="transpose" role="group" aria-label="Transpor">
+    <div class="transpose" role="group" :aria-label="translate('Transpor')">
       <span>{{ translate('Transpor') }}</span>
       <button
         class="sc-btn sc-btn--icon"
-        aria-label="Transpor um semitom abaixo"
-        title="Transpor um semitom abaixo"
+        :aria-label="translate('Transpor um semitom abaixo')"
+        :title="translate('Transpor um semitom abaixo')"
         :disabled="options.transpose <= -12"
         @click="transpose(-1)"
       >
@@ -46,15 +46,15 @@ const transpose = (by: number) =>
       </button>
       <button
         class="sc-btn sc-btn--icon"
-        aria-label="Transpor um semitom acima"
-        title="Transpor um semitom acima"
+        :aria-label="translate('Transpor um semitom acima')"
+        :title="translate('Transpor um semitom acima')"
         :disabled="options.transpose >= 12"
         @click="transpose(1)"
       >
         <Plus />
       </button>
     </div>
-    <label class="check" title="O tracinho vertical sob a nota">
+    <label class="check" :title="translate('O tracinho vertical sob a nota')">
       <input
         type="checkbox"
         :checked="options.ictus"
@@ -64,7 +64,7 @@ const transpose = (by: number) =>
     <span class="space" />
     <button class="sc-btn" :disabled="busy" @click="$emit('print')"><Printer />{{ translate('Imprimir…') }}</button>
     <button class="sc-btn sc-btn--elevated" :disabled="busy" @click="$emit('pdf')">
-      <Download />Salvar PDF…
+      <Download />{{ translate('Salvar PDF…') }}
     </button>
   </div>
 </template>

@@ -641,3 +641,6 @@ main[style*='--side-width'] aside.sc-panel:not(.rail) {
 .panes[style*='--code-width'] > .sc-panel {
   flex: 0 0 var(--code-width);
 }
+
+/* O diálogo é focável para reter o foco; o contorno fica nos controles. */
+[role='dialog']:focus { outline: none; }

@@ -17,7 +17,7 @@ async function insert(key: string) {
 }
 </script>
 <template>
-  <div role="toolbar" aria-label="Formatação e símbolos da sílaba" @mousedown.prevent>
+  <div role="toolbar" :aria-label="translate('Formatação e símbolos da sílaba')" @mousedown.prevent>
     <button
       type="button"
       v-for="(label, key) in formats"
@@ -44,7 +44,7 @@ async function insert(key: string) {
       v-for="(symbol, key) in lyricSymbols"
       :key="key"
       :disabled="disabled"
-      :title="'Inserir ' + symbol"
+      :title="translate('Inserir ') + symbol"
       @click="insert(String(key))"
     >
       {{ symbol }}{{ dot && dotted.includes(String(key)) ? '.' : '' }}

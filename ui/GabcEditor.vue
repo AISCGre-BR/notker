@@ -12,7 +12,7 @@ import { musicFields, nabcContext, noteTooltip } from './gabcContext'
 import { readUnit } from './nabcEdit'
 import { customNeumes, describeNeume } from './neumeNames'
 import { traditions, type Tradition } from './nabc'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import { gabcCompletions, type Completion } from './gabcCompletion'
 
 const props = defineProps<{
@@ -761,7 +761,7 @@ watch(
         {{ translate(status) }}
       </button>
       <span v-else>{{ translate(status) }}</span>
-      <span v-if="!error">Linha {{ location }}</span>
+      <span v-if="!error">{{ translate('Linha') }} {{ location }}</span>
       <small v-if="diagnosticStatus" :title="diagnosticStatus">{{
         diagnosticStatus === 'gregorio-lsp' ? diagnosticStatus : translate('LSP indisponível')
       }}</small>

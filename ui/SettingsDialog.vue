@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { onMounted, ref, watch } from 'vue'
 import { Settings, PenLine, FileOutput, Palette, Keyboard, Database } from '@lucide/vue'
@@ -70,7 +71,7 @@ function setTempo(event: Event) {
 
 <template>
   <div class="overlay sc-backdrop settings-backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
-    <section
+    <section v-dialog
       ref="dialog"
       tabindex="-1"
       class="sc-dialog settings-dialog"
@@ -150,7 +151,7 @@ function setTempo(event: Event) {
             </label>
             <label class="row">
               <span>{{ translate('Cor de ℣, ℟ e Ⱥ') }}<small>{{ translate('No estilo geral das partituras.') }}</small></span>
-              <ColorField v-model="style.symbolColor" label="Cor de ℣, ℟ e Ⱥ" />
+              <ColorField v-model="style.symbolColor" :label="translate('Cor de ℣, ℟ e Ⱥ')" />
             </label>
             <h3>{{ translate('Som') }}</h3>
             <InitialPreferences v-model="preferences" section="sound" :theme="theme" />

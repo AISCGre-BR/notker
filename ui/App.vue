@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import {
   computed,
   defineAsyncComponent,
@@ -98,7 +99,7 @@ import SplitDialog from './SplitDialog.vue'
 import { attachments, liquescences } from './summary'
 import { resetMemory } from './memory'
 import { pixelBases } from './layout'
-import { t as localize } from './i18n'
+import { t as localize, t } from './i18n'
 import NeumesDialog from './NeumesDialog.vue'
 import PrintPreview from './PrintPreview.vue'
 import BookletPanel from './BookletPanel.vue'
@@ -2763,7 +2764,7 @@ const menus = computed<Menu[]>(() => {
           disabled: !ready, disabledReason: blockedEditing ?? needsScore, run: () => openPrint(project.value ? pages.value.map((_,i)=>i) : undefined) },
         // Só os projetos mostram os comandos que dependem de um.
         ...(project.value ? [
-        { id: 'project.folio', label: 'Folheto HTML e CSS…', keywords: 'folheto livreto html css código prévia pdf',
+        { id: 'project.folio', label: 'Folheto HTML e CSS (experimental)…', keywords: 'experimental folheto livreto html css código prévia pdf',
           disabled: !ready, disabledReason: locked || busy.value ? blockedEditing : 'Abra ou crie um projeto.', run: () => openFile('index.html') },
         ] : []),
         { id: 'file.git', label: 'Histórico e alterações (Git)', keywords: 'git versões branch diff', disabled: !savedPath.value || busy.value, disabledReason: 'Salve a partitura antes de consultar o Git.', run: () => (gitDialog.value = true) },
@@ -3362,15 +3363,14 @@ onMounted(() => {
 
 <template>
   <div v-if="scanning" class="overlay sc-backdrop">
-    <section class="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="omr-title">
+    <section v-dialog class="sc-dialog" role="dialog" aria-modal="true" aria-labelledby="omr-title">
       <h2 id="omr-title" class="sc-dialog__title">{{ localize('Reconhecimento de partitura · Beta') }}</h2>
       <p class="sc-dialog__body">
-        Este arquivo não traz o GABC. O Notker está lendo a notação quadrada.
-        Confira as notas e a letra com o original ao lado.
+        {{ t('Este arquivo não traz o GABC. O Notker está lendo a notação quadrada. Confira as notas e a letra com o original ao lado.') }}
       </p>
       <p class="sc-dialog__body" role="status">
         <template v-if="scanning.cancelled">{{ localize('Cancelando após esta página…') }}</template>
-        <template v-else-if="scanning.total">Página {{ scanning.page }} de {{ scanning.total }}</template>
+        <template v-else-if="scanning.total">{{ t('Página') }} {{ scanning.page }} de {{ scanning.total }}</template>
         <template v-else>{{ localize('Preparando a leitura…') }}</template>
       </p>
       <div class="sc-dialog__actions">
@@ -3381,7 +3381,7 @@ onMounted(() => {
     </section>
   </div>
   <div v-else-if="recovery" class="overlay sc-backdrop">
-    <section
+    <section v-dialog
       class="sc-dialog"
       role="dialog"
       aria-labelledby="recovery-title"
@@ -3393,9 +3393,9 @@ onMounted(() => {
         {{ new Date(recovery.time).toLocaleString('pt-BR') }}
       </p>
       <p class="sc-dialog__body">
-        {{ discarding ? 'A cópia será apagada e não poderá ser recuperada.' : '' }}
-        O arquivo original não foi alterado.
-        {{ recovery.draft !== null ? 'A cópia também contém um rascunho GABC.' : '' }}
+        {{ discarding ? t('A cópia será apagada e não poderá ser recuperada.') : '' }}
+        {{ t('O arquivo original não foi alterado.') }}
+        {{ recovery.draft !== null ? t('A cópia também contém um rascunho GABC.') : '' }}
       </p>
       <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
       <div class="sc-dialog__actions">
@@ -3503,7 +3503,7 @@ onMounted(() => {
       <button
         class="home"
         :aria-label="localize('Tela inicial')"
-        :title="welcome ? 'Notker' : 'Voltar à tela inicial'"
+        :title="welcome ? 'Notker' : t('Voltar à tela inicial')"
         :disabled="welcome || busy"
         @click="goHome"
       >
@@ -3523,7 +3523,7 @@ onMounted(() => {
         v-if="recording"
         class="recording"
         :title="localize('Cliques, teclas e partitura estão sendo registrados')"
-        >● Gravando teste</span
+        >{{ t('● Gravando teste') }}</span
       >
       <div v-if="showUpdateBanner && availableUpdate" class="update-banner" data-update-banner>
         <span class="sr-only" role="status">{{ localize('Nova versão disponível') }} · Notker {{ availableUpdate.version }}</span>
@@ -3563,7 +3563,7 @@ onMounted(() => {
         v-model.number="piece"
         class="sc-select piece"
         :disabled="!editable || lyricsChanged || translationChanged"
-        :title="lyricsChanged || translationChanged ? 'Corrija antes a letra ou a tradução: há texto com erro ou que não coube' : undefined"
+        :title="lyricsChanged || translationChanged ? t('Corrija antes a letra ou a tradução: há texto com erro ou que não coube') : undefined"
         :aria-label="localize('Peça')"
       >
         <option v-for="(p, i) in pages" :key="i" :value="i">{{ i + 1 }} · {{ p.title }}</option>
@@ -3655,7 +3655,7 @@ onMounted(() => {
               :aria-label="localize('Inserir')"
               :aria-pressed="mode === 'insert'"
               :disabled="!editable || !engraving.notes"
-              :title="'Modo de inserção: cada clique na pauta põe ' + tools[tool ?? lastTool]"
+              :title="t('Modo de inserção: cada clique na pauta põe ') + tools[tool ?? lastTool]"
               @click="chooseMode('insert')"
             >
               <InsertIcon />
@@ -3677,7 +3677,7 @@ onMounted(() => {
       <span class="sc-toolbar__spacer" />
       <label
         class="first-note"
-        :title="'Transpor pela primeira nota · ' + transposeLabel(modernOptions.transpose)"
+        :title="t('Transpor pela primeira nota · ') + transposeLabel(modernOptions.transpose)"
       >
         <span>{{ localize('Tom') }}</span>
         <select
@@ -3950,7 +3950,7 @@ onMounted(() => {
             @data="metadata = 'data'"
           >
             <PresetPicker
-              label="Estilo"
+              :label="t('Estilo')"
               :style="engraving"
               :presets="presets"
               @choose="styles.choose($event)"
@@ -3960,8 +3960,8 @@ onMounted(() => {
               <span
                 >{{ localize('Guardar este estilo nesta partitura') }}<small>{{
                   own
-                    ? 'Os ajustes valem só para ela e vão no arquivo.'
-                    : 'Sem marcar, os ajustes valem para todas.'
+                    ? t('Os ajustes valem só para ela e vão no arquivo.')
+                    : t('Sem marcar, os ajustes valem para todas.')
                 }}</small></span
               >
               <input
@@ -4032,7 +4032,7 @@ onMounted(() => {
             </button>
           </template>
           <template v-else-if="elements.length && !range">
-            <strong>{{ elements.length }} elemento(s)</strong>
+            <strong>{{ elements.length }} {{ t('elemento(s)') }}</strong>
             <InkFields
               v-if="inkKeys.length"
               :ink="chosenInk"
@@ -4060,8 +4060,8 @@ onMounted(() => {
             </button>
           </template>
           <template v-else-if="range">
-            <strong v-if="elements.length">{{ elements.length }} elementos · {{ count }} nota(s)</strong>
-            <strong v-else>{{ range.first + 1 }}–{{ range.last + 1 }} · {{ count }} nota(s)</strong>
+            <strong v-if="elements.length">{{ elements.length }} {{ t('elementos ·') }} {{ count }} {{ t('nota(s)') }}</strong>
+            <strong v-else>{{ range.first + 1 }}–{{ range.last + 1 }} · {{ count }} {{ t('nota(s)') }}</strong>
             <button class="sc-btn" :title="shortcutTitle('Copiar', 'edit.copy')" @click="selectionAction('copy')">
               {{ localize('Copiar') }}
             </button>
@@ -4173,7 +4173,7 @@ onMounted(() => {
               :selected="selected"
               @select="moveAndHear"
               @error="fail"
-              @saved="notify('PDF salvo em ' + $event)"
+              @saved="notify(t('PDF salvo em ') + $event)"
             />
             <div v-else-if="score" class="sheet-frame" :style="{
               width: 'var(--notker-gesture-width, ' + paperWidth * zoom / 100 + 'px)',
@@ -4248,17 +4248,17 @@ onMounted(() => {
               class="nabc-issue"
               :disabled="!editable"
               :title="
-                'Revisar campo NABC sem desenho · ' + issues[issueIndex]?.codes.join(', ')
+                t('Revisar campo NABC sem desenho · ') + issues[issueIndex]?.codes.join(', ')
               "
               @click="reviewNabc"
             >
               {{ issues.length }}
-              {{ issues.length === 1 ? 'campo sem desenho' : 'campos sem desenho' }}
+              {{ issues.length === 1 ? t('campo sem desenho') : t('campos sem desenho') }}
             </button>
             <span
               v-if="(score?.nabcLines ?? 0) > 2"
               :title="localize('Só as duas primeiras camadas são desenhadas. As demais são preservadas.')"
-              >NABC · 2 de {{ score.nabcLines }}</span
+              >{{ t('NABC · 2 de') }} {{ score.nabcLines }}</span
             >
             <span
               v-else-if="score?.nabc && dirty"
@@ -4270,7 +4270,7 @@ onMounted(() => {
             <span
               v-else-if="note && !range && !elements.length"
               class="position"
-              :title="'Nota ' + (selected + 1) + ' de ' + notes.length"
+              :title="t('Nota ') + (selected + 1) + ' de ' + notes.length"
               >{{ pitchNames[note.pitch ?? ''] || note.position }} · {{ note.shape }}</span
             >
           </div>
@@ -4349,12 +4349,15 @@ onMounted(() => {
     :kind="feedback"
     :score="!welcome && !!score"
     :last-error="lastError"
+    :project="!!project"
+    :piece="piece"
+    :document="score ? `${format}, ${pages.length} peça(s), ${score.groups.length} sílabas` : undefined"
     @close="feedback = undefined"
   />
   <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
   <div v-if="creating" class="overlay sc-backdrop" @pointerdown.self="creating = false">
-    <section ref="creationDialog" class="sc-dialog" tabindex="-1" role="dialog"
+    <section v-dialog ref="creationDialog" class="sc-dialog" tabindex="-1" role="dialog"
       aria-modal="true" aria-labelledby="creation-title">
       <h2 class="sc-dialog__title" id="creation-title">{{ localize(addingTo === undefined ? 'Nova partitura' : 'Adicionar canto') }}</h2>
       <button class="sc-btn sc-btn--filled" data-start="blank" :disabled="busy" @click="addingTo === undefined ? startScore('blank') : addChant('blank')">
@@ -4528,24 +4531,24 @@ onMounted(() => {
     >
       <h2 id="remove-title" class="sc-dialog__title">
         <template v-if="removing === 'delete' && elements.length"
-          >Excluir {{ elements.length }} elementos?</template
+          >{{ t('Excluir') }} {{ elements.length }} {{ t('elementos?') }}</template
         >
         <template v-else
-          >{{ removing === 'cut' ? 'Recortar' : 'Excluir' }} {{ count }} nota(s)?</template
+          >{{ removing === 'cut' ? 'Recortar' : 'Excluir' }} {{ count }} {{ t('nota(s)?') }}</template
         >
       </h2>
       <p class="sc-dialog__body sc-serif affected">
         {{ affected.map((g) => g.lyric || '∅').join(' · ') }}
       </p>
       <p v-if="removing === 'delete' && elements.length" class="sc-dialog__body">
-        Sai só o que está selecionado, com {{ elementNotes.length }} nota(s). Ctrl+Z desfaz.
+        {{ t('Sai só o que está selecionado, com') }} {{ elementNotes.length }} {{ t('nota(s). Ctrl+Z desfaz.') }}
       </p>
       <p v-else class="sc-dialog__body">
-        A letra, os sinais de pauta e
-        {{ affected.reduce((n, g) => n + g.comments.length, 0) }} comentário(s) ficam no lugar.
+        {{ t('A letra, os sinais de pauta e') }}
+        {{ affected.reduce((n, g) => n + g.comments.length, 0) }} {{ t('comentário(s) ficam no lugar.') }}
       </p>
       <p v-if="affected.some((g) => g.nabc)" class="sc-note">
-        Confira o alinhamento da transcrição NABC preservada.
+        {{ t('Confira o alinhamento da transcrição NABC preservada.') }}
       </p>
       <div class="sc-dialog__actions">
         <button
@@ -4573,7 +4576,7 @@ onMounted(() => {
     @close="printing = false"
   >
     <EngravingPanel v-model="engraving">
-      <PresetPicker label="Estilo" :style="engraving" :presets="presets"
+      <PresetPicker :label="t('Estilo')" :style="engraving" :presets="presets"
         @choose="styles.choose($event)" @save="styles.savePreset($event, engraving)" />
     </EngravingPanel>
   </PrintPreview>

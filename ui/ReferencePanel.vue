@@ -70,7 +70,7 @@ async function open(source?: ReferenceSource) {
       if (mine === generation) image.value = url
     }
   } catch (e) {
-    if (mine === generation) error.value = 'Não foi possível abrir o arquivo: ' + String(e)
+    if (mine === generation) error.value = translate('Não foi possível abrir o arquivo: ') + String(e)
   }
 }
 
@@ -100,7 +100,7 @@ function observePages(document: PDFDocumentProxy, mine: number) {
           })
           .catch((e) => {
             if (mine === generation)
-              error.value = 'Erro na página ' + canvas.dataset.page + ': ' + e
+              error.value = translate('Erro na página ') + canvas.dataset.page + ': ' + e
           })
           .finally(() => rendering.delete(canvas))
       }
@@ -125,8 +125,8 @@ onBeforeUnmount(close)
         type="range"
         min="50"
         max="400"
-        aria-label="Zoom da referência"
-        title="Zoom · também com Ctrl + roda do mouse ou pinça"
+        :aria-label="translate('Zoom da referência')"
+        :title="translate('Zoom · também com Ctrl + roda do mouse ou pinça')"
         @input="
           trackpad.finish();
           zoomCentre(content, () => setZoom(Number(($event.target as HTMLInputElement).value)))
@@ -134,8 +134,8 @@ onBeforeUnmount(close)
       />
       <button
         class="sc-btn sc-btn--icon"
-        aria-label="Fechar referência"
-        title="Fechar referência"
+        :aria-label="translate('Fechar referência')"
+        :title="translate('Fechar referência')"
         @click="emit('close')"
       >
         <X />
@@ -145,19 +145,19 @@ onBeforeUnmount(close)
       <p role="status">
         <strong>OMR · Beta</strong>
         <template v-if="review.read === 0">
-          Nenhuma pauta reconhecida. Copie o canto usando o original abaixo.
+          {{ translate('Nenhuma pauta reconhecida. Copie o canto usando o original abaixo.') }}
         </template>
         <template v-else>
-          <span v-if="review.total > 1">{{ review.read }} de {{ review.total }} páginas lidas.</span>
-          Confira as claves, as notas e a letra antes de salvar.
+          <span v-if="review.total > 1">{{ review.read }} de {{ review.total }} {{ translate('páginas lidas.') }}</span>
+          {{ translate('Confira as claves, as notas e a letra antes de salvar.') }}
         </template>
       </p>
       <label v-if="review.read" class="show-omr">
         <input v-model="showOmr" type="checkbox" />
-        Mostrar leitura do OMR em vermelho
+        {{ translate('Mostrar leitura do OMR em vermelho') }}
       </label>
       <details v-if="review.warnings.length">
-        <summary>Avisos da leitura ({{ review.warnings.length }})</summary>
+        <summary>{{ translate('Avisos da leitura (') }}{{ review.warnings.length }})</summary>
         <ul>
           <li v-for="(message, i) in review.warnings" :key="i">{{ message }}</li>
         </ul>
@@ -179,14 +179,14 @@ onBeforeUnmount(close)
             :src="image"
             :alt="name"
             draggable="false"
-            @error="error = 'Não foi possível exibir a imagem.'"
+            @error="error = translate('Não foi possível exibir a imagem.')"
           />
           <canvas v-else ref="canvases" :data-page="i" />
           <img
             v-if="showOmr && review?.overlays[i]"
             class="prediction"
             :src="review.overlays[i]"
-            alt="Leitura original do OMR"
+            :alt="translate('Leitura original do OMR')"
             loading="lazy"
             draggable="false"
           />

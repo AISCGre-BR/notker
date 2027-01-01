@@ -65,6 +65,7 @@ correspondentes. Os comandos completos e opcionais ficam em
 | Marcações do maestro | `cargo test -p notker -p notker-desktop -p notker-render --locked --offline`; `npm run test:drag`; `npm run test:print`; `npm run test:docs` |
 | Cifras e reprodução | `cargo test -p notker -p notker-desktop -p notker-render --locked --offline`; `npm run test:chords`; `npm run test:drag`; `npm run test:toolbar`; `npm run test:docs` |
 | Exportação e impressão | `npm run test:print`; `npm run test:advanced` |
+| Registro de erros e relato (`ui/errors.ts`, `ui/timing.ts`) | `npm run test:erros`; `npm run test:drag` |
 | Protótipo de folheto HTML/CSS (L24) | `npm run test:folio`; `npm run test:print`; `npm run test:folio:native` (Linux com sessão gráfica, Python GI WebKitGTK 4.1 e Poppler); inspeção em `target/folio/` |
 | OMR, reconhecimento quadrado | `cargo test -p notker-omr`; `npm run test:omr:square`; `npm run test:omr:square:advanced` |
 | OMR, reconhecimento NABC | `cargo test -p notker-omr`; `npm run test:omr`; ensaios complementares em [omr.md](omr.md) |

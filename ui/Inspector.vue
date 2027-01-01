@@ -121,7 +121,7 @@ function pick(box: Box, fromSheet: boolean) {
         <pre>{{ JSON.stringify(active.data, null, 2) }}</pre>
       </template>
       <p v-else>
-        Passe o mouse para visualizar ou clique para fixar um elemento. Medidas em unidades SVG.
+        {{ translate('Passe o mouse para visualizar ou clique para fixar um elemento. Medidas em unidades SVG.') }}
       </p>
     </section>
   </Teleport>

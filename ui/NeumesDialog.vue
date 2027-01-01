@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { computed, ref, watch } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import { traditions, type Tradition } from './nabc'
 import {
   customNeumes,
@@ -54,7 +55,7 @@ function save() {
       })
     setNeumes(entries)
     page.value = 0
-    message.value = 'Salvo'
+    message.value = translate('Salvo')
   } catch (error) {
     message.value = String(error)
   }
@@ -66,7 +67,7 @@ async function transfer(write: boolean) {
     })
     if (data === null) return
     if (write) {
-      message.value = 'Catálogo exportado'
+      message.value = translate('Catálogo exportado')
       return
     }
     const entries = validateEntries(JSON.parse(data))
@@ -85,7 +86,7 @@ async function transfer(write: boolean) {
     @pointerdown.self="$emit('close')"
     @keydown.esc.stop="$emit('close')"
   >
-    <section
+    <section v-dialog
       class="sc-dialog catalog"
       role="dialog"
       aria-modal="true"

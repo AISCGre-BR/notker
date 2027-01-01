@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from './i18n'
 // Fonte, tamanho em pontos e cor de cada texto, no painel Aparência e nos diálogos.
 import { computed, onMounted, ref } from 'vue'
 import { clampSize, limits, type Engraving } from './engraving'
@@ -21,7 +22,7 @@ onMounted(async () => {
   try {
     installed.value = await systemFonts()
   } catch {
-    error.value = 'Não foi possível listar as fontes do sistema.'
+    error.value = t('Não foi possível listar as fontes do sistema.')
   }
 })
 async function pickFont(name: string, key: Text['font']) {
@@ -61,7 +62,7 @@ function resize(event: Event, key: Text['size']) {
     >
       <b>{{ text.label }}</b>
       <FontPicker
-        :label="'Fonte: ' + text.label"
+        :label="t('Fonte: ') + text.label"
         :font="style[text.font]"
         :installed="installed"
         :disabled="loading"
@@ -74,11 +75,11 @@ function resize(event: Event, key: Text['size']) {
           :min="points(text.size, limits(text.size)[0])"
           :max="points(text.size, limits(text.size)[1])"
           :value="points(text.size)"
-          :aria-label="'Tamanho: ' + text.label + ', em pontos'"
+          :aria-label="t('Tamanho: ') + text.label + ', em pontos'"
           @change="resize($event, text.size)"
           @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
         />pt
-        <ColorField v-model="style[text.color]" class="color" :label="'Cor: ' + text.label" />
+        <ColorField v-model="style[text.color]" class="color" :label="t('Cor: ') + text.label" />
       </span>
     </div>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>

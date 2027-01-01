@@ -109,7 +109,7 @@ watch(
             Math.min(results.length, (page + 1) * limit) +
             ' de ' +
             results.length
-          : 'Nenhum resultado'
+          : translate('Nenhum resultado')
       }}</small>
       <button
         :disabled="(page + 1) * limit >= results.length"
@@ -125,7 +125,7 @@ watch(
     <button
       v-for="{ code, i } in marks"
       :key="i"
-      :aria-label="'Editar ' + code"
+      :aria-label="translate('Editar ') + code"
       :aria-pressed="editing === i"
       @click="pick(i)"
     >
@@ -142,7 +142,7 @@ watch(
       <button
         v-for="key in points"
         :key="key"
-        :aria-label="'Usar ' + key"
+        :aria-label="translate('Usar ') + key"
         @click="emit('edit', candidate(key))"
       >
         <NeumeDrawing :font="font" :code="key" />{{ key }}
@@ -172,8 +172,8 @@ watch(
     </div>
     <small>{{
       valid
-        ? 'Escolha a posição no neuma selecionado. O centro exige um desenho próprio.'
-        : 'Selecione um neuma reconhecido para acrescentar uma letra.'
+        ? translate('Escolha a posição no neuma selecionado. O centro exige um desenho próprio.')
+        : translate('Selecione um neuma reconhecido para acrescentar uma letra.')
     }}</small>
   </template>
   <template v-else>
@@ -181,8 +181,8 @@ watch(
       <button
         v-for="key in buttons"
         :key="key"
-        :title="describeNeume(font,key).name + ' · ' + key + ' · Shift para substituir o campo'"
-        :aria-label="'Adicionar ' + key"
+        :title="describeNeume(font,key).name + ' · ' + key + translate(' · Shift para substituir o campo')"
+        :aria-label="translate('Adicionar ') + key"
         @click="emit('place', key, $event.shiftKey)"
       >
         <NeumeDrawing :font="font" :code="key" />{{ key }}

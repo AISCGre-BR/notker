@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 // Uma sílaba "travada": a pauta mostra só ela, com as ferramentas da janela principal.
 // O App move o painel, os botões e a faixa de contexto para os espaços marcados com id.
@@ -167,10 +168,10 @@ defineExpose({
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
-    <section class="sc-dialog" role="dialog" aria-modal="true" :aria-label="translate('Sílaba')">
+    <section v-dialog class="sc-dialog" role="dialog" aria-modal="true" :aria-label="translate('Sílaba')">
       <div class="tools">
         <h2 class="sc-dialog__title">{{ plainText(current.lyric) || '∅' }}</h2>
-        <span class="sc-muted">{{ notes.length }} nota(s)</span>
+        <span class="sc-muted">{{ notes.length }} {{ translate('nota(s)') }}</span>
         <button
           class="sc-btn sc-btn--icon"
           :aria-label="translate('Desfazer')"
@@ -192,13 +193,13 @@ defineExpose({
         <div id="syllable-actions" class="slot"></div>
         <button
           class="sc-btn"
-          title="Ouvir a sílaba (Espaço)"
+          :title="translate('Ouvir a sílaba (Espaço)')"
           :disabled="!notes.length"
           @click="emit('play')"
         >
           {{ playing ? 'Pausar' : 'Ouvir' }}
         </button>
-        <input v-model.number="zoom" type="range" min="100" max="500" aria-label="Zoom da sílaba" />
+        <input v-model.number="zoom" type="range" min="100" max="500" :aria-label="translate('Zoom da sílaba')" />
         <button class="sc-btn sc-btn--filled" @click="emit('close')">{{ translate('Concluir') }}</button>
       </div>
       <div class="body">

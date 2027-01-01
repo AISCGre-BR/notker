@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import { History } from '@lucide/vue'
 import ChantPreview from './ChantPreview.vue'
 import CleanOptions from './CleanOptions.vue'
@@ -110,15 +111,15 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
-    <section class="sc-dialog" role="dialog" aria-modal="true" :aria-label="translate('Buscar no GregoBase')">
+    <section v-dialog class="sc-dialog" role="dialog" aria-modal="true" :aria-label="translate('Buscar no GregoBase')">
       <h2 class="sc-dialog__title">{{ translate('Buscar no GregoBase') }}</h2>
       <div class="terms">
         <input
           ref="input"
           v-model="query"
           class="sc-input"
-          aria-label="Título, tipo, versão ou livro"
-          placeholder="Título, tipo ou livro. Ex.: puer natus graduale romanum"
+          :aria-label="translate('Título, tipo, versão ou livro')"
+          :placeholder="translate('Título, tipo ou livro. Ex.: puer natus graduale romanum')"
           @keydown.enter="remember"
         />
         <select v-model="usage" class="sc-select" :aria-label="translate('Tipo de canto')">
@@ -127,7 +128,7 @@ onBeforeUnmount(() => {
         </select>
         <select v-model="mode" class="sc-select" :aria-label="translate('Modo')">
           <option value="">{{ translate('Todos os modos') }}</option>
-          <option v-for="n in 8" :key="n" :value="String(n)">Modo {{ n }}</option>
+          <option v-for="n in 8" :key="n" :value="String(n)">{{ translate('Modo') }} {{ n }}</option>
           <option value="outro">{{ translate('Outro ou sem modo') }}</option>
         </select>
         <select v-model="notation" class="sc-select" :aria-label="translate('Notação')">
@@ -139,10 +140,10 @@ onBeforeUnmount(() => {
       <p class="status" role="status">
         <span v-if="loading">{{ translate('Buscando… (o primeiro download do dia pode demorar)') }}</span>
         <span v-else-if="found">
-          Base de {{ found.date.split('-').reverse().join('/') }}
-          <template v-if="!blank"> · {{ found.total }} resultado(s)</template>
+          {{ translate('Base de') }} {{ found.date.split('-').reverse().join('/') }}
+          <template v-if="!blank"> · {{ found.total }} {{ translate('resultado(s)') }}</template>
           <template v-if="found.total > found.hits.length">
-            · mostrando {{ found.hits.length }}, refine a busca
+            {{ translate('· mostrando') }} {{ found.hits.length }}{{ translate(', refine a busca') }}
           </template>
         </span>
         <button class="sc-btn" :disabled="loading" @click="search(true)">{{ translate('Atualizar base') }}</button>
@@ -157,7 +158,7 @@ onBeforeUnmount(() => {
       </details>
       <section v-if="blank && searches.length" class="history" aria-labelledby="history-title">
         <div class="history-head">
-          <h3 id="history-title">Últimas buscas</h3>
+          <h3 id="history-title">{{ translate('Últimas buscas') }}</h3>
           <button class="sc-btn" @click="forget">{{ translate('Limpar') }}</button>
         </div>
         <ul class="sc-list">
@@ -174,7 +175,7 @@ onBeforeUnmount(() => {
             <span class="heading">
               <b class="sc-list__name">{{ hit.incipit }}</b>
               <small>#{{ hit.id }}</small>
-              <span v-if="hit.nabc" class="sc-badge sc-badge--rubric" title="Tem notação NABC">
+              <span v-if="hit.nabc" class="sc-badge sc-badge--rubric" :title="translate('Tem notação NABC')">
                 <span class="neume" aria-hidden="true">{{ neume }}</span>NABC
               </span>
             </span>

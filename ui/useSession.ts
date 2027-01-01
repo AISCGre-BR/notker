@@ -1,6 +1,7 @@
 import { onBeforeUnmount, ref, watch, type Ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import type { Score } from './model'
+import { onTiming } from './timing'
 
 // Registra o que a pessoa faz durante um teste: cliques, teclas, avisos,
 // erros e o GABC resultante de cada mudança.
@@ -46,6 +47,15 @@ export function useSession(score: Ref<Score | undefined>, notice: Ref<string>) {
     }
     if (!recording.value) return
     log('inicio', { screen: [window.innerWidth, window.innerHeight] })
+    onTiming((command, ms, screen) =>
+      log('tempo', {
+        command,
+        ms: Math.round(ms * 10) / 10,
+        screen: screen === undefined ? undefined : Math.round(screen * 10) / 10,
+        groups: score.value?.groups.length,
+      }),
+    )
+    cleanup.push(() => onTiming())
     let down: { x: number; y: number } | undefined
     listen('pointerdown', (e: PointerEvent) => {
       down = { x: e.clientX, y: e.clientY }

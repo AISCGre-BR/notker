@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from './i18n'
 // Um texto em sílabas, para a letra e para a tradução. A pauta ao lado mostra onde cada uma cai.
 import { computed, ref } from 'vue'
 import { placeSyllables, type Slot } from './translation'
@@ -60,14 +61,13 @@ function key(event: KeyboardEvent) {
       @blur="emit('save')"
     />
     <span v-if="invalid" class="alert" role="alert"
-      >Retire o sinal {{ invalid }}. O GABC o usa com outro sentido.</span
+      >{{ t('Retire o sinal') }} {{ invalid }}{{ t('. O GABC o usa com outro sentido.') }}</span
     >
     <span v-else-if="result.excess" class="alert" role="status"
-      >{{ result.excess }} sílaba(s) não couberam: {{ excessNote }} {{ slots.length }}.</span
+      >{{ result.excess }} {{ t('sílaba(s) não couberam:') }} {{ excessNote }} {{ slots.length }}.</span
     >
     <span v-else class="guidance" role="status"
-      >Hífen separa sílabas · _ pula uma nota · ~ junta duas palavras na mesma nota · linha nova
-      começa a próxima frase<template v-if="text && left"> · {{ left }} {{ leftNote }}</template></span
+      >{{ t('Hífen separa sílabas · _ pula uma nota · ~ junta duas palavras na mesma nota · linha nova começa a próxima frase') }}<template v-if="text && left"> · {{ left }} {{ leftNote }}</template></span
     >
   </div>
 </template>

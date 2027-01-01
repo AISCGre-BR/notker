@@ -66,13 +66,22 @@ fn main() {
     }
     builder
         .setup(|_app| {
+            feedback::record_panics(_app.handle().clone());
             #[cfg(target_os = "linux")]
             if let Some(window) = _app.get_webview_window("main") {
                 pinch::forward(&window)?;
             }
             Ok(())
         })
+        .register_uri_scheme_protocol("folio", |context, _| {
+            folio_print::serve(context.app_handle())
+        })
+        .manage(folio_print::Composed::default())
         .on_window_event(|window, event| {
+            // A janela de impressão do folheto não mantém o app aberto.
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
                 match files::dropped_path(paths) {
                     Ok(Some(path)) => {
@@ -93,6 +102,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             session::session_log,
             feedback::open_mail,
+            feedback::internal_failures,
             updates::check_updates,
             updates::open_update_link,
             gregobase::gregobase_search,
@@ -132,6 +142,8 @@ fn main() {
             project::project_add_recent,
             gregobase::project_add_gregobase,
             folio_print::folio_pdf,
+            folio_print::folio_page,
+            folio_print::folio_print_dialog,
             maestro::maestro_change,
             project::project_import,
             files::export_collection,

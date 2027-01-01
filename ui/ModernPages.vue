@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A peça na pauta moderna, só para ver, imprimir e salvar em PDF.
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { Engraving } from './engraving'
 import { paperWidth } from './layout'

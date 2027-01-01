@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { computed, onMounted, ref, watch } from 'vue'
 import { untitled, type Score } from './model'
@@ -73,7 +74,7 @@ const openingStyle = JSON.stringify(style.value)
 /** Um clique fora só fecha a janela se nada foi mudado nela. */
 function leave() {
   if (changes.value.length || custom.value || JSON.stringify(style.value) !== openingStyle)
-    error.value = 'Há mudanças não aplicadas. Use Aplicar ou Cancelar.'
+    error.value = translate('Há mudanças não aplicadas. Use Aplicar ou Cancelar.')
   else emit('close')
 }
 const error = ref('')
@@ -101,7 +102,7 @@ function add() {
     name === styleHeader ||
     fields.value.some((f) => f.name === name)
   ) {
-    error.value = 'Informe um nome de campo novo e válido.'
+    error.value = translate('Informe um nome de campo novo e válido.')
     return
   }
   fields.value.push({ name, value: '', initial: '' })
@@ -111,7 +112,7 @@ function add() {
 function save() {
   for (const f of changes.value) f.value = f.value.trim()
   if (changes.value.some((f) => /[;\r\n%]/.test(f.value))) {
-    error.value = 'Escreva cada campo em uma linha, sem os sinais ; e %.'
+    error.value = translate('Escreva cada campo em uma linha, sem os sinais ; e %.')
     return
   }
   emit(
@@ -127,11 +128,11 @@ function save() {
 </script>
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="leave" @keydown.esc.stop="emit('close')">
-    <form
+    <form v-dialog
       class="sc-dialog wide-dialog"
       role="dialog"
       aria-modal="true"
-      aria-label="Metadados GABC"
+      :aria-label="translate('Metadados GABC')"
       novalidate
       @submit.prevent="save"
     >
@@ -144,7 +145,7 @@ function save() {
           <em :style="look('commentary', 10.5)">{{ field('commentary').value }}</em>
         </div>
         <label class="check">
-          <input v-model="style.title" type="checkbox" @change="chosen = true" /> Mostrar título, ocasião e referência na partitura
+          <input v-model="style.title" type="checkbox" @change="chosen = true" /> {{ translate('Mostrar título, ocasião e referência na partitura') }}
         </label>
         <div class="main">
           <label v-for="([label, example], name) in main" :key="name" class="sc-field" :class="{ wide: name === 'name' }">
@@ -166,11 +167,11 @@ function save() {
           <legend>{{ translate('Fonte, tamanho e cor') }}</legend>
           <TextStyles v-model="style" :roles="roles" :lines="score.lines" wide />
           <small>{{
-            own ? 'Valem só para esta partitura.' : 'Valem para todas as partituras, como no painel Aparência.'
+            own ? translate('Valem só para esta partitura.') : translate('Valem para todas as partituras, como no painel Aparência.')
           }}</small>
         </fieldset>
         <details>
-          <summary>{{ translate('Outros dados') }}<small v-if="filled"> · {{ filled }} preenchido(s)</small></summary>
+          <summary>{{ translate('Outros dados') }}<small v-if="filled"> · {{ filled }} {{ translate('preenchido(s)') }}</small></summary>
           <div class="main">
             <label v-for="item in others" :key="item.name" class="sc-field">
               <span>{{ labels[item.name] ?? item.name }} <small>{{ item.name }}</small></span>
@@ -194,14 +195,13 @@ function save() {
             <input
               v-model="custom"
               class="sc-input"
-              placeholder="Nome de outro campo GABC"
-              aria-label="Nome do campo"
+              :placeholder="translate('Nome de outro campo GABC')"
+              :aria-label="translate('Nome do campo')"
               @keydown.enter.prevent="add"
             /><button class="sc-btn sc-btn--elevated" type="button" @click="add">{{ translate('Adicionar') }}</button>
           </div>
           <small
-            >Se um campo se repete, só a última ocorrência muda. Os que têm várias linhas e os
-            estruturais são editados em Código.</small
+            >{{ translate('Se um campo se repete, só a última ocorrência muda. Os que têm várias linhas e os estruturais são editados em Código.') }}</small
           >
         </details>
       </div>

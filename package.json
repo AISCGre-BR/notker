@@ -16,6 +16,7 @@
     "test:omr:square:advanced": "python3 tests/omr/synthetic.py --advanced --out target/omr/advanced-square && cargo run --release -p notker-omr --example synthetic -- target/omr/advanced-square",
     "test:omr": "npm run test:triplex && cargo test --release --locked --offline -p notker-omr reads_rendered_triplex_pages -- --ignored --nocapture",
     "test:editor": "node tests/editor.mjs",
+    "test:erros": "node tests/erros.mjs",
     "test:nabc": "node tests/nabc.mjs",
     "test:feedback": "node tests/feedback.mjs",
     "test:buscas": "node tests/buscas.mjs",

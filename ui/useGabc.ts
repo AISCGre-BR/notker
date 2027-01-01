@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import type { Score } from './model'
 import type { SourceGroup } from './gabcPositions'
 

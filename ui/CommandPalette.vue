@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { runAction, searchActions, type Menu, type MenuAction } from './actions'
@@ -41,7 +42,7 @@ function key(event: KeyboardEvent) {
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
-    <section class="palette sc-menu" role="dialog" aria-modal="true" :aria-label="translate('Buscar ações')" @keydown="key">
+    <section v-dialog class="palette sc-menu" role="dialog" aria-modal="true" :aria-label="translate('Buscar ações')" @keydown="key">
       <input
         ref="input"
         class="sc-input"

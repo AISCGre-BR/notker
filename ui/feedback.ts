@@ -15,12 +15,19 @@ export type Report = {
   /** Versão, sistema e último erro. */
   details?: string
   gabc?: string
+  /** Arquivo .notker inteiro. */
+  project?: string
 }
-export function reportText({ text, details, gabc }: Report) {
+/** As imagens do projeto não cabem num e-mail e podem ser pessoais. */
+export const withoutImages = (project: string) =>
+  project.replace(/data:image\/[\w.+-]+;base64,[A-Za-z0-9+/=]+/g, 'data:(imagem omitida)')
+
+export function reportText({ text, details, gabc, project }: Report) {
   return [
     text.trim(),
     details && '--- Dados técnicos ---\n' + details,
     gabc && '--- GABC ---\n' + gabc.trim(),
+    project && '--- Projeto ---\n' + withoutImages(project).trim(),
   ]
     .filter(Boolean)
     .join('\n\n')

@@ -371,6 +371,17 @@ mod tests {
         assert_eq!(editor.revision().format(), Format::Gabc);
     }
     #[test]
+    fn records_the_app_version_and_names_it_when_the_format_is_newer() {
+        let old = r#"{"version":1,"groups":[{"name":"G","chants":["name:A;\n%%\n(c4) A(g)\n"]}]}"#;
+        let saved = ProjectFile::read(old).unwrap().write().unwrap();
+        assert!(saved.contains(&format!("\"notker\": \"{}\"", env!("CARGO_PKG_VERSION"))));
+        assert!(ProjectFile::read(&saved).is_ok());
+        let future = r#"{"version":9,"notker":"2.0.0","pieces":{}}"#;
+        let error = ProjectFile::read(future).unwrap_err();
+        assert!(error.contains("mais nova") && error.contains("2.0.0"), "{error}");
+    }
+
+    #[test]
     fn folio_promotes_to_v4_and_survives_project_operations() {
         let mut project = Revision::parse(Format::Gabc, "name: A;\n%%\n(c4) A(g) (::)\n")
             .unwrap()

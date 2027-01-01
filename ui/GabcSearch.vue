@@ -109,10 +109,10 @@ defineExpose({ visible, open, close, next })
         Aa
       </button>
       <span role="status">{{ hits.length ? index + 1 + '/' + hits.length : '0' }}</span>
-      <button :title="actionTitle('Anterior', 'code.previousMatch')" :disabled="!hits.length" @click="next(true)">
+      <button :title="actionTitle(translate('Anterior'), 'code.previousMatch')" :disabled="!hits.length" @click="next(true)">
         <ArrowUp />
       </button>
-      <button :title="actionTitle('Próximo', 'code.nextMatch')" :disabled="!hits.length" @click="next()">
+      <button :title="actionTitle(translate('Próximo'), 'code.nextMatch')" :disabled="!hits.length" @click="next()">
         <ArrowDown />
       </button>
       <button

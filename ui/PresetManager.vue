@@ -40,10 +40,10 @@ function rename() {
     <h3>{{ translate('Estilo geral') }}</h3>
     <p>{{ translate('Vale para todas as partituras que não guardam um estilo próprio.') }}</p>
     <p v-if="own" class="sc-note">
-      A partitura aberta tem estilo próprio. Para mudá-la, use a aba Aparência do painel lateral.
+      {{ translate('A partitura aberta tem estilo próprio. Para mudá-la, use a aba Aparência do painel lateral.') }}
     </p>
     <PresetPicker
-      label="Estilo geral"
+      :label="translate('Estilo geral')"
       :style="style"
       :presets="presets"
       @choose="emit('choose', $event)"
@@ -51,29 +51,29 @@ function rename() {
     />
     <h3>{{ translate('Meus estilos') }}</h3>
     <p v-if="!presets.length">
-      Nenhum ainda. Ajuste a aparência e use “Salvar como novo…” para criar o primeiro.
+      {{ translate('Nenhum ainda. Ajuste a aparência e use “Salvar como novo…” para criar o primeiro.') }}
     </p>
     <ul v-else>
       <li v-for="preset in presets" :key="preset.name">
         <form v-if="editing === preset.name" @submit.prevent="rename" @keydown.esc.stop="editing = undefined">
-          <input ref="field" v-model="name" aria-label="Novo nome do estilo" />
+          <input ref="field" v-model="name" :aria-label="translate('Novo nome do estilo')" />
           <button type="submit" class="sc-btn sc-btn--filled">{{ translate('Renomear') }}</button>
         </form>
         <template v-else-if="removing === preset.name">
-          <span>Excluir “{{ preset.name }}”?</span>
+          <span>{{ translate('Excluir “') }}{{ preset.name }}”?</span>
           <button type="button" class="sc-btn sc-btn--danger" @click="emit('remove', preset.name)">
             {{ translate('Excluir') }}
           </button>
           <button type="button" class="sc-btn" @click="removing = undefined">{{ translate('Manter') }}</button>
         </template>
         <template v-else>
-          <span>{{ preset.name }}<Check v-if="sameStyle(style, preset)" aria-label="em uso" /></span>
+          <span>{{ preset.name }}<Check v-if="sameStyle(style, preset)" :aria-label="translate('em uso')" /></span>
           <button type="button" class="sc-btn" @click="emit('choose', preset)">{{ translate('Usar') }}</button>
           <button
             type="button"
             class="sc-btn sc-btn--icon"
-            :aria-label="'Renomear ' + preset.name"
-            title="Renomear"
+            :aria-label="translate('Renomear ') + preset.name"
+            :title="translate('Renomear')"
             @click="edit(preset)"
           >
             <Pencil />
@@ -81,7 +81,7 @@ function rename() {
           <button
             type="button"
             class="sc-btn sc-btn--icon"
-            :aria-label="'Excluir ' + preset.name"
+            :aria-label="translate('Excluir ') + preset.name"
             :title="translate('Excluir')"
             @click="removing = preset.name"
           >

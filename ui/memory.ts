@@ -1,5 +1,5 @@
 // Tudo o que o Notker lembra entre uma sessão e outra. As partituras ficam fora disso.
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 
 /** Todas as chaves do app começam assim: preferências, estilos, atalhos, tour e recuperação. */
 const prefix = 'notker.'

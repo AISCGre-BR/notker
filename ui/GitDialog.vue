@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { onMounted, ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import { t } from './i18n'
 
 defineProps<{ dirty: boolean }>()
@@ -46,7 +47,7 @@ onMounted(() => {
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
-    <section
+    <section v-dialog
       ref="dialog"
       class="sc-dialog git-dialog"
       role="dialog"

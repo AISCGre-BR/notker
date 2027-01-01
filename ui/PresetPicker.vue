@@ -46,15 +46,15 @@ function create() {
       <option v-if="!active" value="" disabled>
         {{ base ? base.name + ' (alterado)' : 'Personalizado' }}
       </option>
-      <optgroup label="Do Notker">
+      <optgroup :label="translate('Do Notker')">
         <option v-for="p in builtins" :key="p.name" :value="p.name">{{ p.name }}</option>
       </optgroup>
-      <optgroup v-if="presets.length" label="Meus estilos">
+      <optgroup v-if="presets.length" :label="translate('Meus estilos')">
         <option v-for="p in presets" :key="p.name" :value="p.name">{{ p.name }}</option>
       </optgroup>
     </select>
     <form v-if="creating" @submit.prevent="create" @keydown.esc.stop="creating = false">
-      <input ref="field" v-model="name" placeholder="Nome do estilo" aria-label="Nome do novo estilo" />
+      <input ref="field" v-model="name" :placeholder="translate('Nome do estilo')" :aria-label="translate('Nome do novo estilo')" />
       <button type="submit" class="sc-btn sc-btn--filled">{{ translate('Criar') }}</button>
       <button type="button" class="sc-btn" @click="creating = false">{{ translate('Cancelar') }}</button>
     </form>
@@ -64,10 +64,10 @@ function create() {
         v-if="base && !active"
         type="button"
         class="sc-btn"
-        :title="'Gravar os ajustes atuais em “' + base.name + '”'"
+        :title="translate('Gravar os ajustes atuais em “') + base.name + '”'"
         @click="emit('save', base.name)"
       >
-        Atualizar “{{ base.name }}”
+        {{ translate('Atualizar “') }}{{ base.name }}”
       </button>
     </div>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>

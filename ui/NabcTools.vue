@@ -104,7 +104,7 @@ function insert() {
         translate('Camada oculta em Aparência. Visível durante a inserção.')
       }}</small>
       <small v-else
-        >{{ tradition(score, engraving, 0) === font ? '1º' : '2º' }} campo ·
+        >{{ tradition(score, engraving, 0) === font ? '1º' : '2º' }} {{ translate('campo ·') }}
         {{ show.placement.above === font ? 'acima da pauta' : 'abaixo da pauta' }}</small
       >
       <label class="search"
@@ -161,7 +161,7 @@ function insert() {
           :disabled="disabled"
           :aria-pressed="tool?.code === code"
           :title="describeNeume(font, code).name + ' · ' + code"
-          :aria-label="'Inserir NABC ' + code + ' · ' + describeNeume(font, code).name"
+          :aria-label="translate('Inserir NABC ') + code + ' · ' + describeNeume(font, code).name"
           @click="choose(code)"
         >
           <NeumeDrawing :font="font" :code="code" />
@@ -195,8 +195,7 @@ function insert() {
       <template v-else>
         <small aria-live="polite"
           >{{ tool.code }} ·
-          {{ split ? 'Começa na nota escolhida.' : 'Acrescenta ao segmento.' }} Esc para
-          sair.</small
+          {{ split ? translate('Começa na nota escolhida.') : translate('Acrescenta ao segmento.') }} {{ translate('Esc para sair.') }}</small
         >
         <button class="sc-btn sc-btn--elevated" :disabled="disabled || !selection" @click="insert">
           {{ translate('Inserir na seleção') }}

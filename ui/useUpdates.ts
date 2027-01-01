@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 
 export const downloadLabels = {
   windowsInstaller: 'Instalador Windows',

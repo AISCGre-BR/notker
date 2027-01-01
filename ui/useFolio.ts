@@ -1,7 +1,7 @@
 /** Estado dos arquivos do folheto: o código é gravado no projeto enquanto se
  * digita, como o GABC, e a prévia é o próprio PDF que será exportado. */
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import type { BookletEntry } from './booklet'
 import type { Engraving } from './engraving'
 import { base64 } from './export'
@@ -22,6 +22,11 @@ type Options = {
   save: (folio: Folio) => Promise<unknown>
 }
 
+/** Papel e margem em CSS, antes do estilo do projeto, que pode substituí-los. */
+function printable(html: string, { paper, margin }: Folio) {
+  return html.replace('<style>', `<style>@page{size:${paper};margin:${margin}mm}@media screen{html{background:#fff}body{margin:${margin}mm auto}}</style>\n<style>`)
+}
+
 export function useFolio(options: Options) {
   const file = ref<'index.html' | 'style.css'>()
   const draft = ref<Folio>()
@@ -30,6 +35,11 @@ export function useFolio(options: Options) {
   const composing = ref(false)
   const includeSource = ref(true)
   const pdf = shallowRef<{ bytes: Blob; source: string }>()
+  // Só o WebKitGTK gera o PDF direto. Nos demais, a prévia é o HTML corrido e o
+  // PDF sai pelo diálogo de impressão do sistema.
+  const viaDialog = /Windows|Macintosh/.test(typeof navigator === 'undefined' ? '' : navigator.userAgent)
+  const page = shallowRef<{ url: string; source: string }>()
+  let version = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   let dirty = false
 
@@ -37,7 +47,7 @@ export function useFolio(options: Options) {
   const source = computed(() =>
     JSON.stringify([draft.value, options.scores.value, options.booklet.value, options.engraving.value, options.ids.value]),
   )
-  const outdated = computed(() => pdf.value?.source !== source.value)
+  const outdated = computed(() => (viaDialog ? page : pdf).value?.source !== source.value)
   const assets = computed(() => (draft.value ?? options.folio.value)?.assets ?? {})
 
   function cancel() {
@@ -49,7 +59,7 @@ export function useFolio(options: Options) {
     dirty = false
     draft.value = undefined
     file.value = undefined
-    pdf.value = undefined
+    pdf.value = page.value = undefined
     error.value = status.value = ''
   }
   watch(options.opened, reset)
@@ -148,6 +158,12 @@ export function useFolio(options: Options) {
         options.engraving.value,
         options.ids.value,
       )
+      if (viaDialog) {
+        const url = await invoke<string>('folio_page', { html: printable(html, folio) })
+        page.value = { url: url + '?v=' + ++version, source: current }
+        error.value = ''
+        return
+      }
       const bytes = await invoke<ArrayBuffer>('folio_pdf', {
         html,
         paper: folio.paper,
@@ -159,6 +175,15 @@ export function useFolio(options: Options) {
       error.value = reason instanceof Error ? reason.message : String(reason)
     } finally {
       composing.value = false
+    }
+  }
+
+  async function printDialog() {
+    if (!page.value || outdated.value || !(await flush())) return
+    try {
+      await invoke('folio_print_dialog')
+    } catch (reason) {
+      error.value = String(reason)
     }
   }
 
@@ -184,7 +209,7 @@ export function useFolio(options: Options) {
 
   return {
     file, draft, error, status, composing, includeSource, pdf, source, outdated, assets,
-    open, close, change, flush, directive, addImage, removeImage, compose, exportPdf,
+    open, close, change, flush, directive, addImage, removeImage, compose, exportPdf, viaDialog, page, printDialog,
   }
 }
 

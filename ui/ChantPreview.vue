@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t as translate } from './i18n'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import type { Clean } from './clean'
 
 const props = defineProps<{ id: number; clean: Clean }>()

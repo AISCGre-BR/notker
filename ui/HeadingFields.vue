@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from './i18n'
 // Título e subtítulo no próprio painel. Cada campo é gravado ao sair dele ou com Enter.
 import { computed, ref } from 'vue'
 import { headingFields, modeField, officeParts, type HeaderChange } from './headings'
@@ -39,7 +40,7 @@ function set(name: string, event: Event) {
     </datalist>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
     <button class="sc-btn" type="button" :disabled="disabled" @click="emit('more')">
-      Todos os dados da peça…
+      {{ t('Todos os dados da peça…') }}
     </button>
   </div>
 </template>

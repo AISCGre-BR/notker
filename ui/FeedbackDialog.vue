@@ -1,30 +1,36 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { computed, onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import {
   feedbackDraft as text,
   feedbackEmail,
   feedbackKinds,
   mailLink,
   reportText,
+  withoutImages,
   type FeedbackKind,
 } from './feedback'
+import { errorReport } from './errors'
 
-const props = defineProps<{ kind: FeedbackKind; score: boolean; lastError: string }>()
+const props = defineProps<{ kind: FeedbackKind; score: boolean; lastError: string; document?: string; project?: boolean; piece?: number }>()
 const emit = defineEmits<{ close: [] }>()
 const kind = ref(props.kind)
 const technical = ref(true)
-const attach = ref(false)
+const attach = ref<'' | 'piece' | 'project'>('')
 const version = ref('')
+const panics = ref('')
 const gabc = ref('')
+const file = ref('')
 const status = ref('')
 const error = ref('')
 const field = ref<HTMLTextAreaElement>()
 onMounted(async () => {
   field.value?.focus()
   version.value = await getVersion().catch(() => '')
+  panics.value = await invoke<string>('internal_failures').catch(() => '')
 })
 const report = computed(() =>
   reportText({
@@ -35,29 +41,41 @@ const report = computed(() =>
         version.value +
         '\n' +
         navigator.userAgent +
-        (props.lastError ? '\nÚltimo erro: ' + props.lastError : '')
+        (props.document ? '\nDocumento: ' + props.document : '') +
+        (props.lastError ? '\nÚltimo erro: ' + props.lastError : '') +
+        (errorReport() ? '\n\nErros recentes:\n' + errorReport() : '') +
+        (panics.value ? '\n\nFalhas internas:\n' + panics.value : '')
       : undefined,
-    gabc: attach.value ? gabc.value : undefined,
+    gabc: attach.value === 'piece' ? gabc.value : undefined,
+    project: attach.value === 'project' ? file.value : undefined,
   }),
 )
-async function toggleScore() {
+async function read() {
   error.value = ''
-  if (!attach.value) return
+  const choice = attach.value
+  if (!choice) return
   try {
-    gabc.value = (await invoke<[string, string]>('recovery_text'))[0]
+    // `recovery_text` devolve o documento aberto inteiro.
+    if (choice === 'piece' && props.project)
+      gabc.value = (await invoke<[string]>('gabc_source', { piece: props.piece ?? 0 }))[0]
+    else {
+      const text = (await invoke<[string, string]>('recovery_text'))[0]
+      if (choice === 'project') file.value = withoutImages(text)
+      else gabc.value = text
+    }
   } catch (e) {
-    attach.value = false
-    error.value = 'Não foi possível ler a partitura. ' + String(e)
+    attach.value = ''
+    error.value = translate('Não foi possível ler a partitura. ') + String(e)
   }
 }
 async function copy() {
   status.value = error.value = ''
   try {
     await navigator.clipboard.writeText(report.value)
-    status.value = 'Relato copiado. Cole-o na mensagem que você vai enviar.'
+    status.value = translate('Relato copiado. Cole-o na mensagem que você vai enviar.')
     return true
   } catch {
-    error.value = 'Não foi possível copiar. Abra a prévia e selecione o texto.'
+    error.value = translate('Não foi possível copiar. Abra a prévia e selecione o texto.')
     return false
   }
 }
@@ -78,7 +96,7 @@ async function send() {
 
 <template>
   <div class="overlay sc-backdrop" @keydown.esc.stop="emit('close')">
-    <section
+    <section v-dialog
       class="sc-dialog wide-dialog"
       role="dialog"
       aria-modal="true"
@@ -86,7 +104,7 @@ async function send() {
     >
       <h2 id="feedback-title" class="sc-dialog__title">{{ translate('Enviar sugestão ou problema') }}</h2>
       <div class="dialog-body">
-        <div class="sc-seg kinds" role="group" aria-label="Tipo de relato">
+        <div class="sc-seg kinds" role="group" :aria-label="translate('Tipo de relato')">
           <button
             v-for="(label, id) in feedbackKinds"
             :key="id"
@@ -98,16 +116,23 @@ async function send() {
         </div>
         <label for="feedback-text">{{
           kind === 'problem'
-            ? 'O que você fez, o que esperava e o que aconteceu?'
-            : 'O que você gostaria de fazer no Notker?'
+            ? translate('O que você fez, o que esperava e o que aconteceu?')
+            : translate('O que você gostaria de fazer no Notker?')
         }}</label>
         <textarea id="feedback-text" ref="field" v-model="text" class="sc-textarea" rows="6" />
         <label class="check">
-          <input v-model="technical" type="checkbox" />Incluir a versão, o sistema e o último erro
+          <input v-model="technical" type="checkbox" />{{ translate('Incluir a versão, o sistema e os erros recentes') }}
         </label>
-        <label v-if="score" class="check">
-          <input v-model="attach" type="checkbox" @change="toggleScore" />Incluir o GABC da
-          partitura aberta
+        <label v-if="score && project" class="check">
+          {{ translate('Anexar ao relato') }}
+          <select v-model="attach" class="sc-select" data-attach @change="read">
+            <option value="">{{ translate('Nada') }}</option>
+            <option value="piece">{{ translate('A peça aberta (GABC)') }}</option>
+            <option value="project">{{ translate('O projeto inteiro, sem as imagens') }}</option>
+          </select>
+        </label>
+        <label v-else-if="score" class="check">
+          <input type="checkbox" :checked="!!attach" @change="attach = ($event.target as HTMLInputElement).checked ? 'piece' : ''; read()" />{{ translate('Incluir o GABC da partitura aberta') }}
         </label>
         <details>
           <summary>{{ translate('Ver o que será enviado') }}</summary>
@@ -125,7 +150,7 @@ async function send() {
           :disabled="!text.trim()"
           @click="copy"
         >
-          Copiar relato
+          {{ translate('Copiar relato') }}
         </button>
         <button
           v-if="feedbackEmail"
@@ -133,7 +158,7 @@ async function send() {
           :disabled="!text.trim()"
           @click="send"
         >
-          Abrir no e-mail
+          {{ translate('Abrir no e-mail') }}
         </button>
       </div>
     </section>

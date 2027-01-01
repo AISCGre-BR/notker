@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { tourSteps } from './tour'
@@ -75,7 +76,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', relocate))
 <template>
   <div class="tour" :class="{ plain: !spot }" @keydown="key">
     <div v-if="spot" class="spot" :style="spot"></div>
-    <section
+    <section v-dialog
       ref="card"
       class="sc-dialog"
       role="dialog"

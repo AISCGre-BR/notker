@@ -54,8 +54,8 @@ async function follow(event: MouseEvent) {
       </div>
       <button
         class="sc-btn sc-btn--icon"
-        aria-label="Fechar ajuda"
-        title="Fechar ajuda"
+        :aria-label="translate('Fechar ajuda')"
+        :title="translate('Fechar ajuda')"
         @click="emit('close')"
       >
         <X />

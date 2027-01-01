@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { onBeforeUnmount, onMounted } from 'vue'
 
@@ -42,7 +43,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')">
-    <section class="sc-dialog wide-dialog" role="dialog" aria-modal="true" :aria-label="translate('Como fazer')">
+    <section v-dialog class="sc-dialog wide-dialog" role="dialog" aria-modal="true" :aria-label="translate('Como fazer')">
       <h2 class="sc-dialog__title">{{ translate('Como fazer') }}</h2>
       <dl class="dialog-body">
         <template v-for="[title, text] in tasks" :key="title">

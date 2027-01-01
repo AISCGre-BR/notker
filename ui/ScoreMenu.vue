@@ -105,7 +105,7 @@ function arrows(event: KeyboardEvent) {
       ref="box"
       class="popup sc-menu"
       role="dialog"
-      aria-label="Menu da pauta"
+      :aria-label="translate('Menu da pauta')"
       tabindex="-1"
       :style="{ left: place.left + 'px', top: place.top + 'px' }"
       @contextmenu.prevent
@@ -115,7 +115,7 @@ function arrows(event: KeyboardEvent) {
       <strong>{{ title }}</strong>
       <fieldset :disabled="busy">
         <button v-if="sign" @click="emit('run', 'removeSign')">
-          {{ sign.kind === 'break' ? 'Desfazer a quebra de linha' : 'Remover sinal da pauta' }}
+          {{ sign.kind === 'break' ? translate('Desfazer a quebra de linha') : translate('Remover sinal da pauta') }}
         </button>
         <template v-else-if="text">
           <button v-if="text.count === 1" @click="emit('run', 'text')">{{ translate('Editar…') }}</button>
@@ -140,10 +140,10 @@ function arrows(event: KeyboardEvent) {
                 Mora
               </button>
               <button :aria-pressed="held((n) => n.horizontal)" @click="emit('edit', 'horizontal')">
-                Episema H
+                {{ translate('Episema H') }}
               </button>
               <button :aria-pressed="held((n) => n.vertical)" @click="emit('edit', 'vertical')">
-                Episema V
+                {{ translate('Episema V') }}
               </button>
             </div>
             <template v-if="notes.length < 2">
@@ -153,10 +153,10 @@ function arrows(event: KeyboardEvent) {
               <button @click="emit('run', 'comment')">{{ translate('Comentário…') }}</button>
               <hr />
               <button v-if="notes.length" @click="emit('edit', 'insert')">
-                Acrescentar nota <kbd>Insert</kbd>
+                {{ translate('Acrescentar nota') }} <kbd>Insert</kbd>
               </button>
               <button v-if="lineBreak" @click="emit('run', 'break')">
-                {{ lineBreak === 'undo' ? 'Desfazer a quebra de linha' : 'Quebra de linha aqui' }}
+                {{ lineBreak === 'undo' ? translate('Desfazer a quebra de linha') : translate('Quebra de linha aqui') }}
                 <kbd>Ctrl+Enter</kbd>
               </button>
             </template>

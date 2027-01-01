@@ -14,6 +14,8 @@ await build({
 const { mailLink, reportText } = await import('../target/feedback/feedback.mjs')
 const report = { kind: 'problem', text: ' Não toca & trava ' }
 assert.equal(reportText(report), 'Não toca & trava')
+const project = reportText({ ...report, project: '{"src":"data:image/png;base64,AAAA+/9=","n":1}' })
+assert.match(project, /--- Projeto ---\n\{"src":"data:\(imagem omitida\)","n":1\}$/)
 const full = reportText({ ...report, details: 'Notker 0.2.0', gabc: '%%\n(c4) A(g)\n' })
 assert(full.includes('Notker 0.2.0') && full.endsWith('(c4) A(g)'))
 

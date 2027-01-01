@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { computed, onMounted, ref } from 'vue'
 import { bareLyric, withLyric } from './textInk'
@@ -38,7 +39,7 @@ function apply() {
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
-    <form
+    <form v-dialog
       class="sc-dialog"
       role="dialog"
       aria-modal="true"
@@ -48,14 +49,14 @@ function apply() {
       <h2 id="split-title" class="sc-dialog__title">{{ translate('Dividir sílaba') }}</h2>
       <div class="dialog-body dense">
         <label
-          >{{ translate('Primeira sílaba') }} <input ref="field" v-model="left" aria-label="Primeira sílaba"
+          >{{ translate('Primeira sílaba') }} <input ref="field" v-model="left" :aria-label="translate('Primeira sílaba')"
         /></label>
-        <label>{{ translate('Segunda sílaba') }} <input v-model="right" aria-label="Segunda sílaba" /></label>
+        <label>{{ translate('Segunda sílaba') }} <input v-model="right" :aria-label="translate('Segunda sílaba')" /></label>
         <label
-          >A segunda começa na
-          <select v-model.number="split" aria-label="Dividir antes da nota">
+          >{{ translate('A segunda começa na') }}
+          <select v-model.number="split" :aria-label="translate('Dividir antes da nota')">
             <option v-for="(n, i) in notes.slice(1)" :key="n.index" :value="i + 1">
-              {{ i + 2 }}ª nota · {{ pitchNames[n.pitch ?? ''] || n.position }}
+              {{ i + 2 }}{{ translate('ª nota ·') }} {{ pitchNames[n.pitch ?? ''] || n.position }}
             </option>
           </select></label
         >

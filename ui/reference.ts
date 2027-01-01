@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
 export type ReferenceSource = {

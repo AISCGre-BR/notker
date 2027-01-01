@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef, watch, onBeforeUnmount, type Ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
+import { failedAction } from './errors'
 import { listen } from '@tauri-apps/api/event'
 import { applyPagePatch, type PagePatch } from './pagePatch'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -270,7 +271,8 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     try {
       return await task()
     } catch (e) {
-      fail(t(String(e)))
+      const action = failedAction(String(e))
+      fail(action ? `${t(action)}: ${t(String(e))}` : t(String(e)))
     } finally {
       busy.value = false
     }

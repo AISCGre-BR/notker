@@ -13,8 +13,8 @@ const emit = defineEmits<{ close: []; report: [] }>()
     <button class="sc-toast__act" @click="emit('report')">{{ translate('Relatar') }}</button>
     <button
       class="sc-toast__act"
-      aria-label="Fechar aviso"
-      title="Fechar aviso"
+      :aria-label="translate('Fechar aviso')"
+      :title="translate('Fechar aviso')"
       @click="emit('close')"
     >
       <X />

@@ -51,7 +51,7 @@ function key(e: KeyboardEvent) {
     <input
       ref="input"
       class="sc-input"
-      aria-label="Sílaba na pauta"
+      :aria-label="translate('Sílaba na pauta')"
       v-model="text"
       :disabled="busy"
       autocomplete="off"
@@ -59,7 +59,7 @@ function key(e: KeyboardEvent) {
     <button
       class="sc-btn sc-btn--icon sc-btn--tonal"
       :aria-label="translate('Aplicar')"
-      title="Aplicar (Enter)"
+      :title="translate('Aplicar (Enter)')"
       :disabled="busy"
     >
       <Check />
@@ -68,7 +68,7 @@ function key(e: KeyboardEvent) {
       type="button"
       class="sc-btn sc-btn--icon"
       :aria-label="translate('Cancelar')"
-      title="Cancelar (Esc)"
+      :title="translate('Cancelar (Esc)')"
       @click="emit('close')"
     >
       <X />

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import {
   ArrowUp,
   ArrowDown,
@@ -184,7 +185,7 @@ function keydown(e: KeyboardEvent) {
 onMounted(() => panel.value?.focus())
 </script>
 <template>
-  <section
+  <section v-dialog
     ref="panel"
     tabindex="-1"
     class="print-preview"
@@ -276,7 +277,7 @@ onMounted(() => panel.value?.focus())
           :aria-label="translate('Remover da impressão')"
           :title="translate('Remover da impressão')" @click="move(i, 0)"><X /></button>
       </div>
-      <button class="wide" @click="perform('append')"><Plus />{{ glySupport ? 'Adicionar GABC ou GLY…' : 'Adicionar GABC…' }}</button>
+      <button class="wide" @click="perform('append')"><Plus />{{ glySupport ? translate('Adicionar GABC ou GLY…') : 'Adicionar GABC…' }}</button>
       <button v-if="scores.length > 1" class="wide" @click="items = [...scores]">
         {{ translate('Usar só a coleção aberta') }} ({{ scores.length }})
       </button>

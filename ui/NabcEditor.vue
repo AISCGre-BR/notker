@@ -121,7 +121,7 @@ function label(i: number) {
 </script>
 <template>
   <div v-if="segments.length" class="ancient">
-    <select v-model.number="segment" aria-label="Segmento da sílaba">
+    <select v-model.number="segment" :aria-label="translate('Segmento da sílaba')">
       <option v-for="(_, i) in segments" :key="i" :value="i">{{ label(i) }}</option>
     </select>
     <button
@@ -130,7 +130,7 @@ function label(i: number) {
       :aria-expanded="aligning"
       @click="aligning = !aligning"
     >
-      {{ aligning ? 'Voltar à transcrição' : 'Ajustar alinhamento' }}
+      {{ aligning ? translate('Voltar à transcrição') : translate('Ajustar alinhamento') }}
     </button>
     <template v-if="!aligning">
       <div class="sc-seg">
@@ -151,7 +151,7 @@ function label(i: number) {
         :font-family="font"
         :fill="layerColor(engraving, font)"
         font-size="32"
-        aria-label="Prévia NABC"
+        :aria-label="translate('Prévia NABC')"
       >
         <text
           v-for="(sign, i) in run.signs"
@@ -169,18 +169,17 @@ function label(i: number) {
         <input
           v-model="value"
           @input="selected = undefined"
-          aria-label="Transcrição NABC"
-          placeholder="Campo vazio"
+          :aria-label="translate('Transcrição NABC')"
+          :placeholder="translate('Campo vazio')"
           spellcheck="false"
         /><button @click="value = ''">{{ translate('Limpar') }}</button>
       </div>
       <small v-if="run.unsupported.length" role="alert"
-        >Sem desenho para {{ run.unsupported.join(', ') }}. O código será preservado e aparecerá
-        como ?.</small
+        >{{ translate('Sem desenho para') }} {{ run.unsupported.join(', ') }}{{ translate('. O código será preservado e aparecerá como ?.') }}</small
       >
       <small v-if="hidden">{{ translate('Camada oculta em Aparência.') }}</small>
       <div v-if="unit" class="field">
-        <select v-model.number="activeIndex" aria-label="Neuma do campo NABC">
+        <select v-model.number="activeIndex" :aria-label="translate('Neuma do campo NABC')">
           <option v-for="(u, i) in run.units" :key="i" :value="i">
             {{ i + 1 }} · {{ u.code }}
           </option>
@@ -202,7 +201,7 @@ function label(i: number) {
         :disabled="!changes.length"
         @click="emit('change', { type: 'nabc', group: target.group, updates: changes })"
       >
-        Aplicar NABC
+        {{ translate('Aplicar NABC') }}
       </button>
     </template>
     <small v-else-if="(score.nabcLines ?? 0) > 2"
@@ -210,17 +209,16 @@ function label(i: number) {
     >
     <template v-else>
       <small
-        >A letra e a ordem das notas serão preservadas. O agrupamento das notas quadradas pode
-        mudar.</small
+        >{{ translate('A letra e a ordem das notas serão preservadas. O agrupamento das notas quadradas pode mudar.') }}</small
       >
       <template v-if="pair">
-        <strong>Segmentos {{ left + 1 }} e {{ left + 2 }}</strong>
+        <strong>{{ translate('Segmentos') }} {{ left + 1 }} e {{ left + 2 }}</strong>
         <template
           v-if="
             pair.pitches.length > 1 && (pair.pitches.length > 2 || !pair.a.count || !pair.b.count)
           "
         >
-          <select v-model.number="boundary" aria-label="Nova divisão das notas">
+          <select v-model.number="boundary" :aria-label="translate('Nova divisão das notas')">
             <option v-for="i in pair.pitches.length - 1" :key="i" :value="i">
               {{ pair.pitches.slice(0, i) }} | {{ pair.pitches.slice(i) }}
             </option>
@@ -232,24 +230,24 @@ function label(i: number) {
             :disabled="!boundary || boundary >= pair.pitches.length || boundary === pair.a.count"
             @click="align(boundary)"
           >
-            Mover divisão
+            {{ translate('Mover divisão') }}
           </button>
         </template>
-        <strong>Após a união · {{ pair.pitches || 'sem notas' }}</strong>
+        <strong>{{ translate('Após a união ·') }} {{ pair.pitches || 'sem notas' }}</strong>
         <small v-for="item in pair.layers" :key="item.name">
           {{ item.name }} · {{ [item.first, item.second].filter(Boolean).join('/') || '—' }}
         </small>
         <button @click="align(null)">{{ translate('Unir segmentos') }}</button>
       </template>
       <template v-if="split.length">
-        <strong>Separar o segmento {{ segment + 1 }}</strong>
+        <strong>{{ translate('Separar o segmento') }} {{ segment + 1 }}</strong>
         <small>{{ translate('As transcrições ficam no primeiro trecho.') }}</small>
         <button
           v-for="n in split"
           :key="n.index"
           @click="emit('change', { type: 'splitNabc', index: n.index })"
         >
-          Separar antes da nota {{ n.index + 1 }} ({{ n.position }})
+          {{ translate('Separar antes da nota') }} {{ n.index + 1 }} ({{ n.position }})
         </button>
       </template>
     </template>

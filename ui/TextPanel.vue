@@ -36,7 +36,7 @@ defineExpose({
 </script>
 
 <template>
-  <aside class="sc-panel text-panel" aria-label="Texto da peça" data-tour="text">
+  <aside class="sc-panel text-panel" :aria-label="translate('Texto da peça')" data-tour="text">
     <section :aria-label="translate('Letra')">
       <h2>{{ translate('Letra') }}</h2>
       <SyllableField
@@ -60,7 +60,7 @@ defineExpose({
         ref="translationField"
         v-model="translation"
         name="Tradução em sílabas"
-        placeholder="Se-nhor, ten-de pi-e-da-de de nós"
+        :placeholder="translate('Se-nhor, ten-de pi-e-da-de de nós')"
         :slots="translated"
         :invalid="invalidSign(translation)"
         excess-note="a letra tem"
@@ -71,7 +71,7 @@ defineExpose({
         @save="emit('save')"
       />
     </section>
-    <section aria-label="Título e dados">
+    <section :aria-label="translate('Título e dados')">
       <h2>{{ translate('Título e dados') }}</h2>
       <HeadingFields
         with-mode

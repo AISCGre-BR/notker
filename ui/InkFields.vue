@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from './i18n'
 // Cor e tamanho de um texto só. Vazios, valem os do estilo da partitura.
 import { RotateCcw } from '@lucide/vue'
 import ColorField from './ColorField.vue'
@@ -17,7 +18,7 @@ function resize(event: Event) {
 <template>
   <span class="ink">
     <ColorField
-      label="Cor deste texto"
+      :label="t('Cor deste texto')"
       :model-value="ink.color ?? base.color"
       :disabled="disabled"
       @commit="emit('change', { color: $event })"
@@ -28,8 +29,8 @@ function resize(event: Event) {
       max="72"
       step="0.5"
       :value="ink.points ?? base.points"
-      aria-label="Tamanho deste texto, em pontos"
-      title="Tamanho, em pontos"
+      :aria-label="t('Tamanho deste texto, em pontos')"
+      :title="t('Tamanho, em pontos')"
       :disabled="disabled"
       @change="resize"
       @keydown.enter.prevent.stop="($event.target as HTMLInputElement).blur()"
@@ -38,8 +39,8 @@ function resize(event: Event) {
       v-if="ink.color || ink.points"
       type="button"
       class="sc-btn sc-btn--icon"
-      aria-label="Voltar ao estilo da partitura"
-      title="Voltar à cor e ao tamanho do estilo"
+      :aria-label="t('Voltar ao estilo da partitura')"
+      :title="t('Voltar à cor e ao tamanho do estilo')"
       :disabled="disabled"
       @click="emit('change', { color: undefined, points: undefined })"
     >

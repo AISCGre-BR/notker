@@ -71,8 +71,8 @@ async function key(event: KeyboardEvent) {
       <Search /><input
         ref="field"
         v-model="query"
-        placeholder="Buscar fonte"
-        :aria-label="'Buscar ' + label.toLowerCase()"
+        :placeholder="translate('Buscar fonte')"
+        :aria-label="translate('Buscar ') + label.toLowerCase()"
         role="combobox"
         aria-expanded="true"
         spellcheck="false"

@@ -78,7 +78,7 @@ function keys(event: KeyboardEvent) {
     <ImagePreview v-if="image" :name="image" :src="files.assets[image]" @close="emit('closeImage')" />
     <section v-else-if="view !== 2" class="preview sc-panel" :aria-label="t('Prévia do folheto')">
       <div class="sc-panel__head">
-        <h2 class="sc-panel__title">{{ t('Prévia do folheto') }}</h2>
+        <h2 class="sc-panel__title">{{ t('Prévia do folheto') }} <small>({{ t('Experimental') }})</small></h2>
         <label>{{ t('Papel') }}
           <select :value="files.draft?.paper"
             @change="files.change({ paper: ($event.target as HTMLSelectElement).value as 'A4' | 'A5' })">
@@ -89,8 +89,11 @@ function keys(event: KeyboardEvent) {
           <input type="number" min="5" max="30" :value="files.draft?.margin"
             @change="files.change({ margin: Math.min(30, Math.max(5, Math.round(Number(($event.target as HTMLInputElement).value) || 14))) })" />
         </label>
-        <label><input v-model="files.includeSource" type="checkbox" /> {{ t('Incluir GABC') }}</label>
-        <button class="sc-btn sc-btn--filled" :disabled="!files.pdf || files.outdated" @click="files.exportPdf()">
+        <button v-if="files.viaDialog" class="sc-btn sc-btn--filled" :disabled="!files.page || files.outdated" @click="files.printDialog()">
+          {{ t('Imprimir / salvar PDF') }}
+        </button>
+        <label v-if="!files.viaDialog"><input v-model="files.includeSource" type="checkbox" /> {{ t('Incluir GABC') }}</label>
+        <button v-if="!files.viaDialog" class="sc-btn sc-btn--filled" :disabled="!files.pdf || files.outdated" @click="files.exportPdf()">
           {{ t('Exportar PDF') }}
         </button>
       </div>
@@ -98,7 +101,11 @@ function keys(event: KeyboardEvent) {
       <p v-else role="status">
         {{ files.composing ? t('Aguarde…') : files.outdated ? t('A prévia está desatualizada.') : files.status }}
       </p>
-      <div class="pages">
+      <template v-if="files.viaDialog">
+        <p>{{ t('A paginação aparece no diálogo de impressão.') }}</p>
+        <iframe v-if="files.page" :src="files.page.url" sandbox="" :title="t('Prévia do folheto')" />
+      </template>
+      <div v-else class="pages">
         <canvas v-for="page in pages" :key="page" ref="canvases" />
       </div>
     </section>
@@ -148,6 +155,7 @@ function keys(event: KeyboardEvent) {
 input[type='number'] { width: 4.5em; }
 p { margin: 0; padding: 4px 14px; font-size: 12px; min-height: 1.6em; }
 .error { color: var(--danger); }
+iframe { flex: 1; min-height: 0; border: 0; background: #fff; }
 .floating { position: absolute; bottom: 60px; left: 26px; right: 26px; z-index: 1; font-size: 12px; }
 .pages { flex: 1; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px; }
 canvas { width: 100%; max-width: 640px; flex-shrink: 0; background: white; box-shadow: 0 1px 6px #0003; }

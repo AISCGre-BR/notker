@@ -1,6 +1,6 @@
 // As fontes do sistema entram no mesmo registro das embutidas. Assim a medição,
 // a tela, o SVG e o PDF usam os mesmos bytes, mesmo em outro computador.
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import { files, knownFont } from './fontData'
 import { fontPath, fontRoles, loadedFonts } from './fonts'
 

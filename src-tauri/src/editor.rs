@@ -673,6 +673,83 @@ mod tests {
         }
     }
 
+    /// `cargo test --release -p notker-desktop command_benchmark -- --ignored --nocapture`
+    #[test]
+    #[ignore = "medição local, sem limiar de tempo dependente da máquina"]
+    fn command_benchmark() {
+        use crate::edit::{Edit, edit_group};
+        use crate::lyrics::{LyricChange, change_lyrics};
+        use std::{hint::black_box, time::Instant};
+        fn median<T>(mut run: impl FnMut() -> T) -> (f64, T) {
+            let mut times = Vec::new();
+            let mut last = None;
+            for _ in 0..7 {
+                let start = Instant::now();
+                let value = black_box(run());
+                times.push(start.elapsed().as_secs_f64() * 1000.0);
+                last = Some(value);
+            }
+            times.sort_by(f64::total_cmp);
+            (times[3], last.unwrap())
+        }
+        for (name, headers, word) in [
+            ("quadrada", "", "A(gh) la(ih) "),
+            ("triplex", "nabc-lines: 2;\n", "A(gh|pe|pe) la(ih|cl|cl) "),
+        ] {
+            for notes in [300usize, 1200, 4800] {
+                let source = format!("{headers}%%\n(c4) {} (::)", word.repeat(notes / 4));
+                let mut editor = Editor::default();
+                editor.load(Revision::parse(Format::Gabc, &source).unwrap());
+                let base = editor.revision();
+                let middle = notes / 4;
+                println!("\n{name}, {notes} notas, GABC de {} KB", source.len() / 1024);
+                let (ms, _) = median(|| Revision::parse(Format::Gabc, &source).unwrap());
+                println!("  ler GABC              {ms:9.2} ms");
+                let (ms, view) = median(|| editor.view());
+                println!("  projetar tudo         {ms:9.2} ms");
+                let (ms, bytes) = median(|| serde_json::to_vec(&view).unwrap().len());
+                println!("  serializar resposta   {ms:9.2} ms  ({} KB)", bytes / 1024);
+                let mut report = |label: &str, run: &mut dyn FnMut(&mut Editor)| {
+                    let mut times = Vec::new();
+                    for _ in 0..7 {
+                        editor.load(Revision::clone(&base));
+                        let start = Instant::now();
+                        run(&mut editor);
+                        times.push(start.elapsed().as_secs_f64() * 1000.0);
+                    }
+                    times.sort_by(f64::total_cmp);
+                    println!("  {label:<22}{:9.2} ms", times[3]);
+                };
+                report("mudar altura (patch)", &mut |e| {
+                    let revision = e.generation;
+                    black_box(e.edit_compact(0, Some(revision), |s| edit_group(s, middle, Edit::Step(1))).unwrap());
+                });
+                report("inserir nota", &mut |e| {
+                    black_box(e.edit(0, |s| edit_group(s, middle, Edit::Insert)).unwrap());
+                });
+                report("mudar letra", &mut |e| {
+                    let change = LyricChange { group: middle / 2, lyric: "Lu".into(), joined: false, append: false };
+                    black_box(e.edit(0, |s| change_lyrics(s, vec![change])).unwrap());
+                });
+                report("desfazer (com ida)", &mut |e| {
+                    black_box(e.edit(0, |s| edit_group(s, middle, Edit::Step(1))).unwrap());
+                    black_box(e.history(false));
+                });
+                let changed = source.replacen("A(gh", "O(gh", 1);
+                report("aplicar GABC", &mut |e| {
+                    black_box(positions(&changed).unwrap());
+                    black_box(apply_text(e, 0, &changed).unwrap());
+                });
+                report("gerar para salvar", &mut |e| {
+                    black_box(e.revision().write(Format::Gabc).unwrap());
+                });
+                report("texto de recuperação", &mut |e| {
+                    black_box(e.revision().gabc_source(0).unwrap());
+                });
+            }
+        }
+    }
+
     #[test]
     fn metadata_uses_one_revision_and_leaves_music_and_unknown_fields_intact() {
         let mut editor = Editor::default();

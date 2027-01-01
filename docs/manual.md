@@ -695,14 +695,18 @@ a impressão atual; para guardá-las, edite o conteúdo na partitura. O conteúd
 editorial está na composição de PDF e impressão, não nas exportações de uma
 partitura isolada em GABC, LaTeX, SVG ou PNG, nem na vista moderna.
 
-#### Folheto em HTML e CSS (experimental, só no Linux)
+#### Folheto em HTML e CSS (experimental)
+
+Recurso experimental: o folheto é editado pelo código, sem edição visual, e o
+formato ainda pode mudar. Guarde uma cópia do projeto.
 
 Em um projeto, o painel lateral ganha a aba **Projeto**, com os cantos e
 **Arquivos do projeto**. Abra
 `index.html` (conteúdo e ordem) ou `style.css` (aparência); o menu de arquivo e a
-busca também oferecem o comando **Folheto HTML e CSS** quando há um projeto. A prévia ocupa o lugar da partitura e o código, o do
+busca também oferecem o comando **Folheto HTML e CSS (experimental)** quando há um projeto. A prévia ocupa o lugar da partitura e o código, o do
 GABC; os botões de vista mostram os dois ou um deles. Clique em um canto para
-voltar à partitura.
+voltar à partitura. A composição é feita somente pelo código; não há edição
+visual dos blocos na prévia.
 
 Cada canto entra com `<notker-chant ref="c1"></notker-chant>`, em que `c1` é o
 ID fixo do canto: renomear ou mover não quebra a referência. Com o `index.html`
@@ -711,13 +715,19 @@ canto, uma imagem ou uma quebra de página. Para uma imagem, use **Adicionar ima
 de até 4 MB) e cite o nome dela: `<img src="capa.png" alt="Capa">`. O código é
 guardado no projeto enquanto você digita, com **Desfazer** e **Salvar** como no
 restante do app. A prévia se atualiza quando a digitação para; com ela em dia,
-use **Exportar PDF**. A janela tem no máximo três colunas: painel lateral, centro e direita (código,
+use **Exportar PDF**. No Windows e no macOS, a prévia mostra o folheto corrido,
+sem divisão de páginas: use **Imprimir / salvar PDF** e escolha no diálogo do
+sistema o papel, as margens e, se quiser um arquivo, a opção de salvar em PDF.
+Desative cabeçalhos e rodapés, se o diálogo os oferecer. Esse PDF não guarda o
+GABC, e esse caminho ainda não foi testado nesses sistemas. A janela tem no máximo três colunas: painel lateral, centro e direita (código,
 referência ou ajuda). Arraste as divisórias entre elas para mudar as larguras.
 
 **Novo projeto…** pede onde salvar o arquivo, que passa a aparecer nos recentes.
 Numa partitura avulsa, os comandos que dependem de um projeto ficam ocultos.
 Um projeto com folheto não abre em versões anteriores do
-Notker, portanto guarde uma cópia antes se precisar.
+Notker, portanto guarde uma cópia antes se precisar. O arquivo `.notker`
+registra a versão do app que o gravou pela última vez; ao abrir um formato
+mais novo, o Notker informa essa versão e pede a atualização.
 
 São aceitos títulos, parágrafos, divisões, listas, tabelas, ênfases e os
 atributos `class`, `id`, `style`, `lang`, `colspan` e `rowspan`. Ainda não há
@@ -910,17 +920,25 @@ versão. A biblioteca Rust é descrita no
 [guia de desenvolvimento](desenvolvimento.md#modelo-musical-em-rust).
 
 Para testes com usuários, defina `NOTKER_SESSAO` com um caminho de arquivo: o
-app registra cliques, teclas e a partitura, e avisa na barra de menus.
+app registra cliques, teclas e a partitura, e avisa na barra de menus. Também
+anota quanto demora cada comando de edição (`tempo`: resposta e redesenho, em ms).
 <!-- fim -->
 
 ## Enviar sugestão ou problema
 
 **Ajuda → Enviar sugestão ou problema** abre uma janela para escrever o relato. Você
-escolhe se inclui os dados técnicos e o GABC da partitura, confere em **Ver o que será
+escolhe se inclui os dados técnicos e a partitura (num projeto, só a peça aberta ou o
+projeto inteiro, sem as imagens), confere em **Ver o que será
 enviado** e usa **Abrir no e-mail**, que prepara a mensagem no seu programa de e-mail. Sem um
 programa de e-mail, use **Copiar relato** e envie para giovanni.delchiaro@aiscgre.org.br. O Notker
 não envia nada sozinho. Quando uma operação falha, o aviso fica na tela até ser fechado, e **Relatar**
 abre a mesma janela.
+
+Os dados técnicos levam a versão, o sistema, o tamanho da partitura e os últimos erros,
+com a operação e a hora de cada um. O texto da música não entra, e o nome da pasta
+pessoal é trocado por `~`; outros nomes de pastas e arquivos podem aparecer. Confira
+antes de enviar. Se o app fechar sozinho, abra-o
+de novo e envie o relato: a falha interna fica registrada.
 
 ## Limites
 

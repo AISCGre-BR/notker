@@ -16,6 +16,7 @@ pub enum Format {
 /// Formato próprio do editor. Cada peça guarda o GABC integral, sem passagem pelo GLY.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ProjectFile {
+    /// Versão do formato: a menor que comporta o conteúdo (`FORMAT`, no máximo).
     pub version: u32,
     pub groups: Vec<ProjectGroup>,
     /// Folheto em HTML e CSS (v4). A música continua só em `chants`.
@@ -141,6 +142,28 @@ impl ProjectGroup {
     }
 }
 impl ProjectFile {
+    /// Maior versão de formato que este Notker entende.
+    pub const FORMAT: u32 = 4;
+
+    /// Confere a versão antes do restante: um formato futuro pode nem ter a
+    /// mesma estrutura. `notker` é a versão do app que gravou o arquivo.
+    fn check_format(source: &str) -> Result<(), String> {
+        #[derive(serde::Deserialize)]
+        struct Header {
+            version: u32,
+            notker: Option<String>,
+        }
+        match serde_json::from_str::<Header>(source) {
+            Ok(Header { version, notker }) if version > Self::FORMAT => {
+                let by = notker.map(|v| format!(" ({v})")).unwrap_or_default();
+                Err(format!(
+                    "Este projeto foi salvo por uma versão mais nova do Notker{by}. Atualize o Notker para abri-lo."
+                ))
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// Dá ID aos cantos que não têm (ou que repetem um), na ordem do projeto.
     fn assign_ids(&mut self) {
         if self.folio.is_none() {
@@ -164,9 +187,10 @@ impl ProjectFile {
     }
 
     pub fn read(source: &str) -> Result<Self, String> {
+        Self::check_format(source)?;
         let mut project: Self =
             serde_json::from_str(source).map_err(|e| format!("Projeto inválido: {e}"))?;
-        if !matches!(project.version, 1..=4)
+        if !matches!(project.version, 1..=Self::FORMAT)
             || project.groups.is_empty()
             || project.groups.iter().all(|g| g.chants.is_empty())
         {
@@ -250,6 +274,8 @@ impl ProjectFile {
         #[derive(serde::Serialize)]
         struct File<'a> {
             version: u32,
+            /// Versão do app que gravou o arquivo pela última vez.
+            notker: &'static str,
             groups: &'a [ProjectGroup],
             #[serde(skip_serializing_if = "Option::is_none")]
             folio: &'a Option<Folio>,
@@ -258,6 +284,7 @@ impl ProjectFile {
         }
         serde_json::to_string_pretty(&File {
             version,
+            notker: env!("CARGO_PKG_VERSION"),
             groups: &self.groups,
             folio: &self.folio,
             last_id: (self.last_id > 0).then_some(self.last_id),

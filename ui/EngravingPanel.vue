@@ -69,7 +69,7 @@ function resizeNabc(event: Event) {
   <div class="engraving dense">
     <slot>
       <button class="sc-btn sc-btn--elevated" @click="style = { ...defaults }">
-        <RotateCcw />Restaurar padrão
+        <RotateCcw />{{ translate('Restaurar padrão') }}
       </button>
     </slot>
     <details v-for="block in blocks" :key="block.name" v-bind="section(block.name)">
@@ -91,14 +91,14 @@ function resizeNabc(event: Event) {
         <label>{{ translate('Tamanho das cifras') }} <input type="number" step="any" :value="pixels('chordSize')" @change="update($event, 'chordSize')" /> px</label>
         <label v-for="[key, label, detail] in tones" :key="key">
           <span>{{ label }}<small>{{ detail }}</small></span>
-          <ColorField v-model="style[key]" :label="'Cor: ' + label" />
+          <ColorField v-model="style[key]" :label="translate('Cor: ') + label" />
         </label>
       </template>
     </details>
     <details v-bind="section('Pauta e notas')">
       <summary><ScoreIcon />{{ translate('Pauta e notas') }}</summary>
       <label
-        >Notação
+        >{{ translate('Notação') }}
         <select v-model="style.musicFont">
           <option v-for="name in musicFonts" :key="name" :value="name">
             {{ name[0].toUpperCase() + name.slice(1).replace('-op', ' OP') }}
@@ -106,13 +106,13 @@ function resizeNabc(event: Event) {
         </select>
       </label>
       <label v-for="[key, label] in inks" :key="key">
-        {{ label }} <ColorField v-model="style[key]" :label="'Cor: ' + label" />
+        {{ label }} <ColorField v-model="style[key]" :label="translate('Cor: ') + label" />
       </label>
     </details>
     <details v-bind="section('Composição')">
       <summary><LayoutTemplate />{{ translate('Composição') }}</summary>
       <label
-        >Capitular
+        >{{ translate('Capitular') }}
         <select v-model="style.initialLines">
           <option value="0">{{ translate('Na letra') }}</option>
           <option value="1">{{ translate('Uma pauta') }}</option>
@@ -120,7 +120,7 @@ function resizeNabc(event: Event) {
         </select>
       </label>
       <label
-        >Alinhar pela
+        >{{ translate('Alinhar pela') }}
         <select v-model="style.centering">
           <option value="vowel">{{ translate('Vogal') }}</option>
           <option value="syllable">{{ translate('Sílaba') }}</option>
@@ -136,7 +136,7 @@ function resizeNabc(event: Event) {
         </select>
       </label>
       <label
-        >Última pauta
+        >{{ translate('Última pauta') }}
         <select v-model="style.lastLine">
           <option value="full">{{ translate('Completa') }}</option>
           <option value="short">{{ translate('Abreviada') }}</option>
@@ -159,8 +159,7 @@ function resizeNabc(event: Event) {
     <details v-bind="section('Dimensões e espaços')">
       <summary><Ruler />{{ translate('Dimensões e espaços') }}</summary>
       <p>
-        Pixels a 100% de zoom. A escala usa a distância entre linhas da pauta. O controle cobre a
-        faixa usual; no campo, vale também um número maior ou menor.
+        {{ translate('Pixels a 100% de zoom. A escala usa a distância entre linhas da pauta. O controle cobre a faixa usual; no campo, vale também um número maior ou menor.') }}
       </p>
       <div class="slider" v-for="[key, label, min, max] in dimensions" :key="key">
         <label :for="'range-' + key">{{ label }}</label>
@@ -188,7 +187,7 @@ function resizeNabc(event: Event) {
     <details v-bind="section('Notações antigas')">
       <summary><PorrectusIcon />{{ translate('Notações antigas · NABC') }}</summary>
       <label
-        >Exibição
+        >{{ translate('Exibição') }}
         <select v-model="style.nabcMode" :aria-label="translate('Exibição de NABC')">
           <option value="auto">{{ translate('Automática') }}</option>
           <option value="above">{{ translate('Uma linha acima') }}</option>
@@ -198,26 +197,26 @@ function resizeNabc(event: Event) {
         </select>
       </label>
       <p v-if="style.nabcMode === 'auto'">
-        Uma linha fica acima da pauta. Com duas, o Notker usa a disposição Triplex.
+        {{ translate('Uma linha fica acima da pauta. Com duas, o Notker usa a disposição Triplex.') }}
       </p>
       <template v-if="style.nabcMode === 'triplex' || style.nabcMode === 'auto'">
         <label
-          >{{ style.nabcMode === 'auto' ? 'Triplex ↑' : 'Acima' }}
+          >{{ style.nabcMode === 'auto' ? translate('Triplex ↑') : 'Acima' }}
           <select v-model="style.nabcTop" :aria-label="translate('Notação acima da pauta no Triplex')">
             <option v-for="(name, font) in traditions" :key="font" :value="font">{{ name }}</option>
           </select>
         </label>
         <label
-          >{{ style.nabcMode === 'auto' ? 'Triplex ↓' : 'Abaixo' }}
+          >{{ style.nabcMode === 'auto' ? translate('Triplex ↓') : 'Abaixo' }}
           <select v-model="bottom" :aria-label="translate('Notação abaixo da pauta no Triplex')">
             <option v-for="(name, font) in traditions" :key="font" :value="font">{{ name }}</option>
           </select>
         </label>
       </template>
       <label v-else-if="style.nabcMode !== 'hidden'"
-        >Tradição
+        >{{ translate('Tradição') }}
         <select v-model="style.nabcSingle" :aria-label="translate('Tradição da linha única')">
-          <option value="auto">1ª disponível</option>
+          <option value="auto">{{ translate('1ª disponível') }}</option>
           <option v-for="(name, font) in traditions" :key="font" :value="font">{{ name }}</option>
         </select>
       </label>
@@ -226,30 +225,29 @@ function resizeNabc(event: Event) {
           <span v-if="style.nabcMode === 'triplex' && fonts.length === 1"
             >{{ translate('Só há uma linha nesta peça.') }}</span
           >
-          <span v-if="placement.above">{{ traditions[placement.above] }} acima da pauta</span>
-          <span v-if="placement.below">{{ traditions[placement.below] }} abaixo da pauta</span>
+          <span v-if="placement.above">{{ traditions[placement.above] }} {{ translate('acima da pauta') }}</span>
+          <span v-if="placement.below">{{ traditions[placement.below] }} {{ translate('abaixo da pauta') }}</span>
         </template>
         <span v-else-if="fonts.length"
-          >Esta peça só tem {{ traditions[fonts[0]] }}. Selecione “1ª disponível” para exibir essa
-          linha.</span
+          >{{ translate('Esta peça só tem') }} {{ traditions[fonts[0]] }}{{ translate('. Selecione “1ª disponível” para exibir essa linha.') }}</span
         >
         <span v-else>{{ translate('Esta peça ainda não tem notação NABC.') }}</span>
       </div>
       <label
-        >1º campo
+        >{{ translate('1º campo') }}
         <select v-model="style.firstNabc" :aria-label="translate('Tradição do primeiro campo GABC')">
           <option value="auto">{{ translate('Automática') }}</option>
           <option v-for="(name, font) in traditions" :key="font" :value="font">{{ name }}</option>
         </select>
       </label>
       <p v-if="style.firstNabc === 'auto' && score && fonts.length">
-        Nesta peça: {{ traditions[tradition(score, style, 0)] }}, pelos códigos usados.
+        {{ translate('Nesta peça:') }} {{ traditions[tradition(score, style, 0)] }}{{ translate(', pelos códigos usados.') }}
       </p>
       <label v-for="key in ['gallAlignment', 'laonAlignment'] as const" :key="key">
         {{ key === 'gallAlignment' ? 'São Galo' : 'Laon' }}
         <select
           v-model="style[key]"
-          :aria-label="'Alinhamento de ' + (key === 'gallAlignment' ? 'São Galo' : 'Laon')"
+          :aria-label="translate('Alinhamento de ') + (key === 'gallAlignment' ? 'São Galo' : 'Laon')"
         >
           <option value="full">{{ translate('Com letras') }}</option>
           <option value="neume">{{ translate('Corpo do neuma') }}</option>
@@ -276,9 +274,9 @@ function resizeNabc(event: Event) {
         />
       </div>
       <label v-for="[key, label] in ancient" :key="key">
-        Cor de {{ label }} <ColorField v-model="style[key]" :label="'Cor: ' + label" />
+        {{ translate('Cor de') }} {{ label }} <ColorField v-model="style[key]" :label="translate('Cor: ') + label" />
       </label>
-      <p>O segundo campo usa a outra tradição. A posição das linhas não altera o GABC.</p>
+      <p>{{ translate('O segundo campo usa a outra tradição. A posição das linhas não altera o GABC.') }}</p>
     </details>
   </div>
 </template>

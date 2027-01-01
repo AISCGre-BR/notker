@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 import { onMounted, ref, watch } from 'vue'
 import CleanOptions from './CleanOptions.vue'
@@ -14,7 +15,7 @@ onMounted(() => dialog.value?.focus())
 
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
-    <form
+    <form v-dialog
       ref="dialog"
       tabindex="-1"
       class="sc-dialog wide-dialog"

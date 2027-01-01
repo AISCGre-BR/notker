@@ -188,7 +188,10 @@ fn save_unchanged(file: &OnDisk, bytes: &[u8]) -> Result<PathBuf, String> {
             Ok(())
         }
     })
-    .map_err(|error| error.to_string())?;
+    .map_err(|error| match error.to_string() {
+        conflict if conflict == AUTO_CONFLICT => conflict,
+        _ => writing(target, error),
+    })?;
     Ok(target.clone())
 }
 
@@ -495,11 +498,16 @@ pub(crate) fn decode(bytes: Vec<u8>) -> Result<(String, bool), String> {
     }
 }
 
+/// Diz o que se tentava gravar e onde; o motivo vem do sistema.
+fn writing(path: &Path, error: std::io::Error) -> String {
+    format!("Não foi possível gravar {}: {error}", path.display())
+}
+
 fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => "O arquivo não foi encontrado.".to_owned(),
         std::io::ErrorKind::PermissionDenied => "Sem permissão para ler o arquivo.".to_owned(),
-        _ => e.to_string(),
+        _ => format!("Erro ao ler {}: {e}", path.display()),
     })
 }
 
@@ -800,7 +808,7 @@ pub async fn export_score(
     let Some(path) = choose_destination(&app, &name, &extension, 1, None)? else {
         return Ok(None);
     };
-    notker::save_bytes(&path, &bytes).map_err(|e| e.to_string())?;
+    notker::save_bytes(&path, &bytes).map_err(|e| writing(&path, e))?;
     Ok(Some(filename(&path)))
 }
 
@@ -903,7 +911,7 @@ pub async fn export_gabc_compatible(
         return Ok(None);
     };
     // Nunca substituir o documento com a cópia que perde a semântica.
-    let mut file = fs::File::create_new(&path).map_err(|e| e.to_string())?;
+    let mut file = fs::File::create_new(&path).map_err(|e| writing(&path, e))?;
     if let Err(error) = file.write_all(text.as_bytes()) {
         drop(file);
         let _ = fs::remove_file(&path);
@@ -1110,7 +1118,7 @@ pub async fn save_score(
             save_unchanged(file, bytes)?
         } else {
             let target = if direct { resolve(&path) } else { path.clone() };
-            notker::save_bytes(&target, bytes).map_err(|e| e.to_string())?;
+            notker::save_bytes(&target, bytes).map_err(|e| writing(&target, e))?;
             target
         };
         let written = OnDisk::written(path.clone(), &target, bytes);

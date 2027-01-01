@@ -972,7 +972,7 @@ function ledger(y: number) {
       :font-size="lineGap * 1.1"
       @click="emit('title')"
     >
-      + Título
+      {{ translate('+ Título') }}
     </text>
     <CommentMarker
       v-if="!clean && sheet.comments.length"
@@ -987,7 +987,7 @@ function ledger(y: number) {
       text-anchor="middle"
       :font-size="sheet.modeSize"
       :fill="style.modeColor"
-      data-box="Modo"
+      :data-box="translate('Modo')"
       :data-erase="erasable('mode')"
       :font-family="textFamily(style.modeFont, !!printLayout)"
     >
@@ -1036,7 +1036,7 @@ function ledger(y: number) {
       v-for="{ row, index: r } in tile.rows"
       :key="r"
       v-memo="rowMemo(row)"
-      :data-box="'Sistema ' + (r + 1)"
+      :data-box="translate('Sistema ') + (r + 1)"
       :transform="'translate(0 ' + row.y + ')'"
     >
       <line
@@ -1155,7 +1155,7 @@ function ledger(y: number) {
         :class="{ projected: projection && gesture?.group === col.index }"
         :data-group="col.index"
         @contextmenu="context($event, col.index)"
-        :data-box="'Grupo ' + col.index + ' · ' + (score.groups[col.index]?.lyric ?? '')"
+        :data-box="translate('Grupo ') + col.index + ' · ' + (score.groups[col.index]?.lyric ?? '')"
         :transform="'translate(' + col.x + ' 0) scale(' + row.stretch + ' 1)'"
       >
         <g
@@ -1179,10 +1179,10 @@ function ledger(y: number) {
             {{ traditions[item.font] }} · {{ item.source
             }}{{
               item.run.unsupported.length
-                ? ' · Sem glifo para ' + item.run.unsupported.join(', ')
+                ? translate(' · Sem glifo para ') + item.run.unsupported.join(', ')
                 : clean
                   ? ''
-                  : ' · Clique duplo para editar ou arraste para posicionar'
+                  : translate(' · Clique duplo para editar ou arraste para posicionar')
             }}
           </title>
           <rect
@@ -1247,7 +1247,7 @@ function ledger(y: number) {
           :key="i"
           :data-box="
             g.symbol.kind === 'note'
-              ? 'Nota ' + g.symbol.index + ' · ' + g.symbol.shape
+              ? translate('Nota ') + g.symbol.index + ' · ' + g.symbol.shape
               : g.symbol.kind
           "
           :visibility="style.notes || g.symbol.kind === 'clef' ? undefined : 'hidden'"
@@ -1416,7 +1416,7 @@ function ledger(y: number) {
               :font-size="fontSize"
               text-anchor="middle"
               :y="Math.min(-g.y - lineGap, -lineGap)"
-              :data-box="'Sinal r' + g.symbol.special"
+              :data-box="translate('Sinal r') + g.symbol.special"
               :data-erase="erasable('special', g.symbol.index)"
             >
               {{ specialMarks[g.symbol.special] }}
@@ -1559,7 +1559,7 @@ function ledger(y: number) {
             v-if="col.tied"
             class="syllable"
             :class="{ target: preview?.slot.group === col.index || ghost?.operation.group===col.index }"
-            :data-box="'Sílaba · ' + col.lyric"
+            :data-box="translate('Sílaba · ') + col.lyric"
             :data-erase="erasable('lyric', col.index)"
           >
             <template v-for="(piece, index) in col.tied" :key="index">
@@ -1581,7 +1581,7 @@ function ledger(y: number) {
             :x="-col.textLeft"
             :font-size="col.size === sheet.textSize ? undefined : col.size"
             :fill="col.color"
-            :data-box="'Sílaba · ' + col.lyric"
+            :data-box="translate('Sílaba · ') + col.lyric"
             :data-erase="erasable('lyric', col.index)"
           >
             <template v-if="col.formatted">
@@ -1626,7 +1626,7 @@ function ledger(y: number) {
         :font-family="textFamily(style.aboveFont, false)"
         font-style="italic"
       >
-        Escrever
+        {{ translate('Escrever') }}
       </text>
     </g>
     <g v-if="ghost && insertingNabc" class="nabc-ghost" aria-hidden="true"
@@ -1737,7 +1737,7 @@ function ledger(y: number) {
       text-anchor="middle"
       :font-size="sheet.textSize"
     >
-      Esta peça não contém uma melodia.
+      {{ translate('Esta peça não contém uma melodia.') }}
     </text>
     </template>
   </svg>

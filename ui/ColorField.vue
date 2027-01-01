@@ -130,15 +130,15 @@ onBeforeUnmount(close)
             type="button"
             class="swatch"
             :style="{ background: value }"
-            :aria-label="'Usar ' + value"
+            :aria-label="translate('Usar ') + value"
             :title="value"
             :aria-pressed="value === color"
             @click="choose(value)"
           /><button
             type="button"
             class="forget"
-            :aria-label="'Esquecer ' + value"
-            title="Tirar das cores salvas"
+            :aria-label="translate('Esquecer ') + value"
+            :title="translate('Tirar das cores salvas')"
             @click="forgetColor(value)"
           >
             <X />
@@ -150,8 +150,8 @@ onBeforeUnmount(close)
         <input
           type="color"
           :value="color"
-          aria-label="Escolher outra cor"
-          title="Escolher outra cor"
+          :aria-label="translate('Escolher outra cor')"
+          :title="translate('Escolher outra cor')"
           @click="openNative"
           @input="preview"
           @change="changed"
@@ -159,7 +159,7 @@ onBeforeUnmount(close)
         <input
           class="sc-input"
           :value="color"
-          aria-label="Código da cor"
+          :aria-label="translate('Código da cor')"
           spellcheck="false"
           @change="write"
           @keydown.enter.prevent="write"
@@ -167,8 +167,8 @@ onBeforeUnmount(close)
         <button
           type="button"
           class="sc-btn sc-btn--icon"
-          aria-label="Salvar cor"
-          :title="kept ? 'Esta cor já está na lista' : 'Salvar esta cor'"
+          :aria-label="translate('Salvar cor')"
+          :title="kept ? translate('Esta cor já está na lista') : translate('Salvar esta cor')"
           :disabled="kept"
           @click="saveColor(color)"
         >

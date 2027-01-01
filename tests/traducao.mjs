@@ -195,3 +195,31 @@ console.log('Tradução em sílabas, cores, borracha e herança de estilos verif
   assert.equal(lyricDraft('a b c', split).excess, 1)
   assert.equal(lyricDraft('a(', split).invalid, '(')
 }
+
+// Texto fixo nos templates passa pelo tradutor, e toda chave usada existe no catálogo.
+{
+  const { readdirSync, readFileSync } = await import('node:fs')
+  const { parse } = await import('@vue/compiler-dom')
+  const catalog = JSON.parse(readFileSync('ui/languages.json', 'utf8'))
+  // Nomes próprios, teclas e termos que não se traduzem.
+  const names = new Set(['Notker', '· Notker', 'NABC', 'Zoom', 'Triplex', 'Tutorial', 'Ictus', 'Mora',
+    'Delete', 'Insert', 'Ctrl+Enter', 'OMR · Beta', 'Português (Brasil)', 'English', 'Italiano', 'Ky-ri-e e-le-i-son'])
+  const loose = []
+  for (const file of readdirSync('ui').filter((f) => f.endsWith('.vue'))) {
+    const source = readFileSync('ui/' + file, 'utf8')
+    const template = parse(source, { parseMode: 'sfc' }).children.find((n) => n.tag === 'template')
+    const walk = (n) => {
+      if (n.type === 1 && n.tag === 'style') return
+      const texts = n.type === 2 ? [n.content] : (n.props ?? [])
+        .filter((p) => p.type === 6 && ['title', 'aria-label', 'placeholder', 'label', 'alt'].includes(p.name))
+        .map((p) => p.value?.content ?? '')
+      for (const text of texts)
+        if (/\p{L}{3}/u.test(text) && !names.has(text.trim()) && !text.startsWith('@page')) loose.push(`${file}: ${text.trim()}`)
+      n.children?.forEach?.(walk)
+    }
+    if (template) walk(template)
+    for (const [, key] of source.matchAll(/\b(?:t|translate|localize)\('((?:[^'\\\n]|\\.)*\p{L}{3}(?:[^'\\\n]|\\.)*)'\)/gu))
+      if (!Object.hasOwn(catalog, key.replace(/\\(.)/g, '$1')) && !names.has(key)) loose.push(`${file} (sem catálogo): ${key}`)
+  }
+  assert.deepEqual(loose, [], 'textos sem tradução')
+}

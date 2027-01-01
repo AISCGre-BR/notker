@@ -40,7 +40,7 @@ function toggleBreak(event: Event) {
 <template>
   <details :open="open">
     <summary @click.prevent="emit('toggle')">
-      Espaço até a próxima nota<small v-if="fused || raw">{{ fused ? 'fundidas' : 'em uso' }}</small>
+      {{ translate('Espaço até a próxima nota') }}<small v-if="fused || raw">{{ fused ? 'fundidas' : 'em uso' }}</small>
     </summary>
     <button
       v-if="next"
@@ -50,10 +50,10 @@ function toggleBreak(event: Event) {
         emit('change', { type: 'boundary', index: note.index, sign: fused ? '' : '@' })
       "
     >
-      Fundir com a próxima nota
+      {{ translate('Fundir com a próxima nota') }}
     </button>
     <template v-if="!fused">
-      <select :value="space" aria-label="Tipo de espaço" @change="choose">
+      <select :value="space" :aria-label="translate('Tipo de espaço')" @change="choose">
         <option value="">{{ translate('Automático') }}</option>
         <option value="!">{{ translate('Nenhum (!)') }}</option>
         <option value="/0">{{ translate('Meio (/0)') }}</option>
@@ -65,19 +65,18 @@ function toggleBreak(event: Event) {
       </select>
       <div v-if="space === 'factor'" class="line">
         <label
-          >Fator
+          >{{ translate('Fator') }}
           <input
             v-model.number="factor"
             type="number"
             min="-10"
             max="10"
             step=".1"
-            aria-label="Fator do espaço" /></label
+            :aria-label="translate('Fator do espaço')" /></label
         ><button :disabled="!Number.isFinite(factor)" @click="apply">{{ translate('Aplicar') }}</button>
       </div>
       <label v-if="space && space !== '!'"
-        ><input type="checkbox" :checked="nonbreaking" @change="toggleBreak" /> Não quebrar a linha
-        aqui</label
+        ><input type="checkbox" :checked="nonbreaking" @change="toggleBreak" /> {{ translate('Não quebrar a linha aqui') }}</label
       >
     </template>
   </details>

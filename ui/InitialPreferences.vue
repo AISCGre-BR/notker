@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { language, t } from './i18n'
 import { onMounted, ref } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import { changeInterfaceProfile, startScreens, startViews, type Preferences } from './preferences'
 import { themes, type Theme } from './theme'
 

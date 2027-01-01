@@ -78,7 +78,7 @@ function key(event: KeyboardEvent) {
             class="letter"
             :value="letter"
             maxlength="2"
-            aria-label="Letra da capitular"
+            :aria-label="translate('Letra da capitular')"
             autocomplete="off"
             spellcheck="false"
             :disabled="busy"
@@ -88,8 +88,8 @@ function key(event: KeyboardEvent) {
           />
         </label>
         <label>
-          Ocupa
-          <select v-model="style.initialLines" aria-label="Pautas da capitular">
+          {{ translate('Ocupa') }}
+          <select v-model="style.initialLines" :aria-label="translate('Pautas da capitular')">
             <option value="0">{{ translate('Na letra') }}</option>
             <option value="1">{{ translate('Uma pauta') }}</option>
             <option value="2">{{ translate('Duas pautas') }}</option>
@@ -97,15 +97,15 @@ function key(event: KeyboardEvent) {
         </label>
       </div>
       <TextStyles v-model="style" :roles="[role]" :lines="lines" />
-      <p>{{ own ? 'O estilo vale só para esta partitura.' : 'O estilo vale para todas as partituras.' }}</p>
+      <p>{{ own ? translate('O estilo vale só para esta partitura.') : translate('O estilo vale para todas as partituras.') }}</p>
       <hr />
       <button :disabled="busy" @click="emit('run', 'text')">
-        {{ role === 'initial' ? 'Editar a letra da sílaba…' : 'Editar…' }}
+        {{ role === 'initial' ? translate('Editar a letra da sílaba…') : 'Editar…' }}
       </button>
       <button @click="emit('run', 'appearance')">{{ translate('Aparência…') }}</button>
       <hr />
       <button :disabled="busy" @click="emit('run', 'remove')">
-        {{ role === 'initial' ? 'Tirar a capitular' : 'Apagar' }} <kbd>Delete</kbd>
+        {{ role === 'initial' ? translate('Tirar a capitular') : 'Apagar' }} <kbd>Delete</kbd>
       </button>
       <p v-if="notice" class="alert" role="alert">{{ notice }}</p>
     </section>

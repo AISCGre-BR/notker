@@ -1802,6 +1802,35 @@ em outra máquina. Executar `npm run build`, `npm run test:toolbar`,
 as regressões de L24d–e e rodar `git diff --check`. Só substituir o fluxo
 anterior após esse aceite.
 
+**Decisão do mantenedor (01/01) — escopo da 1.0.** O folheto sai como
+recurso experimental, só com edição por código. A edição visual (L24f) fica
+para depois da 1.0. Comando e prévia passam a indicar “experimental”.
+
+No Windows e no macOS, a prévia é o HTML corrido (protocolo `folio:`) e o PDF
+sai pelo diálogo do sistema (`folio_print_dialog`), sem GABC anexado. **Falta
+aceite nos dois:** fontes carregadas antes do diálogo (espera fixa de 1,5 s),
+papel e margens, quebras, fechamento da janela de impressão e do app.
+
+**Versão no `.notker` (01/01).** Cada gravação registra `notker` (versão do
+app) além de `version` (formato). Formato acima de `ProjectFile::FORMAT` é
+recusado com aviso. Numa futura mudança grande de formato, avisar ao abrir o
+projeto antigo e oferecer salvar uma cópia antes de convertê-lo.
+
+**L15 — tempo por comando (01/01).** `cargo test --release -p notker-desktop
+command_benchmark -- --ignored --nocapture`, Ryzen 7 5825U, mediana de 7, peças
+sintéticas quadradas e Triplex. Com 4.800 notas nenhuma operação do Rust passou
+de 9 ms; com 1.200, de 2 ms. A resposta integral tem ~0,5 MB (1.200) e ~2 MB
+(4.800). Transporte, leitura do JSON, diagramação e pintura não entram. Logo,
+tirar comandos da thread principal pouco mudaria; medir a interface. Com
+`NOTKER_SESSAO`, o app anota `tempo` por comando (resposta e redesenho).
+
+**Interface — tradução e diálogos (01/01).** Os textos fixos dos templates e as
+mensagens dos diálogos passam por `t()`, com inglês e italiano; `test:traducao`
+falha com texto novo fora do tradutor ou chave sem catálogo. `ui/dialog.ts`
+(`v-dialog`) leva o foco à janela, prende o Tab e o devolve a campos de texto.
+**Falta aceite:** revisão das traduções por falante (são novas), frases montadas
+em partes, larguras em inglês/italiano e o foco na janela real.
+
 **Registro de 01/01 (planejamento):** `npm run test:docs` e
 `git diff --check` passaram. Em seguida foi implementada L24a, registrada
 acima. Não houve mudança de formato, escolha de motor ou correção do

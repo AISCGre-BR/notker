@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { onMounted, ref } from 'vue'
 import { Download, ExternalLink } from '@lucide/vue'
 import { t } from './i18n'
@@ -12,7 +13,7 @@ onMounted(() => dialog.value?.focus())
 
 <template>
   <div class="overlay sc-backdrop update-backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
-    <section ref="dialog" tabindex="-1" class="sc-dialog update-dialog" role="dialog" aria-modal="true" aria-labelledby="updates-title">
+    <section v-dialog ref="dialog" tabindex="-1" class="sc-dialog update-dialog" role="dialog" aria-modal="true" aria-labelledby="updates-title">
       <h2 id="updates-title" class="sc-dialog__title">{{ t('Atualizações do Notker') }}</h2>
       <p v-if="result" class="current-version">{{ t('Versão em uso') }}: {{ result.currentVersion }}</p>
       <p v-if="checking" role="status" class="sc-dialog__body">{{ t('Verificando atualizações…') }}</p>

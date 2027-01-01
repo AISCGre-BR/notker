@@ -1,7 +1,8 @@
 import { createApp, watch } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import { language } from './i18n'
 import App from './App.vue'
+import { recordError } from './errors'
 import './style.css'
 
 import { fontPath, musicFonts, textFonts } from './fonts'
@@ -12,6 +13,8 @@ if ('__TAURI_INTERNALS__' in window) {
   watch(language, (id) => void invoke('set_language', { language: id }), { immediate: true })
 }
 applyTheme(readTheme())
+window.addEventListener('error', (event) => recordError('tela', event.error ?? event.message))
+window.addEventListener('unhandledrejection', (event) => recordError('tela', event.reason))
 
 const files = import.meta.glob<string>('./fonts/*.{otf,ttf}', {
   eager: true,
@@ -26,4 +29,11 @@ async function register(name: string) {
 Promise.allSettled([
   ...[...textFonts, ...musicFonts, 'gregall', 'grelaon'].map(register),
   restoreSystemFonts(),
-]).then(() => createApp(App).mount('#app'))
+]).then(() => {
+  const app = createApp(App)
+  app.config.errorHandler = (error, _, info) => {
+    recordError('tela: ' + info, error)
+    console.error(error)
+  }
+  app.mount('#app')
+})

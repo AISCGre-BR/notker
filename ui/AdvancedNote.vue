@@ -30,11 +30,11 @@ function insertBreak() {
 <template>
   <details :open="open">
     <summary @click.prevent="emit('toggle')">
-      Gravura avançada<small v-if="used">{{ translate('em uso') }}</small>
+      {{ translate('Gravura avançada') }}<small v-if="used">{{ translate('em uso') }}</small>
     </summary>
     <h4>{{ translate('Sinal coral') }}</h4>
     <div class="line">
-      <input v-model="choral" aria-label="Sinal coral" placeholder="Texto junto à nota" /><button
+      <input v-model="choral" :aria-label="translate('Sinal coral')" :placeholder="translate('Texto junto à nota')" /><button
         @click="update('choral', choral ? '[cs:' + choral + ']' : '')"
       >
         {{ translate('Aplicar') }}
@@ -42,14 +42,14 @@ function insertBreak() {
     </div>
     <h4>{{ translate('Sinal coral NABC (São Galo)') }}</h4>
     <div class="line">
-      <input v-model="nabc" aria-label="Sinal coral NABC" placeholder="vi, pe…" /><button
+      <input v-model="nabc" :aria-label="translate('Sinal coral NABC')" placeholder="vi, pe…" /><button
         @click="update('nabcChoral', nabc ? '[cn:' + nabc + ']' : '')"
       >
         {{ translate('Aplicar') }}
       </button>
     </div>
     <h4>{{ translate('Linha suplementar fixa') }}</h4>
-    <select v-model="side" aria-label="Posição da linha">
+    <select v-model="side" :aria-label="translate('Posição da linha')">
       <option value="oll">{{ translate('Acima') }}</option>
       <option value="ull">{{ translate('Abaixo') }}</option>
     </select>
@@ -66,14 +66,14 @@ function insertBreak() {
     </div>
     <h4>{{ translate('Custos na quebra de linha') }}</h4>
     <div class="line">
-      <select v-model="lineBreak" aria-label="Quebra e custos">
+      <select v-model="lineBreak" :aria-label="translate('Quebra e custos')">
         <option value="z+">{{ translate('Esticada, com custos') }}</option>
         <option value="z-">{{ translate('Esticada, sem custos') }}</option>
         <option value="Z+">{{ translate('Sem esticar, com custos') }}</option>
         <option value="Z-">{{ translate('Sem esticar, sem custos') }}</option></select
       ><button @click="insertBreak">{{ translate('Inserir') }}</button>
     </div>
-    <small>A quebra só pode ficar entre sílabas.</small>
+    <small>{{ translate('A quebra só pode ficar entre sílabas.') }}</small>
   </details>
 </template>
 <style scoped>

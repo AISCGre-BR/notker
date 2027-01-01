@@ -4,6 +4,7 @@ let lastOpen = 'patterns'
 let lastRequest = 0
 </script>
 <script setup lang="ts">
+import { vDialog } from './dialog'
 import { t as translate } from './i18n'
 // Os ajustes raros de uma nota. Os do dia a dia ficam na paleta e no botão direito.
 import AdvancedNote from './AdvancedNote.vue'
@@ -88,7 +89,7 @@ function replaceFigure() {
 </script>
 <template>
   <div class="overlay sc-backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
-    <section
+    <section v-dialog
       ref="box"
       tabindex="-1"
       class="sc-dialog wide-dialog"
@@ -97,7 +98,7 @@ function replaceFigure() {
       aria-labelledby="note-title"
     >
       <h2 id="note-title" class="sc-dialog__title">
-        Ajustes avançados ·
+        {{ translate('Ajustes avançados ·') }}
         {{ [plainText(group.lyric), pitchNames[note.pitch ?? ''] || note.position].filter(Boolean).join(' · ') }}
       </h2>
       <fieldset class="dialog-body dense" :disabled="busy">
@@ -112,30 +113,30 @@ function replaceFigure() {
               :aria-pressed="note.orientation === 'Ascending'"
               @click="mark('1')"
             >
-              Asc.
+              {{ translate('Asc.') }}
             </button>
             <button
               :aria-pressed="note.orientation === 'Descending'"
               @click="mark('0')"
             >
-              Desc.
+              {{ translate('Desc.') }}
             </button>
             <button
               v-if="note.shape === 'Inclinatum'"
               :aria-pressed="note.orientation === 'Upright'"
               @click="mark('2')"
             >
-              Reta
+              {{ translate('Reta') }}
             </button>
           </div>
         </template>
         <details :open="open === 'patterns'">
           <summary @click.prevent="toggle('patterns')">{{ translate('Trocar ou acrescentar notas') }}</summary>
-          <select v-model="choice" aria-label="Modelo de neuma">
-            <optgroup label="Neumas">
+          <select v-model="choice" :aria-label="translate('Modelo de neuma')">
+            <optgroup :label="translate('Neumas')">
               <option v-for="(label, id) in figures" :key="id" :value="id">{{ label }}</option>
             </optgroup>
-            <optgroup label="Modelos em GABC">
+            <optgroup :label="translate('Modelos em GABC')">
               <option v-for="[code, name] in patterns" :key="code" :value="code">
                 {{ name }} · {{ code }}
               </option>
@@ -143,21 +144,19 @@ function replaceFigure() {
           </select>
           <template v-if="figure">
             <small v-if="size < count"
-              >Marcas das notas excedentes serão removidas. A terminação passa para a última
-              nota.</small
+              >{{ translate('Marcas das notas excedentes serão removidas. A terminação passa para a última nota.') }}</small
             >
-            <button @click="replaceFigure">Substituir {{ count }} por {{ size }} notas</button>
+            <button @click="replaceFigure">{{ translate('Substituir') }} {{ count }} {{ translate('por') }} {{ size }} {{ translate('notas') }}</button>
             <button @click="emit('edit', index, figure)">
-              Acrescentar {{ size - 1 }} a partir da nota {{ index + 1 }}
+              {{ translate('Acrescentar') }} {{ size - 1 }} {{ translate('a partir da nota') }} {{ index + 1 }}
             </button>
           </template>
           <template v-else>
             <small
-              >Substitui a nota {{ index + 1 }} pelo modelo, transposto à altura dela. As demais
-              notas permanecem.</small
+              >{{ translate('Substitui a nota') }} {{ index + 1 }} {{ translate('pelo modelo, transposto à altura dela. As demais notas permanecem.') }}</small
             >
             <button @click="emit('change', { type: 'pattern', index, template: choice })">
-              Aplicar modelo
+              {{ translate('Aplicar modelo') }}
             </button>
           </template>
         </details>
@@ -170,15 +169,15 @@ function replaceFigure() {
         />
         <details :open="open === 'poly'">
           <summary @click.prevent="toggle('poly')">
-            Polifonia e arcos<small v-if="stacked || note.bracket">{{ translate('em uso') }}</small>
+            {{ translate('Polifonia e arcos') }}<small v-if="stacked || note.bracket">{{ translate('em uso') }}</small>
           </summary>
           <h4>{{ translate('Polifonia') }}</h4>
           <button v-if="stacked" @click="emit('change', { type: 'overlay', index, pitch: null })">
-            Remover voz sobreposta
+            {{ translate('Remover voz sobreposta') }}
           </button>
           <template v-else>
             <div class="line">
-              <select v-model="otherPitch" aria-label="Altura da voz sobreposta">
+              <select v-model="otherPitch" :aria-label="translate('Altura da voz sobreposta')">
                 <option v-for="p in heights.split('')" :key="p" :disabled="p === note.position">
                   {{ p }}
                 </option>
@@ -187,7 +186,7 @@ function replaceFigure() {
                 :disabled="note.shape !== 'Punctum' || otherPitch === note.position"
                 @click="emit('change', { type: 'overlay', index, pitch: otherPitch })"
               >
-                Sobrepor dois puncta cava
+                {{ translate('Sobrepor dois puncta cava') }}
               </button>
             </div>
             <small>{{ translate('Selecione um punctum e a altura da outra voz.') }}</small>
@@ -197,10 +196,10 @@ function replaceFigure() {
             v-if="note.bracket && !note.bracket.endsWith('}]')"
             @click="emit('change', { type: 'bracket', index, kind: 'remove' })"
           >
-            Remover arco
+            {{ translate('Remover arco') }}
           </button>
           <template v-else>
-            <select v-model="bracketKind" aria-label="Tipo de arco">
+            <select v-model="bracketKind" :aria-label="translate('Tipo de arco')">
               <option value="ob">{{ translate('Arco simples') }}</option>
               <option value="ocb">{{ translate('Chave') }}</option>
               <option value="ocba">{{ translate('Chave com acento') }}</option>
@@ -213,18 +212,18 @@ function replaceFigure() {
                   min="1"
                   max="210"
                   v-model.number="lengthMM"
-                  aria-label="Comprimento do arco em milímetros"
+                  :aria-label="translate('Comprimento do arco em milímetros')"
                 />
                 mm</label
               >
               <label v-else
-                >Até a nota
+                >{{ translate('Até a nota') }}
                 <input
                   type="number"
                   :min="index + 2"
                   :max="total"
                   v-model.number="endNote"
-                  aria-label="Nota final do arco"
+                  :aria-label="translate('Nota final do arco')"
               /></label>
               <button
                 :disabled="
@@ -241,7 +240,7 @@ function replaceFigure() {
                   })
                 "
               >
-                Inserir arco
+                {{ translate('Inserir arco') }}
               </button>
             </div>
           </template>

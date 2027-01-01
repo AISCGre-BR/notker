@@ -72,7 +72,7 @@ function suggest(source: string) {
       @keydown.esc.prevent="emit('close')"
     >
       <p v-if="complex">
-        Este texto tem formatação ou mais de uma parte. Edite-o em Código para não perdê-las.
+        {{ translate('Este texto tem formatação ou mais de uma parte. Edite-o em Código para não perdê-las.') }}
       </p>
       <template v-else>
         <div class="line">
@@ -89,7 +89,7 @@ function suggest(source: string) {
           <button
             class="sc-btn sc-btn--icon sc-btn--tonal"
             :aria-label="translate('Aplicar')"
-            title="Aplicar (Enter)"
+            :title="translate('Aplicar (Enter)')"
             :disabled="busy || !!invalid"
           >
             <Check />
@@ -109,7 +109,7 @@ function suggest(source: string) {
             type="button"
             class="sc-btn sc-btn--icon"
             :aria-label="translate('Cancelar')"
-            title="Cancelar (Esc)"
+            :title="translate('Cancelar (Esc)')"
             @click="emit('close')"
           >
             <X />
@@ -130,7 +130,7 @@ function suggest(source: string) {
         <InkFields v-if="!chordMode" :ink="ink" :base="base" :disabled="busy" @change="paint" />
       </template>
       <p v-if="invalid" class="alert" role="alert">
-        Retire o sinal {{ invalid }}. O GABC o usa com outro sentido.
+        {{ translate('Retire o sinal') }} {{ invalid }}{{ translate('. O GABC o usa com outro sentido.') }}
       </p>
       <p v-else-if="notice" class="alert" role="alert">{{ translate(notice) }}</p>
     </form>

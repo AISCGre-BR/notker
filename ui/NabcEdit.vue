@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from './i18n'
 // A transcrição do neuma antigo escolhido, ou da nota atual, na aba NABC.
 import { computed, onBeforeUnmount, ref, watchEffect } from 'vue'
 import NabcEditor from './NabcEditor.vue'
@@ -31,8 +32,8 @@ onBeforeUnmount(() => emit('highlight'))
 </script>
 
 <template>
-  <section class="edit dense" aria-label="Editar NABC">
-    <strong>{{ plainText(group.lyric) || 'Sílaba ' + (target.group + 1) }}</strong>
+  <section class="edit dense" :aria-label="t('Editar NABC')">
+    <strong>{{ plainText(group.lyric) || t('Sílaba ') + (target.group + 1) }}</strong>
     <fieldset :disabled="busy">
       <NabcEditor
         v-model:segment="segment"

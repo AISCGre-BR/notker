@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke } from './timing'
 import type { Score } from './model'
 import { readPreferences } from './preferences'
 

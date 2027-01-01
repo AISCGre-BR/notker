@@ -1,6 +1,73 @@
 //! Impressão do folheto em uma WebView separada da interface: sem IPC, sem
 //! scripts do documento, sem armazenamento e, pela CSP do compositor, sem rede.
-use tauri::{AppHandle, ipc::Response};
+use std::sync::{
+    Mutex,
+    atomic::{AtomicU32, Ordering},
+};
+use tauri::{
+    AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, http, ipc::Response,
+    webview::PageLoadEvent,
+};
+
+/// Última composição, servida pelo protocolo `folio:` à prévia e à janela de
+/// impressão nas plataformas sem PDF direto. Não entra no projeto.
+#[derive(Default)]
+pub struct Composed(Mutex<String>);
+
+const PAGE: &str = if cfg!(windows) {
+    "http://folio.localhost/"
+} else {
+    "folio://localhost/"
+};
+
+pub fn serve(app: &AppHandle) -> http::Response<Vec<u8>> {
+    let html = app.state::<Composed>().0.lock().map(|h| h.clone()).unwrap_or_default();
+    let mut response = http::Response::new(html.into_bytes());
+    response.headers_mut().insert(
+        http::header::CONTENT_TYPE,
+        http::HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    response
+}
+
+/// Guarda a composição e devolve o endereço dela.
+#[tauri::command]
+pub fn folio_page(composed: State<'_, Composed>, html: String) -> Result<String, String> {
+    if html.len() > 24 * 1024 * 1024 {
+        return Err("O folheto ficou grande demais para imprimir.".into());
+    }
+    *composed.0.lock().map_err(|e| e.to_string())? = html;
+    Ok(PAGE.into())
+}
+
+/// Abre a composição numa janela própria e chama o diálogo de impressão do
+/// sistema. Assíncrono: criar janela num comando síncrono trava o WebView2.
+#[tauri::command]
+pub async fn folio_print_dialog(app: AppHandle) -> Result<(), String> {
+    static WINDOWS: AtomicU32 = AtomicU32::new(0);
+    for (label, window) in app.webview_windows() {
+        if label.starts_with("folheto-") {
+            let _ = window.close();
+        }
+    }
+    let label = format!("folheto-{}", WINDOWS.fetch_add(1, Ordering::Relaxed));
+    let url = PAGE.parse().map_err(|_| "Endereço do folheto inválido.".to_string())?;
+    WebviewWindowBuilder::new(&app, label, WebviewUrl::CustomProtocol(url))
+        .title("Notker")
+        .inner_size(900.0, 800.0)
+        .on_page_load(|window, payload| {
+            if payload.event() == PageLoadEvent::Finished {
+                // Os scripts do documento são bloqueados; espera fixa pelas fontes.
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(1500));
+                    let _ = window.print();
+                });
+            }
+        })
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
 
 #[tauri::command]
 pub async fn folio_pdf(
