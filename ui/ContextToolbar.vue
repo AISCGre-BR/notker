@@ -20,8 +20,10 @@ const tooltip = (item: ResolvedAction) => [
   item.action.label, item.action.shortcut && '(' + item.action.shortcut + ')',
   item.action.disabled && (item.action.disabledReason || t('Indisponível agora')),
 ].filter(Boolean).join(' · ')
+// Comandos que só fazem sentido com um projeto aberto, e o que o cria a partir da peça.
+const projectOnly = new Set(['file.saveAsGabc', 'project.printAll'])
 function visible(item: ResolvedAction) {
-  return item.id !== 'file.saveAsGabc' || props.project
+  return props.project ? item.id !== 'project.convert' : !projectOnly.has(item.id)
 }
 </script>
 <template>
@@ -43,7 +45,7 @@ function visible(item: ResolvedAction) {
     <div v-if="!collapsed && selected" class="toolbar-row" :aria-label="t(selected.label)">
       <ToolbarScroll :key="active" class="toolbar-groups" :label="t('Comandos da categoria')"
         :previous="t('Ferramentas anteriores')" :next="t('Mais ferramentas')">
-        <section v-for="group in selected.groups" :key="group.label" class="toolbar-group"
+        <section v-for="group in selected.groups.filter(g => g.items.some(visible))" :key="group.label" class="toolbar-group"
           role="group" :aria-label="t(group.label)">
           <div class="toolbar-items">
             <span v-for="item in group.items.filter(visible)" :key="item.id" class="action-wrap" :title="tooltip(item)">

@@ -66,6 +66,18 @@ Revisões prioritárias antes das sessões com usuários (parte da tarefa 6):
 Tratar obstáculos encontrados em correções pequenas, com testes de regressão.
 A personalização livre permanece adiada.
 
+**Revisão contextual de 01/01/2027 (L19b).** A paleta diferencia
+substituição de sinal escrito e inserção, incluindo claves, acidentes, quebras
+e custos; a linha da clave selecionada pode ser alterada pelo mesmo comando
+da barra/teclado ou pelo seletor de linha. Textos, títulos, marcas anexas e
+capitular encaminham aos editores existentes pelo registro de ações, sem
+abrir outro editor concorrente. Sem seleção musical, os comandos de mudar
+forma e transpor notas continuam indisponíveis; seleções múltiplas sem notas
+oferecem a exclusão conjunta. A capitular usa clique simples para selecionar,
+duplo para editar. Não altera a escolha de recolher o painel. A verificação
+física da consistência entre diálogos, temas, tamanhos e idiomas permanece
+na tarefa 6.
+
 **Revisão de disponibilidade sobre `fe86d64`** (30/12/2026) — A nota do
 cursor interno não é mais considerada alvo quando uma barra, texto ou
 neuma NABC está selecionado ou quando a seleção é limpa por clique no

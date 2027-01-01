@@ -5,7 +5,8 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-const LIMIT: usize = 6;
+/// A tela inicial mostra os primeiros; o seletor de cantos do projeto, todos.
+const LIMIT: usize = 20;
 
 fn store(app: &AppHandle) -> Option<PathBuf> {
     Some(app.path().app_config_dir().ok()?.join("recentes.json"))
@@ -60,10 +61,14 @@ mod tests {
     #[test]
     fn the_latest_file_comes_first_without_repetition() {
         let mut files = Vec::new();
-        for name in ["a", "b", "a", "c", "d", "e", "f", "g"] {
+        for name in ["a", "b", "a", "c"] {
             files = first(files, Path::new(name));
         }
         let names: Vec<_> = files.iter().map(|p| p.to_str().unwrap()).collect();
-        assert_eq!(names, ["g", "f", "e", "d", "c", "a"]);
+        assert_eq!(names, ["c", "a", "b"]);
+        for name in 0..LIMIT * 2 {
+            files = first(files, Path::new(&name.to_string()));
+        }
+        assert_eq!(files.len(), LIMIT);
     }
 }

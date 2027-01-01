@@ -15,6 +15,7 @@ import { saveExport } from './provenance'
 import { transcribe, pickReference, type ReferenceSource } from './reference'
 import type { MaestroMark, MaestroOperation, MaestroDraft } from './maestro'
 import type { BookletEntry, BookletBlock } from './booklet'
+import type { Folio } from './folioCompose'
 import { readSession, writeSession, type LastSession } from './lastSession'
 import { readPreferences, type Preferences } from './preferences'
 import { t } from './i18n'
@@ -44,6 +45,8 @@ type View = {
   project?: [string,number][] | null
   maestro?: MaestroMark[][]
   booklet?: BookletEntry[]
+  folio?: Folio | null
+  chantIds?: string[]
 }
 
 type Opened = { name: string; format: Format; view: View; path?: string | null }
@@ -75,6 +78,8 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
   const project = ref<[string,number][] | null>(null)
   const maestro = shallowRef<MaestroMark[][]>([])
   const booklet = shallowRef<BookletEntry[]>([])
+  const folio = shallowRef<Folio>()
+  const chantIds = shallowRef<string[]>([])
   const piece = ref(0)
   const score = computed(() => pages.value[piece.value])
   // A letra inicial substitui apenas o modelo de uma peça nova, nunca
@@ -245,6 +250,8 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     project.value=view.project??null
     maestro.value=view.maestro??[]
     booklet.value=view.booklet??[]
+    folio.value = view.folio ?? undefined
+    chantIds.value = view.chantIds ?? []
     if(project.value) format.value='notker'
     else if(format.value==='notker')format.value='gabc'
     revisionNumber = view.revision
@@ -604,6 +611,9 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
       return true
     })
   }
+  function saveFolio(next: Folio) {
+    return run(async () => { show(await invoke<View>('project_folio', { folio: next })); return true })
+  }
   function projectChange(operation: Record<string, unknown>, focus?:number) {
     return run(async () => {
       const view = await invoke<View>('project_change', { operation })
@@ -617,19 +627,28 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
       return true
     })
   }
-  function projectImport(group:number) {
-    return run(async()=>{
-      const view=await invoke<View|null>('project_import',{group})
-      if (view) {
-        const added=view.pages.length-pages.value.length
-        const first=project.value?.slice(0,group+1).reduce((n,[,count])=>n+count,0) ?? piece.value
-        show(view)
-        if (added>0) {
-          piece.value=first
-          select(0)
-        }
+  /** Acrescenta peças ao fim do grupo e abre a primeira delas. */
+  function projectAdd(group: number, command: string, args: Record<string, unknown> = {}) {
+    return run(async () => {
+      const first = project.value?.slice(0, group + 1).reduce((n, [, count]) => n + count, 0) ?? 0
+      const view = await invoke<View | null>(command, { group, ...args })
+      if (!view) return false
+      const added = view.pages.length - pages.value.length
+      show(view)
+      if (added > 0) {
+        piece.value = first
+        anchor.value = undefined
+        select(0)
       }
+      return added > 0
     })
+  }
+  /** Canto em branco com os mesmos recursos de uma partitura nova. */
+  async function projectBlank(group: number) {
+    const first = project.value?.slice(0, group + 1).reduce((n, [, count]) => n + count, 0) ?? 0
+    if (!(await projectChange({ type: 'addChant', group }, first))) return false
+    starting.value = true
+    return true
   }
   function exportCollection() {
     return run(async () => {
@@ -755,6 +774,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
   })
 
   return {
+    refreshRecent,
     code,
     recovery,
     recoveryWarning,
@@ -773,7 +793,7 @@ export function useDocument(codeVisible: Ref<boolean>, start: Preferences['start
     failed,
     lastError,
     pages,
-    project, projectChange, projectImport, exportCollection, maestro, maestroChange, booklet, saveBooklet,
+    project, projectChange, projectAdd, projectBlank, exportCollection, maestro, maestroChange, booklet, saveBooklet, folio, saveFolio, chantIds,
     piece,
     score,
     selected,

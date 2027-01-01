@@ -12,7 +12,7 @@ import {
   type Component,
 } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import {
+import { Library, LayoutGrid,
   BookImage,
   ClipboardPaste,
   CodeXml,
@@ -87,7 +87,7 @@ import { markTour, tourSeen } from './tour'
 import { useStyles } from './useStyles'
 import { sectionIcons } from './paletteSections'
 import SettingsDialog, { type SettingsSection } from './SettingsDialog.vue'
-import { changeInterfaceProfile, clampChordVolume, clampTempo, readPreferences, needsInitialSetup, rhythmicInterpretationReady, type Preferences, type InterfaceProfile, startViews, symbolDot, breakSide, staffLetters } from './preferences'
+import { changeInterfaceProfile, clampChordVolume, clampTempo, readPreferences, needsInitialSetup, enhancedPlaybackReady, rhythmicInterpretationReady, type Preferences, type InterfaceProfile, startViews, symbolDot, breakSide, staffLetters } from './preferences'
 import { readShortcuts, shortcutChord, findShortcut, type Shortcuts } from './shortcuts'
 import InlineLyric from './InlineLyric.vue'
 import { styleHeader, styleText } from './presets'
@@ -102,6 +102,10 @@ import { t as localize } from './i18n'
 import NeumesDialog from './NeumesDialog.vue'
 import PrintPreview from './PrintPreview.vue'
 import BookletPanel from './BookletPanel.vue'
+import ImagePreview from './ImagePreview.vue'
+import FolioWorkspace from './FolioWorkspace.vue'
+import SplitHandle from './SplitHandle.vue'
+import { useFolio } from './useFolio'
 import { bookletImage, type BookletBlock, type BookletTool } from './booklet'
 import ModernBar from './ModernBar.vue'
 import MaestroPanel from './MaestroPanel.vue'
@@ -146,6 +150,8 @@ import {
   tools,
   signs,
   groupControls,
+  clefSign,
+  validClefLine,
   type Score,
   glySupport,
   type ContextTarget,
@@ -233,7 +239,7 @@ const {
   failed,
   lastError,
   pages,
-  project, projectChange, projectImport, exportCollection, maestro, maestroChange, booklet, saveBooklet,
+  project, projectChange, projectAdd, projectBlank, exportCollection, maestro, maestroChange, booklet, saveBooklet, folio, saveFolio, chantIds,
   piece,
   score,
   selected,
@@ -258,6 +264,7 @@ const {
   save: write,
   recent,
   openRecent,
+  refreshRecent,
   incoming,
   openIncoming,
   openDroppedCopy,
@@ -410,7 +417,9 @@ async function undo(redo = false) {
   await styles.flush()
   await history(redo)
 }
-const panel = ref<'notes' | 'nabc' | 'style'>('notes')
+const panel = ref<'project' | 'notes' | 'nabc' | 'style'>('notes')
+// Ao abrir um projeto, os cantos aparecem primeiro.
+watch(() => !!project.value, (open) => (panel.value = open ? 'project' : panel.value === 'project' ? 'notes' : panel.value))
 /** Na aba NABC: a transcrição do neuma escolhido, no lugar do catálogo para inserir. */
 const nabcEditing = ref(false)
 const nabcTool = ref<NabcTool>()
@@ -473,6 +482,7 @@ const creating = ref(false)
 const creationDialog = ref<HTMLElement>()
 function newScore() {
   if (busy.value) return
+  addingTo.value = undefined
   creating.value = true
   void nextTick(() => creationDialog.value?.focus())
 }
@@ -550,6 +560,7 @@ async function prepareOutput(consequence: string, exporting = false) {
   if (!(await applyCode(consequence))) return false
   if (starterDraft.value && !(await createSyllables())) return false
   if (!(await applyTexts())) return false
+  if (!(await folioFiles.flush())) return false
   if (exporting && translationChanged.value) {
     view.value = 4
     fail('Conclua a tradução antes de exportar.')
@@ -674,6 +685,64 @@ watch([view, piece, name, () => engraving.value.notes], () => {
 })
 const searching = ref(false)
 const printing = ref(false)
+const folioFiles = useFolio({
+  folio, scores: pages, booklet, engraving, name, opened, busy, save: saveFolio, ids: chantIds,
+})
+async function openFile(file: string) {
+  if (!(await prepareOutput('O arquivo não foi aberto'))) return
+  if (!editable.value || !project.value) return
+  stop()
+  if (view.value === 0 || view.value > 2) view.value = 1
+  await folioFiles.open(file)
+}
+const folioWorkspace = ref<InstanceType<typeof FolioWorkspace>>()
+// No máximo três colunas: uma à esquerda, o centro e uma à direita.
+const leftTaken = computed(
+  () => !folioFiles.file.value && (texting.value || bookletOpen.value || maestroOpen.value || inspecting.value),
+)
+const paletteShown = computed(
+  () => !folioFiles.file.value && !leftTaken.value && view.value !== 2 && !modern.value,
+)
+// A direita é uma só: ajuda, referência ou código. Na vista Código, ele é o centro.
+const codeShown = computed(
+  () => codeVisible.value && !!score.value && (view.value === 2 || (!reference.value && !guide.value)),
+)
+// Imagem do folheto vista no centro; some se for excluída ou o projeto fechar.
+const pickedImage = ref<string>()
+const shownImage = computed(() =>
+  project.value && pickedImage.value && folioFiles.assets.value[pickedImage.value] ? pickedImage.value : undefined,
+)
+// Abrir um arquivo, outro canto ou outra vista fecha a imagem.
+watch([() => folioFiles.file.value, piece, view], () => (pickedImage.value = undefined))
+const projectProps = computed(() => ({
+  groups: project.value!,
+  scores: pages.value,
+  piece: piece.value,
+  disabled: !editable.value || lyricsChanged.value || translationChanged.value,
+  assets: folioFiles.assets.value,
+  shown: shownImage.value,
+  file: folioFiles.file.value,
+}))
+const projectEvents = {
+  change: projectChange,
+  select: (index: number) => {
+    pickedImage.value = undefined
+    folioFiles.close()
+    switchPiece(index)
+  },
+  addChant: startAdding,
+  export: () => save('gabc', true),
+  print: openPrint,
+  open: (file: string) => {
+    pickedImage.value = undefined
+    return openFile(file)
+  },
+  showImage: (name: string) => (pickedImage.value = pickedImage.value === name ? undefined : name),
+  addImage: folioFiles.addImage,
+  removeImage: folioFiles.removeImage,
+  insert: (index: number) => folioWorkspace.value?.insertChant(index),
+  insertImage: (name: string) => folioWorkspace.value?.insertImage(name),
+}
 const printIndices=ref<number[]>()
 /** 'title' abre para dar ou corrigir o título; 'data', para os demais dados. */
 const metadata = ref<'title' | 'data'>()
@@ -1087,7 +1156,13 @@ function pick(keys: string[], how: PickMode) {
       ? now.filter((key) => key !== keys[0])
       : [...new Set([...now, ...keys])]
   setElements(next)
-  if (how === 'set' && next.length === 1) focusSelection(next[0])
+  if (how === 'set' && next.length === 1) void focusSelection(next[0])
+  else if (next.length > 1 && !pickedNotes(next).length &&
+      editable.value && mode.value === 'select' && !maestroOpen.value &&
+      (docked.value || view.value <= 1)) {
+    panel.value = 'notes'
+    palettePanel.value?.focusSection('element')
+  }
 }
 function setElements(keys: string[]) {
   selectedBar.value = picked.value = undefined
@@ -1350,17 +1425,69 @@ function paletteSection(key: string): string | undefined {
       if (kind === 'accidental' || kind === 'custos') return 'Acidentes e custos'
       return
     }
-    case 'mora':
-    case 'horizontal':
-    case 'vertical': return 'Sinais rítmicos'
-    case 'special':
-    case 'bracket': return 'Marcas da nota'
+    default: return contextualActions.value.length ? 'element' : undefined
   }
 }
+/** A identidade de um sinal escrito é o grupo e a ordem entre os controles. */
+const selectedControl = computed(() => {
+  if (selectedBar.value) return selectedBar.value
+  if (elements.value.length !== 1) return
+  const target = readEraseKey(elements.value[0])
+  if (target.kind !== 'control') return
+  const group = score.value?.groups[target.group]
+  const symbol = group && groupControls(group)[target.ordinal]
+  if (symbol) return { group: target.group, ordinal: target.ordinal, symbol }
+})
+const selectedClef = computed(() => {
+  const symbol = selectedControl.value?.symbol
+  return symbol?.kind === 'clef' ? symbol : undefined
+})
+function canMoveClef(delta: number) {
+  const clef = selectedClef.value
+  return !!clef && validClefLine(clef.line + delta, score.value?.lines ?? 4)
+}
+function moveClef(delta: number) {
+  const clef = selectedClef.value
+  if (!clef || !canMoveClef(delta)) return
+  return replaceSelectedSign(clefSign({ ...clef, line: clef.line + delta }))
+}
+const selectedElement = computed(() => elements.value.length === 1 ? readEraseKey(elements.value[0]) : undefined)
+const selectedAttachment = computed(() => {
+  const target = selectedElement.value
+  if (target && 'index' in target &&
+      ['mora', 'horizontal', 'vertical', 'special', 'bracket', 'choral', 'nabcChoral'].includes(target.kind))
+    return target.index
+})
+const contextualActions = computed<string[]>(() => {
+  if (elements.value.length > 1 && !elementNotes.value.length) return ['edit.delete']
+  switch (selectedElement.value?.kind) {
+    case 'lyric': return ['lyrics.inline', 'edit.delete']
+    case 'translation': return ['lyrics.translate', 'edit.delete']
+    case 'above':
+    case 'aboveNote': return ['lyrics.above', 'edit.delete']
+    case 'chord':
+    case 'chordNote': return ['lyrics.chord', 'edit.delete']
+    case 'comment': return ['lyrics.comment', 'edit.delete']
+    case 'initial': return ['lyrics.initial', 'view.appearance', 'edit.delete']
+    case 'title':
+    case 'subtitle':
+    case 'commentary':
+    case 'mode': return ['file.metadata', 'view.appearance', 'edit.delete']
+    case 'mora':
+    case 'horizontal':
+    case 'vertical':
+    case 'special':
+    case 'bracket':
+    case 'choral':
+    case 'nabcChoral': return ['note.advanced', 'edit.delete']
+    default: return []
+  }
+})
 const selectionSection = computed(() => {
   const bar = selectedBar.value
-  if (bar) return bar.symbol.kind === 'division' ? 'Divisões' : 'Claves e quebras'
+  if (bar) return paletteSection(eraseKey('control', bar.group, bar.ordinal))
   if (elements.value.length === 1) return paletteSection(elements.value[0])
+  if (contextualActions.value.length) return 'element'
 })
 // Conserva a vista Texto/Inspecionar e a escolha de recolher o painel. Ao expandi-lo,
 // ele já estará no tipo selecionado. Não muda a aba durante inserção ou arraste de ferramentas.
@@ -1375,7 +1502,7 @@ async function focusSelection(key: string) {
   const section = paletteSection(key)
   if (!section) return
   panel.value = 'notes'
-  if (!paletteOpen.value.includes(section)) paletteOpen.value = [...paletteOpen.value, section]
+  if (section !== 'element' && !paletteOpen.value.includes(section)) paletteOpen.value = [...paletteOpen.value, section]
   await nextTick()
   palettePanel.value?.focusSection(section)
   if (sidebar.value) {
@@ -1431,7 +1558,7 @@ watch(pickedNabcTarget, (target) => {
   nabcEditing.value = true
 })
 function openAdjust(index?: number, figures = false) {
-  if (!editable.value || !activeNote.value) return
+  if (!editable.value || (!activeNote.value && index === undefined)) return
   closeMenu()
   dismiss()
   if (index !== undefined) move(index)
@@ -1479,24 +1606,30 @@ function leaveForSheet(event?: PointerEvent) {
   if (event?.ctrlKey || event?.metaKey || event?.shiftKey) return
   selectedBar.value = undefined
 }
-async function replaceDivision(sign: string) {
-  const bar = selectedBar.value
-  if (!editable.value || bar?.symbol.kind !== 'division' || bar.symbol.sign === sign) return
+function replaceDivision(sign: string) {
+  if (selectedBar.value?.symbol.kind === 'division') return replaceSelectedSign(sign)
+}
+async function replaceSelectedSign(sign: string) {
+  const target = selectedControl.value
+  if (!editable.value || !target) return
+  if (target.symbol.kind === 'division' && target.symbol.sign === sign) return
+  if (target.symbol.kind === 'clef' && clefSign(target.symbol) === sign) return
   const targetPiece = piece.value
   const targetOpened = opened.value
   stop()
-  if (!await change({ type: 'replaceDivision', group: bar.group, ordinal: bar.ordinal, sign })) return
+  if (!await change({
+    type: target.symbol.kind === 'division' ? 'replaceDivision' : 'replaceSign',
+    group: target.group, ordinal: target.ordinal, sign,
+  })) return
   const revision = score.value
-  // A revisão é nova: referencie o símbolo atual, não o objeto da partitura antiga.
   await nextTick()
   if (piece.value !== targetPiece || opened.value !== targetOpened || score.value !== revision ||
       selectedBar.value || elements.value.length || noteChosen.value || selectionCleared.value) return
-  const group = revision?.groups[bar.group]
-  const symbol = group && groupControls(group)[bar.ordinal]
-  if (symbol?.kind === 'division' && symbol.sign === sign) {
-    selectedBar.value = { group: bar.group, ordinal: bar.ordinal, symbol }
-    closeMenu()
-  }
+  const group = revision?.groups[target.group]
+  const symbol = group && groupControls(group)[target.ordinal]
+  if (symbol?.kind !== target.symbol.kind) return
+  setElements([eraseKey('control', target.group, target.ordinal)])
+  closeMenu()
 }
 function selectBar(bar: NonNullable<typeof selectedBar.value>) {
   closeBooklet()
@@ -1540,9 +1673,48 @@ function toggleBreak(group?: number) {
       : { type: 'removeSign', group: place.group, ordinal: place.ordinal },
   )
 }
+/** Grupo que está recebendo um canto; as escolhas do seletor vão para ele. */
+const addingTo = ref<number>()
+const gregobaseGroup = ref<number>()
+// O projeto aberto não pode entrar nele mesmo.
+const addableRecent = computed(() => recent.value.filter((file) => file.path !== savedPath.value))
 async function chooseChant(id: number, clean: Clean) {
   stop()
-  if (await openGregobase(id, clean)) gregobase.value = false
+  const group = gregobaseGroup.value
+  if (group === undefined) {
+    if (await openGregobase(id, clean)) gregobase.value = false
+  } else if (await projectAdd(group, 'project_add_gregobase', { id, clean })) {
+    closeGregobase()
+  }
+}
+function closeGregobase() {
+  gregobase.value = false
+  gregobaseGroup.value = undefined
+}
+async function startAdding(group: number) {
+  if (!(await prepareOutput('O canto não foi adicionado'))) return
+  stop()
+  void refreshRecent()
+  newScore()
+  addingTo.value = group
+}
+async function addChant(choice: 'blank' | 'gregobase' | 'file' | string[]) {
+  const group = addingTo.value
+  if (group === undefined) return
+  creating.value = false
+  addingTo.value = undefined
+  folioFiles.close()
+  if (choice === 'gregobase') {
+    gregobaseGroup.value = group
+    gregobase.value = true
+  } else if (choice === 'file') await projectAdd(group, 'project_import')
+  else if (Array.isArray(choice)) await projectAdd(group, 'project_add_recent', { paths: choice })
+  else if (await projectBlank(group)) {
+    if (view.value === 2 || preferences.value.interfaceProfile === 'beginner') view.value = 0
+    chooseMode('select')
+    await nextTick()
+    if (preferences.value.interfaceProfile === 'beginner') starterInput.value?.focus()
+  }
 }
 // Nada é desenhado até o Rust dizer se há um arquivo a abrir.
 const editorOpen = computed(() => !welcome.value && opened.value > 0)
@@ -1581,6 +1753,7 @@ async function createSyllables() {
 // Diz o que dá para fazer com o que está selecionado agora.
 const guidance = computed(() => {
   if (bookletTool.value) return 'Clique no intervalo destacado entre as pautas.'
+  if (mode.value === 'select' && selectedClef.value) return 'Use ↑ ↓ para mudar a linha da clave ou escolha outra no painel lateral.'
   if (preferences.value.interfaceProfile === 'beginner') {
     if (viewTool.value === 'hand' || viewTool.value === 'zoom') return 'Arraste ou clique na pauta. Use Voltar a selecionar para editar.'
     if (erasing.value) return 'Clique no elemento que deseja apagar. Use Desfazer para recuperar.'
@@ -1976,7 +2149,9 @@ function move(index: number, extend = false) {
   noteChosen.value = true
 }
 function moveAndHear(index: number, extend = false) {
+  const fromElement = !!(selectedBar.value || elements.value.length)
   move(index, extend)
+  if (!extend && fromElement) void focusSelection(noteKey(index))
   if (note.value) hear(Promise.resolve(note.value))
 }
 function selectSheetNote(index: number, extend = false) {
@@ -1995,6 +2170,7 @@ function shiftNote(index: number, delta: number) {
 }
 function apply(action: Action, value?: number) {
   stop()
+  if (action === 'step' && selectedClef.value) return void moveClef(value ?? 0)
   const bar = selectedBar.value
   if (bar && (action === 'step' || (action === 'insert' && bar.symbol.kind === 'break'))) {
     // Uma barra não tem altura, e a quebra não recebe nota. A seleção continua nela.
@@ -2051,11 +2227,12 @@ function place(slot: Insertion) {
   }))
   else {
     const sign =
-      shape === 'c' || shape === 'f' || shape === 'cb'
+      shape === 'c' || shape === 'f' || shape === 'cb' || shape === 'fb'
         ? shape + slot.line
         : shape in pitchedSigns
           ? slot.position + pitchedSigns[shape as keyof typeof pitchedSigns]
           : signs[shape as keyof typeof signs]
+    if (slot.line !== undefined && !validClefLine(slot.line, score.value?.lines ?? 4)) return
     void operate({ type: 'sign', group, anchor, after, sign })
   }
 }
@@ -2206,10 +2383,14 @@ function keydown(event: KeyboardEvent) {
     if (event.key === 'Escape') {
       event.preventDefault()
       creating.value = false
+      addingTo.value = undefined
     }
     return
   }
   if (printing.value || dialog.value) return
+  // Com um arquivo do folheto aberto, os atalhos da partitura oculta não agem.
+  if (shownImage.value && event.key === 'Escape') return void (pickedImage.value = undefined)
+  if ((folioFiles.file.value || shownImage.value) && !event.ctrlKey && !event.metaKey) return
   if (inline.value || context.value || textTarget.value || aboveTarget.value) return
   if (removing.value) {
     if (event.key === 'Escape') removing.value = undefined
@@ -2545,6 +2726,7 @@ const menus = computed<Menu[]>(() => {
   const blockedEditing = blockedDocument ?? (!onSheet ? 'Volte à vista Partitura ou Dividido.' : undefined)
   const needsNote = blockedEditing ?? 'Selecione uma nota na pauta.'
   const noNote = !editing || !activeNote.value
+  const noStep = (delta: number) => selectedClef.value ? !editing || !canMoveClef(delta) : noNote
   const noShapeTarget = noNote || !noteChosen.value
   const noGroup = !editing || syllableTarget.value < 0
   const needsGroup = blockedEditing ?? 'Selecione uma sílaba na pauta.'
@@ -2571,12 +2753,19 @@ const menus = computed<Menu[]>(() => {
         {id: 'project.new', label:'Novo projeto…',anytime:true,disabled:busy.value,run:async()=>{
           const before=opened.value
           await blankScore()
-          if (before!==opened.value) await projectChange({type:'convert'})
+          if (before===opened.value) return
+          await projectChange({type:'convert'})
+          if (project.value) await save('notker', true)
         }},
-        {id: 'project.convert', label:'Transformar em projeto',disabled:!editable.value || !!project.value || !score.value,disabledReason: project.value ? 'A peça já faz parte de um projeto.' : blockedEditing ?? needsScore,run:()=>projectChange({type:'convert'})},
+        {id: 'project.convert', label:'Transformar em projeto',searchOnly:!!project.value,disabled:!editable.value || !!project.value || !score.value,disabledReason: project.value ? 'A peça já faz parte de um projeto.' : blockedEditing ?? needsScore,run:()=>projectChange({type:'convert'})},
         { id: 'project.printAll', label: 'PDF do projeto', searchOnly: true, disabled: !ready || !project.value, disabledReason: locked || busy.value ? blockedEditing : 'Abra ou crie um projeto.', run: () => openPrint(pages.value.map((_, i) => i)) },
         { id: 'project.booklet', label: 'Compor livreto…', keywords: 'texto imagem folheto impressão entre pautas',
           disabled: !ready, disabledReason: blockedEditing ?? needsScore, run: () => openPrint(project.value ? pages.value.map((_,i)=>i) : undefined) },
+        // Só os projetos mostram os comandos que dependem de um.
+        ...(project.value ? [
+        { id: 'project.folio', label: 'Folheto HTML e CSS…', keywords: 'folheto livreto html css código prévia pdf',
+          disabled: !ready, disabledReason: locked || busy.value ? blockedEditing : 'Abra ou crie um projeto.', run: () => openFile('index.html') },
+        ] : []),
         { id: 'file.git', label: 'Histórico e alterações (Git)', keywords: 'git versões branch diff', disabled: !savedPath.value || busy.value, disabledReason: 'Salve a partitura antes de consultar o Git.', run: () => (gitDialog.value = true) },
         {
           id: 'file.gregobase', label: 'Buscar no GregoBase…',
@@ -2645,7 +2834,11 @@ const menus = computed<Menu[]>(() => {
           keywords: 'nome autor modo subtítulo metadados cabeçalho',
           disabled: !ready,
           separator: true,
-          run: () => (metadata.value = 'data'),
+          run: () => {
+            const kind = selectedElement.value?.kind
+            if (kind === 'title' || kind === 'subtitle' || kind === 'commentary' || kind === 'mode') editHeading(kind)
+            else metadata.value = 'data'
+          },
         },
         ...recent.value.map((file, i) => ({
           id: 'recent:' + file.path, label: file.name + (file.folder ? ' — ' + file.folder : ''),
@@ -2733,12 +2926,12 @@ const menus = computed<Menu[]>(() => {
         },
         {
           id: 'note.up', label: 'Subir a altura',
-          disabled: noNote,
-          disabledReason: needsNote,
+          disabled: noStep(1),
+          disabledReason: selectedClef.value ? blockedEditing ?? 'A clave já está no limite da pauta.' : needsNote,
           separator: true,
           run: () => apply('step', 1),
         },
-        { id: 'note.down', label: 'Descer a altura', disabled: noNote, disabledReason: needsNote, run: () => apply('step', -1) },
+        { id: 'note.down', label: 'Descer a altura', disabled: noStep(-1), disabledReason: selectedClef.value ? blockedEditing ?? 'A clave já está no limite da pauta.' : needsNote, run: () => apply('step', -1) },
         ...([
           ['note.previous', 'Nota anterior', -1, false],
           ['note.next', 'Nota seguinte', 1, false],
@@ -2748,6 +2941,11 @@ const menus = computed<Menu[]>(() => {
           id, label, searchOnly: true, disabled: !editing || !notes.value.length,
           run: () => step(delta, extend),
         })),
+        { id: 'lyrics.initial', label: 'Editar capitular', searchOnly: true,
+          disabled: !editing || initialGroup.value < 0, run: () => {
+            const rect = workspace.value?.querySelector('[data-erase="initial"]')?.getBoundingClientRect()
+            openText({ role: 'initial', x: rect?.right ?? 100, y: (rect?.bottom ?? 140) + 20 })
+          } },
         { id: 'lyrics.inline', label: 'Editar letra na pauta', searchOnly: true,
           disabled: noGroup, run: () => editInline(lockedGroup.value ?? syllableTarget.value) },
         ...([
@@ -2798,9 +2996,9 @@ const menus = computed<Menu[]>(() => {
           id: 'note.advanced', label: 'Ajustes avançados da nota…',
           keywords:
             'fusão fundir espaço arco chave polifonia segunda voz sinal coral linha suplementar custos orientação modelo trocar neuma pes clivis torculus porrectus scandicus climacus',
-          disabled: noNote,
+          disabled: !editing || (!activeNote.value && selectedAttachment.value === undefined),
           disabledReason: needsNote,
-          run: () => openAdjust(),
+          run: () => openAdjust(selectedAttachment.value),
         },
         ...rhythmActions.map(([action, label, keywords]) => ({
           id: 'rhythm.' + action, label,
@@ -2886,7 +3084,10 @@ const menus = computed<Menu[]>(() => {
           keywords: 'schola todos solo rubrica',
           disabled: noGroup,
           disabledReason: needsGroup,
-          run: () => editAbove(syllableTarget.value),
+          run: () => {
+            const target = selectedElement.value
+            editAbove(syllableTarget.value, target?.kind === 'aboveNote' ? target.index : undefined)
+          },
         },
         {
           id: 'lyrics.aboveMode', label: 'Vários textos acima da pauta',
@@ -2900,7 +3101,7 @@ const menus = computed<Menu[]>(() => {
           keywords: 'traduzir português',
           disabled: !editing || !notes.value.length,
           disabledReason: blockedEditing ?? 'Insira notas primeiro.',
-          run: () => translate(),
+          run: () => translate(syllableTarget.value >= 0 ? syllableTarget.value : currentGroup.value),
         },
         {
           id: 'lyrics.comment', label: 'Comentário na sílaba…',
@@ -3020,14 +3221,14 @@ const menus = computed<Menu[]>(() => {
       label: 'Ouvir',
       actions: [
         ...(rhythmicInterpretationReady ? [{id: 'play.rhythm', label:'Interpretação rítmica',checked:preferences.value.rhythm,run:()=>preferences.value={...preferences.value,rhythm:!preferences.value.rhythm}}] : []),
-        {
+        ...(enhancedPlaybackReady ? [{
           id: 'play.chords', label: 'Tocar cifras',
           checked: canPlayChords.value && preferences.value.playChords,
           disabled: !canPlayChords.value,
           disabledReason: 'Nenhuma cifra reproduzível nesta peça.',
           keywords: 'Acompanhamento de órgão',
           run: () => preferences.value = { ...preferences.value, playChords: !preferences.value.playChords },
-        },
+        }] : []),
         {
           id: 'play.toggle', label: playing.value ? 'Pausar' : 'Reproduzir', keywords: 'reproduzir pausar',
           disabled: !notes.value.length,
@@ -3513,7 +3714,7 @@ onMounted(() => {
         <SkipBack />
       </button>
       <button
-        v-if="canPlayChords"
+        v-if="enhancedPlaybackReady && canPlayChords"
         :class="['sc-btn', preferences.playChords && 'sc-btn--tonal']"
         :aria-label="localize('Tocar cifras')"
         :aria-pressed="preferences.playChords"
@@ -3522,7 +3723,7 @@ onMounted(() => {
       >
         <Piano /><span class="play-label">{{ localize('Cifras') }}</span>
       </button>
-      <label v-if="canPlayChords" class="chord-volume" :title="localize('Volume do acompanhamento')">
+      <label v-if="enhancedPlaybackReady && canPlayChords" class="chord-volume" :title="localize('Volume do acompanhamento')">
         <input type="range" min="0" max="200" step="5"
           :aria-label="localize('Volume do acompanhamento')"
           :aria-valuetext="preferences.chordVolume + '%'"
@@ -3565,8 +3766,10 @@ onMounted(() => {
     <GuidePanel v-if="guide" v-model="guide" @close="guide = undefined" />
   </main>
   <main v-else-if="editorOpen" class="sc-workspace" :inert="printing || modal">
-    <ProjectPanel v-if="project" :groups="project" :scores="pages" :piece="piece" :disabled="!editable || lyricsChanged || translationChanged"
-      @change="projectChange" @select="switchPiece" @import="projectImport" @export="save('gabc',true)"  @print="openPrint"/>
+    <ProjectPanel v-if="project && !leftTaken && !paletteShown" v-bind="projectProps" v-on="projectEvents" />
+    <SplitHandle v-if="folioFiles.file.value" side="left" />
+    <FolioWorkspace v-if="folioFiles.file.value && project" ref="folioWorkspace" :files="folioFiles" :view="view" :scores="pages" :image="shownImage" @close-image="pickedImage = undefined" />
+    <div v-show="!folioFiles.file.value" class="score-area" :class="{ covered: shownImage }">
     <TextPanel
       v-if="texting && score"
       :key="opened + ':' + piece"
@@ -3606,19 +3809,29 @@ onMounted(() => {
           <PanelLeftOpen />
         </button>
         <hr />
+        <!-- As mesmas abas do painel, na mesma ordem; a marcada é a que abre. -->
         <button
-          v-for="(icon, name) in sectionIcons"
-          :key="name"
+          v-if="project"
           class="sc-btn sc-btn--icon"
-          :aria-label="String(name)"
-          :title="String(name)"
-          @click="showSection(String(name))"
+          :aria-pressed="panel === 'project'"
+          :aria-label="localize('Projeto')"
+          :title="localize('Projeto')"
+          @click="showPanel('project')"
         >
-          <component :is="icon" />
+          <Library />
         </button>
-        <hr />
         <button
           class="sc-btn sc-btn--icon"
+          :aria-pressed="panel === 'notes'"
+          :aria-label="localize('Paletas')"
+          :title="localize('Paletas')"
+          @click="showPanel('notes')"
+        >
+          <LayoutGrid />
+        </button>
+        <button
+          class="sc-btn sc-btn--icon"
+          :aria-pressed="panel === 'nabc'"
           :aria-label="localize('Neumas NABC')"
           :title="localize('Neumas NABC')"
           @click="showPanel('nabc')"
@@ -3627,16 +3840,31 @@ onMounted(() => {
         </button>
         <button
           class="sc-btn sc-btn--icon"
+          :aria-pressed="panel === 'style'"
           :aria-label="localize('Aparência')"
           :title="localize('Aparência')"
           @click="showPanel('style')"
         >
           <PaletteIcon />
         </button>
+        <template v-if="panel === 'notes'">
+          <hr />
+          <button
+            v-for="(icon, name) in sectionIcons"
+            :key="name"
+            class="sc-btn sc-btn--icon"
+            :aria-label="String(name)"
+            :title="String(name)"
+            @click="showSection(String(name))"
+          >
+            <component :is="icon" />
+          </button>
+        </template>
       </aside>
       <aside v-else class="sc-panel" :aria-label="localize('Painel lateral')" data-tour="panel">
         <div class="sc-panel__head">
           <div class="sc-seg">
+            <button v-if="project" :aria-pressed="panel === 'project'" @click="panel = 'project'">{{ localize('Projeto') }}</button>
             <button :aria-pressed="panel === 'notes'" @click="panel = 'notes'">{{ localize('Paletas') }}</button>
             <button
               :aria-pressed="panel === 'nabc'"
@@ -3657,6 +3885,7 @@ onMounted(() => {
             <PanelLeftClose />
           </button>
         </div>
+        <ProjectPanel v-if="project && panel === 'project'" class="embedded" v-bind="projectProps" v-on="projectEvents" />
         <div ref="paletteScroll" class="scroll" v-show="panel==='notes'">
           <Palette
             ref="palettePanel"
@@ -3665,11 +3894,15 @@ onMounted(() => {
             v-model:open="paletteOpen"
             :note="editable ? activeNote : undefined"
             :notes="editable ? chosenNotes : []"
+            :control="editable && mode === 'select' ? selectedControl?.symbol : undefined"
+            :staff-lines="score?.lines ?? 4"
+            @replace-sign="replaceSelectedSign"
             :division="editable && selectedBar?.symbol.kind === 'division' ? selectedBar.symbol.sign : undefined"
             @replace-division="replaceDivision"
             :changing="noteChosen && !selectedBar && mode === 'select'"
             :context-section="mode === 'select' ? selectionSection : undefined"
             :tool="tool"
+            :can-edit-control="editable && mode === 'select'"
             :can-insert="editable && !!score && engraving.notes"
             @drag="dragFromPalette"
             @drop-end="finishDrop"
@@ -3678,7 +3911,15 @@ onMounted(() => {
             :neume="editable ? activeNeume : undefined"
             @after="placeAfter"
             @mark="markFromPalette"
-          />
+          >
+            <template #selection>
+              <div class="context-actions" data-section="element">
+                <button v-for="id in contextualActions" :key="id" class="sc-btn" :data-action-id="id"
+                  :disabled="actionsById.get(id)?.disabled" :title="actionsById.get(id)?.disabledReason"
+                  @click="invokeAction(id)">{{ localize(actionsById.get(id)?.label ?? '') }}</button>
+              </div>
+            </template>
+          </Palette>
         </div>
         <div v-if="panel === 'nabc' && score" class="nabc-mode sc-seg" role="group" :aria-label="localize('Neumas NABC')">
           <button :aria-pressed="!nabcEditing" @click="nabcEditing = false">{{ localize('Inserir') }}</button>
@@ -3734,6 +3975,7 @@ onMounted(() => {
         </div>
       </aside>
     </Teleport>
+    <SplitHandle v-if="leftTaken || paletteShown && sidebar" side="left" />
     <div class="editor">
       <ModernBar
         v-if="modern"
@@ -4045,8 +4287,9 @@ onMounted(() => {
             <button :title="shortcutTitle('Restaurar zoom', 'view.zoomReset')" @click="zoomTo(100)">{{ Math.round(zoom) }}%</button>
           </div>
         </div>
+        <SplitHandle v-if="codeShown && view === 1 || reference || guide" />
         <GabcEditor
-          v-if="codeVisible && score"
+          v-if="codeShown"
           ref="sourceEditor"
           :key="piece"
           :class="{ split: view === 1 }"
@@ -4072,10 +4315,10 @@ onMounted(() => {
           @apply="code.apply"
           @reset="code.reset"
         />
-        <p v-else-if="view === 2" class="muted">{{ localize('Abra um arquivo com uma peça.') }}</p>
+        <p v-else-if="view === 2 && !score" class="muted">{{ localize('Abra um arquivo com uma peça.') }}</p>
         <ReferencePanel
           v-if="referenceUsed"
-          v-show="reference"
+          v-show="reference && !guide"
           :source="imported"
           @close="reference = false"
         />
@@ -4090,6 +4333,9 @@ onMounted(() => {
       />
       <div v-else-if="recoveryWarning" role="status" class="notice sc-toast">{{ recoveryWarning }}</div>
     </div>
+    </div>
+    <ImagePreview v-if="!folioFiles.file.value && shownImage" :name="shownImage"
+      :src="folioFiles.assets.value[shownImage]" @close="pickedImage = undefined" />
   </main>
 
   <HelpDialog v-if="help" @close="help = false" @tutorial="openTutorial" />
@@ -4110,13 +4356,30 @@ onMounted(() => {
   <div v-if="creating" class="overlay sc-backdrop" @pointerdown.self="creating = false">
     <section ref="creationDialog" class="sc-dialog" tabindex="-1" role="dialog"
       aria-modal="true" aria-labelledby="creation-title">
-      <h2 class="sc-dialog__title" id="creation-title">{{ localize('Nova partitura') }}</h2>
-      <button class="sc-btn sc-btn--filled" data-start="blank" :disabled="busy" @click="startScore('blank')">
+      <h2 class="sc-dialog__title" id="creation-title">{{ localize(addingTo === undefined ? 'Nova partitura' : 'Adicionar canto') }}</h2>
+      <button class="sc-btn sc-btn--filled" data-start="blank" :disabled="busy" @click="addingTo === undefined ? startScore('blank') : addChant('blank')">
         {{ localize('Começar do zero') }}
       </button>
-      <button v-for="id in ['file.gregobase', 'file.reference']" :key="id"
-        class="sc-btn sc-btn--elevated" :disabled="actionsById.get(id)?.disabled"
-        @click="startScore(id)">{{ actionsById.get(id)?.label }}</button>
+      <template v-if="addingTo === undefined">
+        <button v-for="id in ['file.gregobase', 'file.reference']" :key="id"
+          class="sc-btn sc-btn--elevated" :disabled="actionsById.get(id)?.disabled"
+          @click="startScore(id)">{{ actionsById.get(id)?.label }}</button>
+      </template>
+      <template v-else>
+        <button class="sc-btn sc-btn--elevated" :disabled="busy" @click="addChant('gregobase')">
+          {{ actionsById.get('file.gregobase')?.label }}
+        </button>
+        <button class="sc-btn sc-btn--elevated" :disabled="busy" @click="addChant('file')">
+          {{ localize('Importar…') }}
+        </button>
+        <template v-if="addableRecent.length">
+          <h3>{{ localize('Últimos arquivos abertos') }}</h3>
+          <div class="creation-recent">
+            <button v-for="file in addableRecent" :key="file.path" class="sc-btn" :title="file.path"
+              :disabled="busy" @click="addChant([file.path])">{{ file.name }}</button>
+          </div>
+        </template>
+      </template>
       <div class="sc-dialog__actions">
         <button class="sc-btn" @click="creating = false">{{ localize('Cancelar') }}</button>
       </div>
@@ -4127,7 +4390,7 @@ onMounted(() => {
     :busy="busy"
     :notice="notice"
     @open="chooseChant"
-    @close="gregobase = false"
+    @close="closeGregobase"
   />
 
   <SyllableWindow
@@ -4317,6 +4580,15 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/* O Projeto dentro do painel lateral dispensa a própria moldura. */
+aside > .embedded { width: auto !important; flex: 1 !important; margin: 0; border: 0; box-shadow: none; background: none; }
+aside > .embedded :deep(.sc-panel__title) { display: none; }
+aside.rail button[aria-pressed='true'] { color: var(--rubric); background: var(--rubric-wash); }
+.creation-recent { display: flex; flex-direction: column; max-height: 35vh; overflow: auto; }
+.score-area { display: contents; }
+.score-area.covered > .editor, .score-area.covered > .editor ~ * { display: none !important; }
+.context-actions { display: grid; gap: 6px; padding: 0 10px 10px; }
+
 .home {
   padding: 0;
   background: none;

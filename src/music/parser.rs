@@ -94,7 +94,9 @@ pub(crate) fn next_staff_event(text: &str, staff_lines: u8) -> (Event, &str) {
         }
         _ => None,
     };
-    if position.is_some_and(|p| p.step(0, staff_lines).is_none()) {
+    if position.is_some_and(|p| p.step(0, staff_lines).is_none())
+        || matches!(&event, Event::Clef(clef) if !clef.valid_on_staff(staff_lines))
+    {
         (Event::Opaque(text[..text.len() - rest.len()].into()), rest)
     } else {
         (event, rest)
@@ -110,7 +112,11 @@ pub(crate) fn next_event(text: &str) -> (Event, &str) {
         }
     }
     if let Some((clef, rest)) = clef(text) {
-        return (Event::Clef(clef), rest);
+        return if clef.valid_on_staff(5) {
+            (Event::Clef(clef), rest)
+        } else {
+            (Event::Opaque(text[..text.len() - rest.len()].into()), rest)
+        };
     }
     if let Some((event, rest)) = pitched_event(text) {
         return (event, rest);
@@ -172,7 +178,7 @@ fn clef(text: &str) -> Option<(Clef, &str)> {
     let flat = raw[1..].starts_with('b');
     let index = if flat { 2 } else { 1 };
     let digit = *raw.as_bytes().get(index)?;
-    if !(b'1'..=b'5').contains(&digit) {
+    if !digit.is_ascii_digit() {
         return None;
     }
     Some((

@@ -17,3 +17,6 @@ export { shortcutDefaults, shortcutError, shortcutChord } from '../ui/shortcuts'
 export { moveUnit, changeAddition, replaceUnit } from '../ui/nabcEdit'
 
 export { editorBookletLayout, bookletBefore } from '../ui/booklet'
+export { folioUnits } from '../ui/folio'
+export { default as FolioMusic } from '../ui/FolioMusic.vue'
+export { parseFolioChant, readFolioChant } from '../ui/folioMarkup'

@@ -209,6 +209,7 @@ ${size(sheet.textSize)}
 \greseteolcustos{${style.custos && style.notes ? 'auto' : 'manual'}}
 \gresetinitiallines{${style.initialLines}}
 \gresetlyriccentering{${style.centering}}
+\ifdefined\gresetlyrictie\gresetlyrictie{${style.lyricTie}}\fi
 \grechangestyle{initial}{\NotkerInitial${size(sheet.initialSize)}\color{nkInitial}}
 \grechangestyle{annotation}{\NotkerMode${size(sheet.modeSize)}\color{nkMode}}
 \grechangestyle{modeline}{\NotkerMode${size(sheet.modeSize)}\color{nkMode}}

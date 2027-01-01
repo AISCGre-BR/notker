@@ -31,12 +31,12 @@ sem atrasar a publicação nem comprometer a estabilidade.
 ### Pedidos de edição e saída antes da 1.0
 
 Ordem definida pelo mantenedor em 31/12: L14 (PDF), L10a (Git local), L16
-(soltar arquivos), antes de retomar L7a e L15. Registrar o aceite de cada
+(soltar arquivos), antes de retomar L15. L7a foi adiada em 01/01. Registrar o aceite de cada
 frente com exemplos locais autorizados, sem distribuir cópias de cantos de terceiros.
 
 | ID | Dependência | Entrega e verificação |
 | --- | --- | --- |
-| [ ] L7a | L7, cifras por nota | Implementado; teste auditivo desktop pendente. **Tocar cifras** em Ouvir, aba Estudo e ao lado de Reproduzir; ativa por padrão para preferências novas e órgão uma oitava acima da realização inicial. Usar somente as cifras escritas, respeitar inversões, extensões, transposição, pausas e troca no meio de um melisma. Testar início no meio de uma seleção, parada e ausência de cifras. |
+| [ ] L7a | L7, cifras por nota | Implementado, mas adiado e oculto (01/01). Preservar **Tocar cifras**, volume e motor experimental no código; reativar somente após validação auditiva. Usar somente as cifras escritas, respeitar inversões, extensões, transposição, pausas e troca no meio de um melisma. Testar início no meio de uma seleção, parada e ausência de cifras. |
 | [x] L14 | Exportador vetorial | Incorporar subconjuntos de fontes TrueType e CFF com os glifos compostos, preservando mapa Unicode, caracteres privados, licenças e GABC incorporado. Comparar tamanho, texto extraído e imagem das mesmas páginas com e sem subconjunto. |
 | [ ] L15 | E1 | **Prioridade de estabilidade:** gargalos de atualização Vue, inicialização e seleção corrigidos e medidos em ensaios locais; ainda investigar o travamento relatado pelo mantenedor em laptop Ryzen 7 com 32 GB de RAM. Medir abertura, paginação, zoom, seleção, arrasto, digitação e exportação no desktop com peças curtas, longas e Triplex. Registrar mediana, p95, quadros perdidos, memória, CPU/GPU, tempo na thread da UI e na distribuição/atualização do SVG. Separar medição de otimização; avaliar paralelização e GPU conforme a subseção abaixo, mantendo precisão de clique, fontes e saída vetorial. |
 | [ ] L16 | E2 | Implementado; aceite desktop pendente. Encaminhar arquivos externos pelo fluxo de abertura com confirmação de rascunhos. Conferir vários arquivos, cancelamento, tipos incompatíveis e arrastos internos no desktop. |
@@ -46,8 +46,9 @@ GregoBase ou referência. O seletor nativo aceita PDF e imagens, o salvamento
 sugere Documentos/Notker. A prévia de
 impressão inclui Estilo. A troca de divisão usa o histórico do editor. O painel
 filtra a seleção e a busca em código destaca as notas correspondentes. O
-GregoBase filtra tipo e NABC e mostra a contagem de pautas. A elisão usa
-itálico reduzido na pauta quadrada, na prévia e no SVG. Falta aceite desktop com mouse,
+GregoBase filtra tipo e NABC e mostra a contagem de pautas. A elisão tradicional
+usa itálico reduzido e exclui as vogais elididas do centro cantado; a sintaxe
+de ligaduras do Gregorio 6.2.0 também é renderizada (L20). Falta aceite desktop com mouse,
 diálogo nativo, PDF de referência e impressão física.
 
 **Medições locais anteriores a L14.** Na amostra de resumo, `pdffonts` mostrou fontes
@@ -87,10 +88,71 @@ uma proposta, sujeita ao congelamento de funcionalidades e ao aceite desktop.
 | [ ] L17c | L17a | Implementado; aceite desktop pendente. Incluir a escolha da pasta do Notker nas boas-vindas, com o rótulo “Pasta do Notker” e o destino padrão atual em Documentos/Notker. Confirmar a integração com os diálogos de gravação, cancelar sem alterar a pasta anterior e tratar pasta ausente/inacessível sem perder arquivos ou mover documentos existentes. |
 | [ ] L18 | E2 | Oculto por flag, inclusive na reprodução; aceite desktop pendente. Ocultar a função experimental Interpretação rítmica da barra, menus e busca enquanto não estiver pronta, incluindo atalhos que possam ativá-la. Manter a reprodução normal e o código de interpretação para evolução posterior; não apagar preferências legadas. Voltar a expor a função somente após validação da interpretação. |
 | [ ] L19a | E2 | Implementado para a troca do tipo; aceite desktop pendente. Ao trocar/editar uma barra de divisão, manter selecionada a mesma barra na partitura e no painel lateral, mesmo após receber uma nova revisão do modelo. Usar identidade/posição musical estável, testar edições consecutivas, desfazer/refazer e seleção quando o elemento deixa de existir. |
-| [ ] L19b | L19a, tarefa 6 das barras | Encaminhamento contextual implementado para nota, NABC, controles e marcas; revisão dos demais alvos e aceite desktop pendentes. Tornar o painel lateral contextual ao elemento selecionado, tanto quanto possível mostrando primeiro somente as propriedades e ações relevantes. Clicar em uma nota/neuma quadrado abre seus controles; em neuma NABC abre o próprio neuma e sua família; em clave abre os controles de clave; em uma divisão abre os tipos de barra. Aplicar a mesma regra aos demais elementos selecionáveis. Reutilizar o painel e os comandos já existentes, sem um segundo menu concorrente; testar mudança de seleção, seleção múltipla, inserção versus edição, e preservação da navegação manual. |
-| [ ] L20 | G1–G3 | Rever a renderização de elisão tomando Gregorio 6.2.0 como referência. A gravura atual já aplica itálico reduzido; confirmar se não reproduz corretamente a elisão pretendida, usando exercícios mínimos originais e comparação visual. Corrigir desenho, largura e alinhamento nos dois renderizadores e na prévia/PDF/SVG, mantendo o GABC e os índices de edição. |
-| [ ] L22 | Player, licenças | Implementado; teste auditivo desktop pendente. Duas gravações de vogal “o” do VocalSet (CC BY 4.0), carregadas localmente no primeiro uso do áudio e escolhidas por frase; órgão flautado sintetizado e suave, volume ajustável; audição por seleção, legato entre alturas distintas e repercussão em notas iguais. Preservar fallback simples e funcionamento offline. Conferir naturalidade da vogal, equilíbrio, latência e estabilidade na janela real. |
+| [ ] L19b | L19a, tarefa 6 das barras | Encaminhamento contextual implementado também para textos, sinais escritos, capitular e marcas anexas; conclusão da revisão funcional, com aceite desktop pendente. Tornar o painel lateral contextual ao elemento selecionado, tanto quanto possível mostrando primeiro somente as propriedades e ações relevantes. Clicar em uma nota/neuma quadrado abre seus controles; em neuma NABC abre o próprio neuma e sua família; em clave abre os controles de clave; em uma divisão abre os tipos de barra. Aplicar a mesma regra aos demais elementos selecionáveis. Reutilizar o painel e os comandos já existentes, sem um segundo menu concorrente; testar mudança de seleção, seleção múltipla, inserção versus edição, e preservação da navegação manual. |
+| [ ] L20 | G1–G3 | Implementado (01/01); aceite desktop pendente. Suporte a `~`, `<sp>ut</sp>`, `<sp>ot</sp>`, `<sp>dt</sp>`, til matemático e escolha do tipo de ligadura. Corrigidos largura e alinhamento de `<e>…</e>`, com exercício original comparado aos dois renderizadores, WASM e PDF. Preservados GABC e índices musicais. |
+| [ ] L22 | Player, licenças | Implementado, mas adiado e oculto (01/01). Player simples restaurado, com audição por seleção. Motor experimental com duas gravações de vogal “o” do VocalSet (CC BY 4.0), órgão flautado, volume ajustável, legato e repercussão preservado em módulo separado e testável. Não bloquear a 1.0. Conferir naturalidade da vogal, equilíbrio, latência e estabilidade na janela real. |
 | [ ] L23 | L22, roadmap futuro | Investigar síntese vocal com letra (sílabas reais, pronúncia latina e demais idiomas, melismas, duração e alturas). Não bloquear a 1.0 nem prometer um modelo ou tecnologia antes de avaliar licenças, qualidade, custo e funcionamento local. |
+
+**L19b — revisão contextual e claves (01/01).** A seleção de um sinal
+escrito permite sua substituição no lugar, mantendo grupo e ordinal após
+a nova revisão. As setas ↑/↓ e a escolha da linha no painel movem a clave,
+sem alterar as posições gráficas das notas; os limites da pauta são
+validados no Rust. O Gregorio 6.2.0 local aceita dó e fá com ou sem bemol
+em todas as linhas existentes, incluindo f1; rejeita f5 em quatro linhas,
+c0 e c6. A grafia inválida é preservada como evento opaco, sem produzir
+uma nota espúria. A posição do bemol de fá segue o si superior nas linhas
+1–2 e o inferior nas demais, com reserva vertical comum aos renderizadores.
+O painel usa os mesmos comandos registrados para textos, cifras, comentários,
+marcas anexas e capitular; esta passa a selecionar no clique simples e abre
+o editor existente pela ação contextual ou clique duplo. Quebras e acidentes
+são substituídos sem ativar outra ferramenta, custos permitem escolher outra
+forma. Acesso aos demais símbolos continua explícito por Todas as ferramentas.
+A revisão não altera o formato de arquivo nem a arquitetura dos diálogos.
+
+Verificação L19b: a matriz do Gregorio 6.2.0 em target/ testou claves
+com e sem bemol nas linhas 1–5 em pautas de 2–5 linhas; o compilador
+confirmou f1/fb1 e recusou c0/c6/f5 na pauta padrão. Os novos testes
+Rust cobrem a matriz, a grafia opaca, substituições sucessivas, validade,
+histórico e preservação NABC. A regressão simulada em tests/drag.mjs
+cobre setas, limites, seletor de linha, troca de tipo, clave interna,
+acidente, quebra, seleção de texto e capitular. Passaram
+`cargo test --workspace --locked --offline` (249 aprovados, incluindo
+doctest; 12 ignorados), `npm run build`, `test:toolbar`, `test:docs`,
+`test:traducao`, `test:editor`, `test:drag`, `test:render` (189 desenhos,
+33482 primitivas, também WASM), `test:print`, `test:buscas`, `test:nabc`,
+`test:advanced` e `git diff --check`. O build otimizado
+`cargo build --release -p notker-desktop --locked --offline` passou
+(44,31 s), atualizando target/release/notker-desktop. Permanecem os avisos
+de chunks do Vite e de ouvintes do simulador. A sessão virtual isolada
+continua indisponível (`dbus-run-session -- true`: diretório somente
+leitura e bind do socket proibido); aceites visuais/manuais de L19 e da
+tarefa 6 ainda pendentes. Não houve alteração de versão, commit ou publicação.
+
+**L20 — elisões e ligaduras (01/01).** A versão 6.2.0 do Gregorio introduziu
+`~` e os três símbolos explícitos, não substituiu a elisão latina `<e>`.
+O exercício original em `tests/elisoes.gabc` confirma a diferença entre o
+atalho (caractere separador na procura da vogal) e os símbolos explícitos
+(ignorados nessa procura). Os arcos são vetores em ambos os renderizadores,
+também na pauta moderna, com avanço de 0,2 em e largura de 0,7 em
+inspirados nas dimensões do Gregorio; a geometria é própria, não idêntica ao
+glifo matemático do TeX. O estilo `lyricTie` segue o armazenamento de
+aparência e a exportação LaTeX. A letra inteira preserva o `~` de espaço
+já usado na interface e distingue as ligaduras por símbolos.
+A comparação visual usou o executável 6.2.0 em `target/` e as macros
+locais da mesma versão; as fontes musicais instaladas são 6.1.0, portanto
+o aviso de versão foi permitido apenas numa cópia temporária das macros.
+O teste não modifica TeX Live nem as referências. Passaram
+`cargo test -p notker -p notker-render --locked --offline`,
+`npm run test:render` (182 desenhos, 33.080 primitivas, também em WASM),
+`npm run test:print`, `npm run test:editor`, `npm run test:traducao`,
+`npm run test:drag`, `npm run test:performance` (250 comparações de
+diagramação incremental), `npm run test:docs`, `npm run build` e
+`git diff --check`. Os PDFs temporários estão em `target/elisoes/` (referência)
+e `target/print/elisoes-undertie.pdf`/`elisoes-doubletie.pdf` (Notker).
+A primeira tentativa de LuaLaTeX falhou pelo cache sem permissão de
+escrita; a segunda detectou a diferença na versão das fontes, resolvida
+somente no ambiente de teste temporário descrito acima. A aceitação na
+janela desktop, com mouse e impressão física, permanece pendente.
 
 **L15 — diagnóstico de desempenho e concorrência.** O relato do mantenedor
 é de travamentos durante o uso, inclusive numa máquina com Ryzen 7 e 32 GB
@@ -805,6 +867,46 @@ pelo script. O módulo de áudio segue sob demanda (169,53 kB; 127,28
 kB gzip). Avisos conhecidos de chunks e listeners permanecem.
 Retomada: escuta do grave, da repercussão e do legato no desktop.
 
+**Decisão do mantenedor (01/01/2027) — L7a, L18 e L22.** Restaurar
+a reprodução simples anterior a `b82110b`: melodia por oscilador,
+audição na inserção e mudança de altura, mora, pausas, andamento e
+transposição. Isolar o motor novo em `ui/useExperimentalPlayback.ts`;
+`enhancedPlaybackReady = false` e `rhythmicInterpretationReady = false`
+impedem a ativação pela interface (incluindo menus, busca, barra e atalhos).
+O slider do órgão e a audição ao selecionar notas ficam ocultos/inativos;
+preferências, código, amostras licenciadas e testes do motor experimental
+são preservados. O build estável não leva as amostras WAV. A cifra escrita
+continua sendo recurso de notação e exportação, e a correção das alturas
+fora da pauta permanece. Não há prazo obrigatório para habilitar o novo
+player nem a interpretação rítmica antes da 1.0. Retomar em desenvolvimento,
+com escuta real e revisão da complexidade, antes de habilitar as flags.
+
+**Verificação (01/01):** passaram `npm run build`, `npm run test:startup`
+(0 módulos de amostras, 15 módulos de fontes sob demanda),
+`npm run test:drag`, `npm run test:toolbar`, `npm run test:editor`,
+`npm run test:traducao`, `npm run test:chords`, `npm run test:docs`,
+`cargo test -p notker -p notker-desktop -p notker-render --locked --offline`
+(218 passaram, 10 ignorados) e `git diff --check`. O teste de interface
+confere que preferências e atalhos legados não ativam cifras nem interpretação,
+que os controles não aparecem e que seleção e navegação são silenciosas;
+o motor novo continua sendo testado diretamente, incluindo as amostras.
+A primeira execução de `test:docs` acusou o comando de cifras ainda citado
+no manual, e a de `test:drag` falhou no seletor da busca (classe composta).
+Ambas passaram após correção. Permanecem os avisos conhecidos de tamanho
+dos chunks e de ouvintes de teclado simulados. Escuta e inspeção da janela
+desktop real continuam pendentes. Nenhuma versão, publicação ou commit
+foi alterado.
+
+**Complemento do mantenedor (01/01):** manter a audição ao selecionar
+notas, por clique ou setas laterais, com o oscilador simples e respeitando
+a preferência de audição na edição. Ela deixa de depender da flag do
+motor experimental. As demais funções continuam ocultas.
+Passaram `npm run build`, `npm run test:startup` (sem amostras),
+`npm run test:drag` (altura correta ao clicar e navegar, silêncio com
+a preferência desmarcada), `npm run test:toolbar`, `npm run test:traducao`,
+`npm run test:docs` e `git diff --check`. Permanecem os avisos conhecidos
+do Vite e do simulador; escuta em janela desktop real pendente.
+
 **Implementação L17–L19 (31/12).** `FirstRun` e `SettingsDialog`
 reutilizam `InitialPreferences`: nome para saudação, nome de edição separado
 e consentimento para gravar nos metadados de PDF/PNG/SVG. As instalações
@@ -1276,54 +1378,431 @@ real; não houve publicação nem alteração de versão.
 
 ### L24 — Reformulação dos livretos integrada ao projeto
 
-**Pendente; última prioridade opcional antes da 1.0.** Decisão do mantenedor
-em 31/12/2026: se não houver tempo hábil, deixar para depois da 1.0.
-O mantenedor relatou «loading error» ao inserir uma imagem na composição
-atual. Não corrigir isoladamente neste momento, pois a arquitetura poderá
-ser substituída. O erro não foi investigado nem reproduzido nesta intervenção.
+**Iniciada em 01/01/2027 por L24a.** Última tarefa opcional
+antes da 1.0, conforme decisão de 31/12. Se não couber implementação e
+validação antes do congelamento de 04/01, adiar a frente inteira. Começar
+por L24a, sem alterar o formato público, as dependências ou os instaladores.
 
-O objetivo é tratar o livreto como um documento que contém partituras,
-textos e imagens, em vez de apenas associar blocos editoriais às pautas
-de cada canto. A proposta a avaliar é:
+#### Fluxo para quem compõe
 
-- **HTML + CSS como formato principal**, favorecendo liberdade tipográfica
-  e de diagramação; Markdown como opção simplificada de autoria, não como
-  limitação estrutural. Comparar alternativas antes de fixar o formato.
-- Integrar ao projeto um documento editorial (por exemplo, `index.html`),
-  estilos, imagens e referências estáveis aos cantos GABC independentes.
-  O modelo musical Rust continua sendo a fonte de verdade da música; SVG
-  é uma projeção, não uma segunda partitura editável.
-- Proporcionar edição visual de elementos estruturados (texto, imagens,
-  rubricas, partituras, colunas, quebras) e edição direta do código para
-  personalização avançada. Não exigir que o editor visual manipule qualquer
-  HTML/CSS arbitrário na primeira entrega.
-- Separar a escolha do formato de autoria da escolha do motor de
-  diagramação. A conversão Markdown → HTML não elimina diferenças entre
-  os WebViews nativos de Linux, Windows e macOS. Investigar primeiro
-  motores de composição HTML/CSS voltados à impressão: WeasyPrint,
-  Vivliostyle, Paged.js, Chromium Headless ou outras alternativas
-  pertinentes, comparando licenças, empacotamento, consistência,
-  desempenho, manutenção e funcionamento offline. Nenhum motor foi
-  escolhido ainda.
-- Avaliar paginação A4/A5, distribuição de sistemas em várias páginas,
-  capitulares, NABC, colunas, cabeçalhos, rodapés, imagens, fontes
-  personalizadas/subconjuntos, SVG vetorial, GABC incorporado em PDF e
-  equivalência entre prévia e impressão. Comparar as mesmas amostras
-  nos três sistemas operacionais com versões e fontes controladas.
-- Bloquear JavaScript arbitrário nos documentos de projeto, isolar a
-  renderização das permissões Tauri/IPC, sanitizar HTML/SVG e limitar o
-  acesso a recursos locais permitidos; bloquear recursos remotos por
-  padrão. Extensões executáveis ficam fora deste escopo.
-- Preservar a abertura dos projetos existentes, a composição v3 até haver
-  migração segura, histórico, salvamento e exportações. Não alterar o
-  formato .notker nem acrescentar dependências antes de demonstrar a
-  necessidade e viabilidade.
+Em **Arquivo → Compor livreto…** (`project.booklet`), criar um folheto em
+branco ou com os cantos na ordem atual do projeto. Se já existir, abri-lo.
+Manter a impressão simples acessível sem criar folheto. Para um GABC avulso,
+explicar e oferecer a conversão ao confirmar a criação. Cancelar conserva
+o arquivo e a revisão originais.
 
-**Ordem e aceite:** protótipo independente com amostras originais;
-comparação de motores; decisão de arquitetura; implementação incremental;
-regressões de edição, reabertura, paginação, exportação e validação desktop.
-Se a investigação ou a implementação ameaçar o congelamento ou a
-publicação, adiar toda a frente L24 para depois da 1.0.
+Exemplo de aceite: montar uma capa, inserir uma rubrica, um canto, uma
+oração e repetir o mesmo canto no fim. Abrir a partitura
+pela ocorrência, corrigir uma nota uma vez e voltar à mesma posição do
+folheto. As duas ocorrências refletem a correção. Mover o canto para outro
+grupo não muda a ordem das páginas. Salvar, copiar só o `.notker` para
+outra máquina e obter o mesmo folheto sem rede.
 
-Registro: somente planejamento atualizado; não houve mudança de código,
-correção da imagem ou decisão definitiva sobre o motor.
+- **Visual** permite selecionar, inserir, mover, duplicar e remover títulos,
+  parágrafos, rubricas, imagens, cantos e quebras. Um único painel
+  contextual edita o item selecionado. Remover uma ocorrência conserva o canto.
+- **Código** abre `index.html` e `style.css` com prévia, indicação de linha
+  e coluna e seleção correspondente. Uma alteração visual edita apenas o
+  trecho afetado da fonte. Preservar comentários, classes, CSS e espaços
+  alheios. Elementos aceitos sem controle visual ficam editáveis pelo código.
+- **Prévia e saída** usam a mesma composição paginada. A prévia indica
+  quando está desatualizada. Impedir a saída de uma versão antiga em caso
+  de erro, com ação para localizar o problema.
+
+#### Contrato proposto para o protótipo
+
+Um folheto por projeto. HTML define conteúdo e ordem. CSS define apresentação,
+inclusive papel e margens. Os controles de página alteram as mesmas regras
+`@page` do código. Começar com uma folha de estilo padrão editável. Exemplo
+de corpo de `index.html` e trecho de `style.css`:
+
+```html
+<h1>Celebração</h1>
+<img src="assets/capa" alt="Ilustração da capa">
+<p class="rubrica">Todos se levantam.</p>
+<notker-chant ref="c1"></notker-chant>
+<section class="oracao"><p>Texto da oração…</p></section>
+<notker-chant ref="c1"></notker-chant>
+```
+
+```css
+@page { size: A5; margin: 14mm 12mm; }
+.rubrica { color: #a42028; break-after: avoid; }
+.oracao { text-align: justify; }
+.nova-pagina { break-before: page; }
+```
+
+| Dado | Proposta a validar em L24a–b |
+| --- | --- |
+| Arquivo | Manter o JSON único. `index.html`, `style.css` e `assets/` são nomes internos. Propor `ProjectFile.folio` com `html`, `css`, `assets` e os ajustes de gravura necessários para reproduzir a saída. Sem pasta auxiliar ou ZIP. |
+| Identidade | Em projetos com folheto, cada entrada de `ProjectGroup.chants` recebe um ID persistente, único no projeto e independente de nome, conteúdo e posição. Prototipar `chantIds` alinhado a `chants`, validado e manipulado junto com ele em Rust. |
+| Ocorrência | `ref` aponta para o ID. Permitir repetições e omissões. Renomear e mover conservam o ID. Adicionar, importar e duplicar canto ou grupo geram IDs novos sem inserir ocorrências automaticamente. Antes de excluir um canto usado, listar os usos e oferecer cancelar ou excluir com as ocorrências em uma só revisão. |
+| Recursos | Resolver `assets/<id>` no próprio projeto. Guardar uma vez os bytes codificados, tipo validado, dimensões e nome de exibição. Reutilizar a imagem por ID. Bloquear exclusão de recurso em uso. Começar com JPEG e PNG e fontes distribuídas com o app. |
+| Música | A revisão Rust fornece cada partitura. Guardar o GABC apenas em `chants`. Gerar SVG por sistema sob demanda. Não salvar SVG, PDF, árvore visual ou páginas calculadas no projeto. |
+
+**Interrupções editoriais dentro do canto (decisão de 01/01).** Cada
+ocorrência pode definir suas próprias pausas antes de grupos musicais,
+independentemente da ordem dos cantos no projeto:
+
+```html
+<notker-chant ref="c1" basis="c80fc6ec502d810e">
+  <notker-insert before="40">
+    <p class="rubrica">Todos se ajoelham.</p>
+    <p style="text-align:center">Oração…</p>
+  </notker-insert>
+</notker-chant>
+```
+
+Os atributos `basis` e `before` são preenchidos pela edição visual a
+partir da revisão Rust e do índice do grupo escolhido. O HTML e o CSS
+são conteúdo editorial da ocorrência, inclusive classes do
+`style.css` e estilos em elementos. As inserções saem do SVG e participam
+do fluxo normal de texto, tabelas e imagens do compositor. Várias inserções
+podem compartilhar a mesma fronteira, respeitando a ordem da fonte. O GABC
+permanece intacto e outras ocorrências não herdam as interrupções. Reusar
+`booklet_basis` até haver identificadores musicais estáveis: alterações
+de altura mantêm a âncora, mudanças na assinatura exigem revisão explícita
+da posição (não atualizar a assinatura automaticamente). A assinatura
+não distingue estruturas musicais idênticas. Recusar fronteiras dentro
+das pautas abrangidas pela capitular ou que a gravura não consiga respeitar.
+Para conteúdo anterior ao primeiro sistema ou posterior ao último, usar
+HTML ao redor da ocorrência.
+
+**Compatibilidade.** A escrita de `ProjectFile` seleciona a versão e
+serializa campos explicitamente. Propor v4 só ao confirmar a criação do
+folheto, para impedir que leitores antigos descartem novos dados. Manter
+leitura e escrita atuais de v1–v3 sem promoção automática. Ao adotar v4,
+oferecer salvar uma cópia e impedir que o salvamento automático sobrescreva
+o original antes da escolha. Preservar marcações e blocos v3 no canto.
+Na primeira entrega, cada ocorrência inclui esses blocos nas fronteiras
+`basis`/`before` já existentes, inclusive ao repetir o canto. Editá-los
+pelo painel atual. Se a âncora estiver inválida, pedir revisão antes da
+saída. Não converter esses blocos também em parágrafos HTML.
+
+**Limites da primeira entrega.** Definir e documentar o subconjunto aceito
+de HTML e CSS no protótipo, incluindo tipografia, cores, espaçamento, imagens,
+quebras, cabeçalho, rodapé e numeração. Múltiplas colunas ficam fora por
+enquanto (decisão de 01/01): o WebKit não as imprime. Apontar construções não
+suportadas sem apagar a fonte. Deixar para depois Markdown como importação
+opcional, múltiplos folhetos, fontes externas ao pacote, exportação de site,
+imposição para dobra e edição visual irrestrita. JavaScript de projeto e
+extensões executáveis ficam excluídos.
+
+#### Etapas e aceite
+
+L24a foi implementada. As etapas L24b–f permanecem pendentes. Registrar em
+cada uma os resultados, comandos, falhas e verificações manuais que restarem. Os testes citados
+abaixo devem ser ampliados para os casos novos.
+
+**L24a — Provar a paginação com música.** Sem dependências de outras
+etapas de L24. Usar um exemplo original em `target/`, sem ler documentos
+de terceiros. Produzir A4 e A5 com capa, imagem, rubrica, duas colunas,
+canto repetido em larguras diferentes, canto longo com capitular de duas
+pautas, NABC, cifras e marcações quando habilitadas. Incluir um bloco v3
+entre pautas e um caso estreito demais.
+
+1. Medir a largura útil após margens e colunas. Chamar `ui/layout.ts` para
+   essa largura, com as fronteiras necessárias. Extrair a lógica de recorte
+   de `ui/pagination.ts` para o ensaio e usar `ui/Sheet.vue` em modo de
+   impressão. Agrupar título, capitular e pautas abrangidas numa unidade
+   indivisível. As demais pautas podem mudar de página individualmente.
+2. Entregar ao compositor unidades vetoriais com dimensões físicas e
+   identificação da ocorrência e dos grupos musicais. Reservar espaço
+   para a letra e os sinais acima e abaixo. Limitar o primeiro teste a
+   contêineres de largura estável. Sinalizar largura ou altura inviável
+   em vez de cortar, esticar ou comprimir o canto inteiro.
+3. Comparar as quebras e a ordem dos grupos com a saída atual de
+   `ui/PrintPage.vue`. Verificar com `npm run test:print`, inspeção das
+   páginas e extração de texto do PDF. Aceite: nenhuma perda, duplicação
+   acidental ou sobreposição, inclusive na mudança de coluna ou página.
+
+**Resultado L24a (01/01) — implementado, validação da impressão HTML
+pendente em L24b.** `ui/printGeometry.ts` compartilha seleção, limites e
+recorte de sistemas com `pagination.ts`. A margem horizontal permanece
+fixa ao deslocar referências de catálogo junto ao título. `ui/folio.ts`
+redistribui pela largura útil da ocorrência, fornece medidas físicas e
+índices originais, mantém a capitular indivisível e devolve os blocos v3
+nas fronteiras válidas como unidades editoriais. `ui/FolioMusic.vue`
+reutiliza a gravura de impressão em SVG. O protótipo recusa largura que
+exija comprimir uma pauta, altura insuficiente, marcações que ultrapassem
+a largura e âncoras editoriais indisponíveis.
+
+`npm run test:folio` gera `target/folio/A4.html` e `A5.html` autocontidos
+com fontes, imagem e CSS, e os PDFs `A4-referencia.pdf` (3 páginas) e
+`A5-referencia.pdf` (5 páginas). Os PDFs de referência distribuem as
+unidades explicitamente em páginas e colunas com o exportador atual;
+não são o resultado de imprimir HTML. No exemplo original, a repetição
+passa de 8 para 14 unidades em A4 e de 8 para 16 em A5, contando o bloco
+editorial. Os testes conferem ordem e unicidade das notas, comparação
+da geometria com a impressão existente quando a largura é suportada,
+capitular, âncora, marcações, limites, título, texto extraído, imagem,
+fontes NABC, ausência de sobreposição das caixas e integridade via
+Ghostscript. A comparação em coluna A5 usa diretamente `layout.ts`,
+pois a impressão de página avulsa aceita no mínimo 80 mm. A primeira
+execução falhou nessa restrição do teste de referência; corrigida.
+
+Inspeção dos PDFs por Poppler e do HTML A5 em LibreWolf headless
+(arquivo local, perfil temporário) confirmou apresentação da capa e da
+partitura em página contínua. Não foi executada impressão pelo WebView
+nem comparada paginação CSS entre sistemas. A sessão GTK e a abertura
+de uma porta TCP local estavam indisponíveis. Os limites geométricos
+são estimativas do renderizador e requerem confirmação por motor.
+Os arquivos gerados ficam apenas em `target/`. O fluxo v3 permanece
+ativo; não houve interface de autoria, migração ou decisão do motor.
+Passaram `npm run test:folio`, `npm run test:print`, `npm run test:advanced`,
+`npm run build`, `npm run test:docs` e `git diff --check`. O build mantém
+o aviso conhecido de tamanho de chunks.
+
+**Complemento L24a (01/01) — interrupções HTML implementadas no
+protótipo.** `ui/folioMarkup.ts` lê as diretivas `notker-chant` e
+`notker-insert` de um template inerte. `folioUnits` reúne as fronteiras
+v3 e HTML, valida a referência e a assinatura fornecidas pela revisão
+musical, força a quebra e retorna unidades `html` independentes entre
+os fragmentos vetoriais. A ordenação é estável; blocos v3 vêm antes das
+inserções HTML na mesma fronteira. Nenhum HTML arbitrário é inserido no
+DOM privilegiado. O conteúdo extraído ainda exige a validação e o
+isolamento previstos em L24c.
+
+O teste original gera também `ocorrencia.html` (fonte das diretivas),
+`A4-insercoes.html` e `A5-insercoes.html` (saída de ensaio com rubrica,
+estilo inline, texto formatado e tabela na primeira ocorrência). A
+repetição permanece sem essas pausas. O teste compara as alturas e
+assinaturas reais de três GABCs originais pelo exemplo Rust
+`visual --booklet-basis`, confere o retorno ao grupo musical, clave,
+custos, ordem das notas, NABC, duas inserções na mesma fronteira,
+coexistência com bloco v3, largura inteira e de coluna, e recusa
+assinatura antiga, referência incorreta, fronteira inválida e
+diretivas malformadas. Não há mudança da persistência, do painel, nem
+PDF de HTML neste estágio. A leitura das diretivas foi conferida
+também no parser HTML nativo do LibreWolf headless em uma página de
+teste isolada, com rejeição de assinatura ausente. A inspeção de
+`A5-insercoes.png` confirmou a posição dos parágrafos, estilo e tabela
+entre as pautas. O navegador produziu as duas capturas, mas não encerrou
+dentro do limite de 45 segundos (status 124); isso não valida impressão
+HTML. Passaram `npm run test:folio`, `npm run test:print`,
+`npm run build`, `npm run test:docs` e `git diff --check`. Permanece o
+aviso conhecido de chunks grandes no build.
+
+**L24b — Escolher o motor e a saída (em andamento).** Depende dos fragmentos
+L24a. Por decisão do mantenedor em 01/01, priorizar a WebView nativa
+para não aumentar o instalador nem manter outro navegador. Usar o mesmo
+exemplo e as mesmas fontes para comparar a composição atual e os WebViews
+nativos. Se não atender aos critérios de aceite, comparar um motor de
+impressão com versão controlada. Triar WeasyPrint, Vivliostyle, Paged.js
+e Chromium Headless por licença,
+dependências, tamanho do instalador, manutenção e execução offline.
+Registrar aqui candidatos descartados, motivos, versões, tempo de primeira
+prévia e após edição, memória e tamanho do PDF curto e longo.
+
+Triagem documental (01/01/2027; sem benchmark dos motores externos):
+
+| Motor | Vantagens | Riscos para o folheto e encaminhamento |
+| --- | --- | --- |
+| [WebView nativa](https://v2.tauri.app/reference/webview-versions/) | Reaproveita a dependência do desktop; pouco impacto no instalador. | Chromium/WebView2 no Windows, WKWebView no macOS, WebKitGTK no Linux; versões e APIs de impressão diferentes. Candidato prioritário, medir a estabilidade geométrica entre plataformas. |
+| [Chromium Headless](https://developer.chrome.com/docs/automation-and-testing/headless) | HTML/CSS e SVG do navegador; impressão PDF e `@page` com caixas de margem desde Chromium 131; versão controlável. | Maior distribuição e processo auxiliar, atualizações de segurança, isolamento, integração de metadados PDF e limites de CSS de publicação. Alternativa se a WebView e WeasyPrint não atenderem; avaliar também `chrome-headless-shell` e a licença da distribuição concreta. |
+| [WeasyPrint 70.0](https://doc.courtbouillon.org/weasyprint/stable/api_reference.html) | BSD-3, composição dedicada a impressão, SVG vetorial, anexos PDF, sem execução de JavaScript do documento. | Python/Pango e bibliotecas nativas para distribuir; suporte documentadamente parcial a colunas complexas, paginação e overflow pouco testados. Primeira alternativa à WebView: confirmar colunas, SVG e fontes musicais. |
+| [Paged.js](https://github.com/pagedjs/pagedjs) | MIT, paginação CSS no DOM, recursos editoriais que complementam o navegador. | Acrescenta transformação por JS; ainda requer navegador com versão controlada para consistência. Avaliar se faltarem recursos de publicação no Chromium puro. |
+| [Vivliostyle](https://github.com/vivliostyle/vivliostyle.js) | Composição de livros, CSS paginado, prévia por páginas e geração PDF. | Outra camada sobre o navegador e integração mais complexa; Core AGPL-3.0, revisar distribuição com GPL-3.0-only do Notker. Avaliar se houver necessidade editorial não atendida pelos finalistas. |
+
+Preferência atual: WebView nativa, sem novo runtime. Não exigir identidade
+binária dos PDFs; avaliar contagem de páginas, quebras, tipografia e posição
+das unidades. Usar dimensões físicas, fontes embutidas e blocos musicais
+indivisíveis no CSS padrão; diferenças em recursos editoriais avançados
+devem ser identificadas antes de oferecer essas opções. Se não for viável,
+avaliar WeasyPrint e Chromium com versão controlada como processo auxiliar
+offline, sem substituir a WebView da interface. Não recorrer ao wkhtmltopdf
+(projeto arquivado) nem criar outro motor de HTML/CSS próprio. Avaliar motor
+opcional para não aumentar o instalador básico de todos os usuários, sem exigir
+internet durante a composição e impressão.
+
+Em qualquer motor, usar o PDF gerado como fonte da prévia (já há PDF.js
+em `ui/reference.ts`), da exportação e da impressão. Medir a largura efetiva
+da coluna e o efeito da fonte nas métricas da gravura (`textWidth` em
+`ui/layout.ts` usa o canvas), para que a quebra das pautas não dependa do
+WebView que desenha a interface. Usar fontes incorporadas, limitar o refluxo,
+preservar fragmentos musicais inteiros na paginação e atualizar a prévia em
+segundo plano com descarte de revisões obsoletas. A versão controlada ajuda
+a manter a geometria; não garante PDFs binariamente idênticos entre sistemas.
+
+Referência local: `target/folio/A4-insercoes.html` e `A5-insercoes.html`
+ocupam cerca de 2,8 MiB cada (incluindo fontes). Os PDFs A4/A5 de referência,
+do compositor anterior, ocupam aproximadamente 298/300 KiB. Não há Chromium,
+WeasyPrint ou Playwright instalados no ambiente consultado; não foram
+medidos tempo, memória, tamanho do instalador ou PDF dos finalistas. A captura
+HTML anterior não equivale a imprimir.
+
+Ensaio nativo iniciado em 01/01: `npm run test:folio:native` gera
+`A4-insercoes.html`, `A5-insercoes.html` e `A5-longo.html` (seis
+repetições da seção editorial e musical, fontes incorporadas uma vez).
+`tests/folio-native.py` usa a API `WebKit2.PrintOperation` do WebKitGTK
+4.1 com contexto efêmero, destino virtual PDF exclusivo, configuração
+A4/A5, margens de 12 mm, espera de fontes/imagens e limite de 120 s.
+Somente HTML sintético gerado pelo teste, sem entrada real do projeto, com
+CSP restritiva e sem IPC. Python/GI/Poppler são ferramentas de ensaio,
+não novas dependências de distribuição. A análise verifica dimensões de
+todas as páginas, presença de texto, interrupções, fontes incorporadas e
+ausência de rasters fora da capa. Guarda PDFs, relatório JSON com tempos,
+marcadores por página e coordenadas de palavras em `target/folio/native/`.
+Para analisar PDFs de outro sistema com os mesmos nomes, usar
+`python3 -B tests/folio-native.py --inspect-only --pdf-dir target/folio/outro-motor`.
+
+API local WebKitGTK 2.54.5 e backend GTK de impressão em arquivo presentes.
+O comando gerou os HTMLs, e o ensaio de unidades passou. A etapa de
+impressão encerrou com código 1, pois `Gtk.init_check` não conseguiu acessar
+a sessão gráfica deste ambiente. Não há ainda PDF produzido pelo WebKitGTK.
+O verificador Poppler foi conferido usando o PDF vetorial A4 anterior:
+dimensões/fontes aceitas e falta da rubrica HTML detectada. Executar o
+ensaio em uma sessão gráfica Linux; em seguida implementar teste equivalente
+para WebView2 (Windows) e WKWebView (macOS). O código de produção Tauri,
+anexos PDF, prévia e validação de HTML continuam pendentes; o fluxo v3
+permanece inalterado.
+
+**Resultado do ensaio Linux (01/01, WebKitGTK 2.54.5) — reprovado.** O
+comando gerou os três PDFs em sessão gráfica. A conferência textual passava,
+mas a inspeção das páginas mostrou duas falhas de aceite:
+
+- `column-count` não forma a segunda coluna na impressão;
+- dentro desse contêiner as pautas são fatiadas entre páginas, apesar de
+  `break-inside: avoid`. Envolver cada SVG em um bloco ou usar grid também
+  cortou. `inline-block` não cortou, mas distribui em linhas, não em colunas.
+
+`tests/folio-native.py` passou a rasterizar as páginas e acusar conteúdo no
+limite da área útil e ausência de página em duas colunas. O comando agora
+**falha de propósito** enquanto o HTML depender de `column-count`.
+
+Experimento descartável: páginas e colunas montadas explicitamente (flex,
+altura fixa, unidades distribuídas pelas alturas conhecidas) imprimiram 15
+unidades estreitas em duas colunas, sem corte. Foi preciso fixar a largura do
+corpo na largura útil; sem isso o motor ampliou a página em cerca de 7% e
+cortou a coluna direita. Só foram ensaiadas unidades musicais: texto e tabelas
+exigiriam medir alturas no motor antes de distribuir.
+
+**Decisão (01/01): sem múltiplas colunas por enquanto.** A paginação fica com
+a WebView, sem motor novo nem paginador próprio. O WebKit desativa colunas na
+impressão ([bug 15546](https://bugs.webkit.org/show_bug.cgi?id=15546), aberto
+desde 2007). O validador de L24c deve recusar `column-count`, `columns` e
+`column-width`. O ensaio perdeu o bloco em colunas e conserva o canto em
+largura reduzida; `npm run test:folio:native` passou nos três casos (4, 6 e 31
+páginas), sem conteúdo no limite da área útil. Os resultados de L24a acima que
+citam colunas são anteriores a esta decisão.
+
+**Metadados no PDF do WebKitGTK (01/01) — compatíveis.** O anexo falhava no
+PDF impresso, pois `provenance.rs` exigia o catálogo de `ui/pdf.ts`. Agora lê
+o `/Root` do trailer e acrescenta os anexos ao catálogo existente, recusando
+catálogo que já tenha `/Names` ou `/AF`, e PDF cifrado. Vale só para tabela
+`xref` clássica; os PDFs de WebView2 e WKWebView precisam ser conferidos. No
+`A5-insercoes.pdf`, título, autor e dois GABCs foram lidos por `pdfinfo` e
+`pdfdetach`, e o Ghostscript aceitou o arquivo. Há teste de regressão.
+
+**Editor de código no app (01/01) — primeira fatia de L24c–e, só Linux.**
+`project.folio` abre `ui/FolioDialog.vue` (código, prévia pelo próprio PDF,
+guardar e exportar). `ui/folioCompose.ts` filtra HTML e CSS por lista
+permitida; `src-tauri/src/folio_print.rs` imprime em WebView fora da tela, sem
+IPC e sem scripts do documento. `ProjectFile.folio` usa a versão 4.
+Composição conferida na WebKitGTK e impressão pelo teste ignorado
+`prints_a_folio` (4 páginas A5). A janela não foi exercitada no app.
+Ficam pendentes, frente ao contrato acima: IDs persistentes dos cantos (hoje
+nome ou número), imagens, `notker-insert`, marcações do maestro, indicação de
+linha e coluna, oferta de cópia antes de promover para v4, limites de tempo e
+páginas testados, e Windows/macOS.
+
+**Integração na área principal (01/01).** A pedido do mantenedor,
+`FolioDialog.vue` deu lugar aos arquivos na barra Projeto, com
+`ui/FolioWorkspace.vue` e `ui/useFolio.ts`; o editor é o `GabcEditor.vue` com
+a propriedade `file`. Gravação automática no histórico, prévia automática e
+imagens PNG/JPEG em `folio.assets` (até 20, 12 MiB ao todo). A tela foi
+capturada na WebKitGTK com backend simulado; falta o uso no app real. Com
+imagens grandes, cada revisão do histórico repete os bytes: medir memória.
+
+**Ajustes de uso (01/01).** IDs persistentes (`ProjectGroup.ids` e
+`last_id`, atribuídos só a projetos com folheto; substituem a pendência
+anterior), divisória ajustável (`ui/SplitHandle.vue`), comandos de projeto
+ocultos sem projeto e **Novo projeto…** pedindo o destino.
+
+- Conferir no Linux, Windows e macOS a contagem de páginas, as quebras
+  de texto e pauta, fontes incorporadas, texto selecionável e música
+  vetorial. Comparar páginas renderizadas e identificar diferenças de
+  geometria separadamente da suavização dos contornos.
+- Testar primeiro uma prévia do próprio PDF e impressão a partir dele,
+  com mapeamento de páginas para ocorrências. Se o motor produzir páginas
+  intermediárias, demonstrar que alimentam prévia e PDF sem repaginação.
+- Hoje `PrintPreview.vue` imprime com `window.print()` e exporta via
+  `vectorPdf.ts`. `src-tauri/src/provenance.rs` procura o catálogo exato de
+  `ui/pdf.ts` até para gravar metadados sem anexos. Testar um PDF real de
+  cada finalista em `files.rs` e `provenance.rs`. Se necessário, validar
+  uma forma compatível de gravar e recuperar metadados e GABC antes de
+  escolher o motor.
+- **Decisão de continuidade:** WebView nativa escolhida como primeira opção,
+  condicionada ao aceite de isolamento, saída offline, consistência de
+  paginação, prévia fiel e integração PDF. Se falhar, manter v3 em
+  produção e registrar o impedimento antes de iniciar L24c ou comparar
+  alternativas. L24b não está validada.
+
+**L24c — Isolar o documento e validar recursos.** Depende de L24b. Criar
+um caminho único de validação para abertura, digitação, colagem, prévia e
+exportação. Analisar HTML e CSS com parsers e uma lista explícita de
+elementos, atributos, propriedades e recursos permitidos. Executar a composição
+fora do DOM privilegiado, sem acesso a IPC/Tauri, rede ou arquivos arbitrários.
+O motor recebe apenas conteúdo validado e recursos resolvidos pelo app.
+Bloquear scripts, eventos, navegação, formulários, frames, SVG do usuário,
+`@import` e URLs externas ou locais, inclusive em CSS. Limitar bytes, pixels,
+profundidade, páginas e tempo de processamento. Medir os limites atuais
+de 16 MB de entrada, 2400 px e 24 MiB editoriais ao incluir novos recursos.
+
+Reproduzir o «loading error» com arquivo real nesta etapa. Verificar a URL
+`blob:` criada por `bookletImage` em `ui/booklet.ts` frente a `img-src`
+em `src-tauri/tauri.conf.json`, sem presumir a causa nem relaxar a política
+global. Aceite em testes Rust e desktop: imagens válidas reaparecem offline,
+arquivo corrompido ou excessivo gera diagnóstico, casos bloqueados não
+produzem acesso externo ou IPC e a revisão anterior permanece disponível.
+
+**L24d — Persistir e recuperar uma revisão.** Depende de L24c. Implementar
+o contrato validado em `src/document.rs`, `src-tauri/src/project.rs` e
+`editor.rs`. Integrar `View`, `ui/useDocument.ts` e `ui/recovery.ts`.
+Aplicar fonte, estilos, recursos e referências em uma operação atômica
+com verificação da revisão de origem. Preservar o caminho `project_booklet`
+para os blocos v3. Testar custo de reprocessar imagens em edições musicais
+e evitar reenviar recursos inalterados a cada nota.
+
+Aceite com `cargo test -p notker -p notker-desktop --locked --offline` e
+`npm run test:drag`: abrir v1–v3, criar, cancelar, salvar como, reabrir v4,
+mover, duplicar, importar, excluir, desfazer e refazer. Recusar IDs duplicados
+ou ausentes. Conferir GABC byte a byte após alterações editoriais. Recuperar
+rascunhos HTML/CSS e GABC separadamente, testar conflito de gravação e
+cota insuficiente de `localStorage` sem perder a última cópia válida.
+
+**L24e — Integrar código, prévia e PDF.** Depende de L24d. Ligar a criação
+e a edição de fonte à composição aprovada. Resolver as diretivas de
+interrupção de cada ocorrência com a assinatura da mesma revisão musical. Conservar o rascunho inválido
+fora da revisão válida, sinalizar erros e integrar Salvar, fechar, trocar de
+documento e salvamento automático. Descartar respostas tardias de prévia.
+Recalcular ocorrências por revisão musical, largura, gravura e fontes.
+Resolver referências e exportar usando a mesma revisão. Respeitar a opção
+de incorporar GABC, incluindo apenas cantos usados, uma vez por ID na ordem
+da primeira aparição. O original editorial continua sendo o `.notker`.
+
+Aceite com `npm run test:print`, `npm run test:advanced` e testes de
+`provenance`: repetir L24a no app, mudar CSS e uma nota, verificar prévia,
+impressão, PDF com e sem anexos, reabertura dos GABCs e ausência de
+regressões nas saídas isoladas e na impressão de projetos antigos.
+
+**L24f — Editar visualmente e validar no desktop.** Depende de L24e.
+Mapear cada bloco para o trecho de origem na revisão atual. Ao inserir
+uma pausa pelo mouse, criar a diretiva com a fronteira e a assinatura;
+oferecer revisão/reancoragem quando a assinatura deixar de coincidir. Reusar comandos
+de `ui/actions.ts` e `ui/App.vue`, painel contextual, atalhos e traduções
+PT/EN/IT. Diferenciar a seleção da ocorrência da edição do canto. Desabilitar
+ações incompatíveis com indicação do motivo. Preservar a seleção ao alternar
+entre visual e código. Atualizar manual e tutorial quando a interface existir.
+
+Aceite: realizar o exemplo completo por mouse e teclado nos três sistemas,
+alternar modos após CSS manual, conferir desfazer/refazer, imprimir e reabrir
+em outra máquina. Executar `npm run build`, `npm run test:toolbar`,
+`npm run test:drag`, `npm run test:traducao`, `npm run test:docs`, repetir
+as regressões de L24d–e e rodar `git diff --check`. Só substituir o fluxo
+anterior após esse aceite.
+
+**Registro de 01/01 (planejamento):** `npm run test:docs` e
+`git diff --check` passaram. Em seguida foi implementada L24a, registrada
+acima. Não houve mudança de formato, escolha de motor ou correção do
+erro de imagem.

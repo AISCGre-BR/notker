@@ -46,7 +46,15 @@ fn find(bytes: &[u8], pattern: &[u8]) -> Option<usize> {
 // PDF: uma atualização incremental acrescenta objetos ao fim, sem tocar no que já foi escrito.
 
 const PDF_SOURCE: &[u8] = b"<< /Type /EmbeddedFile /Subtype /text#2Fx-gabc /Length ";
-const PDF_CATALOG: &str = "<< /Type /Catalog /Pages 2 0 R";
+
+/// O dicionário da última definição do objeto, sem o `>>` final. Serve para o
+/// catálogo sem compressão de `ui/pdf.ts` e do Cairo (impressão da WebView).
+fn pdf_dictionary(bytes: &[u8], id: usize) -> Option<&[u8]> {
+    let header = format!("\n{id} 0 obj\n");
+    let start = bytes.windows(header.len()).rposition(|w| w == header.as_bytes())? + header.len();
+    let body = &bytes[start..start + find(&bytes[start..], b"endobj")?];
+    body.trim_ascii().strip_suffix(b">>").filter(|body| body.starts_with(b"<<"))
+}
 
 /// Texto em UTF-16, a forma que todo leitor de PDF entende.
 fn pdf_text(text: &str) -> String {
@@ -61,8 +69,14 @@ fn pdf(mut bytes: Vec<u8>, origin: &Origin) -> Option<Vec<u8>> {
         end.rsplit_once(key)?.1.split_whitespace().next()?.parse().ok()
     };
     let (first, previous) = (number("/Size ")?, number("startxref")?);
-    // O catálogo de `ui/pdf.ts` é sempre o objeto 1. Só ele é reescrito.
-    find(&bytes, format!("1 0 obj\n{PDF_CATALOG} >>").as_bytes())?;
+    // Só o catálogo é reescrito. Anexos ou cifra que já existam são recusados,
+    // em vez de sobrescritos.
+    let root = number("/Root ")?;
+    let mut catalog = pdf_dictionary(&bytes, root)?.to_vec();
+    let has = |key: &[u8]| find(&catalog, key).is_some();
+    if !has(b"/Catalog") || has(b"/Names") || has(b"/AF ") || end.contains("/Encrypt") {
+        return None;
+    }
 
     let mut info = format!("<< /Creator {0} /Producer {0}", pdf_text(SOFTWARE));
     for (key, value) in [("Title", &origin.title), ("Author", &origin.author)] {
@@ -85,16 +99,15 @@ fn pdf(mut bytes: Vec<u8>, origin: &Origin) -> Option<Vec<u8>> {
         names += &format!("{name} {} 0 R ", id + 1);
         files += &format!("{} 0 R ", id + 1);
     }
-    let catalog = if names.is_empty() {
-        format!("{PDF_CATALOG} >>")
-    } else {
-        format!("{PDF_CATALOG} /Names << /EmbeddedFiles << /Names [{names}] >> >> /AF [{files}] >>")
-    };
+    if !names.is_empty() {
+        catalog.extend(format!(" /Names << /EmbeddedFiles << /Names [{names}] >> >> /AF [{files}]").bytes());
+    }
+    catalog.extend(b" >>");
 
     let count = objects.len();
     let mut offsets = Vec::new();
     let numbered = objects.into_iter().enumerate().map(|(i, body)| (first + i, body));
-    for (id, body) in numbered.chain([(1, catalog.into_bytes())]) {
+    for (id, body) in numbered.chain([(root, catalog)]) {
         offsets.push(bytes.len());
         bytes.extend(format!("{id} 0 obj\n").bytes());
         bytes.extend(body);
@@ -104,7 +117,7 @@ fn pdf(mut bytes: Vec<u8>, origin: &Origin) -> Option<Vec<u8>> {
     let start = bytes.len();
     bytes.extend(
         format!(
-            "xref\n1 1\n{}{first} {count}\n{}trailer\n<< /Size {} /Root 1 0 R /Info {first} 0 R /Prev {previous} >>\nstartxref\n{start}\n%%EOF\n",
+            "xref\n{root} 1\n{}{first} {count}\n{}trailer\n<< /Size {} /Root {root} 0 R /Info {first} 0 R /Prev {previous} >>\nstartxref\n{start}\n%%EOF\n",
             entry(&offsets[count]),
             offsets[..count].iter().map(entry).collect::<String>(),
             first + count,
@@ -301,6 +314,21 @@ mod tests {
             }
         }
         assert!(extract(Path::new("x.gabc"), b"").is_none());
+    }
+
+    /// O que o Cairo escreve na impressão: catálogo em várias linhas, fora do
+    /// objeto 1.
+    #[test]
+    fn printed_pdf_keeps_its_catalog() {
+        let pdf = b"%PDF-1.4\n1 0 obj\n<</Producer (cairo)>>\nendobj\n7 0 obj\n<</Type /Catalog\n/Pages 2 0 R\n/ViewerPreferences <</DisplayDocTitle true>>>>\nendobj\nxref\n0 1\n0000000000 65535 f \ntrailer\n<</Size 8\n/Root 7 0 R\n/Info 1 0 R>>\nstartxref\n9\n%%EOF\n";
+        let out = embed("pdf", pdf.to_vec(), &origin(2)).unwrap();
+        let catalog = pdf_dictionary(&out, 7).unwrap();
+        for kept in [&b"/DisplayDocTitle true"[..], b"/EmbeddedFiles", b"/Pages 2 0 R"] {
+            assert!(find(catalog, kept).is_some());
+        }
+        assert_eq!(extract(Path::new("x.pdf"), &out).unwrap().unwrap().len(), 2);
+        // Um segundo anexo não sobrescreve o primeiro.
+        assert!(embed("pdf", out, &origin(1)).is_err());
     }
 
     #[test]

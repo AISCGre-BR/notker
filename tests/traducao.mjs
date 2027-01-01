@@ -182,6 +182,12 @@ console.log('Tradução em sílabas, cores, borracha e herança de estilos verif
   const shifted = edit('No ℣. ij. Al-le-a~b x‑y', styled).result
   assert.deepEqual(shifted.map((g) => g.lyric), ['No', '<sp>V/</sp>.', '<i>ij.</i>', '{A}l', 'le', '*', 'a b', 'x<v>-</v>y', ''])
   assert.equal(edit('℟. ij. Al-le-_-a~b x‑y', styled).result[0].lyric, '<sp>R/</sp>.')
+  // A ligadura do GABC não vira espaço no editor de letra inteira.
+  const ties = [group('a~o'), group('a<sp>ut</sp>e'), group('e<sp>ot</sp>a'), group('o<sp>dt</sp>a'), group('a<sp>~</sp>o')]
+  assert.equal(writtenLyrics(ties), 'a‿o a⌣e e⌢a o⌢⌣a a∼o')
+  assert.deepEqual(lyricDraft(writtenLyrics(ties), ties).changes, [])
+  assert.equal(edit('á‿o a⌣e e⌢a o⌢⌣a a∼o', ties).result[0].lyric, 'á~o')
+  assert.equal(edit('a‿o a⌣e e⌢a á⌢⌣a a∼o', ties).result[3].lyric, 'á<sp>dt</sp>a')
   // Um hífen novo une a palavra por cima da barra.
   const split = [group('Do'), group('', false, [bar(',')]), group('mi')]
   assert.equal(writtenLyrics(split), 'Do mi')

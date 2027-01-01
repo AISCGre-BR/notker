@@ -35,6 +35,9 @@ const tags = [
   '<eu></eu>',
   '<clear/>',
   '<sp></sp>',
+  '<sp>ut</sp>',
+  '<sp>ot</sp>',
+  '<sp>dt</sp>',
 ]
 const directives = [
   '[cs:]',

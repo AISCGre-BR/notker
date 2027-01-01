@@ -1,6 +1,10 @@
 use crate::editor::{SharedEditor, View};
-use notker::document::{booklet_basis, BookletBlock, BookletEntry, Format, ProjectFile, ProjectGroup, Revision};
+use notker::document::{booklet_basis, BookletBlock, BookletEntry, Folio, Format, ProjectFile, ProjectGroup, Revision};
 use serde::Deserialize;
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -56,7 +60,11 @@ fn named(name: String) -> Result<String, String> {
 }
 fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
     let groups = &mut project.groups;
-    for g in groups.iter_mut() { g.booklet.resize_with(g.chants.len(), BookletEntry::default); }
+    // Os IDs acompanham os cantos. Vazio significa "dar um novo ao gravar".
+    for g in groups.iter_mut() {
+        g.booklet.resize_with(g.chants.len(), BookletEntry::default);
+        g.ids.resize(g.chants.len(), String::new());
+    }
     let invalid = || "Grupo ou canto inexistente.".to_string();
     match op {
         Operation::Convert => {}
@@ -65,7 +73,8 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
             groups.get_mut(group).ok_or_else(invalid)?.name = named(name)?
         }
         Operation::DuplicateGroup { group } => {
-            let copy = groups.get(group).ok_or_else(invalid)?.clone();
+            let mut copy = groups.get(group).ok_or_else(invalid)?.clone();
+            copy.ids.fill(String::new());
             groups.insert(group + 1, copy);
         }
         Operation::RemoveGroup { group } => {
@@ -78,6 +87,7 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
             let group = groups.get_mut(group).ok_or_else(invalid)?;
             group.chants.push("name: Sem título;\n%%\n(c4) A(g) (::)\n".into());
             group.booklet.push(BookletEntry::default());
+            group.ids.push(String::new());
         },
         Operation::RenameChant { group, index, name } => {
             if name.contains('%') {
@@ -95,6 +105,7 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
             let chant = group.chants.get(index).ok_or_else(invalid)?.clone();
             group.chants.insert(index + 1, chant);
             group.booklet.insert(index + 1, group.booklet[index].clone());
+            group.ids.insert(index + 1, String::new());
         }
         Operation::Remove { group, index } => {
             let group = groups.get_mut(group).ok_or_else(invalid)?;
@@ -103,6 +114,7 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
             }
             group.chants.remove(index);
             group.booklet.remove(index);
+            group.ids.remove(index);
         }
         Operation::Move {
             group,
@@ -117,6 +129,7 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
             }
             let chant = groups[group].chants.remove(index);
             let booklet = groups[group].booklet.remove(index);
+            let id = groups[group].ids.remove(index);
             let position = if group == target && position > index {
                 position - 1
             } else {
@@ -124,6 +137,7 @@ fn apply(project: &mut ProjectFile, op: Operation) -> Result<(), String> {
             };
             groups[target].chants.insert(position, chant);
             groups[target].booklet.insert(position, booklet);
+            groups[target].ids.insert(position, id);
         }
         Operation::MoveGroup { group, target } => {
             if group >= groups.len() || target >= groups.len() {
@@ -148,6 +162,19 @@ pub fn project_change(
     let mut editor = editor.lock().unwrap();
     let mut project = editor.revision().project_file()?;
     apply(&mut project, operation)?;
+    Ok(editor.replace(Revision::parse(Format::Project, &project.write()?)?))
+}
+/// Guarda o código do folheto como uma revisão desfazível.
+#[tauri::command]
+pub fn project_folio(editor: State<'_, SharedEditor>, folio: Folio) -> Result<View, String> {
+    folio.validate()?;
+    let mut editor = editor.lock().unwrap();
+    let revision = editor.revision();
+    if revision.format() != Format::Project {
+        return Err("Transforme a partitura em projeto primeiro.".into());
+    }
+    let mut project = revision.project_file()?;
+    project.folio = Some(folio);
     Ok(editor.replace(Revision::parse(Format::Project, &project.write()?)?))
 }
 /// Guarda toda a composição de uma só vez, como revisão desfazível. None
@@ -182,6 +209,82 @@ fn save_booklet(editor: &mut crate::editor::Editor, entries: Vec<Option<Vec<Book
     Ok(editor.replace(Revision::parse(Format::Project, &project.write()?)?))
 }
 
+/// Os GABCs que um arquivo pode acrescentar ao projeto.
+fn chant_sources(path: &Path) -> Result<Vec<String>, String> {
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    // Um PDF, PNG ou SVG exportado pelo Notker traz o GABC de origem.
+    if let Some(sources) = crate::provenance::extract(path, &bytes) {
+        return sources;
+    }
+    let (text, _) = crate::files::decode(bytes)?;
+    match Format::from_path(path) {
+        Some(Format::Project) => Ok(ProjectFile::read(&text)?.sources().cloned().collect()),
+        Some(Format::Gly) => Ok(Revision::parse(Format::Gly, &text)?.write(Format::Gabc)?.files),
+        _ => Ok(vec![text]),
+    }
+}
+/// Reconhece o mesmo arquivo também por link ou caminho relativo.
+fn same_file(a: &Path, b: &Path) -> bool {
+    let real = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    real(a) == real(b)
+}
+/// Acrescenta ao grupo, desde que o projeto não tenha mudado enquanto se escolhia.
+pub(crate) fn append(
+    editor: &SharedEditor,
+    before: &Arc<Revision>,
+    group: usize,
+    chants: Vec<String>,
+) -> Result<View, String> {
+    for source in &chants {
+        Revision::parse(Format::Gabc, source)?;
+    }
+    let mut editor = editor.lock().unwrap();
+    if !Arc::ptr_eq(before, &editor.revision()) {
+        return Err("O projeto mudou durante a importação.".into());
+    }
+    let mut project = before.project_file()?;
+    project
+        .groups
+        .get_mut(group)
+        .ok_or("Grupo inexistente.")?
+        .chants
+        .extend(chants);
+    Ok(editor.replace(Revision::parse(Format::Project, &project.write()?)?))
+}
+fn add_files(
+    app: &AppHandle,
+    editor: &SharedEditor,
+    before: &Arc<Revision>,
+    group: usize,
+    paths: &[PathBuf],
+) -> Result<View, String> {
+    let open = editor.lock().unwrap().file.as_ref().map(|f| f.path().to_owned());
+    if open.is_some_and(|open| paths.iter().any(|path| same_file(path, &open))) {
+        return Err("Um projeto não pode ser adicionado a ele mesmo.".into());
+    }
+    let mut chants = vec![];
+    for path in paths {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        chants.extend(chant_sources(path).map_err(|e| format!("{name} — {e}"))?);
+    }
+    crate::files::import_chants(app, &mut chants)?;
+    append(editor, before, group, chants)
+}
+/// Somente caminhos da lista de recentes, como em `open_recent`.
+#[tauri::command]
+pub async fn project_add_recent(
+    app: AppHandle,
+    editor: State<'_, SharedEditor>,
+    group: usize,
+    paths: Vec<PathBuf>,
+) -> Result<View, String> {
+    let recent = crate::recent::list(&app);
+    if paths.iter().any(|path| !recent.contains(path)) {
+        return Err("Arquivo fora da lista de recentes.".into());
+    }
+    let before = editor.lock().unwrap().revision();
+    add_files(&app, &editor, &before, group, &paths)
+}
 #[tauri::command]
 pub async fn project_import(
     app: AppHandle,
@@ -192,36 +295,20 @@ pub async fn project_import(
     let Some(paths) = app
         .dialog()
         .file()
-        .add_filter("GABC", &["gabc", "nabc"])
+        .add_filter(
+            "Partituras",
+            &["gabc", "nabc", "notker", "gly", "pdf", "png", "svg"],
+        )
         .blocking_pick_files()
     else {
         return Ok(None);
     };
-    let mut chants = vec![];
-    for file in paths {
-        let path = file.into_path().map_err(|e| e.to_string())?;
-        let (source, _) = crate::files::decode(std::fs::read(path).map_err(|e| e.to_string())?)?;
-        Revision::parse(Format::Gabc, &source)?;
-        chants.push(source);
-    }
-    crate::files::import_chants(&app, &mut chants)?;
-    let mut editor = editor.lock().unwrap();
-    if !std::sync::Arc::ptr_eq(&before, &editor.revision()) {
-        return Err("O projeto mudou durante a importação.".into());
-    }
-    let mut project = before.project_file()?;
-    project
-        .groups
-        .get_mut(group)
-        .ok_or("Grupo inexistente.")?
-        .chants
-        .extend(chants);
-    Ok(Some(editor.replace(Revision::parse(
-        Format::Project,
-        &project.write()?,
-    )?)))
+    let paths = paths
+        .into_iter()
+        .map(|file| file.into_path().map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    add_files(&app, &editor, &before, group, &paths).map(Some)
 }
-
 #[tauri::command]
 pub async fn neume_file(app: AppHandle, data: Option<String>) -> Result<Option<String>, String> {
     let dialog = app.dialog().file().add_filter("JSON", &["json"]);
@@ -282,6 +369,42 @@ mod tests {
         assert_eq!(project.groups[1].booklet[0].blocks.len(), 1);
         editor.history(false);
         assert_eq!(editor.revision().format(), Format::Gabc);
+    }
+    #[test]
+    fn folio_promotes_to_v4_and_survives_project_operations() {
+        let mut project = Revision::parse(Format::Gabc, "name: A;\n%%\n(c4) A(g) (::)\n")
+            .unwrap()
+            .project_file()
+            .unwrap();
+        let folio = Folio { html: "<h1>Missa</h1>".into(), css: String::new(), paper: "A5".into(), margin: 14, assets: Default::default() };
+        project.folio = Some(folio.clone());
+        apply(&mut project, Operation::Duplicate { group: 0, index: 0 }).unwrap();
+        let saved = project.write().unwrap();
+        assert!(saved.contains("\"version\": 4"));
+        let revision = Revision::parse(Format::Project, &saved).unwrap();
+        assert_eq!(revision.folio(), Some(folio.clone()));
+        let edited = revision.with_gabc(0, "name: A;\n%%\n(c4) A(h) (::)\n").unwrap();
+        assert_eq!(edited.folio(), Some(folio.clone()));
+        assert!(Folio { paper: "Carta".into(), ..folio }.validate().is_err());
+    }
+    #[test]
+    fn chant_ids_follow_the_chant_and_are_never_reused() {
+        let mut project = Revision::parse(Format::Gabc, "name: A;\n%%\n(c4) A(g) (::)\n")
+            .unwrap()
+            .project_file()
+            .unwrap();
+        project.folio = Some(Folio { html: String::new(), css: String::new(), paper: "A5".into(), margin: 14, assets: Default::default() });
+        let reopen = |p: &ProjectFile| ProjectFile::read(&p.write().unwrap()).unwrap();
+        let mut project = reopen(&project);
+        assert_eq!(project.groups[0].ids, ["c1"]);
+        apply(&mut project, Operation::AddChant { group: 0 }).unwrap();
+        apply(&mut project, Operation::RenameChant { group: 0, index: 0, name: "Outro nome".into() }).unwrap();
+        let mut project = reopen(&project);
+        apply(&mut project, Operation::Move { group: 0, index: 0, target: 0, position: 2 }).unwrap();
+        assert_eq!(project.groups[0].ids, ["c2", "c1"]);
+        apply(&mut project, Operation::Remove { group: 0, index: 0 }).unwrap();
+        apply(&mut project, Operation::AddChant { group: 0 }).unwrap();
+        assert_eq!(reopen(&project).groups[0].ids, ["c1", "c3"]);
     }
     #[test]
     fn chant_order_history_source_and_export() {

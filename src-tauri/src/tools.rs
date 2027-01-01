@@ -51,6 +51,11 @@ pub enum Operation {
         after: bool,
         sign: String,
     },
+    ReplaceSign {
+        group: usize,
+        ordinal: usize,
+        sign: String,
+    },
     ReplaceDivision {
         group: usize,
         ordinal: usize,
@@ -382,14 +387,9 @@ fn next_music(score: &Score, from: usize) -> usize {
     from + rest.take_while(|group| !starts(group)).count()
 }
 
-fn sign_at(
-    score: &mut Score,
-    group: usize,
-    anchor: Option<usize>,
-    after: bool,
-    sign: String,
-) -> Result<(), String> {
-    let mut parsed = parse_events(&sign);
+/// A mesma validação vale para inserir e substituir um sinal escrito.
+fn checked_sign(score: &Score, sign: &str) -> Result<Event, String> {
+    let mut parsed = parse_events(sign);
     if parsed.len() != 1 || !control(&parsed[0]) {
         return Err("Sinal inválido.".into());
     }
@@ -399,11 +399,43 @@ fn sign_at(
     {
         return Err("Altura do sinal fora da pauta.".into());
     }
-    if let Event::Clef(clef) = event
-        && clef.line > score.staff_lines()
+    if let Event::Clef(clef) = &event
+        && !clef.valid_on_staff(score.staff_lines())
     {
         return Err("Linha de clave inválida.".into());
     }
+    Ok(event)
+}
+
+/// Substitui somente o controle da mesma categoria, no lugar já escrito.
+fn replace_control(
+    score: &mut Score, group: usize, ordinal: usize, replacement: Event,
+) -> Result<(), String> {
+    let event = score
+        .groups
+        .get_mut(group)
+        .ok_or("Grupo inexistente.")?
+        .segments
+        .iter_mut()
+        .flat_map(|segment| &mut segment.events)
+        .filter(|event| control(event))
+        .nth(ordinal)
+        .ok_or("Sinal inexistente.")?;
+    if std::mem::discriminant(event) != std::mem::discriminant(&replacement) {
+        return Err("Sinal inválido.".into());
+    }
+    *event = replacement;
+    Ok(())
+}
+
+fn sign_at(
+    score: &mut Score,
+    group: usize,
+    anchor: Option<usize>,
+    after: bool,
+    sign: String,
+) -> Result<(), String> {
+    let event = checked_sign(score, &sign)?;
     let (s, n) = if let Some(index) = anchor {
         let (g, s, n) = locate(score, index)?;
         if group != g {
@@ -1190,28 +1222,24 @@ fn change(score: &mut Score, op: Operation) -> Result<(), String> {
             after,
             sign,
         } => sign_at(score, group, anchor, after, sign)?,
+        Operation::ReplaceSign {
+            group,
+            ordinal,
+            sign,
+        } => {
+            let replacement = checked_sign(score, &sign)?;
+            replace_control(score, group, ordinal, replacement)?;
+        }
         Operation::ReplaceDivision {
             group,
             ordinal,
             sign,
         } => {
-            let replacement = parse_events(&sign);
-            let [Event::Division(division)] = replacement.as_slice() else {
+            let replacement = checked_sign(score, &sign)?;
+            if !matches!(replacement, Event::Division(_)) {
                 return Err("Divisão inválida.".into());
-            };
-            let event = score
-                .groups
-                .get_mut(group)
-                .ok_or("Grupo inexistente.")?
-                .segments
-                .iter_mut()
-                .flat_map(|segment| &mut segment.events)
-                .filter(|event| control(event))
-                .nth(ordinal);
-            let Some(Event::Division(current)) = event else {
-                return Err("Selecione uma barra de divisão.".into());
-            };
-            *current = division.clone();
+            }
+            replace_control(score, group, ordinal, replacement)?;
         }
         Operation::RemoveSign { group, mut ordinal } => {
             let g = score.groups.get_mut(group).ok_or("Grupo inexistente.")?;
@@ -1643,6 +1671,36 @@ mod tests {
         assert!(editor.revision() == first);
         editor.history(true);
         assert!(editor.revision() == second);
+    }
+
+    #[test]
+    fn replace_written_clef_and_other_controls_atomically() {
+        let mut editor = Editor::default();
+        editor.load(Revision::parse(Format::Gabc, "nabc-lines: 1;\n%%\n(c4) A(g|vi) (f2) B(hxhz+)").unwrap());
+        let initial = editor.revision();
+        let replace = |group: usize, ordinal: usize, sign: &str| {
+            serde_json::from_value(json!({
+                "type": "replaceSign", "group": group, "ordinal": ordinal, "sign": sign
+            })).unwrap()
+        };
+        for (group, ordinal, sign) in [(0, 0, "c3"), (0, 0, "cb2"), (2, 0, "fb1"),
+                                      (3, 0, "hy"), (3, 1, "Z+")] {
+            editor.edit(0, |score| change(score, replace(group, ordinal, sign))).unwrap();
+        }
+        let latest = editor.revision();
+        let score = latest.document.scores().next().unwrap();
+        assert_eq!(score.groups[0].notation(), "cb2");
+        assert_eq!(score.groups[1].notation(), "g|vi");
+        assert_eq!(score.groups[2].notation(), "fb1");
+        assert_eq!(score.groups[3].notation(), "hyhZ+");
+        for forbidden in ["c0", "f5", "c6", "g", ":", "@c3"] {
+            assert!(editor.edit(0, |score| change(score, replace(0, 0, forbidden))).is_err());
+            assert!(editor.revision() == latest);
+        }
+        for _ in 0..5 { editor.history(false); }
+        assert!(editor.revision() == initial);
+        for _ in 0..5 { editor.history(true); }
+        assert!(editor.revision() == latest);
     }
 
     #[test]

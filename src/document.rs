@@ -18,6 +18,51 @@ pub enum Format {
 pub struct ProjectFile {
     pub version: u32,
     pub groups: Vec<ProjectGroup>,
+    /// Folheto em HTML e CSS (v4). A música continua só em `chants`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folio: Option<Folio>,
+    /// Último número de ID entregue. Um canto excluído não cede o seu.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub last_id: u64,
+}
+fn is_zero(value: &u64) -> bool {
+    *value == 0
+}
+/// Fonte de autoria do folheto. Páginas, SVG e PDF não são guardados.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Folio {
+    pub html: String,
+    pub css: String,
+    /// "A4" ou "A5".
+    pub paper: String,
+    /// Margem em milímetros, igual nos quatro lados.
+    pub margin: u32,
+    /// Imagens do projeto: nome citado no HTML e bytes em `data:`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub assets: BTreeMap<String, String>,
+}
+impl Folio {
+    pub fn validate(&self) -> Result<(), String> {
+        if self.html.len() > 512 * 1024 || self.css.len() > 256 * 1024 {
+            return Err("O código do folheto é grande demais.".into());
+        }
+        if !matches!(self.paper.as_str(), "A4" | "A5") || !(5..=30).contains(&self.margin) {
+            return Err("Papel ou margem do folheto inválidos.".into());
+        }
+        let image = |data: &str| {
+            ["data:image/png;base64,", "data:image/jpeg;base64,"]
+                .iter()
+                .find_map(|prefix| data.strip_prefix(prefix))
+                .is_some_and(|b| b.bytes().all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b)))
+        };
+        if self.assets.len() > 20
+            || self.assets.values().map(String::len).sum::<usize>() > 12 * 1024 * 1024
+            || !self.assets.iter().all(|(name, data)| name.len() <= 128 && image(data))
+        {
+            return Err("Imagem do folheto inválida ou grande demais.".into());
+        }
+        Ok(())
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ProjectGroup {
@@ -28,6 +73,9 @@ pub struct ProjectGroup {
     pub maestro: BTreeMap<usize, Vec<Mark>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub booklet: Vec<BookletEntry>,
+    /// ID de cada canto, alinhado a `chants`. Só em projetos com folheto.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ids: Vec<String>,
 }
 /// Conteúdo editorial guardado no projeto, sem alterar o GABC.
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -88,18 +136,44 @@ impl ProjectGroup {
             chants,
             maestro: BTreeMap::new(),
             booklet: Vec::new(),
+            ids: Vec::new(),
         }
     }
 }
 impl ProjectFile {
+    /// Dá ID aos cantos que não têm (ou que repetem um), na ordem do projeto.
+    fn assign_ids(&mut self) {
+        if self.folio.is_none() {
+            return;
+        }
+        let mut used = std::collections::BTreeSet::new();
+        for group in &mut self.groups {
+            group.ids.resize(group.chants.len(), String::new());
+            for id in &mut group.ids {
+                if id.is_empty() || !used.insert(id.clone()) {
+                    loop {
+                        self.last_id += 1;
+                        *id = format!("c{}", self.last_id);
+                        if used.insert(id.clone()) {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     pub fn read(source: &str) -> Result<Self, String> {
         let mut project: Self =
             serde_json::from_str(source).map_err(|e| format!("Projeto inválido: {e}"))?;
-        if !matches!(project.version, 1 | 2 | 3)
+        if !matches!(project.version, 1..=4)
             || project.groups.is_empty()
             || project.groups.iter().all(|g| g.chants.is_empty())
         {
             return Err("Versão de projeto não suportada ou projeto sem cantos.".into());
+        }
+        if let Some(folio) = &project.folio {
+            folio.validate()?;
         }
         let mut total = 0usize;
         for group in &mut project.groups {
@@ -139,12 +213,20 @@ impl ProjectFile {
                 *source = maestro::with_marks(source, &marks)?;
             }
         }
+        project.assign_ids();
         Ok(project)
     }
     pub fn write(&self) -> Result<String, String> {
+        let mut project = self.clone();
+        project.assign_ids();
+        project.serialize()
+    }
+    fn serialize(&self) -> Result<String, String> {
         // Projetos sem marcas continuam v1. A versão 2 impede que um Notker
         // antigo abra e descarte silenciosamente a camada ao salvar.
-        let version = if self.groups.iter().any(|g| g.booklet.iter().any(|b| !b.blocks.is_empty())) {
+        let version = if self.folio.is_some() {
+            4
+        } else if self.groups.iter().any(|g| g.booklet.iter().any(|b| !b.blocks.is_empty())) {
             3
         } else if self
             .groups
@@ -169,10 +251,16 @@ impl ProjectFile {
         struct File<'a> {
             version: u32,
             groups: &'a [ProjectGroup],
+            #[serde(skip_serializing_if = "Option::is_none")]
+            folio: &'a Option<Folio>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            last_id: Option<u64>,
         }
         serde_json::to_string_pretty(&File {
             version,
             groups: &self.groups,
+            folio: &self.folio,
+            last_id: (self.last_id > 0).then_some(self.last_id),
         })
         .map_err(|e| e.to_string())
     }
@@ -246,6 +334,8 @@ impl Format {
                 let project = ProjectFile {
                     version: 1,
                     groups: vec![ProjectGroup::new("Cantos".into(), result.scores)],
+                    folio: None,
+                    last_id: 0,
                 };
                 Ok(Output {
                     files: vec![project.write()?],
@@ -392,6 +482,23 @@ impl Revision {
         }).collect()
     }
 
+    /// IDs dos cantos na ordem das peças; vazio sem folheto.
+    pub fn chant_ids(&self) -> Vec<String> {
+        if self.format != Format::Project {
+            return Vec::new();
+        }
+        ProjectFile::read(&self.template)
+            .map(|p| p.groups.into_iter().flat_map(|g| g.ids).collect())
+            .unwrap_or_default()
+    }
+
+    pub fn folio(&self) -> Option<Folio> {
+        if self.format != Format::Project {
+            return None;
+        }
+        ProjectFile::read(&self.template).ok()?.folio
+    }
+
     pub fn project_file(&self) -> Result<ProjectFile, String> {
         if self.format != Format::Project {
             return Ok(ProjectFile {
@@ -400,6 +507,8 @@ impl Revision {
                     "Cantos".into(),
                     self.write(Format::Gabc)?.files,
                 )],
+                folio: None,
+                last_id: 0,
             });
         }
         let mut project = ProjectFile::read(&self.template)?;

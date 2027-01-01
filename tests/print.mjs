@@ -35,7 +35,9 @@ const {
   'tests/visual/scores/9492.gabc',
   newSource,
   'examples/edicao-06-nabc.gabc',
+  'tests/elisoes.gabc',
 ])
+const ties = scores.pop()
 const nabc = scores.pop()
 const created = scores.pop()
 const elision = structuredClone(created)
@@ -54,6 +56,22 @@ const reducedSpan = reduced.match(/<tspan[^>]*>u<\/tspan>/)?.[0]
 assert(reducedSpan, reduced.match(/<tspan[^>]*>.{0,24}/g))
 assert.match(reducedSpan, /font-style="italic"/)
 assert.match(reducedSpan, /font-size="/)
+// A prévia posiciona os arcos e o PDF os desenha como vetores (sem fonte especial).
+const tiedStyle = { ...defaults, initialLines: '0', lyricTie: 'doubletie' }
+const tiedSheet = layout(ties, tiedStyle)
+const tiedCols = tiedSheet.systems.flatMap(row => row.columns).filter(c => c.tied)
+assert.equal(tiedCols.find(c => c.lyric === 'a~ó').tied.flatMap(p => p.paths).length, 2)
+assert.equal(tiedCols.find(c => c.lyric === 'e~o').tied.flatMap(p => p.paths).length, 1)
+for (const lyricTie of ['undertie', 'doubletie']) {
+  const engraving = { ...tiedStyle, lyricTie }
+  const tiedPages = paginate([ties], engraving, printDefaults(engraving)).pages
+  const tiedRoots = await Promise.all(tiedPages.map(page => render(page, engraving)))
+  const tiedPdf = await vectorPdf(tiedRoots, 210, 297, engraving.musicFont)
+  assert(tiedPdf.size > 1000)
+  writeFileSync(dir + '/elisoes-' + lyricTie + '.pdf', new Uint8Array(await tiedPdf.arrayBuffer()))
+}
+assert.match(latexSource(ties, tiedStyle), /\\gresetlyrictie\{doubletie\}/)
+
 const style = {
   ...defaults,
   title: true,

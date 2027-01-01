@@ -30,6 +30,9 @@ tauri-plugin-opener = "2"
 # O gesto de pinça do WebKitGTK só pode ser trocado pelo GTK.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+# A mesma WebView do Tauri, usada sem janela para imprimir o folheto.
+webkit2gtk = { version = "2.0", features = ["v2_40"] }
+javascriptcore-rs = "1.1"
 
 [features]
 default = ["custom-protocol"]

@@ -104,6 +104,7 @@ engraving! {
         laon_alignment "laonAlignment" = ["full", "neume"];
         initial_lines "initialLines" = ["1", "0", "2"];
         centering "centering" = ["vowel", "syllable", "firstletter"];
+        lyric_tie "lyricTie" = ["undertie", "overtie", "doubletie"];
         last_line "lastLine" = ["full", "short", "justify"];
         mode "mode" = ["lower", "upper", "hidden"];
     }

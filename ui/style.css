@@ -632,3 +632,12 @@ aside > .sc-panel__head > .sc-panel__title {
   .chord-volume input { width: 48px; }
   .chord-volume span { display: none; }
 }
+
+/* Larguras escolhidas nas divisórias; sem escolha, valem as de cada painel. */
+main[style*='--side-width'] aside.sc-panel:not(.rail) {
+  width: var(--side-width);
+  flex: none;
+}
+.panes[style*='--code-width'] > .sc-panel {
+  flex: 0 0 var(--code-width);
+}

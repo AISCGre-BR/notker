@@ -300,3 +300,25 @@ fn out_of_staff_gabc_tokens_stay_literal_and_do_not_become_notes() {
         "jk"
     );
 }
+
+#[test]
+fn clefs_respect_staff_lines_and_preserve_invalid_spelling() {
+    use notker::music::{Event, parse_staff_segments};
+    for lines in 2..=5 {
+        for key in ["c", "cb", "f", "fb", "@c", "@fb"] {
+            for line in 0..=6 {
+                let text = format!("{key}{line}");
+                let segments = parse_staff_segments(&text, 0, lines);
+                let event = &segments[0].events[0];
+                assert_eq!(segments[0].events.len(), 1, "{text}");
+                assert_eq!(event.to_string(), text);
+                assert_eq!(matches!(event, Event::Clef(_)), (1..=lines).contains(&line),
+                    "{text} on {lines} lines");
+            }
+        }
+    }
+    let invalid = score("%%\n(f5) A(g) (c0) B(h) (cb6)");
+    assert_eq!(invalid.notes().count(), 2);
+    assert!(invalid.groups.iter().flat_map(|g| &g.segments).flat_map(|s| &s.events)
+        .all(|event| !matches!(event, Event::Clef(_))));
+}

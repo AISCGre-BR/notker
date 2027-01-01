@@ -3,6 +3,7 @@ import { t as translate } from './i18n'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
 import audioNotice from './audio/NOTICE.txt?raw'
+import { enhancedPlaybackReady } from './preferences'
 
 const emit = defineEmits<{ close: [] }>()
 const version = ref('')
@@ -36,7 +37,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
         Software livre sob a licença GPL-3.0, sem garantia. As fontes incluídas seguem as próprias
         licenças (SIL OFL 1.1 e GUST).
       </p>
-      <details class="sc-dialog__body audio-license">
+      <details v-if="enhancedPlaybackReady" class="sc-dialog__body audio-license">
         <summary>{{ translate('Licença e créditos das amostras sonoras') }}</summary>
         <pre class="details">{{ audioNotice }}</pre>
       </details>

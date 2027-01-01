@@ -41,7 +41,7 @@ function key(e: KeyboardEvent) {
     class="inline-lyric sc-menu"
     :style="{
       left: Math.max(6, Math.min(x - 85, windowWidth() - 236)) + 'px',
-      top: Math.max(6, Math.min(y - 18, windowHeight() - 112)) + 'px',
+      top: Math.max(6, Math.min(y - 18, windowHeight() - 146)) + 'px',
     }"
     @keydown.stop="key"
     @submit.prevent="emit('save', text)"

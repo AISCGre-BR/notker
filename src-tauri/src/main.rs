@@ -4,6 +4,7 @@ mod clean;
 mod edit;
 mod editor;
 mod feedback;
+mod folio_print;
 mod files;
 mod fonts;
 mod gregobase;
@@ -127,6 +128,10 @@ fn main() {
             project::neume_file,
             project::project_change,
             project::project_booklet,
+            project::project_folio,
+            project::project_add_recent,
+            gregobase::project_add_gregobase,
+            folio_print::folio_pdf,
             maestro::maestro_change,
             project::project_import,
             files::export_collection,

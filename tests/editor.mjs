@@ -64,6 +64,10 @@ assert(complete(start + 'primeiro').some((item) => item.label === 'vi/pe'))
 setNeumes([{ font: 'gregall', code: 'vi/pe', name: 'Primeiro', hidden: true }])
 assert(!complete(start + 'primeiro').some((item) => item.label === 'vi/pe'))
 assert(complete('%%\n(c4) A(g[').every((item) => !item.font))
+for (const key of ['ut', 'ot', 'dt']) {
+  const tag = '<sp>' + key + '</sp>'
+  assert(complete('%%\n(c4) a<sp').some(item => item.text === tag && item.caret === tag.length))
+}
 const note = start.indexOf('h|')
 assert.equal(noteTooltip(start, note, [[note, note + 1]]), "nota 'h' · lá (clave c4)")
 language.value='en'

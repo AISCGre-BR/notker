@@ -51,6 +51,7 @@ export const defaults = {
   chordColor: '#000000',
   initialLines: '1',
   centering: 'vowel',
+  lyricTie: 'undertie',
   lastLine: 'full',
   mode: 'lower',
   title: false,
@@ -122,6 +123,7 @@ export const choices = {
   modeFont: textFonts,
   initialLines: ['0', '1', '2'],
   centering: ['vowel', 'syllable', 'firstletter'],
+  lyricTie: ['undertie', 'overtie', 'doubletie'],
   lastLine: ['full', 'short', 'justify'],
   mode: ['lower', 'upper', 'hidden'],
 }

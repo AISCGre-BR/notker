@@ -127,6 +127,14 @@ function resizeNabc(event: Event) {
           <option value="firstletter">{{ translate('Primeira letra') }}</option>
         </select>
       </label>
+      <label>
+        {{ translate('Ligadura de elisão') }}
+        <select v-model="style.lyricTie">
+          <option value="undertie">{{ translate('Ligadura inferior') }}</option>
+          <option value="overtie">{{ translate('Ligadura superior') }}</option>
+          <option value="doubletie">{{ translate('Ligadura dupla') }}</option>
+        </select>
+      </label>
       <label
         >Última pauta
         <select v-model="style.lastLine">

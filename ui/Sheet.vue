@@ -13,7 +13,7 @@ import Inspector from './Inspector.vue'
 import CommentMarker from './CommentMarker.vue'
 import Clef from './Clef.vue'
 import Glyph from './Glyph.vue'
-import { accidentals, baseline, clefWidth, custos, fontSize, hollowInk, noteWidth } from './greciliae'
+import { accidentals, baseline, clefFlatOffset, clefWidth, custos, fontSize, hollowInk, noteWidth } from './greciliae'
 import {
   type SheetLayout,
   type Transcription,
@@ -26,7 +26,7 @@ import {
   staffY,
   textFamily,
 } from './layout'
-import { splitSymbols, type LyricRun } from './markup'
+import { splitSymbols, lyricScale, type LyricRun } from './markup'
 import { useNabcDrag } from './useNabcDrag'
 import { useMarquee } from './useMarquee'
 import { useViewportRows } from './viewportRows'
@@ -202,6 +202,16 @@ function symbolKey(symbol: MusicSymbol) {
 }
 const symbolRuns = (runs: LyricRun[]) =>
   runs.flatMap((run) => splitSymbols(run.text).map((part) => ({ ...run, ...part })))
+const rubricInk = () => style.value.rubricColor === style.value.textColor ? '#b22222' : style.value.rubricColor
+function lyricAttrs(part: LyricRun & { symbol?: boolean }, size: number) {
+  return {
+    'font-weight': part.bold ? 'bold' : undefined,
+    'font-style': part.italic ? 'italic' : undefined,
+    'text-decoration': part.underline ? 'underline' : undefined,
+    'font-size': lyricScale(part) !== 1 ? size * lyricScale(part) : undefined,
+    fill: part.symbol ? style.value.symbolColor : part.color ? rubricInk() : undefined,
+  }
+}
 const ancient = useNabcDrag(
   computed(() => !!props.previewStep && !props.viewing && !props.bookletTool && !props.inspect && !clean.value && !tool.value && !props.erasing && !props.writing && !insertingNabc.value),
   (op) => emit('nabc', op),
@@ -297,7 +307,6 @@ function clicked(event: PointerEvent) {
   } else if (!combined(event)) {
     pivot = key
     emit('pick', key ? [key] : [], 'set')
-    if (key === 'initial') openText(event, key)
   } else if (key) {
     pivot = key
     emit('pick', [key], 'toggle')
@@ -321,6 +330,8 @@ function open(event: MouseEvent) {
   if (!editable.value || !pressed || combined(event)) return
   const target = readEraseKey(pressed)
   switch (target.kind) {
+    case 'initial':
+      return openText(event, 'initial')
     case 'lyric':
       return emit('lyric', target.group)
     case 'above':
@@ -1092,13 +1103,13 @@ function ledger(y: number) {
         class="clef-hit"
         :data-erase="erasable('control', row.clefGroup, 0)"
         :x="row.left - lineGap / 4"
-        :y="staffY(row.clef.line, score.lines) - lineGap"
+        :y="staffY(row.clef.line, score.lines) + Math.min(-lineGap, row.clef.flat ? clefFlatOffset(row.clef) - lineGap / 2 : 0)"
         :width="clefWidth(row.clef.key) + (row.clef.flat ? lineGap : 0) + lineGap / 2"
-        :height="2 * lineGap"
+        :height="Math.max(lineGap, row.clef.flat ? clefFlatOffset(row.clef) + lineGap / 2 : 0) - Math.min(-lineGap, row.clef.flat ? clefFlatOffset(row.clef) - lineGap / 2 : 0)"
         fill="transparent"
         @contextmenu="context($event, row.clefGroup, undefined, 0)"
       >
-        <title>{{ translate('Clave escrita · botão direito para editar') }}</title>
+        <title>{{ translate('Clave escrita · ↑ ↓ mudam a linha') }}</title>
       </rect>
       <line
         v-for="offset in style.notes && style.staff && row.custos !== undefined
@@ -1544,8 +1555,27 @@ function ledger(y: number) {
           :font-size="sheet.textSize"
           :fill="style.textColor"
         >
+          <g
+            v-if="col.tied"
+            class="syllable"
+            :class="{ target: preview?.slot.group === col.index || ghost?.operation.group===col.index }"
+            :data-box="'Sílaba · ' + col.lyric"
+            :data-erase="erasable('lyric', col.index)"
+          >
+            <template v-for="(piece, index) in col.tied" :key="index">
+              <template v-if="piece.run.tie">
+                <path v-for="d in piece.paths" :key="d" :d="d" fill="none"
+                  :stroke="piece.run.color ? rubricInk() : col.color ?? style.textColor"
+                  :stroke-width="piece.strokeWidth" />
+              </template>
+              <text v-else-if="piece.run.text" :x="piece.x" :font-size="col.size" :fill="col.color">
+                <tspan v-for="(part, i) in symbolRuns([piece.run])" :key="i"
+                  v-bind="lyricAttrs(part, col.size)">{{ part.text }}</tspan>
+              </text>
+            </template>
+          </g>
           <text
-            v-if="col.lyric"
+            v-else-if="col.lyric"
             class="syllable"
             :class="{ target: preview?.slot.group === col.index || ghost?.operation.group===col.index }"
             :x="-col.textLeft"
@@ -1558,19 +1588,7 @@ function ledger(y: number) {
               <tspan
                 v-for="(part, index) in symbolRuns(col.formatted)"
                 :key="index"
-                :font-weight="part.bold ? 'bold' : undefined"
-                :font-style="part.italic ? 'italic' : undefined"
-                :text-decoration="part.underline ? 'underline' : undefined"
-                :font-size="part.small ? col.size * 0.8 : part.elision ? col.size * 0.9 : undefined"
-                :fill="
-                  part.symbol
-                    ? style.symbolColor
-                    : part.color
-                    ? style.rubricColor === style.textColor
-                      ? '#b22222'
-                      : style.rubricColor
-                    : undefined
-                "
+                v-bind="lyricAttrs(part, col.size)"
               >
                 {{ part.text }}
               </tspan>
@@ -1687,13 +1705,13 @@ function ledger(y: number) {
       </text>
       <Clef
         v-else-if="
-          preview.slot.shape === 'c' || preview.slot.shape === 'f' || preview.slot.shape === 'cb'
+          preview.slot.shape === 'c' || preview.slot.shape === 'f' || preview.slot.shape === 'cb' || preview.slot.shape === 'fb'
         "
         :clef="{
           kind: 'clef',
-          key: preview.slot.shape === 'f' ? 'f' : 'c',
+          key: preview.slot.shape.startsWith('f') ? 'f' : 'c',
           line: preview.slot.line!,
-          flat: preview.slot.shape === 'cb',
+          flat: preview.slot.shape.endsWith('b'),
         }"
       />
       <g v-else-if="preview.slot.shape === 'break' || preview.slot.shape === 'ragged'">
@@ -1911,7 +1929,7 @@ function ledger(y: number) {
   stroke-dasharray: 3 1;
 }
 .clef-hit {
-  cursor: context-menu;
+  cursor: pointer;
 }
 .break-marker,
 .heading,

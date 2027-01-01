@@ -121,6 +121,17 @@ vetoriais; o renderizador independente continua responsável só pela partitura.
 A versão 3 impede que um leitor antigo descarte a composição ao gravar.
 Os anexos GABC de PDF não guardam a composição; seu original editável é o .notker.
 
+O ensaio L24a para HTML/CSS usa `ui/folio.ts`, `ui/folioMarkup.ts` e
+`ui/FolioMusic.vue`. Uma ocorrência `notker-chant` aceita filhos
+`notker-insert` antes de grupos musicais, com a mesma assinatura
+estrutural Rust dos blocos v3. O HTML devolvido é fonte editorial ainda
+não validada para o compositor isolado.
+`npm run test:folio` gera HTMLs independentes A4/A5 e PDFs de referência em
+`target/folio/` (requer as mesmas dependências de Poppler, Ghostscript,
+Python/Pillow e Rust de `test:print`). Os PDFs são referência vetorial do
+exportador existente; a comparação entre motores de impressão HTML e a
+integração ao formato do projeto seguem pendentes na L24.
+
 Projetos ZIP anteriores abrem como rascunhos. A conversão traz os cantos e a ordem,
 os nomes dos grupos e a tradição. A interpretação por nota fica no ZIP original.
 
@@ -607,11 +618,21 @@ No melisma, `[alt:…]` antecede a nota a que se aplica. O escape GABC
 os índices na projeção, a ordem entre texto e glifos no Gregorio, SVG,
 PDF, transposição moderna e LuaLaTeX.
 
-A reprodução usa a mesma projeção declarativa: `Chord::voicing` resolve as
+**Reprodução estável e experimental.** O app usa o oscilador simples de
+`ui/usePlayback.ts`, com mora, pausas, seleção de trecho, transposição e
+audição na seleção e na edição. As flags constantes `enhancedPlaybackReady` e
+`rhythmicInterpretationReady` em `ui/preferences.ts` ficam desligadas até
+validação: não registram comandos experimentais na interface nem ativam
+esses motores a partir de preferências antigas. As cifras continuam
+editáveis e exportáveis. As configurações e atalhos experimentais são
+preservados para uma retomada. `ui/playbackTiming.ts` reúne as pausas
+e a interpretação rítmica compartilhadas pelos motores e testes.
+
+O motor experimental (`ui/useExperimentalPlayback.ts`) usa a mesma projeção declarativa: `Chord::voicing` resolve as
 alturas no Rust (semitons relativos ao dó 4), incluindo inversões, sétimas,
 extensões, suspensões, alterações e omissões. Qualidades ambíguas (por exemplo,
 `Calt` sem alterações especificadas) não geram harmonia inventada.
-`ui/usePlayback.ts` conserva a cifra efetiva até a próxima, usa a transposição
+`ui/useExperimentalPlayback.ts` conserva a cifra efetiva até a próxima, usa a transposição
 do player, libera o acorde nas respirações e recupera o anterior ao iniciar
 um trecho. Acompanhamento uma oitava acima da realização original,
 sem alterar a melodia nem os intervalos da cifra. Não há alteração do GABC.
@@ -624,7 +645,7 @@ favorecendo o registro grave quando a alternativa requer transposição para
 baixo em excesso. A fonte escolhida é mantida até uma respiração, sem trocas
 de amostra no meio da frase. `AudioBufferSourceNode` mantém o sustento por
 loop e afina a gravação a partir da frequência fundamental medida.
-Entre notas de alturas diferentes sem pausa, `ui/usePlayback.ts` mantém a
+Entre notas de alturas diferentes sem pausa, `ui/useExperimentalPlayback.ts` mantém a
 fonte vocal e o envelope ativos, ajustando a altura em até 12 ms.
 Nas notas iguais consecutivas, a repercussão prepara uma soltura até
 zero de até 28 ms ao final da primeira e um novo ataque de até 32 ms no
@@ -633,19 +654,19 @@ Nas barras com respiração e no fim do trecho, a voz encerra com envelope
 de soltura suave; a audição de uma nota escolhe o registro pela altura, e
 os sons sobrepostos continuam independentes. As gravações têm licença CC BY 4.0; créditos, fonte, blob e
 licença em [ui/audio/NOTICE.txt](../ui/audio/NOTICE.txt), também em **Sobre o
-Notker**. `tools/preparar-amostras.py` reproduz os recortes das notas isoladas,
+Notker** quando o motor experimental estiver habilitado. `tools/preparar-amostras.py` reproduz os recortes das notas isoladas,
 normalização de ganho, medição da altura e crossfade do loop a partir do
 WAV original. `ui/playbackTimbres.ts` sintetiza um único registro de órgão
 flautado, com fundamental dominante e poucos harmônicos; o ganho total de
 0,09 é dividido pelas vozes do acorde (+20% sobre 0,075). O barramento de
 ganho do órgão é independente da voz e ajustável em tempo real (0–200%,
 padrão 100%, salvo em preferências). Mantém síntese vocal como fallback
-e seno se o WebView não suportar ondas personalizadas. A seleção explícita
+e seno se o WebView não suportar ondas personalizadas. Em ambos os motores, a seleção explícita
 por mouse ou setas reutiliza a audição de notas editadas; a restauração e
 o avanço automático da reprodução não a disparam. `npm run test:drag` usa exercícios
 originais projetados pelo Rust, amostras reais e relógio/saída Web Audio
 simulados para conferir os timbres e a reprodução. `npm run test:startup`
-confere que as amostras não entram nos scripts iniciais. Esses ensaios não
+confere que as amostras são excluídas do build estável. Esses ensaios não
 substituem testes auditivos e de latência na janela desktop.
 
 Na pasta exportada, execute os três comandos abaixo.

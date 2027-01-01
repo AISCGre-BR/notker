@@ -11,7 +11,7 @@ import {
 import { AboveIcon, ScoreIcon, ModernIcon, PorrectusIcon, LyricIcon, InsertIcon } from './scoreIcons'
 import { sectionIcons } from './paletteSections'
 import type { MenuAction } from './actions'
-import { rhythmicInterpretationReady } from './preferences'
+import { enhancedPlaybackReady, rhythmicInterpretationReady } from './preferences'
 
 export type ToolbarTabId = 'home' | 'edit' | 'notation' | 'lyrics' | 'nabc' | 'appearance' | 'study' | 'project'
 export type ToolbarGroup = { label: string; actions: readonly string[] }
@@ -60,7 +60,7 @@ export const toolbarTabs: readonly ToolbarTab[] = [
   ] },
   { id: 'study', label: 'Estudo', groups: [
     group('Leitura', 'view.modern', 'view.score', 'view.staffLetters', 'view.reference'),
-    group('Som', 'play.chords', ...(rhythmicInterpretationReady ? ['play.rhythm'] : []), 'play.resetPitch', 'play.start'),
+    group('Som', ...(enhancedPlaybackReady ? ['play.chords'] : []), ...(rhythmicInterpretationReady ? ['play.rhythm'] : []), 'play.resetPitch', 'play.start'),
     group('Ensaio', 'maestro.panel'),
   ] },
   { id: 'project', label: 'Projeto', groups: [

@@ -55,6 +55,11 @@ pub struct Clef {
 }
 
 impl Clef {
+    /// Gregorio aceita dó e fá, com ou sem bemol, em qualquer linha existente.
+    pub fn valid_on_staff(self, staff_lines: u8) -> bool {
+        (1..=staff_lines.min(5)).contains(&self.line)
+    }
+
     /// Classe diatônica, sem atribuição de oitava ou aplicação de acidentes.
     pub fn pitch(self, position: StaffPosition) -> PitchClass {
         use PitchClass::*;

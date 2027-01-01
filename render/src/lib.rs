@@ -147,6 +147,32 @@ mod tests {
     }
 
     #[test]
+    fn lyric_tie_style_changes_only_the_shorthand_in_square_and_modern() {
+        let test = |source: &str, style: &str, modern: bool| {
+            let doc = Format::Gabc.parse(source).unwrap();
+            let page = &Page::for_document(&doc)[0];
+            let mut options = Options::default();
+            options.engraving.set("lyricTie", style).unwrap();
+            let image = if modern {
+                render_modern(page, &options, &Modern::default(), false).concat()
+            } else {
+                render_page(page, &options)
+            };
+            image.matches("stroke-width=\"").count()
+        };
+        for modern in [false, true] {
+            let count = |lyric: &str, style| {
+                test(&format!("%%\n(c4) La(g) {lyric}(g) (::)"), style, modern)
+            };
+            let baseline = count("a~o", "undertie");
+            assert_eq!(count("a~o", "overtie"), baseline);
+            assert_eq!(count("a~o", "doubletie"), baseline + 1);
+            assert_eq!(count("a<sp>dt</sp>o", "undertie"), baseline + 1);
+            assert_eq!(count("a<sp>ut</sp>o", "doubletie"), baseline);
+        }
+    }
+
+    #[test]
     fn chords_and_rubrics_are_independent_in_square_and_modern() {
         let source = r"%%
 (c4) A<alt>\NotkerCifra{C♯m7/G♯} Solo</alt>(g) men<alt>B</alt>(h) (::)";
@@ -156,7 +182,10 @@ mod tests {
         let square = render_page(page, &options);
         assert!(square.contains("C♯m7/G♯") && square.contains("Solo"));
         assert!(!square.contains("NotkerCifra"));
-        let modern = modern::Modern { transpose: 2, ..Default::default() };
+        let modern = modern::Modern {
+            transpose: 2,
+            ..Default::default()
+        };
         let transposed = modern::render_modern(page, &options, &modern, false).concat();
         assert!(transposed.contains("D♯m7/A♯") && transposed.contains("Solo"));
         assert!(!transposed.contains("NotkerCifra"));

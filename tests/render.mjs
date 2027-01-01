@@ -16,7 +16,7 @@ mkdirSync(dir, { recursive: true })
 const folders = ['tests/visual/scores/', 'tests/dominus-dixit/', 'examples/']
 const files = process.argv.slice(2)
 if (!files.length) {
-  files.push('tests/textos-longos.gabc')
+  files.push('tests/textos-longos.gabc', 'tests/elisoes.gabc', 'tests/claves.gabc')
   for (const folder of folders)
     files.push(
       ...readdirSync(folder)
@@ -200,6 +200,7 @@ const styles = {
     scale: 150,
     initialLines: '2',
     centering: 'firstletter',
+    lyricTie: 'overtie',
     lastLine: 'justify',
     title: true,
     mode: 'upper',
@@ -233,6 +234,7 @@ const styles = {
     margin: 60,
     initialLines: '0',
     centering: 'syllable',
+    lyricTie: 'doubletie',
     lastLine: 'short',
     textSize: 130,
     textGap: 70,

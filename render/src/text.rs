@@ -232,9 +232,47 @@ pub struct Format {
     pub small: bool,
 }
 
+#[derive(Clone)]
 pub struct Run {
     pub text: String,
     pub format: Format,
+    /// O arco é desenhado separadamente, sem depender de um glifo da fonte.
+    pub tie: Option<&'static str>,
+}
+
+impl Run {
+    pub fn scale(&self) -> f64 {
+        if self.format.small {
+            0.8
+        } else if self.format.elision {
+            0.9
+        } else {
+            1.0
+        }
+    }
+
+    pub fn width(&self, size: f64, family: &str) -> f64 {
+        let size = size * self.scale();
+        if let Some(tie) = self.tie {
+            size * if tie == "tilde" { 0.7 } else { 0.2 }
+        } else {
+            text_width(&self.text, size, family)
+        }
+    }
+}
+
+pub fn formatted_width(runs: &[Run], size: f64, family: &str) -> f64 {
+    runs.iter().map(|run| run.width(size, family)).sum()
+}
+
+fn tie_style(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "ut" => "undertie",
+        "ot" => "overtie",
+        "dt" => "doubletie",
+        "~" => "tilde",
+        _ => return None,
+    })
 }
 
 fn special(key: &str) -> &str {
@@ -256,7 +294,11 @@ fn replace_specials(source: &str) -> String {
         match body.find('<') {
             Some(end) if end > 0 && body[end..].starts_with("</sp>") => {
                 result += &rest[..at];
-                result += special(&body[..end]);
+                if tie_style(&body[..end]).is_some() {
+                    result += &rest[at..at + 4 + end + 5];
+                } else {
+                    result += special(&body[..end]);
+                }
                 rest = &body[end + 5..];
             }
             _ => {
@@ -300,7 +342,32 @@ pub fn lyric_runs(raw: &str, active: &mut Format) -> Vec<Run> {
     let mut runs = Vec::new();
     let mut rest = text.as_str();
     while !rest.is_empty() {
-        if let Some(length) = tag_length(rest) {
+        if let Some((key, after)) = rest
+            .strip_prefix("<sp>")
+            .and_then(|s| s.split_once("</sp>"))
+            && let Some(tie) = tie_style(key)
+        {
+            runs.push(Run {
+                text: if tie == "tilde" { "∼" } else { "~" }.into(),
+                format: *active,
+                tie: Some(tie),
+            });
+            rest = after;
+            continue;
+        }
+        if let Some(after) = rest.strip_prefix("$~").or_else(|| rest.strip_prefix('~')) {
+            runs.push(Run {
+                text: "~".into(),
+                format: *active,
+                tie: Some("auto"),
+            });
+            rest = after;
+            continue;
+        }
+        let verbatim = rest.strip_prefix("<v>").and_then(|s| s.split_once("</v>"));
+        if verbatim.is_none()
+            && let Some(length) = tag_length(rest)
+        {
             let name = &rest[1..length - 1];
             let (name, on) = match name.strip_prefix('/') {
                 Some(name) => (name, false),
@@ -318,12 +385,16 @@ pub fn lyric_runs(raw: &str, active: &mut Format) -> Vec<Run> {
             rest = &rest[length..];
             continue;
         }
-        let end = rest
-            .char_indices()
-            .find(|(i, _)| tag_length(&rest[*i..]).is_some())
-            .map_or(rest.len(), |(i, _)| i);
-        let part = &rest[..end];
-        rest = &rest[end..];
+        let (part, after) = verbatim.unwrap_or_else(|| {
+            let end = rest
+                .char_indices()
+                .find(|(i, c)| {
+                    *c == '~' || rest[*i..].starts_with("$~") || tag_length(&rest[*i..]).is_some()
+                })
+                .map_or(rest.len(), |(i, _)| i);
+            rest.split_at(end)
+        });
+        rest = after;
         if part.starts_with('<') {
             continue;
         }
@@ -331,6 +402,7 @@ pub fn lyric_runs(raw: &str, active: &mut Format) -> Vec<Run> {
             runs.push(Run {
                 text: part.into(),
                 format: *active,
+                tie: None,
             });
             continue;
         }
@@ -345,50 +417,128 @@ pub fn lyric_runs(raw: &str, active: &mut Format) -> Vec<Run> {
             runs.push(Run {
                 text: if small { text.to_uppercase() } else { text },
                 format: Format { small, ..*active },
+                tie: None,
             });
         }
     }
+    active.elision = false;
     runs
 }
 
 /// Distância do início do texto ao ponto que fica sob a nota.
-pub fn lyric_center(text: &str, source: &str, size: f64, family: &str, mode: &str) -> f64 {
-    let width = |s: &str| text_width(s, size, family);
+pub fn lyric_center(
+    text: &str,
+    source: &str,
+    runs: &[Run],
+    size: f64,
+    family: &str,
+    mode: &str,
+) -> f64 {
     let chars: Vec<char> = text.chars().collect();
+    let formatted = runs.iter().any(|r| r.format.elision || r.tie.is_some());
     let slice = |from: usize, to: usize| chars[from..to].iter().collect::<String>();
+    let width = |from: usize, to: usize| {
+        if !formatted {
+            return text_width(&slice(from, to), size, family);
+        }
+        let mut at = 0;
+        let mut width = 0.0;
+        for run in runs {
+            let end = at + run.text.chars().count();
+            let a = from.max(at);
+            let b = to.min(end);
+            if a < b {
+                width += if run.tie.is_some() {
+                    run.width(size, family)
+                } else {
+                    text_width(&slice(a, b), size * run.scale(), family)
+                };
+            }
+            at = end;
+        }
+        width
+    };
     if mode == "firstletter" {
-        return width(&slice(0, chars.len().min(1))) / 2.0;
+        return width(0, chars.len().min(1)) / 2.0;
     }
     if mode == "vowel" {
+        // Uma elisão escrita em itálico ocupa espaço, mas não contém vogais cantadas.
+        // O atalho ~ é um caractere consonantal. Os três <sp> e o til
+        // matemático são ignorados na busca de vogais (mas não na medida).
+        let mut positions = Vec::new();
+        let mut masked = Vec::new();
+        if formatted {
+            let mut at = 0;
+            for run in runs {
+                for c in run.text.chars() {
+                    if run.format.elision || run.tie.is_none() || run.tie == Some("auto") {
+                        positions.push(at);
+                        masked.push(if run.format.elision { '\u{fffe}' } else { c });
+                    }
+                    at += 1;
+                }
+            }
+        } else {
+            masked.clone_from(&chars);
+        }
         let vowel = |c: &char| {
             c.to_lowercase()
                 .all(|c| "aeiouyæœáéíóúýǽàèìòùâêîôûãõäëïöü".contains(c))
         };
-        let mut start = chars.iter().position(vowel).unwrap_or(0);
-        let mut end = start + chars[start..].iter().take_while(|c| vowel(c)).count();
+        let mut start = masked.iter().position(vowel).unwrap_or(0);
+        let mut end = start + masked[start..].iter().take_while(|c| vowel(c)).count();
+        let display = |raw: &str| -> String {
+            if formatted {
+                lyric_runs(raw, &mut Format::default())
+                    .iter()
+                    .map(|r| r.text.as_str())
+                    .collect()
+            } else {
+                plain_text(raw)
+            }
+        };
         let marked = explicit_center(source).and_then(|(prefix, marked)| {
-            let marked: Vec<char> = plain_text(marked).chars().collect();
-            let prefix = plain_text(prefix).chars().count();
+            let marked: Vec<char> = display(marked).chars().collect();
+            let prefix = display(prefix).chars().count();
             // A inicial destacada não aparece mais no texto da sílaba.
-            let removed = plain_text(source).chars().count() as isize - chars.len() as isize;
+            let removed = display(source).chars().count() as isize - chars.len() as isize;
             let at = (prefix as isize - removed).max(0) as usize;
-            let at = if prefix == 0 { 0 } else { at };
             (!marked.is_empty() && chars.get(at..)?.starts_with(&marked))
                 .then_some((at, at + marked.len()))
         });
-        if let Some(range) = marked {
-            (start, end) = range;
+        if let Some((start, end)) = marked {
+            return width(0, start) + width(start, end) / 2.0;
         } else {
             // No latim, i e u antes de outra vogal podem ser consonantais.
-            while end - start > 1 && matches!(chars[start], 'i' | 'u' | 'I' | 'U') {
+            while end - start > 1 && matches!(masked[start], 'i' | 'u' | 'I' | 'U') {
                 start += 1;
+            }
+            // Como no Gregorio, uma elisão depois de um prefixo não faz dele
+            // o centro cantado (por exemplo qu<e>e</e>a).
+            if formatted && end == start + 1 && masked.get(end) == Some(&'\u{fffe}') {
+                let before = start.checked_sub(1).and_then(|i| masked.get(i));
+                if matches!(masked[start], 'y' | 'Y')
+                    || (matches!(masked[start], 'u' | 'U')
+                        && matches!(before, Some('q' | 'Q' | 'g' | 'G')))
+                {
+                    if let Some(next) = masked[end..].iter().position(vowel) {
+                        start = end + next;
+                        end = start + masked[start..].iter().take_while(|c| vowel(c)).count();
+                    } else {
+                        end = start;
+                    }
+                }
             }
         }
         if end > start {
-            return width(&slice(0, start)) + width(&slice(start, end)) / 2.0;
+            let (start, end) = (
+                positions.get(start).copied().unwrap_or(start),
+                positions.get(end - 1).map_or(end, |i| i + 1),
+            );
+            return width(0, start) + width(start, end) / 2.0;
         }
     }
-    width(text) / 2.0
+    width(0, chars.len()) / 2.0
 }
 
 /// Separa o texto anterior e o conteúdo do primeiro par de chaves.
@@ -455,9 +605,52 @@ mod tests {
     }
 
     #[test]
+    fn gregorio_62_elisions_and_ties_have_distinct_centers_and_widths() {
+        let family = "Latin Modern Roman";
+        let size = 1000.0;
+        let geometry = |source: &str| {
+            let runs = lyric_runs(source, &mut Format::default());
+            let text: String = runs.iter().map(|r| r.text.as_str()).collect();
+            (
+                lyric_center(&text, source, &runs, size, family, "vowel"),
+                formatted_width(&runs, size, family),
+            )
+        };
+        let w = |s| text_width(s, size, family);
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 0.001, "{a} != {b}");
+        let (center, width) = geometry("<e>a</e>be");
+        near(center, w("a") * 0.9 + w("b") + w("e") / 2.0);
+        near(width, w("a") * 0.9 + w("be"));
+        let (center, width) = geometry("b<e>ae</e>t");
+        near(center, width / 2.0); // nenhum núcleo cantado
+        near(
+            geometry("qu<e>e</e>a").0,
+            w("qu") + w("e") * 0.9 + w("a") / 2.0,
+        );
+        near(geometry("a~o").0, w("a") / 2.0);
+        near(geometry("a~o").1, w("a") + 200.0 + w("o"));
+        assert_eq!(geometry("a$~o"), geometry("a~o"));
+        assert!(
+            lyric_runs("a<v>~</v>o", &mut Format::default())
+                .iter()
+                .all(|r| r.tie.is_none())
+        );
+        for special in ["ut", "ot", "dt"] {
+            let (center, width) = geometry(&format!("a<sp>{special}</sp>o"));
+            near(center, width / 2.0);
+            near(width, w("a") + 200.0 + w("o"));
+        }
+        near(geometry("a~{o}").0, w("a") + 200.0 + w("o") / 2.0);
+        near(geometry("a<sp>~</sp>o").1, w("a") + 700.0 + w("o"));
+        let mut active = Format::default();
+        lyric_runs("<e>a", &mut active);
+        assert!(!lyric_runs("be", &mut active)[0].format.elision);
+    }
+
+    #[test]
     fn lyric_center_finds_the_sung_vowel() {
         let center =
-            |text, source| lyric_center(text, source, 1000.0, "Latin Modern Roman", "vowel");
+            |text, source| lyric_center(text, source, &[], 1000.0, "Latin Modern Roman", "vowel");
         let width = |s| text_width(s, 1000.0, "Latin Modern Roman");
         assert_eq!(center("iam", "iam"), width("i") + width("a") / 2.0);
         assert_eq!(center("lli", "l{l}i"), width("l") + width("l") / 2.0);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { inject, nextTick, ref } from 'vue'
-import { dotted, formats, formatLyric, lyricSymbols } from './markup'
+import { t as translate } from './i18n'
+import { dotted, formats, formatLyric, lyricSymbols, lyricTies } from './markup'
 import { symbolDot } from './preferences'
 const props = defineProps<{ field: () => HTMLInputElement | null | undefined; disabled: boolean }>()
 const value = defineModel<string>({ required: true })
@@ -29,6 +30,15 @@ async function insert(key: string) {
     >
       {{ { b: 'N', i: 'I', e: 'El', c: 'A', ul: 'S', sc: 'Aa' }[key] }}
     </button>
+    <button
+      type="button"
+      v-for="(tie, key) in lyricTies"
+      :key="key"
+      :disabled="disabled"
+      :title="translate(tie.label)"
+      :aria-label="translate(tie.label)"
+      @click="insert(String(key))"
+    >{{ tie.symbol }}</button>
     <button
       type="button"
       v-for="(symbol, key) in lyricSymbols"

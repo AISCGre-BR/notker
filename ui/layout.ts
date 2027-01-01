@@ -1,7 +1,7 @@
 import { choralSign, fixedLedger, nabcChoral } from './noteExtras'
 import { annotationText, lyricAnnotations } from './annotations'
 import { pointsPerMm, readInk, stripInk } from './ink'
-import { lyricRuns, type LyricRun, type Tag } from './markup'
+import { lyricRuns, lyricScale, type LyricRun, type Tag } from './markup'
 import { brackets, type Bracket } from './brackets'
 import {
   alignment,
@@ -17,7 +17,7 @@ import {
   type NabcRun,
 } from './nabc'
 import { placeSigns, type Signs } from './signs'
-import { clefWidth, compound, lineGap, noteWidth, repeatStep } from './greciliae'
+import { clefFlatOffset, clefWidth, compound, lineGap, noteWidth, repeatStep } from './greciliae'
 import { defaults, type Engraving } from './engraving'
 import {
   plainText,
@@ -76,6 +76,7 @@ type Column = {
   aboveY: number
   translationY: number
   formatted?: LyricRun[]
+  tied?: { run: LyricRun; x: number; paths: string[]; strokeWidth: number }[]
   rubric: string
   joined: boolean
   clear: boolean
@@ -178,18 +179,57 @@ export function textWidth(text: string, size: number, family: string) {
   return (width * size) / 1000
 }
 
-function lyricCenter(text: string, source: string, size: number, style: Engraving) {
-  if (style.centering === 'firstletter')
-    return textWidth(Array.from(text)[0] ?? '', size, style.textFont) / 2
-  if (style.centering === 'vowel') {
+const specialLyric = (runs: LyricRun[]) => runs.some(r => r.elision || r.tie)
+function runWidth(run: LyricRun, size: number, family: string) {
+  const em = size * lyricScale(run)
+  return run.tie ? em * (run.tie === 'tilde' ? 0.7 : 0.2) : textWidth(run.text, em, family)
+}
+function lyricGeometry(text: string, source: string, runs: LyricRun[], size: number, style: Engraving) {
+  const formatted = specialLyric(runs)
+  const rangeWidth = (from: number, to: number) => {
+    if (!formatted) return textWidth(text.slice(from, to), size, style.textFont)
+    let at = 0
+    let width = 0
+    for (const run of runs) {
+      const end = at + run.text.length
+      const a = Math.max(from, at), b = Math.min(to, end)
+      if (a < b) width += run.tie ? runWidth(run, size, style.textFont)
+        : textWidth(text.slice(a, b), size * lyricScale(run), style.textFont)
+      at = end
+    }
+    return width
+  }
+  const width = rangeWidth(0, text.length)
+  let center = width / 2
+  if (style.centering === 'firstletter') {
+    center = rangeWidth(0, (Array.from(text)[0] ?? '').length) / 2
+  } else if (style.centering === 'vowel') {
+    const display = (raw: string) => formatted
+      ? lyricRuns(raw, new Set()).map(r => r.text).join('')
+      : plainText(raw)
     const explicit = source.match(/{([^{}]+)}/)
-    const marked = explicit && plainText(explicit[1])
-    const prefix = explicit && plainText(source.slice(0, explicit.index))
+    const marked = explicit && display(explicit[1])
+    const prefix = explicit && display(source.slice(0, explicit.index))
     const offset = prefix
-      ? Math.max(0, prefix.length - (plainText(source).length - text.length))
+      ? Math.max(0, prefix.length - (display(source).length - text.length))
       : 0
-    // No latim, i e u antes de outra vogal podem ser consonantais.
-    const match = /[aeiouyæœáéíóúýǽàèìòùâêîôûãõäëïöü]+/iu.exec(text)
+    // As vogais elididas ocupam espaço, mas não definem o centro cantado.
+    const positions: number[] = []
+    let masked = ''
+    if (formatted) {
+      let at = 0
+      for (const run of runs)
+        for (let i = 0; i < run.text.length; i++, at++) {
+          if (run.elision || !run.tie || run.tie === 'auto') {
+            positions.push(at)
+            masked += run.elision ? '\uFFFE' : run.text[i]
+          }
+        }
+    } else {
+      masked = text
+    }
+    const vowels = /[aeiouyæœáéíóúýǽàèìòùâêîôûãõäëïöü]+/iu
+    const match = vowels.exec(masked)
     let start = match?.index ?? 0
     let vowel = match?.[0] ?? ''
     if (marked && text.startsWith(marked, offset)) {
@@ -200,14 +240,48 @@ function lyricCenter(text: string, source: string, size: number, style: Engravin
         vowel = vowel.slice(1)
         start++
       }
+      // Uma elisão depois de qu, gu ou y não força o centro no prefixo.
+      const end = start + vowel.length
+      if (formatted && vowel.length === 1 && masked[end] === '\uFFFE' &&
+          (/^y$/i.test(vowel) || /^(qu|gu)$/i.test(masked.slice(start - 1, end)))) {
+        const next = vowels.exec(masked.slice(end))
+        start = end + (next?.index ?? 0)
+        vowel = next?.[0] ?? ''
+      }
     }
-    if (vowel)
-      return (
-        textWidth(text.slice(0, start), size, style.textFont) +
-        textWidth(vowel, size, style.textFont) / 2
-      )
+    if (vowel) {
+      const forced = marked && text.startsWith(marked, offset)
+      const a = forced ? start : positions[start] ?? start
+      const b = forced ? start + vowel.length : (positions[start + vowel.length - 1] ?? (start + vowel.length - 1)) + 1
+      center = rangeWidth(0, a) + rangeWidth(a, b) / 2
+    }
   }
-  return textWidth(text, size, style.textFont) / 2
+  // As ligaduras têm avanço de 0,2 em, mas o traço cobre 0,7 em,
+  // entrando no espaço das letras vizinhas (Gregorio 6.2).
+  let x = -center
+  const tied = runs.some(r => r.tie) ? runs.map(run => {
+    const em = size * lyricScale(run)
+    const tie = run.tie === 'auto' ? style.lyricTie : run.tie
+    const paths: string[] = []
+    if (tie === 'tilde') {
+      const base = -0.32 * em
+      paths.push(`M${x + 0.05 * em} ${base} C${x + 0.2 * em} ${base - 0.24 * em} ${x + 0.5 * em} ${base + 0.24 * em} ${x + 0.65 * em} ${base}`)
+    } else if (tie) {
+      const left = x - 0.25 * em, right = x + 0.45 * em
+      for (const [enabled, level, depth] of [
+        [tie !== 'overtie', 0.12, 0.24],
+        [tie !== 'undertie', -0.68, -0.24],
+      ] as const) {
+        if (!enabled) continue
+        const base = level * em, control = base + depth * em
+        paths.push(`M${left} ${base} C${left + 0.15 * em} ${control} ${right - 0.15 * em} ${control} ${right} ${base}`)
+      }
+    }
+    const result = { run, x, paths, strokeWidth: 0.03 * em }
+    x += runWidth(run, size, style.textFont)
+    return result
+  }) : undefined
+  return { center, width, tied }
 }
 
 function spaceWidth(sign: string, space: number) {
@@ -441,6 +515,7 @@ function column(
   size: number,
   style: Engraving,
   placement: Placement,
+  formatted: LyricRun[],
 ): Column {
   const {
     glyphs,
@@ -512,7 +587,7 @@ function column(
       musicRight = Math.max(musicRight, g.x + ledger.x2)
     }
   }
-  const textLeft = lyricCenter(lyric, stripInk(annotations.lyric), ink.size, style)
+  const { center: textLeft, width: lyricWidth, tied } = lyricGeometry(lyric, stripInk(annotations.lyric), formatted, ink.size, style)
   return {
     index,
     runs,
@@ -537,7 +612,8 @@ function column(
     musicLeft,
     musicRight,
     textLeft,
-    textRight: textWidth(lyric, ink.size, style.textFont) - textLeft,
+    textRight: lyricWidth - textLeft,
+    tied,
     bar: glyphs.length === 1 && glyphs[0].symbol.kind === 'division',
   }
 }
@@ -694,17 +770,17 @@ function distribute(
   const geometry = keys.map((key, i) => key === previous?.keys[i] ? previous.geometry[i] : undefined)
   const checkpoints: Checkpoint[] = []
   const reusedRows: [System, System][] = []
-  function measured(index: number, group: Group, lyric: string) {
-    if (!cache || index >= keys.length) return column(index, group, lyric, score.lines, textSize, style, placement)
+  function measured(index: number, group: Group, lyric: string, formatted: LyricRun[] = []) {
+    if (!cache || index >= keys.length) return column(index, group, lyric, score.lines, textSize, style, placement, formatted)
     let variants = geometry[index] ?? (geometry[index] = new Map())
     // Só makeColumn retira a clave inicial; as consultas de antecipação
     // usam o grupo inteiro. A letra depende das marcas abertas e capitular.
-    const key = JSON.stringify([lyric, group.symbols.length])
+    const key = JSON.stringify([lyric, group.symbols.length, specialLyric(formatted) ? formatted : undefined])
     let entry = variants.get(key)
     if (!entry) {
       // Copy-on-write: não duplique centenas de mapas só para ler moldes.
       if (variants === previous?.geometry[index]) variants = geometry[index] = new Map(variants)
-      const col = column(index, group, lyric, score.lines, textSize, style, placement)
+      const col = column(index, group, lyric, score.lines, textSize, style, placement, formatted)
       const ordinals = new Map(group.symbols.map((s, i) => [s, i]))
       entry = { column: col, ordinals: col.glyphs.map(g => ordinals.get(g.symbol)!) }
       // Uma quantidade limitada de variantes por grupo, sem histórico de revisões.
@@ -716,6 +792,13 @@ function distribute(
     // As referências de símbolos devem pertencer à revisão atual, inclusive
     // para a borracha, os controles de quebra e o custos explícito.
     return geometryCopy(entry.column, (_, i) => group.symbols[entry!.ordinals[i]])
+  }
+
+  function lookahead(index: number, group: Group) {
+    const runs = lyricRuns(group.lyric, new Set())
+    return specialLyric(runs)
+      ? measured(index, group, runs.map(r => r.text).join(''), runs)
+      : measured(index, group, plainText(group.lyric))
   }
 
   // Separação da geometria interna e da coordenada vertical absoluta.
@@ -761,9 +844,17 @@ function distribute(
     const stretch = Math.min(1, room / Math.max(1, extent(shrink) - origin))
     let high = 0
     let low = bottom
+    const reserveFlat = (clef: Clef) => {
+      if (!style.clef || !clef.flat) return
+      const y = staffY(clef.line, score.lines) + clefFlatOffset(clef)
+      high = Math.min(high, y - lineGap / 2)
+      low = Math.max(low, y + lineGap / 2)
+    }
+    reserveFlat(startClef)
     for (const [i, col] of columns.entries()) {
       col.x = (col.x - origin + i * extra - col.shrink * shrink) * stretch + origin
       for (const g of col.glyphs) {
+        if (g.symbol.kind === 'clef') reserveFlat(g.symbol)
         if (g.symbol.kind !== 'note') continue
         if (choralSign(g.symbol))
           high = Math.min(high, Math.min(g.y - lineGap * 0.85, -lineGap * 0.2) - lineGap * 0.6)
@@ -845,11 +936,15 @@ function distribute(
       false,
       tool?.font === placement.below ? sample : undefined,
     )
+    const upperTie = columns.some(c => c.tied?.some(p => {
+      const tie = p.run.tie === 'auto' ? style.lyricTie : p.run.tie
+      return tie === 'overtie' || tie === 'doubletie'
+    }))
     const lyricY =
       lower.height +
       Math.max(
         bottom + (((textSize * 3) / 2) * style.textGap) / 100 + (tall - textSize) * 0.7,
-        low + tall * (lower.height ? 0.9 : 2 / 3),
+        low + tall * (lower.height || upperTie ? 0.9 : 2 / 3),
       )
     let below = 0
     if (columns.some((c) => c.translation)) {
@@ -1043,8 +1138,9 @@ function distribute(
         index,
         { ...group, symbols },
         lyric,
+        formatted,
       )
-      if (formatted.some((r) => r.bold || r.italic || r.underline || r.small || r.elision || r.color))
+      if (formatted.some((r) => r.bold || r.italic || r.underline || r.small || r.elision || r.color || r.tie))
         col.formatted = formatted
       return col
     }
@@ -1075,11 +1171,7 @@ function distribute(
           ((prev.bar && bar.kind === 'division' && bar.sign === '::') ||
             (lastSyllable && !col.joined && next.lyric))
         ) {
-          const second = measured(
-            index + 1,
-            next,
-            plainText(next.lyric),
-          )
+          const second = lookahead(index + 1, next)
           advance([col], second, style)
           reserve =
             second.x -
@@ -1100,11 +1192,7 @@ function distribute(
           const future = [col]
           for (let j = index + 1; j < score.groups.length && protectedAfter.has(j - 1); j++) {
             const g = score.groups[j]
-            const following = measured(
-              j,
-              g,
-              plainText(g.lyric),
-            )
+            const following = lookahead(j, g)
             advance(future, following, style)
             future.push(following)
           }
@@ -1155,7 +1243,7 @@ function distribute(
   // Uma peça vazia recebe uma pauta provisória só durante a inserção.
   if (inserting && !systems.length && !columns.length) {
     const empty = { comments: [], lyric: '', joined: false, symbols: [] }
-    const col = column(score.groups.length, empty, '', score.lines, textSize, style, placement)
+    const col = column(score.groups.length, empty, '', score.lines, textSize, style, placement, [])
     col.x = start() + noteWidth / 2
     columns.push(col)
   }

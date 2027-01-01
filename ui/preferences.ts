@@ -7,6 +7,8 @@ export const breakSides = { after: 'Depois da sílaba clicada', before: 'Antes d
 export type BreakSide = keyof typeof breakSides
 // O motor experimental permanece disponível para testes, não para reprodução normal.
 export const rhythmicInterpretationReady = false
+// L7a/L22: manter o player simples até a validação auditiva do motor novo.
+export const enhancedPlaybackReady = false
 export type InterfaceProfile = 'beginner' | 'advanced'
 export type Preferences = {
   interfaceProfile: InterfaceProfile

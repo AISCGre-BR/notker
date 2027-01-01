@@ -4,6 +4,7 @@ use notker::gabc;
 fn preserves_layout_comments_and_notation_byte_for_byte() {
     for source in [
         "%%",
+        include_str!("elisoes.gabc"),
         "\u{feff}% título\r\n# crédito\n  name :\tKýrie ; % nome\r\n\r\n%%%\r\n",
         "annotation:I;\nannotation: II;\nbook: vol. I; p. 4\n  e vol. II;; % fim\n%%\n",
         "name: ;\n%%\n  (c4)\tKý(gh)% guardar\nri(g/h)e(g!h) (:) A(g)men.(f.) (::)\n",

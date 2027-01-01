@@ -24,6 +24,8 @@
     "test:dominus": "node tests/dominus-dixit/run.mjs",
     "test:summary": "node tests/summary.mjs",
     "test:print": "node tests/print.mjs",
+    "test:folio": "node tests/folio.mjs",
+    "test:folio:native": "npm run test:folio && python3 -B tests/folio-native.py",
     "test:visual": "python3 tests/visual/run.py",
     "tauri": "tauri",
     "dev": "vite --port 1420 --strictPort",

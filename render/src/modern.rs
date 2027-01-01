@@ -5,7 +5,7 @@
 use crate::greciliae::LINE_GAP;
 use crate::layout::{PAPER_WIDTH, Role, headings, repetitions};
 use crate::smufl::{self, Outline};
-use crate::svg::{Escaped, Family, N, lyric_spans};
+use crate::svg::{Escaped, Family, N, lyric_spans, tied_lyric};
 use crate::text::{self, Format, Run, text_width};
 use crate::{Engraving, NoteView, Options, Page, Symbol};
 use std::collections::{HashMap, HashSet};
@@ -284,13 +284,7 @@ impl Reader<'_> {
             .points
             .map_or(self.text_size, |points| points * self.mm * 25.4 / 72.27);
         let font = self.style.text_font;
-        let width = runs
-            .iter()
-            .map(|run| {
-                let scale = if run.format.small { 0.8 } else { 1.0 };
-                text_width(&run.text, size * scale, font)
-            })
-            .sum();
+        let width = text::formatted_width(&runs, size, font);
         // Em "℣. Be", a nota fica sobre "Be". Em "ia *", sobre "ia".
         let plain: String = runs.iter().map(|run| run.text.as_str()).collect();
         let mut at = 0;
@@ -301,9 +295,13 @@ impl Reader<'_> {
             }
             at += word.len() + 1;
         }
-        let center = sung.map_or(width / 2.0, |(at, word)| {
-            text_width(&plain[..at], size, font) + text_width(word, size, font) / 2.0
-        });
+        let center = if runs.iter().any(|run| run.tie.is_some() || run.format.elision) {
+            text::lyric_center(&plain, source, &runs, size, font, self.style.centering)
+        } else {
+            sung.map_or(width / 2.0, |(at, word)| {
+                text_width(&plain[..at], size, font) + text_width(word, size, font) / 2.0
+            })
+        };
         Some(Lyric {
             runs,
             size,
@@ -1181,16 +1179,28 @@ impl Sheet<'_> {
             .collect();
         for (n, &(i, lyric, (left, right))) in texts.iter().enumerate() {
             let (left, right) = (row.x[i] + left, row.x[i] + right);
-            put!(
-                out,
-                r#"<text x="{}" y="{}" font-size="{}" fill="{}">"#,
-                N(left),
-                N(y),
-                N(lyric.size),
-                lyric.color.as_deref().unwrap_or(color)
-            );
-            lyric_spans(out, &lyric.runs, lyric.size, self.style);
-            out.push_str("</text>");
+            if lyric.runs.iter().any(|run| run.tie.is_some()) {
+                tied_lyric(
+                    out,
+                    &lyric.runs,
+                    left,
+                    y,
+                    lyric.size,
+                    lyric.color.as_deref().unwrap_or(color),
+                    self.style,
+                );
+            } else {
+                put!(
+                    out,
+                    r#"<text x="{}" y="{}" font-size="{}" fill="{}">"#,
+                    N(left),
+                    N(y),
+                    N(lyric.size),
+                    lyric.color.as_deref().unwrap_or(color)
+                );
+                lyric_spans(out, &lyric.runs, lyric.size, self.style);
+                out.push_str("</text>");
+            }
             let next = texts[n + 1..]
                 .iter()
                 .find(|(_, lyric, _)| lyric.sung)

@@ -101,7 +101,7 @@ pub fn lyric_spans(out: &mut String, runs: &[Run], size: f64, style: &Engraving)
             *out += r#" text-decoration="underline""#;
         }
         if small || elision {
-            let scale = if small { 0.8 } else { 0.9 };
+            let scale = run.scale();
             let _ = write!(out, r#" font-size="{}""#, N(size * scale));
         }
         if symbol {
@@ -116,6 +116,91 @@ pub fn lyric_spans(out: &mut String, runs: &[Run], size: f64, style: &Engraving)
             let _ = write!(out, r#" fill="{color}""#);
         }
         let _ = write!(out, ">{}</tspan>", Escaped(text));
+    }
+}
+
+/// Traça o arco com largura de 0,7 em e avanço de 0,2 em, como no Gregorio
+/// 6.2: as extremidades entram no espaço das letras vizinhas.
+pub fn tied_lyric(
+    out: &mut String,
+    runs: &[Run],
+    mut x: f64,
+    y: f64,
+    size: f64,
+    color: &str,
+    style: &Engraving,
+) {
+    for run in runs {
+        if let Some(tie) = run.tie {
+            let tie = if tie == "auto" { style.lyric_tie } else { tie };
+            let em = size * run.scale();
+            let ink = if run.format.color {
+                if style.rubric_color == style.text_color {
+                    "#b22222"
+                } else {
+                    &style.rubric_color
+                }
+            } else {
+                color
+            };
+            if tie == "tilde" {
+                let base = y - 0.32 * em;
+                let _ = write!(
+                    out,
+                    r#"<path d="M{} {} C{} {} {} {} {} {}" fill="none" stroke="{}" stroke-width="{}"/>"#,
+                    N(x + 0.05 * em),
+                    N(base),
+                    N(x + 0.2 * em),
+                    N(base - 0.24 * em),
+                    N(x + 0.5 * em),
+                    N(base + 0.24 * em),
+                    N(x + 0.65 * em),
+                    N(base),
+                    ink,
+                    N(0.03 * em)
+                );
+                x += run.width(size, style.text_font);
+                continue;
+            }
+            for (enabled, level, depth) in [
+                (tie != "overtie", 0.12, 0.24),
+                (tie != "undertie", -0.68, -0.24),
+            ] {
+                if !enabled {
+                    continue;
+                }
+                let left = x - 0.25 * em;
+                let right = x + 0.45 * em;
+                let base = y + level * em;
+                let control = base + depth * em;
+                let _ = write!(
+                    out,
+                    r#"<path d="M{} {} C{} {} {} {} {} {}" fill="none" stroke="{}" stroke-width="{}"/>"#,
+                    N(left),
+                    N(base),
+                    N(left + 0.15 * em),
+                    N(control),
+                    N(right - 0.15 * em),
+                    N(control),
+                    N(right),
+                    N(base),
+                    ink,
+                    N(0.03 * em)
+                );
+            }
+        } else if !run.text.is_empty() {
+            let _ = write!(
+                out,
+                r#"<text x="{}" y="{}" font-size="{}" fill="{}">"#,
+                N(x),
+                N(y),
+                N(size),
+                color
+            );
+            lyric_spans(out, std::slice::from_ref(run), size, style);
+            out.push_str("</text>");
+        }
+        x += run.width(size, style.text_font);
     }
 }
 
@@ -289,11 +374,7 @@ impl Drawing<'_> {
             MIDDLE,
         );
         if clef.flat {
-            let lift = if clef.key == 'c' {
-                LINE_GAP / 2.0
-            } else {
-                -LINE_GAP
-            };
+            let lift = clef.flat_offset();
             let x = x + clef_width(clef.key) / 2.0 + LINE_GAP / 2.0;
             self.sign('\u{e03b}', x, y + BASELINE + lift, MIDDLE);
         }
@@ -417,7 +498,23 @@ impl Drawing<'_> {
                 Escaped(&col.translation),
             );
         }
-        if !col.lyric.is_empty() {
+        if let Some(runs) = col
+            .formatted
+            .as_ref()
+            .filter(|r| r.iter().any(|run| run.tie.is_some()))
+        {
+            put!(self, r#"<g transform="translate(0 {})">"#, N(row.lyric_y));
+            tied_lyric(
+                &mut self.out,
+                runs,
+                -col.text_left,
+                0.0,
+                col.size,
+                col.color.as_deref().unwrap_or(&style.text_color),
+                style,
+            );
+            self.out += "</g>";
+        } else if !col.lyric.is_empty() {
             put!(
                 self,
                 r#"<text x="{}" y="{}" font-size="{}" fill="{}">"#,

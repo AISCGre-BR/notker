@@ -104,8 +104,6 @@ Pressione `Espaço`, ou o botão ▶. Para ouvir só um trecho, selecione-o ante
 arraste um retângulo a partir de um espaço vazio, ou use `Shift` + clique.
 Ao lado do botão de tocar, ajuste o andamento em BPM. Em **Tom**, escolha a primeira
 nota da peça. A vista **Moderna** acompanha a mudança.
-Se a peça tem cifras, use **Cifras** ao lado de **Reproduzir** para ligar
-ou desligar o acompanhamento de órgão. A opção também está no menu **Ouvir**.
 
 ## 8. Ver o código (opcional)
 

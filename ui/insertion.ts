@@ -75,7 +75,7 @@ export function snap(row: System, slots: Slot[], lines: number, x: number, y: nu
   if (!(shape in simpleShapes) && !(shape in pitchedSigns)) {
     slot.edge = edge(nearest)
     offset = 0
-    if (shape === 'c' || shape === 'f' || shape === 'cb') {
+    if (shape === 'c' || shape === 'f' || shape === 'cb' || shape === 'fb') {
       slot.line = Math.min(lines, Math.max(1, lines - Math.round((y - row.y) / lineGap)))
       offset = (lines - slot.line) * lineGap
     }

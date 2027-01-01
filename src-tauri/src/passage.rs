@@ -191,7 +191,7 @@ fn paste(score: &mut Score, last: usize, clip: &Clip) -> Result<(usize, usize), 
         .flat_map(|s| &s.events)
         .any(|event| match event {
             Event::Note(note) => note.position.step(0, score.staff_lines()).is_none(),
-            Event::Clef(clef) => clef.line > score.staff_lines(),
+            Event::Clef(clef) => !clef.valid_on_staff(score.staff_lines()),
             _ => false,
         })
     {

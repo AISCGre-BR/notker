@@ -24,6 +24,15 @@ await build({
     rollupOptions: { external: ['vue'] },
   },
 })
+await build({
+  logLevel: 'error',
+  build: {
+    outDir: dir,
+    emptyOutDir: false,
+    lib: { entry: 'ui/useExperimentalPlayback.ts', formats: ['es'], fileName: () => 'experimental-playback.mjs' },
+    rollupOptions: { external: ['vue'] },
+  },
+})
 const files = ['h', 'i', 'f', 'l'].map((letter) => {
   const path = dir + '/' + letter + '.gabc'
   writeFileSync(path, '%%\n(c4) stel(g_' + letter + '_g)la(j) (::)')
@@ -183,12 +192,23 @@ window.__TAURI_INTERNALS__ = {
       case 'set_lyrics':
       case 'set_metadata': {
         commands.push(args)
-        if (args.operation?.type === 'replaceDivision') {
+        if (['replaceDivision', 'replaceSign'].includes(args.operation?.type)) {
           const { group, ordinal, sign } = args.operation
           const page = structuredClone(opened)
           const controls = page.groups[group].symbols.filter(s => ['clef','break','division','accidental','custos'].includes(s.kind))
-          assert.equal(controls[ordinal].kind, 'division')
-          controls[ordinal].sign = sign
+          const control = controls[ordinal]
+          if (control.kind === 'clef') {
+            const match = /^([cf])(b?)([1-5])$/.exec(sign)
+            assert(match)
+            Object.assign(control, {key:match[1],flat:!!match[2],line:Number(match[3])})
+          } else if (control.kind === 'break') {
+            Object.assign(control, {ragged:sign.startsWith('Z'),custos:sign.endsWith('+')?true:sign.endsWith('-')?false:null})
+          } else if (control.kind === 'accidental') {
+            Object.assign(control, {position:sign[0],sign:sign.slice(1)})
+          } else {
+            assert.equal(control.kind, 'division')
+            control.sign = sign
+          }
           opened = page
           return view(page)
         }
@@ -494,12 +514,12 @@ await tabAction('appearance')
 assert(ribbonAction('appearance.spacing'))
 await tabAction('study')
 assert(!ribbonAction('play.rhythm'))
-assert(ribbonAction('play.chords').attrs.disabled)
+assert(!ribbonAction('play.chords'))
 const listenMenu=find((a,n)=>a['aria-haspopup']==='menu'&&n.text==='Ouvir',byClass('menubar'))
 listenMenu.attrs.onClick({detail:1})
 await tick()
 assert(!find(a=>a['data-action-id']==='play.rhythm'))
-assert(find((a,n)=>a.role==='menuitemcheckbox'&&n.children[1]?.text==='Tocar cifras'))
+assert(!find((a,n)=>a.role==='menuitemcheckbox'&&n.children[1]?.text==='Tocar cifras'))
 assert(!find((a,n)=>n.text?.includes('Interpretação rítmica'),byClass('menubar')))
 listenMenu.attrs.onClick({detail:1})
 await tick()
@@ -2139,11 +2159,62 @@ await clickNote(0)
 assert(find(a=>a['data-section']==='Neumas simples'))
 assert(!find(a=>a['data-section']==='Claves e quebras'))
 assert.equal(commands.length,beforeContext)
+// A clave permanece selecionada após cada revisão; limites não alteram notas.
+opened = structuredClone(nabc)
+await openFile()
+await clickKey('control:0:0')
+const clefStart = opened.groups[0].symbols.find(s=>s.kind==='clef').line
+const clefBefore = commands.length
+for(let line=clefStart-1;line>=1;line--){
+  await key('ArrowDown')
+  await tick()
+  assert.equal(commands.at(-1).operation.type,'replaceSign')
+  assert.equal(Number(commands.at(-1).operation.sign.at(-1)),line)
+  assert(!byClass('selected') && boxes()>=1)
+}
+const atBottom = commands.length
+await key('ArrowDown')
+assert.equal(commands.length,atBottom)
+assert.equal(atBottom-clefBefore,clefStart-1)
+await key('ArrowUp')
+assert.equal(Number(commands.at(-1).operation.sign.at(-1)),2)
+const lineChoice = find(a=>a['aria-label']==='Linha da clave')
+assert(lineChoice)
+lineChoice.attrs.onChange({target:{value:'4'}})
+await tick()
+assert.equal(Number(commands.at(-1).operation.sign.at(-1)),4)
+await key('ArrowUp')
+assert.equal(Number(commands.at(-1).operation.sign.at(-1)),4)
+const chooseF = find(a=>a.title==='Trocar sinal · Clave de fá')
+assert(chooseF)
+chooseF.attrs.onClick({})
+await tick()
+assert.deepEqual(commands.at(-1).operation,{type:'replaceSign',group:0,ordinal:0,sign:'f4'})
+assert(!byClass('selected') && boxes()>=1)
+const controlScore = structuredClone(lines)
+controlScore.groups[3].symbols.unshift({kind:'clef',key:'f',line:3,flat:false})
+controlScore.groups[1].symbols.unshift({kind:'accidental',sign:'x',position:'g'})
+opened = controlScore
+await openFile()
+await clickKey('control:3:0')
+await key('ArrowDown')
+assert.deepEqual(commands.at(-1).operation,{type:'replaceSign',group:3,ordinal:0,sign:'f2'})
+assert.equal(opened.groups[0].symbols[0].line,4,'não altera a clave de abertura')
+await clickKey('control:1:0')
+find(a=>a.title==='Trocar sinal · Bequadro').attrs.onClick({})
+await tick()
+assert.deepEqual(commands.at(-1).operation,{type:'replaceSign',group:1,ordinal:0,sign:'gy'})
+await clickKey('control:3:1')
+find(a=>a.title==='Trocar sinal · Quebra sem esticar').attrs.onClick({})
+await tick()
+assert.deepEqual(commands.at(-1).operation,{type:'replaceSign',group:3,ordinal:1,sign:'Z'})
 await tabAction('home')
 opened = structuredClone(lab)
 await openFile()
 await clickKey('lyric:1')
 assert(boxes() >= 1 && !byClass('selected') && !byClass('inline-lyric'))
+assert(find(a=>a['data-section']==='element'))
+assert(!find(a=>a['data-section']==='Neumas simples'))
 // Sem nota selecionada, as setas não mudam a melodia.
 let quietly = [commands.length, edits.length]
 await key('ArrowUp')
@@ -2271,12 +2342,15 @@ for (const [key, check] of [
 }
 assert(find((a) => a['data-erase'] === 'lyric:1'))
 await key('Escape')
-// A capitular é um elemento só dela: o clique abre o menu, e tirá-la não muda o texto.
+// A capitular é um elemento só dela: selecionar mostra o comando, e tirá-la não muda o texto.
 await openLines()
 const initialMenu = () => find((a) => a.role === 'dialog' && a['aria-label'] === 'Capitular')
 const capital = () => find((a) => a['data-erase'] === 'initial')
 assert(capital() && !initialMenu())
 await clickKey('initial')
+assert(!initialMenu())
+find(a=>a['data-action-id']==='lyrics.initial',find(a=>a['data-section']==='element')).attrs.onClick()
+await tick()
 assert(initialMenu())
 const letterField = find((a) => a['aria-label'] === 'Letra da capitular', initialMenu())
 letterField.attrs.onChange({ target: { value: 'E' } })
@@ -3524,6 +3598,7 @@ assert.equal(captureField('help.about').attrs.value,'F8')
 assert.equal(JSON.parse(initialStore.get('notker.shortcuts'))['help.about'],'F8')
 assert(captureField('tool.punctum') && captureField('file.git') && captureField('code.format'))
 assert(!captureField('play.rhythm'))
+assert(!captureField('play.chords'))
 for (const id of ['memory','export']) await settingSection(id)
 assert(!find(a=>a.name==='display-name',generalSettings))
 assert.equal(find(a=>a['data-embed-source']==='true',generalSettings).attrs['aria-pressed'],true)
@@ -4075,7 +4150,8 @@ incomingFile=null
 console.log('Marcações: acesso pela barra, GABC avulso, círculo, texto, desenho, cor, visibilidade, vista moderna e remoção verificados.')
 // O comando único de cifra abre o editor compartilhado e envia a alteração ao Rust.
 initialStore.clear()
-initialStore.set('notker.preferences',JSON.stringify({interfaceProfile:'beginner',checkUpdates:false}))
+initialStore.set('notker.preferences',JSON.stringify({interfaceProfile:'beginner',checkUpdates:false, rhythm:true, playChords:true, chordVolume:125}))
+initialStore.set('notker.shortcuts',JSON.stringify({'play.chords':'F8','play.rhythm':'F9'}))
 const chordCalls=[]
 let chordPage=original
 incomingFile={name:'cifras.gabc',format:'gabc',view:view(original),path:'/tmp/cifras.gabc'}
@@ -4127,35 +4203,68 @@ assert(!chordForm())
 const chordListenMenu = find((a,n)=>a['aria-haspopup']==='menu'&&n.text==='Ouvir', chordRoot)
 chordListenMenu.attrs.onClick({detail:1})
 await tick()
-const playableChordAction = () => find((a,n)=>a.role==='menuitemcheckbox'&&n.children[1]?.text==='Tocar cifras', chordRoot)
-assert(playableChordAction() && !playableChordAction().attrs.disabled)
-const chordPlayerButton = () => find(a=>a['data-action-id']==='play.chords'&&a['aria-label']==='Tocar cifras', chordRoot)
-assert(chordPlayerButton())
-assert.equal(playableChordAction().attrs['aria-checked'], true)
-assert.equal(chordPlayerButton().attrs['aria-pressed'], true)
-const volumeSlider = () => find(a=>a.type==='range' && a['aria-label']==='Volume do acompanhamento',chordRoot)
-assert.equal(volumeSlider().attrs.value, 100)
-volumeSlider().attrs.onInput({target:{value:'125'}})
-await tick()
-assert.equal(JSON.parse(initialStore.get('notker.preferences')).chordVolume, 125)
-playableChordAction().attrs.onClick()
-await tick()
-assert.equal(JSON.parse(initialStore.get('notker.preferences')).playChords, false)
-assert.equal(chordPlayerButton().attrs['aria-pressed'], false)
-assert(volumeSlider().attrs.disabled)
-chordPlayerButton().attrs.onClick()
-await tick()
-assert.equal(JSON.parse(initialStore.get('notker.preferences')).playChords, true)
+// Preferências e atalhos antigos não reativam recursos experimentais.
+assert(!find((a,n)=>a.role==='menuitemcheckbox'&&n.children[1]?.text==='Tocar cifras', chordRoot))
+assert(!find((a,n)=>a.role==='menuitemcheckbox'&&n.children[1]?.text==='Interpretação rítmica', chordRoot))
+assert(!find(a=>a['data-action-id']==='play.chords', chordRoot))
+assert(!find(a=>a.type==='range'&&a['aria-label']==='Volume do acompanhamento',chordRoot))
 chordListenMenu.attrs.onClick({detail:1})
 await tick()
-assert.equal(playableChordAction().attrs['aria-checked'], true)
-chordListenMenu.attrs.onClick({detail:1})
+find(a=>a['data-toolbar-tab']==='study',chordRoot).attrs.onClick()
+await tick()
+assert(!find(a=>a['data-action-id']==='play.chords'||a['data-action-id']==='play.rhythm',chordRoot))
+find(a=>a['data-action-id']==='help.search',chordRoot).attrs.onClick()
+await tick()
+const chordPalette = find(a=>a.class?.split(' ').includes('palette'),chordRoot)
+assert(chordPalette)
+const chordQuery = find(a=>a.role==='combobox',chordPalette)
+assert(chordQuery)
+for (const query of ['Tocar cifras','Interpretação rítmica']) {
+  chordQuery.attrs['onUpdate:modelValue'](query)
+  await tick()
+  assert(!find(a=>a.role==='option',chordPalette), query)
+}
+chordPalette.attrs.onKeydown({ key:'Escape', preventDefault(){}, stopPropagation(){} })
+await tick()
+await key('F8')
+await key('F9')
+const retainedSound = JSON.parse(initialStore.get('notker.preferences'))
+assert.equal(retainedSound.rhythm,true)
+assert.equal(retainedSound.playChords,true)
+assert.equal(retainedSound.chordVolume,125)
+find(a=>a['data-toolbar-tab']==='home',chordRoot).attrs.onClick()
+await tick()
+// A reprodução normal continua acessível e toca só a nota, mesmo com cifra.
+const simplePlay = find(a=>a['data-action-id']==='play.toggle',chordRoot)
+const beforePlay = tones.length
+simplePlay.attrs.onClick()
+await tick()
+assert.equal(tones.length,beforePlay+1)
+simplePlay.attrs.onClick()
 await tick()
 // A segunda nota do mesmo melisma usa uma diretiva dentro da música.
 const beforeArrow = tones.length
 await key('ArrowRight')
 assert.equal(tones.length, beforeArrow + 1)
+assert(Math.abs(tones.at(-1) - 261.63 * 2 ** (chordPage.groups.flatMap(g=>g.symbols).find(s=>s.kind==='note'&&s.index===1).semitones / 12)) < 0.1)
 assert(find((a) => a['data-note'] === 1 && a.class.includes('selected'), chordRoot))
+// A seleção e a edição compartilham a preferência de audição.
+await key(',', { ctrlKey: true })
+const chordSettings = find(a=>a['aria-labelledby']==='settings-title',chordRoot)
+assert(chordSettings)
+find(a=>a['data-settings-section']==='editing',chordSettings).attrs.onClick()
+await tick()
+const auditionPreference = find(a=>a.name==='audition',chordSettings)
+assert(auditionPreference.attrs.checked)
+auditionPreference.attrs.onChange({target:{checked:false}})
+await tick()
+find((a,n)=>n.type==='button'&&hasLabel(n,'Fechar'),chordSettings).attrs.onClick()
+await tick()
+const beforeMutedArrows = tones.length
+await key('ArrowLeft')
+await key('ArrowRight')
+assert.equal(tones.length,beforeMutedArrows)
+assert(find(a=>a['data-note']===1&&a.class.includes('selected'),chordRoot))
 chordCommand.attrs.onClick()
 await tick()
 const innerField = find((a, n) => n.type === 'input' && a['aria-label'] === 'Cifra', chordForm())
@@ -4310,7 +4419,12 @@ const realTimeout = globalThis.setTimeout
 globalThis.setTimeout = (run, ms) => (waits.push([run, ms]), 0)
 const sungNotes = shallowRef([{ index: 0, semitones: 0 }, { index: 1, semitones: 2, mora: 'a' }])
 const transpose = ref(0)
-const player = breathing.usePlayback(sungNotes, () => sung(':'), ref(0), transpose, 60)
+const stableGroups = sung(':')
+stableGroups[0].chord = { voicing: [0,4,7] }
+const player = breathing.usePlayback(sungNotes, () => stableGroups, ref(0), transpose, 60,
+  () => true, () => true, () => 2)
+assert(!player.canPlayChords.value)
+const simpleTones = tones.length
 await player.toggle()
 transpose.value = -2
 waits[0][0]()
@@ -4319,6 +4433,7 @@ waits[1][0]()
 globalThis.setTimeout = realTimeout
 // Uma nota e a pausa da maior; depois, a nota com mora, sem a pausa da final.
 assert.deepEqual(waits.map(([, ms]) => ms), [2000, 2000])
+assert.equal(tones.length, simpleTones + 2)
 assert(!player.playing.value)
 transpose.value = 12
 await player.audition(Promise.resolve(sungNotes.value[1]))
@@ -4330,8 +4445,9 @@ player.stop()
 
 // A projeção real resolve as cifras escritas, inclusive uma mudança interna.
 {
+const experimental = await import('../target/drag/experimental-playback.mjs')
 const projectedNotes = playbackScore.groups.flatMap(g => g.symbols.filter(s => s.kind === 'note'))
-const harmonies = breathing.chordTimeline(playbackScore.groups)
+const harmonies = experimental.chordTimeline(playbackScore.groups)
 assert.equal(harmonies.has(0), false)
 assert.deepEqual(harmonies.get(1), [-20, -12, -5])
 assert.deepEqual(harmonies.get(2), harmonies.get(1))
@@ -4384,7 +4500,7 @@ const pitchOf = n => Math.round(12 * Math.log2(n.frequency.value / 261.63))
 const started = at => audioNodes.filter(n => n.startTime === at)
 const organVolume = ref(1)
 const enabledChords = ref(true), shift = ref(0), playbackNotes = shallowRef(projectedNotes)
-const accompaniment = breathing.usePlayback(playbackNotes, () => playbackScore.groups, ref(0), shift, 60, () => false, () => enabledChords.value, () => organVolume.value)
+const accompaniment = experimental.useExperimentalPlayback(playbackNotes, () => playbackScore.groups, ref(0), shift, 60, () => false, () => enabledChords.value, () => organVolume.value)
 assert(accompaniment.canPlayChords.value)
 await accompaniment.toggle({ first: 0, last: 8 })
 assert.equal(started(0).length, 1) // sem cifra anterior
@@ -4461,7 +4577,7 @@ assert(audioNodes.every(n => n.end <= time))
 // WebView sem ondas personalizadas: ainda toca ambos os instrumentos.
 const FullAudio = globalThis.AudioContext
 globalThis.AudioContext = class extends FullAudio { createPeriodicWave = undefined }
-const fallback = breathing.usePlayback(shallowRef(projectedNotes), () => playbackScore.groups, ref(1), ref(0), 60, () => false, () => true)
+const fallback = experimental.useExperimentalPlayback(shallowRef(projectedNotes), () => playbackScore.groups, ref(1), ref(0), 60, () => false, () => true)
 const beforeFallback = audioNodes.length
 await fallback.toggle({ first: 1, last: 1 })
 assert.equal(audioNodes[beforeFallback].type, 'sine')
@@ -4512,7 +4628,7 @@ globalThis.AudioContext = class extends FullAudio {
   }
 }
 const sampleSelection = ref(1), sampleShift = ref(-12)
-const sampled = breathing.usePlayback(shallowRef(projectedNotes), () => playbackScore.groups, sampleSelection, sampleShift, 60, () => false, () => true)
+const sampled = experimental.useExperimentalPlayback(shallowRef(projectedNotes), () => playbackScore.groups, sampleSelection, sampleShift, 60, () => false, () => true)
 const beforeSample = audioNodes.length
 await sampled.toggle({ first: 1, last: 2 })
 assert.equal(decoded.length, 2)
@@ -4556,7 +4672,7 @@ const legatoGroups = () => [{ symbols: [
   { kind: 'division', sign: ':' },
   legatoNotes.value[4], legatoNotes.value[5],
 ] }]
-const legato = breathing.usePlayback(legatoNotes, legatoGroups, ref(0), ref(0), 60)
+const legato = experimental.useExperimentalPlayback(legatoNotes, legatoGroups, ref(0), ref(0), 60)
 const beforeLegato = audioNodes.length, legatoStart = time
 await legato.toggle({ first: 0, last: 5 })
 assert.equal(decoded.length, 4) // duas decodificações em cada contexto
@@ -4609,7 +4725,7 @@ const overlayNotes = shallowRef([
   { index: 0, semitones: 0, overlay: true }, { index: 1, semitones: 7 },
   { index: 2, semitones: 2 },
 ])
-const overlayPlayer = breathing.usePlayback(overlayNotes, () => [], ref(0), ref(0), 60)
+const overlayPlayer = experimental.useExperimentalPlayback(overlayNotes, () => [], ref(0), ref(0), 60)
 const overlayStart = audioNodes.length
 await overlayPlayer.toggle({ first: 0, last: 2 })
 const [main, extra] = audioNodes.slice(overlayStart)

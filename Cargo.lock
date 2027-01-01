@@ -2398,6 +2398,7 @@ dependencies = [
  "fontdb",
  "gtk",
  "image",
+ "javascriptcore-rs",
  "notker",
  "notker-omr",
  "notker-render",
@@ -2411,6 +2412,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "ttf-parser",
  "ureq",
+ "webkit2gtk",
 ]
 
 [[package]]

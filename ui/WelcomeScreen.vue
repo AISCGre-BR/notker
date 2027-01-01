@@ -69,7 +69,7 @@ const disabled = (id: string) => props.busy || !props.actions.has(id) || !!props
         <section class="recent" aria-labelledby="recent-title">
           <h2 id="recent-title">{{ t('Últimos arquivos abertos') }}</h2>
           <ul v-if="recent.length" class="recent-list">
-            <li v-for="file in recent" :key="file.path">
+            <li v-for="file in recent.slice(0, 6)" :key="file.path">
               <button class="recent-file" :data-action-id="'recent:' + file.path" :title="file.path" :disabled="disabled('recent:' + file.path)"
                 @click="emit('action', 'recent:' + file.path)">
                 <span class="file-icon"><component :is="fileIcon(file.name)" /></span>

@@ -36,6 +36,8 @@ const props = defineProps<{
   compact?: boolean
   /** Grupo da barra selecionada, que recebe o cursor no lugar da nota. */
   barGroup?: number
+  /** Arquivo do folheto (index.html ou style.css) em vez da partitura. */
+  file?: string
 }>()
 function actionTitle(label: string, id: string) {
   const key = (props.shortcuts ?? shortcutDefaults)[id]
@@ -112,6 +114,7 @@ watch(
     clearTimeout(diagnosticTimer)
     const generation = ++diagnosticGeneration
     diagnostics.value = []
+    if (props.file) return
     diagnosticTimer = setTimeout(async () => {
       try {
         const result = await invoke<Diagnostic[]>('gabc_diagnostics', { text })
@@ -151,7 +154,7 @@ function goDiagnostic(d: Diagnostic) {
 async function onPaste(event: ClipboardEvent) {
   const el = field.value
   const pasted = event.clipboardData?.getData('text/plain')
-  if (!el || el.readOnly || !pasted) return
+  if (props.file || !el || el.readOnly || !pasted) return
   const whole = /^\s*%%/m.test(pasted)
   const source = whole ? pasted : '%%\n' + pasted
   const marked = musicFields(source).some(
@@ -184,7 +187,7 @@ async function onPaste(event: ClipboardEvent) {
 
 function complete(text = props.text) {
   const el = field.value
-  if (!el || el.readOnly) return
+  if (props.file || !el || el.readOnly) return
   completion.value = gabcCompletions(text, el.selectionStart, el.selectionEnd, props.fonts)
   completionIndex.value = 0
   void nextTick(() =>
@@ -195,6 +198,7 @@ const tooltip = ref<
   { code: string; font: Tradition; info: ReturnType<typeof describeNeume> } | string
 >()
 function describeAt(at: number) {
+  if (props.file) return
   const f = nabcContext(props.text, at)
   const font = f && (props.fonts ?? (['gregall', 'grelaon'] as Tradition[]))[f.layer]
   if (f && font) {
@@ -341,7 +345,26 @@ const status = computed(
 )
 
 // O realce só trata a aparência. O parser Rust decide o que pode virar partitura.
+/** HTML e CSS: só comentários, marcas e textos entre aspas. */
+function plainLines() {
+  const tokens = /<!--.*?(?:-->|$)|\/\*.*?(?:\*\/|$)|"[^"]*"|<\/?[\w-]+|\/?>|[^<"\/>]+|./g
+  const mark = match.value
+  let offset = 0
+  return props.text.split('\n').map((line) => {
+    const base = offset
+    offset += line.length + 1
+    return Array.from(line.matchAll(tokens), (token) => {
+      const [text] = token
+      const start = base + token.index
+      let kind = /^(<!--|\/\*)/.test(text) ? 'comment' : text.startsWith('"') ? 'value' : ''
+      if (/^(<[\w\/]|\/?>)/.test(text)) kind = 'key'
+      if (mark && start < mark[1] && start + text.length > mark[0]) kind += ' match'
+      return { kind, text }
+    })
+  })
+}
 const lines = computed(() => {
+  if (props.file) return plainLines()
   let header = true
   let music = false
   let offset = 0
@@ -507,7 +530,17 @@ function enter() {
   el.scrollTop = 0
   reveal('.linked')
 }
-defineExpose({ closeSearchOnEscape, openSearch, formatCode, nextMatch, leaveCode, enter })
+/** Insere no lugar do cursor, mesmo que o foco tenha saído do editor. */
+function insert(text: string) {
+  const el = field.value
+  if (!el) return
+  const start = el.selectionStart
+  const before = start && props.text[start - 1] !== '\n' ? '\n' : ''
+  const added = before + text + '\n'
+  emit('input', props.text.slice(0, start) + added + props.text.slice(el.selectionEnd))
+  void nextTick(() => selectText([start + added.length, start + added.length], true))
+}
+defineExpose({ insert, closeSearchOnEscape, openSearch, formatCode, nextMatch, leaveCode, enter })
 function sheetSelection() {
   if (props.entry) {
     const { activeElement } = document
@@ -579,9 +612,9 @@ watch(
 </script>
 
 <template>
-  <section class="code sc-panel" :class="{ compact }" :aria-label="translate('Editor GABC')">
+  <section class="code sc-panel" :class="{ compact }" :aria-label="file ?? translate('Editor GABC')">
     <div v-if="!compact" class="sc-panel__head">
-      <h2 class="sc-panel__title">GABC</h2>
+      <h2 class="sc-panel__title">{{ file ?? 'GABC' }}</h2>
       <span
         v-if="converted"
         class="sc-badge"
@@ -589,7 +622,8 @@ watch(
         >{{ translate('Peça do GLY') }}</span
       >
       <div class="actions">
-        <button class="sc-btn" :disabled="!ready || busy" :title="actionTitle('Formatar', 'code.format')" @click="formatCode">
+        <slot name="actions" />
+        <button v-if="!file" class="sc-btn" :disabled="!ready || busy" :title="actionTitle('Formatar', 'code.format')" @click="formatCode">
           {{ translate('Formatar') }}
         </button>
         <button
@@ -637,7 +671,7 @@ watch(
       ><span v-for="(line, i) of lines" :key="i" class="row" :class="{ invalid: i+1 === badLine || byLine.get(i+1)?.some(d=>d.severity===1), warning: byLine.has(i+1) }" :data-line="i+1"><span v-for="(token,k) in line" :key="k" :class="token.kind">{{ token.text }}</span></span></pre>
       <textarea
         ref="field"
-        :aria-label="translate('Código GABC')"
+        :aria-label="file ?? translate('Código GABC')"
         :aria-invalid="!!error"
         :value="text"
         :readonly="!ready || (busy && !applying)"
@@ -749,7 +783,7 @@ watch(
   margin: 12px;
 }
 .code.split {
-  flex: 0 0 35%;
+  flex: 0 0 var(--code-width, 35%);
   margin-left: 0;
 }
 .code.compact {

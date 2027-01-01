@@ -40,7 +40,7 @@ onMounted(() => {
   box.value?.focus()
 })
 watch(() => style.value.initialLines, () => nextTick(fit))
-/** O segundo toque de um clique duplo na capitular não fecha o menu que o primeiro abriu. */
+/** Evita fechar o menu por um toque residual do gesto que o abriu. */
 function leave() {
   if (Date.now() - opened > 400) emit('close')
 }

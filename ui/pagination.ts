@@ -1,6 +1,7 @@
 import type { Engraving } from './engraving'
 import { layout, textWidth, type SheetLayout } from './layout'
 import type { Score } from './model'
+import { printFragment, printUnitBounds, printUnitEnd } from './printGeometry'
 import { bookletBefore, bookletImageSize, wrapBookletText, type BookletBlocks, type PrintedBlock } from './booklet'
 
 export function printDefaults(style: Engraving) {
@@ -84,10 +85,7 @@ export function paginate(
     let offset = 0
     for (let i = 0; i < rows.length;) {
       // A primeira capitular pode ocupar duas pautas que precisam ficar juntas.
-      const end =
-        i === 0 && sheet.initial
-          ? Math.min(rows.length, Math.max(1, Number(style.initialLines)))
-          : i + 1
+      const end = printUnitEnd(sheet, i, Number(style.initialLines))
       const before = bookletBefore(rows[i])
       // A capitular de várias pautas permanece indivisível. Os blocos só
       // existem nas fronteiras de sistemas; nunca entram entre neumas.
@@ -100,10 +98,7 @@ export function paginate(
         }
         gaps.push({ piece, before, row: i + 1, page: pages.length })
       }
-      const first = rows[i],
-        last = rows[end - 1]
-      const start = i === 0 ? sheet.margin : first.y - first.ascent
-      const bottom = last.y + last.lyricY + last.below + sheet.textSize * 0.35
+      const { top: start, bottom } = printUnitBounds(sheet, i, end)
       const key = piece + ':' + i
       if (!fragment) offset = used + (hasContent() ? 6 * unit : 0) - start
       if (
@@ -121,20 +116,11 @@ export function paginate(
       if (piece || i)
         choices.push({ key, label: `Peça ${piece + 1} · pauta ${i + 1}`, page: pages.length })
       if (!fragment) {
-        fragment = {
-          ...sheet,
-          systems: [],
-          height: page.height,
-          margin: sheet.margin + offset,
-          initialY: sheet.initialY + offset,
-          modeY: sheet.modeY + offset,
-          initial: i ? '' : sheet.initial,
-          annotation: i ? '' : sheet.annotation,
-          headings: i ? [] : sheet.headings,
-        }
+        fragment = printFragment(sheet, i, end, offset, page.height)
         page.fragments.push({ score, sheet: fragment })
+      } else {
+        for (const row of rows.slice(i, end)) fragment.systems.push({ ...row, y: row.y + offset })
       }
-      for (const row of rows.slice(i, end)) fragment.systems.push({ ...row, y: row.y + offset })
       used = bottom + offset
       i = end
     }

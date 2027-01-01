@@ -39,6 +39,10 @@ export type Note = {
   liquescence: Liquescence | null
 }
 export type Clef = { kind: 'clef'; key: 'c' | 'f'; line: number; flat: boolean }
+export function validClefLine(line: number, lines: number) {
+  return Number.isInteger(line) && line >= 1 && line <= Math.min(lines, 5)
+}
+export const clefSign = (clef: Clef) => clef.key + (clef.flat ? 'b' : '') + clef.line
 export type MusicSymbol =
   | Note
   | Clef
@@ -138,6 +142,7 @@ export const controls = {
   ...barLabels,
   ...pitchedLabels,
   cb: 'Dó com bemol',
+  fb: 'Fá com bemol',
   c: 'Clave de dó',
   f: 'Clave de fá',
   break: 'Quebra esticada',
@@ -172,6 +177,7 @@ export type Operation =
   | { type: 'splitNabc'; index: number }
   | { type: 'alignNabc'; group: number; left: number; count: number | null }
   | { type: 'sign'; group: number; anchor: number | null; after: boolean; sign: string }
+  | { type: 'replaceSign'; group: number; ordinal: number; sign: string }
   | { type: 'replaceDivision'; group: number; ordinal: number; sign: string }
   | { type: 'removeSign'; group: number; ordinal: number }
   | {

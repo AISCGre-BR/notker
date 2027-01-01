@@ -15,7 +15,7 @@ import {
   shapeLabels,
 } from './summary'
 import { accidentals, custos, fontSize } from './greciliae'
-import { signs, simpleShapes, type Action, type Liquescence, type Note, tools, type Tool as InsertionTool } from './model'
+import { signs, simpleShapes, type Action, type Liquescence, type Note, type MusicSymbol, clefSign, positions, tools, type Tool as InsertionTool } from './model'
 
 const props = defineProps<{
   beginner?: boolean
@@ -27,6 +27,9 @@ const props = defineProps<{
   /** Há notas escolhidas: um clique numa forma muda a delas, em vez de inserir. */
   changing: boolean
   division?: string
+  control?: MusicSymbol
+  staffLines: number
+  canEditControl?: boolean
   contextSection?: string
   tool?: InsertionTool
   canInsert: boolean
@@ -35,6 +38,7 @@ const props = defineProps<{
 const open = defineModel<string[]>('open', { required: true })
 const emit = defineEmits<{
   replaceDivision: [sign: string]
+  replaceSign: [sign: string]
   insertNotes: []
   edit: [action: Action]
   drag: [action: Action]
@@ -61,10 +65,30 @@ const changes = (action: Action) => props.changing && !!props.note && isShape(ac
 function barSign(action: Action) {
   if (props.division && isDivision(action)) return signs[action as keyof typeof signs]
 }
+/** Clicar na paleta contextual edita o sinal, não ativa uma nova inserção. */
+function controlSign(action: Action) {
+  const control = props.control
+  if (control?.kind === 'clef' && ['c', 'cb', 'f', 'fb'].includes(action))
+    return action + control.line
+  if (control?.kind === 'break' && (action === 'break' || action === 'ragged'))
+    return signs[action] + (control.custos === null ? '' : control.custos ? '+' : '-')
+  if (control?.kind === 'accidental' && ['flat', 'natural', 'sharp'].includes(action))
+    return control.position + pitchedSigns[action as keyof typeof pitchedSigns]
+  return undefined
+}
+function ownControlSign() {
+  const control = props.control
+  if (control?.kind === 'clef') return clefSign(control)
+  if (control?.kind === 'break') return (control.ragged ? 'Z' : 'z') +
+    (control.custos === null ? '' : control.custos ? '+' : '-')
+  if (control?.kind === 'accidental') return control.position + control.sign
+}
 /** A divisão atual ou a forma comum a todas as notas escolhidas. */
 function current(action: Action) {
   const sign = barSign(action)
   if (sign) return sign === props.division
+  const replacement = controlSign(action)
+  if (replacement) return replacement === ownControlSign()
   return changes(action) &&
     isShape(action) &&
     props.notes.every((note) => note.shape === simpleShapes[action])
@@ -75,6 +99,7 @@ const chosenLabel = computed(() =>
 /** O que o clique faz, e o que ele faz com `Shift`. */
 function insertTitle(action: Action, label: string) {
   if (barSign(action)) return translate('Trocar divisão') + ' · ' + translate(label)
+  if (controlSign(action)) return translate('Trocar sinal') + ' · ' + translate(label)
   if (changes(action)) return `Mudar ${chosenLabel.value} para ${label} · Shift + clique para inserir`
   const insert = 'Inserir ' + label
   if (!props.note) return insert
@@ -85,6 +110,11 @@ function choose(action: Action, shift: boolean) {
   const sign = barSign(action)
   if (sign) {
     if (props.division !== sign) emit('replaceDivision', sign)
+    return
+  }
+  const replacement = controlSign(action)
+  if (replacement && !shift) {
+    if (replacement !== ownControlSign()) emit('replaceSign', replacement)
     return
   }
   if (!simple(action)) return emit('edit', action)
@@ -213,6 +243,7 @@ const sections: { name: string; tools: Tool[]; signs?: readonly Sign[]; words?: 
       ['c', 'Clave de dó'],
       ['f', 'Clave de fá'],
       ['cb', 'Dó com ♭'],
+      ['fb', 'Fá com ♭'],
       // As notas ocupam a linha toda ou ficam juntas, com o resto da pauta vazio.
       [
         'break',
@@ -237,7 +268,7 @@ watch(() => !!props.division, (division) => {
   const bars = sections.filter(section => section.name.startsWith('Divisões'))
   open.value = [...new Set([...open.value, ...bars.map(section => section.name)])]
 })
-watch(() => props.contextSection, () => { showAll.value = false })
+watch(() => [props.contextSection, props.control?.kind], () => { showAll.value = false })
 const contextual = computed(() => !query.value && (!!props.division || props.changing || !!props.contextSection))
 const filtered = computed(() => {
   const term = fold(query.value).trim()
@@ -252,7 +283,12 @@ const filtered = computed(() => {
     })
     .map((section) => ({
       ...section,
-      tools: section.tools.filter(([, label]) => match(label) || match(section.name)),
+      tools: section.tools.filter(([action, label]) => {
+        if (contextual.value && !showAll.value && props.control && props.control.kind !== 'division') {
+          if (!controlSign(action)) return false
+        }
+        return match(label) || match(section.name)
+      }),
       signs: section.signs?.filter(
         ([, label]) => match(label) || match(section.name + ' ' + (section.words ?? '')),
       ),
@@ -273,7 +309,7 @@ defineExpose({
   focusSection(name: string) {
     query.value = ''
     showAll.value = false
-    if (!open.value.includes(name)) open.value = [...open.value, name]
+    if (name !== 'element' && !open.value.includes(name)) open.value = [...open.value, name]
   },
   showSection(name: string) {
     query.value = ''
@@ -307,6 +343,26 @@ function toggle(name: string) {
   <button v-if="contextual" class="sc-btn" :aria-pressed="showAll" @click="showAll = !showAll">
     {{ translate(showAll ? 'Só ferramentas da seleção' : 'Todas as ferramentas') }}
   </button>
+  <slot v-if="contextSection === 'element' && !query && !showAll" name="selection" />
+  <div v-if="control?.kind === 'clef' && !query && !showAll" class="shape-guide">
+    <label>{{ translate('Linha da clave') }}
+      <select class="sc-input" :aria-label="translate('Linha da clave')" :value="control.line"
+        :disabled="!canEditControl" @change="emit('replaceSign', clefSign({ ...control, line: Number(($event.target as HTMLSelectElement).value) }))">
+        <option v-for="line in staffLines" :key="line" :value="line">{{ line }}</option>
+      </select>
+    </label>
+  </div>
+  <div v-if="control?.kind === 'custos' && !query && !showAll" class="shape-guide">
+    <label>{{ translate('Custos') }}
+      <select class="sc-input" :aria-label="translate('Custos')" :disabled="!canEditControl"
+        :value="control.suppressed ? '[nocustos]' : control.pitch ? control.pitch + '+' : 'z0'"
+        @change="emit('replaceSign', ($event.target as HTMLSelectElement).value)">
+        <option value="z0">{{ translate('Automático') }}</option>
+        <option value="[nocustos]">{{ translate('Oculto') }}</option>
+        <option v-for="pitch in positions.slice(0, 2 * staffLines + 5)" :key="pitch" :value="pitch + '+'">{{ pitch }}</option>
+      </select>
+    </label>
+  </div>
   <section v-for="section in filtered" :key="section.name" :data-section="section.name">
     <button
       class="heading"
@@ -334,7 +390,7 @@ function toggle(name: string) {
       <button
         v-for="[action, label, path] in section.tools"
         :key="action"
-        :disabled="simple(action) ? !canInsert : !note"
+        :disabled="barSign(action) || controlSign(action) ? !canEditControl : simple(action) ? !canInsert : !note"
         :aria-pressed="simple(action) ? tool === action || current(action) : held(action)"
         :class="{ active: tool === action || current(action) || held(action) }"
         :title="
@@ -355,12 +411,12 @@ function toggle(name: string) {
             stroke-opacity=".45"
           />
           <Clef
-            v-if="action === 'c' || action === 'f' || action === 'cb'"
+            v-if="action === 'c' || action === 'f' || action === 'cb' || action === 'fb'"
             :clef="{
               kind: 'clef',
-              key: action === 'f' ? 'f' : 'c',
+              key: action.startsWith('f') ? 'f' : 'c',
               line: 1,
-              flat: action === 'cb',
+              flat: action.endsWith('b'),
             }"
             transform="translate(0 -5) scale(.067)"
           />
@@ -428,7 +484,7 @@ function toggle(name: string) {
   <p v-if="hint && !filtered.some((s) => s.name === 'Neumas simples')" class="hint">
     {{ joinHint }}
   </p>
-  <p v-else-if="!filtered.length" class="sc-empty">{{ translate('Nenhum símbolo encontrado.') }}</p>
+  <p v-else-if="!filtered.length && (query || showAll || (!control && contextSection !== 'element'))" class="sc-empty">{{ translate('Nenhum símbolo encontrado.') }}</p>
 </template>
 
 <style scoped>

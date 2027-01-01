@@ -1,6 +1,6 @@
 // Greciliae 6.1.0. Os códigos da área de uso privado dependem da versão da fonte.
 // A fonte usa 1.000 unidades por em e 157,5 por grau da pauta.
-import { staffIndex, type Note, type Orientation, type Liquescence } from './model'
+import { staffIndex, type Note, type Clef, type Orientation, type Liquescence } from './model'
 
 // Uma entrelinha vale 100 unidades do viewBox, em qualquer tamanho de papel.
 export const lineGap = 100
@@ -8,6 +8,7 @@ const scale = lineGap / 315
 export const fontSize = 1000 * scale
 export const custos = { up: '\ue012', down: '\ue00f' }
 export const repeatStep = (166 + 75) * scale
+export const clefFlatOffset = (clef: Clef) => lineGap * (clef.key === 'c' ? 0.5 : clef.line <= 2 ? -1.5 : 2)
 export const clefWidth = (key: 'c' | 'f') => (key === 'c' ? 166 : 322) * scale
 export const noteWidth = 166 * scale
 export const baseline = 67 * scale

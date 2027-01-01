@@ -137,6 +137,11 @@ impl Clef {
         }
     }
 
+    /// Posição do si bemol indicada pelo Gregorio, relativa à linha da clave.
+    pub(crate) fn flat_offset(self) -> f64 {
+        LINE_GAP * if self.key == 'c' { 0.5 } else if self.line <= 2 { -1.5 } else { 2.0 }
+    }
+
     fn degree(self) -> i32 {
         2 * i32::from(self.line) - if self.key == 'f' { 4 } else { 1 }
     }
@@ -683,7 +688,13 @@ impl<'a> Builder<'a, '_> {
         text_width(text, self.text_size * factor, self.style.text_font)
     }
 
-    fn column(&self, index: usize, symbols: &'a [Symbol], lyric: String) -> Column<'a> {
+    fn column(
+        &self,
+        index: usize,
+        symbols: &'a [Symbol],
+        lyric: String,
+        formatted: &[Run],
+    ) -> Column<'a> {
         let group = &self.page.groups[index];
         let style = self.style;
         let Music {
@@ -773,6 +784,7 @@ impl<'a> Builder<'a, '_> {
         let text_left = text::lyric_center(
             &lyric,
             text::ink(&notes.lyric).1,
+            formatted,
             size,
             style.text_font,
             style.centering,
@@ -784,7 +796,11 @@ impl<'a> Builder<'a, '_> {
             music_left,
             music_right,
             text_left,
-            text_right: text_width(&lyric, size, style.text_font) - text_left,
+            text_right: if formatted.iter().any(|r| r.format.elision || r.tie.is_some()) {
+                text::formatted_width(formatted, size, style.text_font)
+            } else {
+                text_width(&lyric, size, style.text_font)
+            } - text_left,
             bar: matches!(
                 glyphs[..],
                 [Glyph {
@@ -820,7 +836,13 @@ impl<'a> Builder<'a, '_> {
     /// Coluna de um grupo seguinte, medida só para decidir a quebra.
     fn lookahead(&self, index: usize) -> Column<'a> {
         let group = &self.page.groups[index];
-        self.column(index, &group.symbols, plain_text(&group.lyric))
+        let runs = text::lyric_runs(&group.lyric, &mut Format::default());
+        if runs.iter().any(|r| r.format.elision || r.tie.is_some()) {
+            let lyric = runs.iter().map(|r| r.text.as_str()).collect();
+            self.column(index, &group.symbols, lyric, &runs)
+        } else {
+            self.column(index, &group.symbols, plain_text(&group.lyric), &[])
+        }
     }
 
     /// Uma clave no começo da pauta ocupa o lugar da clave repetida.
@@ -871,7 +893,7 @@ impl<'a> Builder<'a, '_> {
                     && after.joined
                     && after.lyric.is_empty()
                 {
-                    let tail = self.column(index + 2, &after.symbols, String::new());
+                    let tail = self.column(index + 2, &after.symbols, String::new(), &[]);
                     reserve += tail.music_left + tail.music_right;
                 }
             }
@@ -943,9 +965,21 @@ impl<'a> Builder<'a, '_> {
         let room = (limit - origin).max(LINE_GAP);
         let stretch = (room / (extent(shrink) - origin).max(1.0)).min(1.0);
         let (mut high, mut low) = (0.0f64, self.bottom);
+        let reserve_flat = |clef: Clef, high: &mut f64, low: &mut f64| {
+            if style.clef && clef.flat {
+                let y = f64::from(i16::from(self.page.lines) - i16::from(clef.line)) * LINE_GAP
+                    + clef.flat_offset();
+                *high = high.min(y - LINE_GAP / 2.0);
+                *low = low.max(y + LINE_GAP / 2.0);
+            }
+        };
+        reserve_flat(self.start_clef, &mut high, &mut low);
         for (i, col) in columns.iter_mut().enumerate() {
             col.x = (col.x - origin + i as f64 * extra - col.shrink * shrink) * stretch + origin;
             for g in &col.glyphs {
+                if let Some(clef) = Clef::from_symbol(g.symbol) {
+                    reserve_flat(clef, &mut high, &mut low);
+                }
                 let Some(note) = g.note() else {
                     continue;
                 };
@@ -1012,7 +1046,15 @@ impl<'a> Builder<'a, '_> {
         let raise = tall - self.text_size;
         // A faixa inferior fica entre a pauta e a letra, que desce para dar lugar a ela.
         let lower = band(&mut columns, self.placement.below, low, false);
-        let clear = if lower > 0.0 { 0.9 } else { 2.0 / 3.0 };
+        let upper_tie = columns
+            .iter()
+            .filter_map(|c| c.formatted.as_ref())
+            .flatten()
+            .any(|r| {
+                matches!(r.tie, Some("overtie" | "doubletie"))
+                    || (r.tie == Some("auto") && style.lyric_tie != "undertie")
+            });
+        let clear = if lower > 0.0 || upper_tie { 0.9 } else { 2.0 / 3.0 };
         let lyric_y = lower
             + (self.bottom + self.text_size * 1.5 * style.text_gap / 100.0 + raise * 0.7)
                 .max(low + tall * clear);
@@ -1238,11 +1280,11 @@ pub fn layout<'a>(page: &'a Page, style: &Engraving) -> Layout<'a> {
         }
         let mut formatted = formatted
             .iter()
-            .any(|r| r.format != Format::default())
+            .any(|r| r.format != Format::default() || r.tie.is_some())
             .then_some(formatted);
         let mut symbols = group.symbols.as_slice();
         b.take_clef(&mut symbols);
-        let mut col = b.column(index, symbols, lyric);
+        let mut col = b.column(index, symbols, lyric, formatted.as_deref().unwrap_or(&[]));
         let visible = !(col.glyphs.is_empty()
             && col.runs.is_empty()
             && col.above.is_empty()
@@ -1265,7 +1307,12 @@ pub fn layout<'a>(page: &'a Page, style: &Engraving) -> Layout<'a> {
                     // A clave escrita no início da nova pauta substitui a repetição automática.
                     if matches!(symbols.first(), Some(Symbol::Clef { .. })) {
                         b.take_clef(&mut symbols);
-                        col = b.column(index, symbols, std::mem::take(&mut col.lyric));
+                        col = b.column(
+                            index,
+                            symbols,
+                            std::mem::take(&mut col.lyric),
+                            formatted.as_deref().unwrap_or(&[]),
+                        );
                         if symbols.is_empty() && group.lyric.is_empty() && col.runs.is_empty() {
                             continue;
                         }

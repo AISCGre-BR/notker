@@ -40,6 +40,8 @@ pub struct View {
     project: Option<Vec<(String, usize)>>,
     maestro: Vec<Vec<notker::maestro::MarkView>>,
     booklet: Vec<notker::document::BookletView>,
+    folio: Option<notker::document::Folio>,
+    chant_ids: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -98,6 +100,8 @@ impl ViewSnapshot {
             project: self.current.project_groups(),
             maestro: self.current.maestro_views(),
             booklet: self.current.booklet_views(),
+            folio: self.current.folio(),
+            chant_ids: self.current.chant_ids(),
         }
     }
 
@@ -639,7 +643,7 @@ mod tests {
         use std::{hint::black_box, time::Instant};
         for (pieces, repeats) in [(1, 32), (1, 300), (1, 1200), (12, 300)] {
             let source = format!("%%\n(c4) {} (::)", "A(gh) la(ih) ".repeat(repeats));
-            let project = ProjectFile { version: 3, groups: vec![ProjectGroup::new("Exercício".into(), vec![source; pieces])] };
+            let project = ProjectFile { version: 3, groups: vec![ProjectGroup::new("Exercício".into(), vec![source; pieces])], folio: None, last_id: 0 };
             let old = Revision::parse(Format::Project, &project.write().unwrap()).unwrap();
             let mut new = old.clone();
             let piece = pieces / 2;

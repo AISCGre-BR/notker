@@ -121,6 +121,7 @@ fn flatten(
                         chants: vec![],
                         maestro: Default::default(),
                         booklet: Vec::new(),
+                        ids: Vec::new(),
                     });
                     groups.len() - 1
                 });
@@ -140,6 +141,7 @@ fn flatten(
                         chants: vec![],
                         maestro: Default::default(),
                         booklet: Vec::new(),
+                        ids: Vec::new(),
                     });
                 } else {
                     flatten(children, &path, chants, groups)?;
@@ -201,9 +203,10 @@ pub fn import(bytes: &[u8]) -> Result<ProjectFile, String> {
             chants: rest,
             maestro: Default::default(),
                         booklet: Vec::new(),
+                        ids: Vec::new(),
         })
     }
-    Ok(ProjectFile { version: 1, groups })
+    Ok(ProjectFile { version: 1, groups, folio: None, last_id: 0 })
 }
 
 #[cfg(test)]

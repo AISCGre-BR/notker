@@ -501,6 +501,28 @@ pub async fn gregobase_preview(
     .map_err(|e| e.to_string())?
 }
 
+/// Acrescenta o canto do GregoBase a um grupo do projeto aberto.
+#[tauri::command]
+pub async fn project_add_gregobase(
+    app: AppHandle,
+    editor: State<'_, SharedEditor>,
+    group: usize,
+    id: u64,
+    clean: Clean,
+) -> Result<crate::editor::View, String> {
+    let before = editor.lock().unwrap().revision();
+    let source = tauri::async_runtime::spawn_blocking(move || {
+        let base = base(&app, false)?;
+        let chant = base.chants.iter().find(|c| c.id == id);
+        revision(chant.ok_or("Canto não encontrado.")?, clean)
+            .map_err(|e| format!("O Notker ainda não lê este canto: {e}"))?
+            .gabc_source(0)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    crate::project::append(&editor, &before, group, vec![source])
+}
+
 #[tauri::command]
 pub async fn gregobase_open(
     app: AppHandle,

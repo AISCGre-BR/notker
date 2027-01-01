@@ -63,7 +63,7 @@ modo. Ao inserir e com a borracha, a mesa também ganha uma moldura colorida.
 
 | Ferramenta | O que o clique faz |
 | --- | --- |
-| **Selecionar** | Escolhe qualquer elemento: nota, sinal, neuma NABC, letra, barra ou título. Um clique em uma nota, clave, divisão ou neuma NABC mostra a paleta correspondente; o painel recolhido continua recolhido. Use **Todas as ferramentas** para acessar as demais paletas. O clique duplo abre o editor do elemento. Arrastar uma nota muda a altura; arrastar a partir de um espaço vazio desenha um retângulo de seleção. |
+| **Selecionar** | Escolhe qualquer elemento: nota, sinal, neuma NABC, letra, barra ou título. Um clique em um elemento mostra as ferramentas e os comandos correspondentes; o painel recolhido continua recolhido. Use **Todas as ferramentas** para acessar as demais paletas. O clique duplo abre o editor do elemento. Arrastar uma nota muda a altura; arrastar a partir de um espaço vazio desenha um retângulo de seleção. |
 | **Mão** (`H`) | Só move a folha. Nem o clique nem as teclas alteram a peça. |
 | **Zoom** | Amplia no ponto clicado, ou o trecho que você arrastar. `Shift` + clique e o botão direito afastam. |
 | **Inserir** | Cada clique na pauta põe a última forma escolhida na paleta. |
@@ -196,6 +196,22 @@ Ao selecionar uma nota, o painel lateral mostra as ferramentas de edição e
 as divisões. Use **Todas as ferramentas** para acessar o restante ou pesquise
 pelo nome. Para trocar uma barra, clique nela e escolha outra divisão na
 paleta. A mesma barra continua marcada depois da troca, permitindo escolher outro tipo sem clicar novamente na pauta. `Ctrl+Z` desfaz a troca.
+
+### Claves
+
+Clique em uma clave escrita na partitura e use ↑ ou ↓ para mudar sua linha,
+uma de cada vez. Também pode escolher a linha e trocar dó, fá ou a variante
+com bemol no painel lateral. A mesma clave permanece selecionada e a troca
+pode ser desfeita com Ctrl+Z. As claves repetidas automaticamente no começo
+dos sistemas não são novas claves editáveis.
+
+O Gregorio 6.2.0 aceita c1–c4, cb1–cb4, f1–f4 e fb1–fb4 no tetragrama:
+a clave de fá na primeira linha é incomum, mas válida. Em uma pauta de
+duas, três ou cinco linhas, vale a mesma regra, limitada à quantidade de
+linhas indicada em staff-lines. As setas param no limite, sem dar a volta.
+No código, uma grafia de clave fora da faixa é preservada para correção,
+mas não é interpretada como música.
+
 
 ### Inserir
 
@@ -409,8 +425,7 @@ do formato .notker; projetos antigos continuam sendo lidos.
 
 ### Capitular
 
-A capitular é um elemento separado, embora no GABC continue a ser a primeira letra da sílaba. Clique
-nela para mudar a letra, a fonte, o tamanho, a cor e quantas pautas ela ocupa. **Tirar a capitular**
+A capitular é um elemento separado, embora no GABC continue a ser a primeira letra da sílaba. Selecione-a e use **Editar capitular** no painel lateral, ou clique duas vezes nela, para mudar a letra, a fonte, o tamanho, a cor e quantas pautas ela ocupa. **Tirar a capitular**
 (`Delete`) devolve a letra à sílaba, sem mudar o texto. Vale só para a partitura aberta, que passa a
 guardar o próprio estilo, e `Ctrl+Z` desfaz.
 
@@ -425,6 +440,29 @@ sílabas que lugares na pauta, nada é gravado, e um aviso diz quantas sobram.
 
 A cor, o itálico e as outras formatações continuam nas sílabas, mas não aparecem no campo. Para mudá-las,
 dê um clique duplo na sílaba, na pauta. Também é lá que se editam os textos sob as barras, como `*`.
+
+#### Elisões (Gregorio 6.2.0)
+
+No canto em vernáculo, escreva `a~o(g)` no GABC para unir as duas vogais numa
+única sílaba cantada. Por padrão, o arco fica abaixo da letra. Em **Aparência →
+Composição → Ligadura de elisão**, escolha o arco inferior, superior ou duplo.
+A escolha afeta apenas o atalho `~`; as formas explícitas mantêm o desenho:
+
+| Código GABC | Resultado |
+| --- | --- |
+| `a~o(g)` | Ligadura conforme a aparência |
+| `a<sp>ut</sp>o(g)` | Arco inferior |
+| `a<sp>ot</sp>o(g)` | Arco superior |
+| `a<sp>dt</sp>o(g)` | Arcos superior e inferior |
+| `a<sp>~</sp>o(g)` | Til matemático, não ligadura |
+| `<e>a</e>be(g)` | Elisão tradicional em itálico menor, sem alinhar o neuma à vogal elidida |
+
+Os botões de ligadura estão disponíveis ao editar uma sílaba na pauta.
+Na letra inteira, use respectivamente `‿`, `⌣`, `⌢`, `⌢⌣` e `∼`;
+nessa vista, `~` continua representando um espaço interno.
+As ligaduras mantêm uma só sílaba e não alteram a quantidade de notas.
+A configuração de aparência também acompanha a exportação LaTeX; para compilar
+o GABC com as novas ligaduras, use Gregorio 6.2.0 ou versão posterior.
 
 ### Tradução
 
@@ -489,13 +527,19 @@ um grau (`↑` `↓`), excluir ou ouvir.
 
 Em **Arquivo**, use **Novo projeto…** ou **Transformar em projeto** para começar com a
 partitura aberta. Salve com a extensão `.notker`. Um projeto guarda o texto GABC
-de cada canto, a ordem e os grupos. Ao abrir um ZIP do Notker antigo, os subgrupos
+de cada canto, a ordem e as seções. Ao abrir um ZIP do Notker antigo, os subgrupos
 viram caminhos como *Missa / Ordinário*. Escolha outro nome para guardar a conversão.
 O projeto antigo conserva os dados de interpretação individuais e as pastas aninhadas.
 
 Na árvore lateral, clique no canto para editar. Arraste pelo título para ordenar ou
-mudar de grupo. Use o lápis para renomear e o botão de duas folhas para duplicar.
-**Importar…** aceita vários GABC. A árvore também oferece PDF do grupo, PDF do projeto
+mudar de seção. As seções dividem o projeto (por exemplo, *Próprio* e
+*Ordinário*): crie com **Nova seção**. Com uma só, o painel mostra apenas os cantos. Use o lápis para renomear e o botão de duas folhas para duplicar.
+**+ Canto** abre o menu de criação para a seção: **Começar do zero** (com o campo
+de letra inicial), GregoBase, **Importar…** (GABC, NABC, GLY, outro projeto ou um
+PDF, PNG ou SVG com GABC incorporado) ou um dos últimos arquivos abertos.
+De um projeto escolhido, entram todos os cantos. Para **Copiar de um
+PDF ou imagem** sem GABC, salve primeiro a partitura reconhecida e depois a
+adicione pelos recentes. A árvore também oferece PDF da seção, PDF do projeto
 e exportação dos cantos para uma pasta nova. A prévia permite mudar a ordem antes de imprimir.
 
 ## Código GABC
@@ -651,6 +695,35 @@ a impressão atual; para guardá-las, edite o conteúdo na partitura. O conteúd
 editorial está na composição de PDF e impressão, não nas exportações de uma
 partitura isolada em GABC, LaTeX, SVG ou PNG, nem na vista moderna.
 
+#### Folheto em HTML e CSS (experimental, só no Linux)
+
+Em um projeto, o painel lateral ganha a aba **Projeto**, com os cantos e
+**Arquivos do projeto**. Abra
+`index.html` (conteúdo e ordem) ou `style.css` (aparência); o menu de arquivo e a
+busca também oferecem o comando **Folheto HTML e CSS** quando há um projeto. A prévia ocupa o lugar da partitura e o código, o do
+GABC; os botões de vista mostram os dois ou um deles. Clique em um canto para
+voltar à partitura.
+
+Cada canto entra com `<notker-chant ref="c1"></notker-chant>`, em que `c1` é o
+ID fixo do canto: renomear ou mover não quebra a referência. Com o `index.html`
+aberto, use o botão **Inserir no folheto** ao lado do canto para inseri-lo onde está o cursor. O menu **Inserir…**, no alto do editor do `index.html`, coloca no cursor um
+canto, uma imagem ou uma quebra de página. Para uma imagem, use **Adicionar imagem…** (PNG ou JPEG
+de até 4 MB) e cite o nome dela: `<img src="capa.png" alt="Capa">`. O código é
+guardado no projeto enquanto você digita, com **Desfazer** e **Salvar** como no
+restante do app. A prévia se atualiza quando a digitação para; com ela em dia,
+use **Exportar PDF**. A janela tem no máximo três colunas: painel lateral, centro e direita (código,
+referência ou ajuda). Arraste as divisórias entre elas para mudar as larguras.
+
+**Novo projeto…** pede onde salvar o arquivo, que passa a aparecer nos recentes.
+Numa partitura avulsa, os comandos que dependem de um projeto ficam ocultos.
+Um projeto com folheto não abre em versões anteriores do
+Notker, portanto guarde uma cópia antes se precisar.
+
+São aceitos títulos, parágrafos, divisões, listas, tabelas, ênfases e os
+atributos `class`, `id`, `style`, `lang`, `colspan` e `rowspan`. Ainda não há
+múltiplas colunas, recursos externos, scripts nem texto
+inserido no meio de um canto. Marcações do maestro não saem no folheto. Use
+`break-before: page` para começar outra página.
 Para exportar a peça ativa, abra a aba **Projeto** e procure o grupo **Exportar**.
 Os mesmos formatos ficam no menu **Arquivo**.
 
@@ -680,31 +753,13 @@ lualatex main.tex
 ## Ouvir
 
 `Espaço` toca a partir da nota atual, ou só o trecho selecionado. O andamento
-vai de 30 a 240 BPM. A melodia usa gravações de um mesmo cantor sustentando a
-vogal “o” (VocalSet), escolhidas pelo registro da frase, inclusive ao selecionar uma nota com o mouse, navegar
-pelas setas laterais ou conferir uma nota durante a edição. Na reprodução
-contínua, a voz liga as notas de alturas diferentes (legato), com
-repercussão (novo ataque) nas notas repetidas e respirações nas barras que
-indicam pausa. A gravação não muda no meio da frase. O som serve para conferir a melodia e não
-interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
-
-O acompanhamento de órgão é ativado por padrão nas novas preferências.
-Use **Cifras**, ao lado de **Reproduzir**, ou **Ouvir → Tocar cifras**
-(também na aba **Estudo**, grupo **Som**) para ligar ou desligar. Ele toca somente as cifras escritas: o acorde se
-mantém até a próxima cifra, incluindo as mudanças no meio de um melisma,
-e respeita o baixo indicado e as pausas. Um registro flautado suave de órgão é sintetizado, com volume reduzido para
-não encobrir o canto. Soa uma oitava acima da realização original dos acordes,
-para evitar o registro muito grave. Ao começar no meio da peça, vale
-a última cifra escrita antes da nota inicial. Sem cifra anterior, ou quando
-ela não pode ser interpretada, o órgão fica em silêncio. Desmarque a opção
-para ouvir somente a melodia; a escolha é lembrada entre sessões. O slider
-**Volume do acompanhamento**, junto de **Cifras**, ajusta o órgão de 0 a 200%
-do volume padrão, inclusive durante a reprodução. O ajuste fica salvo.
-A reprodução e a audição de notas funcionam sem internet. Os créditos e as
-licenças das amostras estão em **Ajuda → Sobre o Notker**.
+vai de 30 a 240 BPM. O som é sintetizado, serve para conferir a melodia e não
+interpreta as nuances rítmicas do canto. Notas com mora duram o dobro. A reprodução funciona sem internet e não
+toca as cifras escritas na partitura. Com **Ouvir a nota ao editar** ativado,
+um clique em uma nota ou a navegação pelas setas laterais também toca a nota.
 
 Em **Tom**, escolha a primeira nota da peça e a oitava. O número entre parênteses indica
-quantos semitons a melodia e as cifras sobem ou descem. Mesmo ao ouvir só um trecho, a referência
+quantos semitons a melodia sobe ou desce. Mesmo ao ouvir só um trecho, a referência
 continua sendo a primeira nota da peça. A escolha também vale para a vista **Moderna**
 e para as notas que você ouve ao editar. As claves de fá e de sol com 8 soam uma oitava
 abaixo da clave de sol.
@@ -765,7 +820,7 @@ A reprodução usa durações regulares; o andamento é ajustado em BPM.
 | **Começar com** | Tela inicial (padrão), partitura em branco ou **Retomar última sessão**, quando nenhum arquivo é aberto. |
 | **Verificar atualizações automaticamente** | Consulta as versões estáveis em segundo plano. Pode ser desligada; a consulta manual continua disponível. |
 | **Salvamento automático** | Em Geral, permite gravar revisões válidas de documentos já salvos após cinco segundos sem alterações. Vem desligado. |
-| **Ouvir a nota ao editar** | Toca a nota selecionada, inserida ou movida (inclusive pelas setas laterais). |
+| **Ouvir a nota ao editar** | Toca a nota selecionada, inserida ou movida, inclusive ao navegar pelas setas laterais. |
 | **Andamento padrão, em BPM** | Andamento ao abrir o app. O campo ao lado do botão de tocar vale só para a sessão. |
 | **Atalhos** | Pesquisa e configura os atalhos das ações do registro, mesmo quando indisponíveis na seleção atual. |
 | **Memória do Notker** | **Apagar memória…** volta ao estado da primeira abertura: configurações, atalhos, estilos, cores, últimos arquivos e buscas, última sessão e cópia de recuperação. Se quiser, apaga também a base do GregoBase. As partituras não são alteradas. |

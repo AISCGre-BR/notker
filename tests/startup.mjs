@@ -30,7 +30,7 @@ const local = readdirSync('dist/assets').filter(
 const audioModules = readdirSync('dist/assets').filter(
   name => name.endsWith('.js') && audioPayload.test(readFileSync(join('dist/assets', name), 'utf8')),
 )
-assert.equal(audioModules.length, 1, 'As amostras devem estar num módulo local sob demanda')
+assert.equal(audioModules.length, 0, 'O player estável não deve empacotar as amostras experimentais')
 const bundled = readdirSync('ui/fonts').filter((name) => /\.(otf|ttf)$/.test(name))
 assert.equal(local.length, bundled.length, 'Cada fonte deve ter um módulo local sob demanda')
 console.log(

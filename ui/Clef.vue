@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { accidentals, baseline, clefs, clefWidth, fontSize, lineGap } from './greciliae'
+import { accidentals, baseline, clefFlatOffset, clefs, clefWidth, fontSize, lineGap } from './greciliae'
 import type { Clef } from './model'
 defineProps<{ clef: Clef }>()
 </script>
@@ -10,7 +10,7 @@ defineProps<{ clef: Clef }>()
     <text
       v-if="clef.flat"
       :x="clefWidth(clef.key) / 2 + lineGap / 2"
-      :y="baseline + (clef.key === 'c' ? lineGap / 2 : -lineGap)"
+      :y="baseline + clefFlatOffset(clef)"
     >
       {{ accidentals.x }}
     </text>
