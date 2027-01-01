@@ -1,0 +1,30 @@
+Notker — audio samples / amostras sonoras
+
+VocalSet: A Singing Voice Dataset (2018), by Julia Wilkins,
+Prem Seetharaman, Alison Wahl and Bryan Pardo.
+Proceedings of the 19th International Society for Music Information
+Retrieval Conference (ISMIR), 2018.
+https://zenodo.org/records/1442513
+https://zenodo.org/records/1203819
+
+License: Creative Commons Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+
+Source file: m4_long_straight_o.wav (one singer, sustained vowel /o/),
+from the VocalSet vowel voicebanks mirror:
+https://github.com/mblackman/vocalset-vowel-voicebanks/blob/main/source/vocalset/m4_long_straight_o.wav
+Git blob: 9ba6360132ad1354b426e83043fd18d1e7da5963
+Source attribution:
+https://github.com/mblackman/vocalset-vowel-voicebanks/blob/main/source/vocalset/LICENSE-vocalset.txt
+
+Notker modifications: extracted two isolated sustained tones from
+the same singer (around C3 and C4); converted to 24 kHz mono PCM
+WAV, trimmed each tone, crossfaded its loop and normalized its level.
+Measured the fundamental to compensate for minor deviations in pitch
+during playback. No musical composition or transition between notes
+is included. The two audio assets remain CC BY 4.0 and are not
+relicensed as GPL code.
+
+Reproduction: tools/preparar-amostras.py with the source WAV above.
+The organ is a single flute-like stop synthesized by Notker, not a
+third-party recording. It plays with a deliberately reduced gain.

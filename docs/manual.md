@@ -680,11 +680,31 @@ lualatex main.tex
 ## Ouvir
 
 `Espaço` toca a partir da nota atual, ou só o trecho selecionado. O andamento
-vai de 30 a 240 BPM. O som é sintetizado, serve para conferir a melodia e não
+vai de 30 a 240 BPM. A melodia usa gravações de um mesmo cantor sustentando a
+vogal “o” (VocalSet), escolhidas pelo registro da frase, inclusive ao selecionar uma nota com o mouse, navegar
+pelas setas laterais ou conferir uma nota durante a edição. Na reprodução
+contínua, a voz liga as notas de alturas diferentes (legato), com
+repercussão (novo ataque) nas notas repetidas e respirações nas barras que
+indicam pausa. A gravação não muda no meio da frase. O som serve para conferir a melodia e não
 interpreta as nuances rítmicas do canto. Notas com mora duram o dobro.
 
+O acompanhamento de órgão é ativado por padrão nas novas preferências.
+Use **Cifras**, ao lado de **Reproduzir**, ou **Ouvir → Tocar cifras**
+(também na aba **Estudo**, grupo **Som**) para ligar ou desligar. Ele toca somente as cifras escritas: o acorde se
+mantém até a próxima cifra, incluindo as mudanças no meio de um melisma,
+e respeita o baixo indicado e as pausas. Um registro flautado suave de órgão é sintetizado, com volume reduzido para
+não encobrir o canto. Soa uma oitava acima da realização original dos acordes,
+para evitar o registro muito grave. Ao começar no meio da peça, vale
+a última cifra escrita antes da nota inicial. Sem cifra anterior, ou quando
+ela não pode ser interpretada, o órgão fica em silêncio. Desmarque a opção
+para ouvir somente a melodia; a escolha é lembrada entre sessões. O slider
+**Volume do acompanhamento**, junto de **Cifras**, ajusta o órgão de 0 a 200%
+do volume padrão, inclusive durante a reprodução. O ajuste fica salvo.
+A reprodução e a audição de notas funcionam sem internet. Os créditos e as
+licenças das amostras estão em **Ajuda → Sobre o Notker**.
+
 Em **Tom**, escolha a primeira nota da peça e a oitava. O número entre parênteses indica
-quantos semitons a melodia sobe ou desce. Mesmo ao ouvir só um trecho, a referência
+quantos semitons a melodia e as cifras sobem ou descem. Mesmo ao ouvir só um trecho, a referência
 continua sendo a primeira nota da peça. A escolha também vale para a vista **Moderna**
 e para as notas que você ouve ao editar. As claves de fá e de sol com 8 soam uma oitava
 abaixo da clave de sol.
@@ -745,7 +765,7 @@ A reprodução usa durações regulares; o andamento é ajustado em BPM.
 | **Começar com** | Tela inicial (padrão), partitura em branco ou **Retomar última sessão**, quando nenhum arquivo é aberto. |
 | **Verificar atualizações automaticamente** | Consulta as versões estáveis em segundo plano. Pode ser desligada; a consulta manual continua disponível. |
 | **Salvamento automático** | Em Geral, permite gravar revisões válidas de documentos já salvos após cinco segundos sem alterações. Vem desligado. |
-| **Ouvir a nota ao editar** | Toca a nota inserida ou movida. |
+| **Ouvir a nota ao editar** | Toca a nota selecionada, inserida ou movida (inclusive pelas setas laterais). |
 | **Andamento padrão, em BPM** | Andamento ao abrir o app. O campo ao lado do botão de tocar vale só para a sessão. |
 | **Atalhos** | Pesquisa e configura os atalhos das ações do registro, mesmo quando indisponíveis na seleção atual. |
 | **Memória do Notker** | **Apagar memória…** volta ao estado da primeira abertura: configurações, atalhos, estilos, cores, últimos arquivos e buscas, última sessão e cópia de recuperação. Se quiser, apaga também a base do GregoBase. As partituras não são alteradas. |

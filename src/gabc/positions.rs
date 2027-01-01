@@ -20,14 +20,22 @@ pub fn positions(source: &str) -> Result<Vec<GroupPosition>, ParseError> {
         .find(|h| h.name == "nabc-lines")
         .and_then(|h| h.value.parse().ok())
         .unwrap_or(0);
+    let staff_lines = score
+        .headers
+        .iter()
+        .rev()
+        .find(|h| h.name == "staff-lines")
+        .and_then(|h| h.value.parse().ok())
+        .filter(|n| (2..=5).contains(n))
+        .unwrap_or(4);
     Ok(score
         .groups
         .iter()
         .map(|group| {
             let clean = group.uncommented_music();
             let ranges = match clean {
-                Some(ref text) => notes(group, music::split_fields(text), lines),
-                None => notes(group, group.fields.iter().copied(), lines),
+                Some(ref text) => notes(group, music::split_fields(text), lines, staff_lines),
+                None => notes(group, group.fields.iter().copied(), lines, staff_lines),
             };
             GroupPosition {
                 lyric: group.start..group.music_start - 1,
@@ -42,6 +50,7 @@ fn notes<'a>(
     group: &Group<'a>,
     fields: impl Iterator<Item = &'a str>,
     lines: usize,
+    staff_lines: u8,
 ) -> Vec<Range<usize>> {
     let mut notes = Vec::new();
     let mut comments = group.music_comments.iter().peekable();
@@ -68,7 +77,7 @@ fn notes<'a>(
             continue;
         }
         while !field.is_empty() {
-            let (event, rest) = music::next_event(field);
+            let (event, rest) = music::next_staff_event(field, staff_lines);
             let end = offset + field.len() - rest.len();
             if event.note().is_some() {
                 notes.push(original(offset, true)..original(end, false));

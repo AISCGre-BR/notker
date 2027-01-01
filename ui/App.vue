@@ -28,6 +28,7 @@ import {
   MousePointer2,
   Pause,
   Play,
+  Piano,
   Plus,
   Redo2,
   Scan,
@@ -86,7 +87,7 @@ import { markTour, tourSeen } from './tour'
 import { useStyles } from './useStyles'
 import { sectionIcons } from './paletteSections'
 import SettingsDialog, { type SettingsSection } from './SettingsDialog.vue'
-import { changeInterfaceProfile, clampTempo, readPreferences, needsInitialSetup, rhythmicInterpretationReady, type Preferences, type InterfaceProfile, startViews, symbolDot, breakSide, staffLetters } from './preferences'
+import { changeInterfaceProfile, clampChordVolume, clampTempo, readPreferences, needsInitialSetup, rhythmicInterpretationReady, type Preferences, type InterfaceProfile, startViews, symbolDot, breakSide, staffLetters } from './preferences'
 import { readShortcuts, shortcutChord, findShortcut, type Shortcuts } from './shortcuts'
 import InlineLyric from './InlineLyric.vue'
 import { styleHeader, styleText } from './presets'
@@ -331,13 +332,15 @@ const firstNotes = computed(() =>
 function setTranspose(value: number) {
   modernOptions.value = { ...modernOptions.value, transpose: clampTranspose(value) }
 }
-const { playing, tempo, toggle, stop, audition } = usePlayback(
+const { playing, tempo, toggle, stop, audition, canPlayChords } = usePlayback(
   notes,
   () => score.value?.groups ?? [],
   selected,
   computed(() => modernOptions.value.transpose + clefOffset(modernOptions.value.modern)),
   preferences.value.tempo,
   () => rhythmicInterpretationReady && preferences.value.rhythm,
+  () => preferences.value.playChords,
+  () => preferences.value.chordVolume / 100,
 )
 const recording = useSession(score, notice)
 const views: { label: string; icon: Component; hint?: string; keywords?: string }[] = [
@@ -1940,7 +1943,7 @@ function stepOverBar(delta: number) {
   if (at < 0) return false
   const next = stops[at + delta]
   if (!next) return true
-  if (next.symbol.kind === 'note') move(next.symbol.index)
+  if (next.symbol.kind === 'note') moveAndHear(next.symbol.index)
   else {
     const { group, symbol } = next
     selectBar({
@@ -1958,7 +1961,7 @@ function step(delta: number, extend: boolean) {
   const inside = lockedRange.value
   if (lockedGroup.value !== undefined && (!inside || target < inside.first || target > inside.last))
     return
-  move(target, extend)
+  if (target >= 0 && target < notes.value.length) moveAndHear(target, extend)
 }
 function fit() {
   if (workspace.value) magnify(Math.floor(((workspace.value.clientWidth - 64) / paperWidth) * 100))
@@ -1972,8 +1975,12 @@ function move(index: number, extend = false) {
   selectionCleared.value = false
   noteChosen.value = true
 }
-function selectSheetNote(index: number, extend = false) {
+function moveAndHear(index: number, extend = false) {
   move(index, extend)
+  if (note.value) hear(Promise.resolve(note.value))
+}
+function selectSheetNote(index: number, extend = false) {
+  moveAndHear(index, extend)
   if (!extend) void focusSelection(noteKey(index))
 }
 function goToStart() {
@@ -3014,6 +3021,14 @@ const menus = computed<Menu[]>(() => {
       actions: [
         ...(rhythmicInterpretationReady ? [{id: 'play.rhythm', label:'Interpretação rítmica',checked:preferences.value.rhythm,run:()=>preferences.value={...preferences.value,rhythm:!preferences.value.rhythm}}] : []),
         {
+          id: 'play.chords', label: 'Tocar cifras',
+          checked: canPlayChords.value && preferences.value.playChords,
+          disabled: !canPlayChords.value,
+          disabledReason: 'Nenhuma cifra reproduzível nesta peça.',
+          keywords: 'Acompanhamento de órgão',
+          run: () => preferences.value = { ...preferences.value, playChords: !preferences.value.playChords },
+        },
+        {
           id: 'play.toggle', label: playing.value ? 'Pausar' : 'Reproduzir', keywords: 'reproduzir pausar',
           disabled: !notes.value.length,
           disabledReason: 'Insira notas primeiro.',
@@ -3498,6 +3513,25 @@ onMounted(() => {
         <SkipBack />
       </button>
       <button
+        v-if="canPlayChords"
+        :class="['sc-btn', preferences.playChords && 'sc-btn--tonal']"
+        :aria-label="localize('Tocar cifras')"
+        :aria-pressed="preferences.playChords"
+        :title="localize('Tocar cifras')"
+        data-action-id="play.chords" @click="invokeAction('play.chords')"
+      >
+        <Piano /><span class="play-label">{{ localize('Cifras') }}</span>
+      </button>
+      <label v-if="canPlayChords" class="chord-volume" :title="localize('Volume do acompanhamento')">
+        <input type="range" min="0" max="200" step="5"
+          :aria-label="localize('Volume do acompanhamento')"
+          :aria-valuetext="preferences.chordVolume + '%'"
+          :value="preferences.chordVolume"
+          :disabled="!preferences.playChords"
+          @input="preferences = { ...preferences, chordVolume: clampChordVolume(Number(($event.target as HTMLInputElement).value)) }" />
+        <span>{{ preferences.chordVolume }}%</span>
+      </label>
+      <button
         class="sc-btn sc-btn--filled"
         data-tour="play"
         :aria-label="playing ? 'Pausar' : 'Reproduzir'"
@@ -3895,7 +3929,7 @@ onMounted(() => {
               :maestro-output="maestroOutput && activeMaestro.length>0"
               :zoom="zoom"
               :selected="selected"
-              @select="move"
+              @select="moveAndHear"
               @error="fail"
               @saved="notify('PDF salvo em ' + $event)"
             />

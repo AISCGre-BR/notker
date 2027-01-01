@@ -364,6 +364,12 @@ Os tipos `Revision` e `Format` ficam em `notker::document`. O resultado da
 gravação reúne os textos em `files` e os avisos em `warnings`. Ao salvar
 uma coleção em GABC, cada peça ocupa uma posição de `files`.
 
+As alturas lidas respeitam `staff-lines` (quatro linhas por padrão: de
+`a` a `m`). `parse_staff_segments` e `next_staff_event` preservam tokens
+de alturas fora da pauta como eventos opacos; eles não viram notas
+renderizadas, selecionáveis ou tocáveis. O mapa de posições no GABC usa
+a mesma leitura, e uma pauta explícita de cinco linhas mantém `n` e `p`.
+
 ### Como editar uma nota
 
 O [exemplo executável](../examples/edit.rs) altera a segunda nota de `Ky(gh)`
@@ -600,6 +606,48 @@ No melisma, `[alt:…]` antecede a nota a que se aplica. O escape GABC
 `$(` e `$)` protege os parênteses na diretiva. `npm run test:chords` confere
 os índices na projeção, a ordem entre texto e glifos no Gregorio, SVG,
 PDF, transposição moderna e LuaLaTeX.
+
+A reprodução usa a mesma projeção declarativa: `Chord::voicing` resolve as
+alturas no Rust (semitons relativos ao dó 4), incluindo inversões, sétimas,
+extensões, suspensões, alterações e omissões. Qualidades ambíguas (por exemplo,
+`Calt` sem alterações especificadas) não geram harmonia inventada.
+`ui/usePlayback.ts` conserva a cifra efetiva até a próxima, usa a transposição
+do player, libera o acorde nas respirações e recupera o anterior ao iniciar
+um trecho. Acompanhamento uma oitava acima da realização original,
+sem alterar a melodia nem os intervalos da cifra. Não há alteração do GABC.
+
+`ui/playbackSamples.ts` carrega duas gravações de vogal “o” sustentada
+(VocalSet, dó grave e dó central do mesmo cantor) somente ao habilitar o
+áudio, sem fetch ou internet. No começo de cada frase ou trecho selecionado,
+o player escolhe uma gravação segundo os extremos de altura da frase,
+favorecendo o registro grave quando a alternativa requer transposição para
+baixo em excesso. A fonte escolhida é mantida até uma respiração, sem trocas
+de amostra no meio da frase. `AudioBufferSourceNode` mantém o sustento por
+loop e afina a gravação a partir da frequência fundamental medida.
+Entre notas de alturas diferentes sem pausa, `ui/usePlayback.ts` mantém a
+fonte vocal e o envelope ativos, ajustando a altura em até 12 ms.
+Nas notas iguais consecutivas, a repercussão prepara uma soltura até
+zero de até 28 ms ao final da primeira e um novo ataque de até 32 ms no
+pulso seguinte, sem acrescentar tempo à duração ou reiniciar o buffer.
+Nas barras com respiração e no fim do trecho, a voz encerra com envelope
+de soltura suave; a audição de uma nota escolhe o registro pela altura, e
+os sons sobrepostos continuam independentes. As gravações têm licença CC BY 4.0; créditos, fonte, blob e
+licença em [ui/audio/NOTICE.txt](../ui/audio/NOTICE.txt), também em **Sobre o
+Notker**. `tools/preparar-amostras.py` reproduz os recortes das notas isoladas,
+normalização de ganho, medição da altura e crossfade do loop a partir do
+WAV original. `ui/playbackTimbres.ts` sintetiza um único registro de órgão
+flautado, com fundamental dominante e poucos harmônicos; o ganho total de
+0,09 é dividido pelas vozes do acorde (+20% sobre 0,075). O barramento de
+ganho do órgão é independente da voz e ajustável em tempo real (0–200%,
+padrão 100%, salvo em preferências). Mantém síntese vocal como fallback
+e seno se o WebView não suportar ondas personalizadas. A seleção explícita
+por mouse ou setas reutiliza a audição de notas editadas; a restauração e
+o avanço automático da reprodução não a disparam. `npm run test:drag` usa exercícios
+originais projetados pelo Rust, amostras reais e relógio/saída Web Audio
+simulados para conferir os timbres e a reprodução. `npm run test:startup`
+confere que as amostras não entram nos scripts iniciais. Esses ensaios não
+substituem testes auditivos e de latência na janela desktop.
+
 Na pasta exportada, execute os três comandos abaixo.
 
 ```sh

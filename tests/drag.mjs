@@ -48,6 +48,10 @@ const freshPaths = freshSources.map((text, i) => {
   writeFileSync(path, text)
   return path
 })
+const playbackPath = dir + '/cifras-audio.gabc'
+writeFileSync(playbackPath, String.raw`%%
+(c4) A(g) B<alt>\NotkerCifra{C/E}</alt>(gh[alt:\NotkerCifra{G7$(♭9$)}]/ij) (:) C(h.) D<alt>\NotkerCifra{Calt}</alt>(g) E(g) F<alt>\NotkerCifra{Dm}</alt>(h) (::)
+`)
 const sources = [
   ...files,
   'examples/glifos.gabc',
@@ -58,6 +62,7 @@ const sources = [
   'examples/quilisma-porrectus.gabc',
   ...freshPaths,
   'examples/edicao-07-nabc.gabc',
+  playbackPath,
   'examples/edicao-02-nabc.gabc',
 ]
 const pages = execFileSync(
@@ -69,7 +74,7 @@ const pages = execFileSync(
   .split('\n')
   .map((line) => JSON.parse(line))
 
-const [original, up, down, ledger, study, lab, inserted, barred, lines, bass, emptyScore, startedScore, addedScore, shapedScore, aligned, nabc] = pages.map(
+const [original, up, down, ledger, study, lab, inserted, barred, lines, bass, emptyScore, startedScore, addedScore, shapedScore, aligned, playbackScore, nabc] = pages.map(
   ([page]) => page,
 )
 const positions = new Map(sources.map((path, i) => [readFileSync(path, 'utf8'), pages[i][1]]))
@@ -226,7 +231,7 @@ globalThis.AudioContext = class {
   }
   createOscillator() {
     return {
-      frequency: {},
+      frequency: { setValueAtTime() {}, linearRampToValueAtTime() {} },
       connect(v) {
         return v
       },
@@ -489,10 +494,12 @@ await tabAction('appearance')
 assert(ribbonAction('appearance.spacing'))
 await tabAction('study')
 assert(!ribbonAction('play.rhythm'))
+assert(ribbonAction('play.chords').attrs.disabled)
 const listenMenu=find((a,n)=>a['aria-haspopup']==='menu'&&n.text==='Ouvir',byClass('menubar'))
 listenMenu.attrs.onClick({detail:1})
 await tick()
 assert(!find(a=>a['data-action-id']==='play.rhythm'))
+assert(find((a,n)=>a.role==='menuitemcheckbox'&&n.children[1]?.text==='Tocar cifras'))
 assert(!find((a,n)=>n.text?.includes('Interpretação rítmica'),byClass('menubar')))
 listenMenu.attrs.onClick({detail:1})
 await tick()
@@ -717,10 +724,14 @@ assert.equal(capture, undefined)
 assert.deepEqual(edits, [])
 // Arraste uma nota diferente da seleção atual. Atrase uma prévia e faça
 // várias mudanças de altura: só a última entra na fila, sem mostrar a antiga.
+const beforeClickTone = tones.length
 fire('Pointerdown', point(0))
 fire('Pointerup', point(0))
 await tick()
 assert.equal(byClass('selected').attrs['data-note'], 0)
+assert.equal(tones.length, beforeClickTone + 1)
+assert(Math.abs(tones.at(-1) - 261.63 * 2 ** (original.groups.flatMap(g=>g.symbols).find(s=>s.kind==='note').semitones / 12)) < 0.1)
+const beforeDragTone = tones.length
 fire('Pointerdown', p)
 const previewCount = previews.length
 fire('Pointermove', p, 2)
@@ -738,13 +749,13 @@ assert.equal(previews.length, previewCount + 2, 'apenas a última altura precisa
 assert(byClass('projected'))
 assert(point(1).clientY < p.clientY)
 assert.deepEqual(edits, [])
-assert.deepEqual(tones, [])
+assert.equal(tones.length, beforeDragTone)
 assert.deepEqual(previews.at(-1), { piece: 0, group: 1, index: 1, delta: 1 })
 fire('Pointerup', p, 1)
 await tick()
 assert.deepEqual(edits, [{ piece: 0, index: 1, edit: { type: 'step', value: 1 } }])
-assert.equal(tones.length, 1)
-assert(Math.abs(tones[0] - 493.89) < 0.1)
+assert.equal(tones.length, beforeDragTone + 1)
+assert(Math.abs(tones.at(-1) - 493.89) < 0.1)
 action('Desfazer')
 await tick()
 assert.deepEqual(point(1), p)
@@ -862,7 +873,6 @@ for (const [name, sign] of [
   await key('Escape')
 }
 assert.equal(commands.length, countBefore + 14)
-assert.equal(tones.length, 1)
 function context(index) {
   find((a) => a['data-note'] === index).parent.attrs.onContextmenu({
     preventDefault() {},
@@ -4073,7 +4083,7 @@ const chordInvoke=window.__TAURI_INTERNALS__.invoke
 window.__TAURI_INTERNALS__.invoke=async(command,args)=>{
   if (command === 'change_score' && args.operation?.kind === 'chord') {
     chordCalls.push(args.operation)
-    const chord = { text: 'G7(♭9)', prefix: String.raw`\NotkerCifra{G7$(♭9$)}`, rubric: 'Solo' }
+    const chord = { text: 'G7(♭9)', prefix: String.raw`\NotkerCifra{G7$(♭9$)}`, rubric: 'Solo', voicing: [-5, -1, 2, 5, 8] }
     chordPage = {
       ...chordPage,
       groups: chordPage.groups.map((g) => ({
@@ -4090,7 +4100,7 @@ window.__TAURI_INTERNALS__.invoke=async(command,args)=>{
     chordPage={...chordPage,groups:chordPage.groups.map((g,i)=>i===args.group?{
       ...g,
       lyric:g.lyric+String.raw`<alt>\NotkerCifra{C♯m7/G♯}</alt>`,
-      chord:{text:'C♯m7/G♯',prefix:String.raw`\NotkerCifra{C♯m7/G♯}`,rubric:''},
+      chord:{text:'C♯m7/G♯',prefix:String.raw`\NotkerCifra{C♯m7/G♯}`,rubric:'',voicing:[-16,-11,-8,-1]},
     }:g)}
     return view(chordPage)
   }
@@ -4114,8 +4124,37 @@ assert.equal(chordCalls[0].value,'C#m7/G#')
 assert(chordPage.groups[chordCalls[0].group].symbols.some(s=>s.kind==='note'))
 assert(find(a=>a['data-erase']==='chord:'+chordCalls[0].group,chordRoot))
 assert(!chordForm())
+const chordListenMenu = find((a,n)=>a['aria-haspopup']==='menu'&&n.text==='Ouvir', chordRoot)
+chordListenMenu.attrs.onClick({detail:1})
+await tick()
+const playableChordAction = () => find((a,n)=>a.role==='menuitemcheckbox'&&n.children[1]?.text==='Tocar cifras', chordRoot)
+assert(playableChordAction() && !playableChordAction().attrs.disabled)
+const chordPlayerButton = () => find(a=>a['data-action-id']==='play.chords'&&a['aria-label']==='Tocar cifras', chordRoot)
+assert(chordPlayerButton())
+assert.equal(playableChordAction().attrs['aria-checked'], true)
+assert.equal(chordPlayerButton().attrs['aria-pressed'], true)
+const volumeSlider = () => find(a=>a.type==='range' && a['aria-label']==='Volume do acompanhamento',chordRoot)
+assert.equal(volumeSlider().attrs.value, 100)
+volumeSlider().attrs.onInput({target:{value:'125'}})
+await tick()
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).chordVolume, 125)
+playableChordAction().attrs.onClick()
+await tick()
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).playChords, false)
+assert.equal(chordPlayerButton().attrs['aria-pressed'], false)
+assert(volumeSlider().attrs.disabled)
+chordPlayerButton().attrs.onClick()
+await tick()
+assert.equal(JSON.parse(initialStore.get('notker.preferences')).playChords, true)
+chordListenMenu.attrs.onClick({detail:1})
+await tick()
+assert.equal(playableChordAction().attrs['aria-checked'], true)
+chordListenMenu.attrs.onClick({detail:1})
+await tick()
 // A segunda nota do mesmo melisma usa uma diretiva dentro da música.
+const beforeArrow = tones.length
 await key('ArrowRight')
+assert.equal(tones.length, beforeArrow + 1)
 assert(find((a) => a['data-note'] === 1 && a.class.includes('selected'), chordRoot))
 chordCommand.attrs.onClick()
 await tick()
@@ -4288,6 +4327,306 @@ transpose.value = -12
 await player.toggle({ first: 1, last: 1 })
 assert(Math.abs(tones.at(-1) - 146.83) < 0.1)
 player.stop()
+
+// A projeção real resolve as cifras escritas, inclusive uma mudança interna.
+{
+const projectedNotes = playbackScore.groups.flatMap(g => g.symbols.filter(s => s.kind === 'note'))
+const harmonies = breathing.chordTimeline(playbackScore.groups)
+assert.equal(harmonies.has(0), false)
+assert.deepEqual(harmonies.get(1), [-20, -12, -5])
+assert.deepEqual(harmonies.get(2), harmonies.get(1))
+assert.deepEqual(harmonies.get(3), [-5, -1, 2, 5, 8])
+assert.deepEqual(harmonies.get(4), harmonies.get(3))
+assert.deepEqual(harmonies.get(5), harmonies.get(3))
+assert.equal(harmonies.has(6), false)
+assert.equal(harmonies.has(7), false)
+assert.deepEqual(harmonies.get(8), [-10, -7, -3])
+
+// Relógio de áudio independente dos timers e instrumentação de ondas periódicas.
+const audioNodes = [], waves = [], tasks = new Map()
+let time = 0, serial = 0
+const realClear = globalThis.clearTimeout
+const oldAudio = globalThis.AudioContext
+globalThis.setTimeout = (run, ms) => (tasks.set(++serial, { run, at: time + ms / 1000 }), serial)
+globalThis.clearTimeout = id => tasks.delete(id)
+const parameter = () => ({ value: 0, ramps: [], setValueAtTime() {}, linearRampToValueAtTime(value, time) { this.ramps.push({ value, time }) } })
+globalThis.AudioContext = class {
+  get currentTime() { return time }
+  sampleRate = 48000
+  destination = {}
+  async resume() {}
+  createGain() { return { gain: parameter(), connect(output) { this.output = output }, disconnect() {} } }
+  createPeriodicWave(real, imaginary) {
+    const wave = { real: [...real], imaginary: [...imaginary] }
+    waves.push(wave)
+    return wave
+  }
+  createOscillator() {
+    const node = {
+      frequency: parameter(), detune: parameter(), wave: null, end: Infinity,
+      setPeriodicWave(wave) { this.wave = wave },
+      connect(v) { this.volume = v; return v }, disconnect() {},
+      start(at) { this.startTime = at; audioNodes.push(this) },
+      stop(at = time) { this.end = at },
+    }
+    return node
+  }
+}
+const advance = () => {
+  const [id, task] = tasks.entries().next().value
+  time = task.at
+  for (const n of audioNodes)
+    if (n.end <= time && !n.ended) { n.ended = true; n.onended?.() }
+  tasks.delete(id)
+  task.run()
+}
+const pitchOf = n => Math.round(12 * Math.log2(n.frequency.value / 261.63))
+const started = at => audioNodes.filter(n => n.startTime === at)
+const organVolume = ref(1)
+const enabledChords = ref(true), shift = ref(0), playbackNotes = shallowRef(projectedNotes)
+const accompaniment = breathing.usePlayback(playbackNotes, () => playbackScore.groups, ref(0), shift, 60, () => false, () => enabledChords.value, () => organVolume.value)
+assert(accompaniment.canPlayChords.value)
+await accompaniment.toggle({ first: 0, last: 8 })
+assert.equal(started(0).length, 1) // sem cifra anterior
+advance()
+const firstVoice = started(0)[0]
+const firstOrgan = started(1)
+assert.deepEqual(firstOrgan.map(pitchOf), harmonies.get(1).map(p => p + 12))
+assert(firstOrgan.every(n => n.end === 2.25)) // limite se a UI parar de avançar
+const organBus = firstOrgan[0].volume.output
+assert.equal(organBus.gain.value, 1)
+assert(firstOrgan.every(n => n.volume.output === organBus))
+assert.notEqual(firstVoice.volume.output, organBus)
+organVolume.value = 1.4
+assert.equal(organBus.gain.value, 1.4) // ajusta acorde já sustentado
+organVolume.value = 0
+assert.equal(organBus.gain.value, 0)
+organVolume.value = 1
+assert.notDeepEqual(firstVoice.wave.imaginary, firstOrgan[0].wave.imaginary)
+assert(waves.every(w => w.imaginary[0] === 0 && w.imaginary.every(Number.isFinite)))
+// Um único registro flautado: fundamental dominante, sem mistura brilhante.
+assert(firstOrgan.every(n => n.wave.imaginary[1] === 1
+  && n.wave.imaginary.slice(2).every(v => Math.abs(v) < 0.07)))
+assert(Math.abs(firstOrgan.reduce((sum, n) => sum + n.volume.gain.ramps[0].value, 0) - 0.09) < 1e-8)
+advance()
+assert.equal(started(2).length, 0) // voz e órgão sem reataque
+assert(firstOrgan.every(n => n.end === 3.25))
+advance()
+assert.deepEqual(started(3).map(pitchOf), harmonies.get(3).map(p => p + 12))
+assert(firstOrgan.every(n => n.end <= 3.04))
+const secondOrgan = started(3)
+advance()
+assert.equal(started(4).length, 0)
+assert.equal(firstVoice.end, 5) // a voz respira junto com o órgão
+assert(secondOrgan.every(n => n.end === 5)) // pausa de maior até o tempo 6
+advance()
+assert.equal(time, 6)
+assert.deepEqual(started(6).slice(1).map(pitchOf), harmonies.get(5).map(p => p + 12))
+const secondVoice = started(6)[0]
+assert(secondVoice.end === 8.25) // mora, com margem de segurança para continuidade
+advance()
+assert.equal(time, 8)
+assert.equal(started(8).length, 0) // cifra não interpretável não inventa acorde, voz contínua
+advance()
+assert.equal(started(9).length, 0)
+advance()
+assert.deepEqual(started(10).map(pitchOf), harmonies.get(8).map(p => p + 12))
+advance()
+assert(!accompaniment.playing.value)
+assert.equal(tasks.size, 0)
+
+// Seleção no meio do melisma recupera a cifra anterior e transpõe todas as vozes.
+shift.value = 2
+const beforeRange = audioNodes.length
+await accompaniment.toggle({ first: 2, last: 3 })
+assert.deepEqual(audioNodes.slice(beforeRange + 1).map(pitchOf), harmonies.get(2).map(p => p + 14))
+enabledChords.value = false
+assert(audioNodes.slice(beforeRange + 1).every(n => n.end === time))
+advance()
+assert.equal(audioNodes.filter(n => n.startTime === time).length, 0)
+accompaniment.stop()
+assert.equal(tasks.size, 0)
+assert(audioNodes.every(n => n.end <= time))
+enabledChords.value = true
+const beforeStop = audioNodes.length
+await accompaniment.toggle({ first: 3, last: 3 })
+assert.equal(audioNodes.length, beforeStop + 1 + harmonies.get(3).length)
+accompaniment.stop()
+assert(audioNodes.slice(beforeStop).every(n => n.end === time))
+// Edição/abertura invalida a reprodução de ambos os timbres.
+await accompaniment.toggle({ first: 1, last: 3 })
+playbackNotes.value = []
+assert(!accompaniment.playing.value && tasks.size === 0)
+assert(audioNodes.every(n => n.end <= time))
+// WebView sem ondas personalizadas: ainda toca ambos os instrumentos.
+const FullAudio = globalThis.AudioContext
+globalThis.AudioContext = class extends FullAudio { createPeriodicWave = undefined }
+const fallback = breathing.usePlayback(shallowRef(projectedNotes), () => playbackScore.groups, ref(1), ref(0), 60, () => false, () => true)
+const beforeFallback = audioNodes.length
+await fallback.toggle({ first: 1, last: 1 })
+assert.equal(audioNodes[beforeFallback].type, 'sine')
+assert(audioNodes.slice(beforeFallback + 1).every(n => n.type === 'sine'))
+fallback.stop()
+// WebView com AudioBuffer: dois registros da mesma vogal, afinados, com loop.
+// O órgão é sintetizado e permanece exatamente uma oitava acima.
+const decoded = []
+globalThis.AudioContext = class extends FullAudio {
+  async decodeAudioData(bytes) {
+    const header = new DataView(bytes)
+    assert.equal(header.getUint32(0), 0x52494646) // RIFF
+    assert.equal(header.getUint32(8), 0x57415645) // WAVE
+    assert.equal(header.getUint16(22, true), 1)
+    const rate = header.getUint32(24, true)
+    assert.equal(rate, 24000)
+    const samples = new Int16Array(bytes, 44)
+    const rms = Math.sqrt(samples.slice(rate * 0.4).reduce((acc, x) => acc + (x / 32768) ** 2, 0) / (samples.length - rate * 0.4))
+    assert(rms >= 0.18 && rms <= 0.24, rms)
+    const root = [-11.804, 0.104][decoded.length % 2]
+    // Check that the actual recorded waveform agrees with its tuning metadata.
+    const period = rate / (261.63 * 2 ** (root / 12))
+    const at = Math.round(rate * 0.55), frames = Math.round(rate * 0.16)
+    const corr = lag => {
+      let ab = 0, aa = 0, bb = 0
+      for (let i = at; i < at + frames; i++) {
+        const a = samples[i], b = samples[i + lag]
+        ab += a*b; aa += a*a; bb += b*b
+      }
+      return ab / Math.sqrt(aa*bb)
+    }
+    const lags = Array.from({ length: Math.ceil(period * 0.2) + 1 },
+      (_, i) => Math.round(period * 0.9) + i)
+    const best = lags.reduce((a, b) => corr(a) > corr(b) ? a : b)
+    assert(Math.abs(12 * Math.log2(period / best)) < 0.5, 'Afinação da amostra')
+    assert(corr(best) > 0.9, 'Vogal sustentada')
+    const buffer = { duration: samples.length / rate, root }
+    decoded.push(buffer)
+    return buffer
+  }
+  createBufferSource() {
+    return {
+      playbackRate: parameter(), detune: parameter(), end: Infinity, loop: false,
+      connect(v) { this.volume = v; return v }, disconnect() {},
+      start(at) { this.startTime = at; audioNodes.push(this) },
+      stop(at = time) { this.end = at },
+    }
+  }
+}
+const sampleSelection = ref(1), sampleShift = ref(-12)
+const sampled = breathing.usePlayback(shallowRef(projectedNotes), () => playbackScore.groups, sampleSelection, sampleShift, 60, () => false, () => true)
+const beforeSample = audioNodes.length
+await sampled.toggle({ first: 1, last: 2 })
+assert.equal(decoded.length, 2)
+const sources = audioNodes.slice(beforeSample)
+const vocals = sources.filter(n => n.buffer), organs = sources.filter(n => !n.buffer)
+assert.equal(organs.length, 3)
+assert.equal(vocals.length, 1)
+assert(vocals.every(n => n.loop && n.loopStart === 0.4 && n.loopEnd === n.buffer.duration))
+const samplePitch = n => Math.round(n.buffer.root + 12 * Math.log2(n.playbackRate.value))
+assert(vocals.every(n => samplePitch(n) === projectedNotes[1].semitones - 12))
+assert.deepEqual(organs.map(pitchOf), harmonies.get(1)) // -12 do tom, +12 do órgão
+assert(Math.abs(vocals.reduce((sum, n) => sum + n.volume.gain.ramps[0].value ** 2, 0) - 0.25) < 1e-8)
+assert(Math.abs(organs.reduce((sum, n) => sum + n.volume.gain.ramps[0].value, 0) - 0.09) < 1e-8)
+advance()
+assert.equal(audioNodes.slice(beforeSample).filter(n => !n.buffer).length, 3) // sem reataque do órgão
+assert.equal(audioNodes.slice(beforeSample).filter(n => n.buffer).length, 1) // nem da voz
+sampled.stop()
+assert(sources.every(n => n.end <= time))
+await sampled.toggle({ first: 1, last: 1 })
+assert.equal(decoded.length, 2)
+sampled.stop()
+// Na audição isolada, o registro grave evita baixar demais a amostra de dó central.
+for (const semitones of [-19, -7, -5, 0, 12]) {
+  sampleShift.value = semitones - projectedNotes[1].semitones
+  const start = audioNodes.length
+  await sampled.audition(Promise.resolve(projectedNotes[1]))
+  const layers = audioNodes.slice(start)
+  assert.equal(layers.length, 1)
+  assert.equal(layers[0].buffer, decoded[semitones <= -5 ? 0 : 1])
+  assert.equal(samplePitch(layers[0]), semitones)
+  sampled.stop()
+}
+
+// Fá3–sol3, nota repetida, barra mínima sem pausa, barra maior com pausa.
+// Um único buffer por frase, escolhido pelo registro de todas as notas;
+// repercussão real nas notas iguais e legato nas alturas diferentes.
+const legatoNotes = shallowRef([-7, -5, -5, -3, 7, 5].map((semitones, index) => ({ index, semitones, kind: 'note' })))
+const legatoGroups = () => [{ symbols: [
+  legatoNotes.value[0], { kind: 'division', sign: ',' },
+  legatoNotes.value[1], legatoNotes.value[2], legatoNotes.value[3],
+  { kind: 'division', sign: ':' },
+  legatoNotes.value[4], legatoNotes.value[5],
+] }]
+const legato = breathing.usePlayback(legatoNotes, legatoGroups, ref(0), ref(0), 60)
+const beforeLegato = audioNodes.length, legatoStart = time
+await legato.toggle({ first: 0, last: 5 })
+assert.equal(decoded.length, 4) // duas decodificações em cada contexto
+const held = audioNodes[beforeLegato]
+assert.equal(samplePitch(held), -7)
+assert.equal(held.buffer, decoded[2]) // frase grave usa C3
+assert.equal(held.end, legatoStart + 1.25)
+assert.deepEqual(held.volume.gain.ramps.map(r => r.value), [0.5])
+advance()
+assert.equal(audioNodes.length, beforeLegato + 1)
+assert.equal(held.end, legatoStart + 2.25)
+assert.equal(Math.round(held.buffer.root + 12 * Math.log2(held.playbackRate.ramps.at(-1).value)), -5)
+assert(Math.abs(held.playbackRate.ramps.at(-1).time - (legatoStart + 1.012)) < 1e-8)
+// Nenhum novo ataque ao chegar ao sol; a soltura é preparada apenas
+// no final deste sol, para a nota igual seguinte.
+assert.deepEqual(held.volume.gain.ramps.map(r => r.value), [0.5, 0])
+assert.equal(held.volume.gain.ramps.at(-1).time, legatoStart + 2)
+advance()
+assert.equal(audioNodes.length, beforeLegato + 1)
+assert.deepEqual(held.volume.gain.ramps.map(r => r.value), [0.5, 0, 0.5])
+assert(Math.abs(held.volume.gain.ramps.at(-1).time - (legatoStart + 2.032)) < 1e-8) // reataque no pulso
+assert.equal(held.buffer, decoded[2])
+advance()
+assert.equal(held.end, legatoStart + 4)
+assert.equal(held.buffer, decoded[2]) // lá isolado escolheria C4, mas a frase conserva C3
+assert.deepEqual(held.volume.gain.ramps.map(r => r.value), [0.5, 0, 0.5, 0])
+assert.equal(held.volume.gain.ramps.at(-1).value, 0)
+assert.equal(held.volume.gain.ramps.at(-1).time, legatoStart + 4)
+advance()
+assert.equal(time, legatoStart + 5) // um tempo de respiração
+assert.equal(audioNodes.length, beforeLegato + 2)
+const nextVoice = audioNodes.at(-1)
+assert.equal(nextVoice.buffer, decoded[3]) // só troca na respiração
+assert.notEqual(nextVoice.buffer, held.buffer)
+assert.equal(samplePitch(nextVoice), 7)
+advance()
+assert.equal(audioNodes.length, beforeLegato + 2)
+assert.equal(nextVoice.end, legatoStart + 7)
+assert.equal(nextVoice.volume.gain.ramps.at(-1).value, 0)
+advance()
+assert(!legato.playing.value && tasks.size === 0)
+assert(audioNodes.slice(beforeLegato).every(n => n.end <= time))
+const onlyHigh = audioNodes.length
+await legato.toggle({ first: 3, last: 3 }) // só lá: não herda a decisão da frase inteira
+assert.equal(audioNodes[onlyHigh].buffer, decoded[3])
+legato.stop()
+
+// Notas sobrepostas ainda soam simultaneamente sem interromper a voz principal.
+const overlayNotes = shallowRef([
+  { index: 0, semitones: 0, overlay: true }, { index: 1, semitones: 7 },
+  { index: 2, semitones: 2 },
+])
+const overlayPlayer = breathing.usePlayback(overlayNotes, () => [], ref(0), ref(0), 60)
+const overlayStart = audioNodes.length
+await overlayPlayer.toggle({ first: 0, last: 2 })
+const [main, extra] = audioNodes.slice(overlayStart)
+assert.equal(main.startTime, extra.startTime)
+assert.equal(main.buffer, extra.buffer)
+assert.equal(samplePitch(main), 0)
+assert.equal(samplePitch(extra), 7)
+advance()
+assert.equal(audioNodes.length, overlayStart + 2)
+assert.equal(Math.round(main.buffer.root + 12 * Math.log2(main.playbackRate.ramps.at(-1).value)), 2)
+advance()
+assert(!overlayPlayer.playing.value)
+globalThis.AudioContext = oldAudio
+globalThis.setTimeout = realTimeout
+globalThis.clearTimeout = realClear
+console.log('Áudio: síntese distinta, cifras por nota/sílaba, inversões, sustentação, pausas, seleção, transposição, parada e fallback conferidos.')
+}
 
 console.log('Criação da partitura, rascunho inicial, PDF (cancelar e gravar), LaTeX e reabertura verificados.')
 console.log('Também verificados: entrada em GABC, quebras, sinais em trechos, modos, metadados, anotações e busca regex.')

@@ -617,3 +617,18 @@ aside > .sc-panel__head > .sc-panel__title {
 
 .maestro-workspace, .maestro-workspace .sheet, .maestro-workspace .sheet * { cursor: crosshair !important; }
 .maestro-workspace { touch-action: none; }
+
+.chord-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.chord-volume input { width: 66px; margin: 0; accent-color: var(--ink); }
+.chord-volume span { min-width: 3ch; text-align: right; }
+@media (max-width: 1000px) {
+  .chord-volume input { width: 48px; }
+  .chord-volume span { display: none; }
+}

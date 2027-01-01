@@ -99,7 +99,7 @@ function toggleAuthor(checked: boolean) {
     </label>
   </div>
   <label v-else-if="section === 'sound'" class="preference-row">
-    <span>{{ t('Ouvir a nota ao editar') }}<small>{{ t('Ao inserir uma nota ou mudar a altura.') }}</small></span>
+    <span>{{ t('Ouvir a nota ao editar') }}<small>{{ t('Ao selecionar ou inserir uma nota ou mudar a altura.') }}</small></span>
     <input type="checkbox" name="audition" :checked="preferences.audition"
       @change="set({ audition: ($event.target as HTMLInputElement).checked })" />
   </label>

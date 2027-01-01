@@ -109,6 +109,7 @@ impl Piece<'_> {
             ..Score::default()
         };
         let nabc_lines = score.nabc_lines();
+        let staff_lines = score.staff_lines();
         let mut lyrics = self.lyrics.into_iter().peekable();
         let mut boundary = Boundary::Word;
         let mut anchors = BTreeMap::new();
@@ -144,7 +145,7 @@ impl Piece<'_> {
                 line,
                 lyric,
                 before,
-                segments: music::parse_segments(notes, nabc_lines),
+                segments: music::parse_staff_segments(notes, nabc_lines, staff_lines),
             });
         }
         attach_comments(&mut score, self.body_comments, &anchors);

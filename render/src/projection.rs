@@ -39,6 +39,9 @@ pub struct ChordView {
     pub text: String,
     pub prefix: String,
     pub rubric: String,
+    /// Semitons relativos ao dó 4, calculados pelo modelo musical.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub voicing: Option<Vec<i16>>,
 }
 
 #[derive(PartialEq)]
@@ -348,7 +351,7 @@ impl From<&Score> for Page {
                 lyric: group.lyric.clone().unwrap_or_default(),
                 chord: group.lyric.as_deref().and_then(|lyric| {
                     let a = notker::chords::annotation_in_lyric(lyric)?;
-                    Some(ChordView { text: a.chord.to_string(), prefix: a.prefix.into(), rubric: a.rubric.into() })
+                    Some(ChordView { text: a.chord.to_string(), prefix: a.prefix.into(), rubric: a.rubric.into(), voicing: a.chord.voicing() })
                 }),
                 joined: group.before == Boundary::Continue,
                 symbols: {
@@ -364,6 +367,7 @@ impl From<&Score> for Page {
                                     text: a.chord.to_string(),
                                     prefix: a.prefix.into(),
                                     rubric: a.rubric.into(),
+                                    voicing: a.chord.voicing(),
                                 });
                             }
                             note.extras.push(format!("[alt:{}]", directive.text));
@@ -522,6 +526,22 @@ mod tests {
                 (6, None),
             ]
         );
+    }
+
+    #[test]
+    fn projection_omits_out_of_staff_notes_without_renumbering_valid_notes() {
+        let document = Format::Gabc.parse("%%\n(c4) A(nopq) B(mng)").unwrap();
+        let page = Page::from(document.scores().next().unwrap());
+        let notes = page
+            .groups
+            .iter()
+            .flat_map(|g| &g.symbols)
+            .filter_map(|s| match s {
+                Symbol::Note(n) => Some((n.index, n.position)),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(notes, [(0, 'm'), (1, 'g')]);
     }
 
     #[test]

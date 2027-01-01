@@ -10,6 +10,11 @@ pub fn parse_segments(text: &str, nabc_lines: usize) -> Vec<Segment> {
     parse_fields(split_fields(text), nabc_lines)
 }
 
+/// Interpreta música de uma partitura, respeitando o número de linhas.
+pub fn parse_staff_segments(text: &str, nabc_lines: usize, staff_lines: u8) -> Vec<Segment> {
+    parse_staff_fields(split_fields(text), nabc_lines, staff_lines)
+}
+
 pub(crate) fn split_fields(text: &str) -> impl Iterator<Item = &str> {
     let mut escaped = false;
     text.split(move |ch| {
@@ -26,6 +31,14 @@ pub fn parse_fields<'a>(
     fields: impl IntoIterator<Item = &'a str>,
     nabc_lines: usize,
 ) -> Vec<Segment> {
+    parse_staff_fields(fields, nabc_lines, 5)
+}
+
+pub fn parse_staff_fields<'a>(
+    fields: impl IntoIterator<Item = &'a str>,
+    nabc_lines: usize,
+    staff_lines: u8,
+) -> Vec<Segment> {
     let mut fields = fields.into_iter();
     let mut segments = Vec::new();
     let count = if nabc_lines == 0 {
@@ -34,7 +47,13 @@ pub fn parse_fields<'a>(
         nabc_lines
     };
     while let Some(notes) = fields.next() {
-        let events = parse_events(notes);
+        let mut events = Vec::new();
+        let mut rest = notes;
+        while !rest.is_empty() {
+            let (event, tail) = next_staff_event(rest, staff_lines);
+            events.push(event);
+            rest = tail;
+        }
         let nabc = fields.by_ref().take(count).map(str::to_owned).collect();
         segments.push(Segment { events, nabc });
     }
@@ -62,6 +81,24 @@ pub fn parse_events(mut text: &str) -> Vec<Event> {
         text = rest;
     }
     events
+}
+
+/// Uma altura fora da pauta não é música executável. Mantém a grafia
+/// integral (inclusive sufixos) para corrigir no código ou trocar a pauta.
+pub(crate) fn next_staff_event(text: &str, staff_lines: u8) -> (Event, &str) {
+    let (event, rest) = next_event(text);
+    let position = match &event {
+        Event::Note(note) => Some(note.position),
+        Event::Accidental { position, .. } | Event::Custos(Custos::Manual(position)) => {
+            Some(*position)
+        }
+        _ => None,
+    };
+    if position.is_some_and(|p| p.step(0, staff_lines).is_none()) {
+        (Event::Opaque(text[..text.len() - rest.len()].into()), rest)
+    } else {
+        (event, rest)
+    }
 }
 
 pub(crate) fn next_event(text: &str) -> (Event, &str) {

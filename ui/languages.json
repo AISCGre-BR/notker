@@ -667,9 +667,13 @@
     "Play notes while editing",
     "Ascolta le note durante la modifica"
   ],
-  "Ao inserir uma nota ou mudar a altura.": [
-    "When adding or moving a note.",
-    "Quando si inserisce o si sposta una nota."
+  "Ao selecionar ou inserir uma nota ou mudar a altura.": [
+    "When selecting, adding or moving a note.",
+    "Quando si seleziona, inserisce o sposta una nota."
+  ],
+  "Volume do acompanhamento": [
+    "Accompaniment volume",
+    "Volume dell’accompagnamento"
   ],
   "Andamento padrão, em BPM": [
     "Default tempo in BPM",
@@ -2718,6 +2722,22 @@
   "Inserir NABC": [
     "Insert NABC",
     "Inserisci NABC"
+  ],
+  "Licença e créditos das amostras sonoras": [
+    "Audio sample license and credits",
+    "Licenza e crediti dei campioni sonori"
+  ],
+  "Tocar cifras": [
+    "Play chords",
+    "Suona accordi"
+  ],
+  "Nenhuma cifra reproduzível nesta peça.": [
+    "No playable chords in this piece.",
+    "Nessun accordo riproducibile in questo brano."
+  ],
+  "Acompanhamento de órgão": [
+    "Organ accompaniment",
+    "Accompagnamento d'organo"
   ],
   "Reprodução": [
     "Playback",

@@ -36,7 +36,7 @@ frente com exemplos locais autorizados, sem distribuir cópias de cantos de terc
 
 | ID | Dependência | Entrega e verificação |
 | --- | --- | --- |
-| [ ] L7a | L7, cifras por nota | Acrescentar **Tocar cifras** em Ouvir. Usar somente as cifras escritas, respeitar inversões, extensões, transposição, pausas e troca no meio de um melisma. Testar início no meio de uma seleção, parada e ausência de cifras. |
+| [ ] L7a | L7, cifras por nota | Implementado; teste auditivo desktop pendente. **Tocar cifras** em Ouvir, aba Estudo e ao lado de Reproduzir; ativa por padrão para preferências novas e órgão uma oitava acima da realização inicial. Usar somente as cifras escritas, respeitar inversões, extensões, transposição, pausas e troca no meio de um melisma. Testar início no meio de uma seleção, parada e ausência de cifras. |
 | [x] L14 | Exportador vetorial | Incorporar subconjuntos de fontes TrueType e CFF com os glifos compostos, preservando mapa Unicode, caracteres privados, licenças e GABC incorporado. Comparar tamanho, texto extraído e imagem das mesmas páginas com e sem subconjunto. |
 | [ ] L15 | E1 | **Prioridade de estabilidade:** gargalos de atualização Vue, inicialização e seleção corrigidos e medidos em ensaios locais; ainda investigar o travamento relatado pelo mantenedor em laptop Ryzen 7 com 32 GB de RAM. Medir abertura, paginação, zoom, seleção, arrasto, digitação e exportação no desktop com peças curtas, longas e Triplex. Registrar mediana, p95, quadros perdidos, memória, CPU/GPU, tempo na thread da UI e na distribuição/atualização do SVG. Separar medição de otimização; avaliar paralelização e GPU conforme a subseção abaixo, mantendo precisão de clique, fontes e saída vetorial. |
 | [ ] L16 | E2 | Implementado; aceite desktop pendente. Encaminhar arquivos externos pelo fluxo de abertura com confirmação de rascunhos. Conferir vários arquivos, cancelamento, tipos incompatíveis e arrastos internos no desktop. |
@@ -89,7 +89,7 @@ uma proposta, sujeita ao congelamento de funcionalidades e ao aceite desktop.
 | [ ] L19a | E2 | Implementado para a troca do tipo; aceite desktop pendente. Ao trocar/editar uma barra de divisão, manter selecionada a mesma barra na partitura e no painel lateral, mesmo após receber uma nova revisão do modelo. Usar identidade/posição musical estável, testar edições consecutivas, desfazer/refazer e seleção quando o elemento deixa de existir. |
 | [ ] L19b | L19a, tarefa 6 das barras | Encaminhamento contextual implementado para nota, NABC, controles e marcas; revisão dos demais alvos e aceite desktop pendentes. Tornar o painel lateral contextual ao elemento selecionado, tanto quanto possível mostrando primeiro somente as propriedades e ações relevantes. Clicar em uma nota/neuma quadrado abre seus controles; em neuma NABC abre o próprio neuma e sua família; em clave abre os controles de clave; em uma divisão abre os tipos de barra. Aplicar a mesma regra aos demais elementos selecionáveis. Reutilizar o painel e os comandos já existentes, sem um segundo menu concorrente; testar mudança de seleção, seleção múltipla, inserção versus edição, e preservação da navegação manual. |
 | [ ] L20 | G1–G3 | Rever a renderização de elisão tomando Gregorio 6.2.0 como referência. A gravura atual já aplica itálico reduzido; confirmar se não reproduz corretamente a elisão pretendida, usando exercícios mínimos originais e comparação visual. Corrigir desenho, largura e alinhamento nos dois renderizadores e na prévia/PDF/SVG, mantendo o GABC e os índices de edição. |
-| [ ] L22 | Player, licenças | Melhorar o timbre do player com uma voz simples que vocalize “oh”. Investigar uma voz do MuseScore ou alternativa open source, verificando a licença específica da amostra/banco de som, direitos de redistribuição, atribuição e compatibilidade com o Notker antes de incorporar qualquer áudio. O mantenedor se dispõe a gravar a própria voz, se necessário. Testar sustento, transposição, duração, pausas, latência e estabilidade da reprodução offline; manter fallback simples. |
+| [ ] L22 | Player, licenças | Implementado; teste auditivo desktop pendente. Duas gravações de vogal “o” do VocalSet (CC BY 4.0), carregadas localmente no primeiro uso do áudio e escolhidas por frase; órgão flautado sintetizado e suave, volume ajustável; audição por seleção, legato entre alturas distintas e repercussão em notas iguais. Preservar fallback simples e funcionamento offline. Conferir naturalidade da vogal, equilíbrio, latência e estabilidade na janela real. |
 | [ ] L23 | L22, roadmap futuro | Investigar síntese vocal com letra (sílabas reais, pronúncia latina e demais idiomas, melismas, duração e alturas). Não bloquear a 1.0 nem prometer um modelo ou tecnologia antes de avaliar licenças, qualidade, custo e funcionamento local. |
 
 **L15 — diagnóstico de desempenho e concorrência.** O relato do mantenedor
@@ -645,7 +645,7 @@ Pontos de entrada confirmados: `ui/preferences.ts`, `ui/WelcomeScreen.vue`,
 `selectBar`, `replaceDivision`, `createSyllables`, `pickedNabcTarget`),
 `src-tauri/src/files.rs` (`score_folder`), `ui/TextPanel.vue`,
 `ui/markup.ts`, `ui/layout.ts`, `ui/Sheet.vue`, `render/src/svg.rs`,
-`ui/usePlayback.ts` (player atualmente baseado em osciladores).
+`ui/usePlayback.ts` (player Web Audio) e `ui/playbackTimbres.ts` (síntese dos timbres).
 
 Verificar L17–L19 conforme tarefa 6, `npm run test:toolbar`,
 `npm run test:drag`, `npm run test:docs` e os testes de texto/edição
@@ -656,6 +656,154 @@ L15 exige medições no desktop, não apenas testes simulados.
 Fórum/comunicados oficiais, canal YouTube e extensões/plugins/marketplace
 também permanecem registrados em L4, L5 e L8, respectivamente. L8 continua
 expressamente para depois da 1.0.
+
+**Implementação L7a/L22 (31/12).** O modelo calcula a realização das cifras
+em `src/chords.rs` e a envia junto da projeção existente
+(`render/src/projection.rs`), não por uma segunda leitura GABC em TypeScript.
+O player mantém o acorde escrito até nova cifra; um símbolo não interpretável
+interrompe o acompanhamento sem gerar harmonias fictícias. A opção
+**Tocar cifras** é compartilhada entre menu, aba Estudo e busca de comandos,
+desativada por padrão e preservada nas preferências. O registro de órgão usa
+sustento entre notas, libera nas pausas e é silenciado ao parar, editar ou
+desativar o acompanhamento; a voz /o/ tem ataque, sustentação, soltura e vibrato
+discreto. Ambas acompanham a transposição do player. Os timbres são síntese
+original local (GPL-3.0-only do projeto), sem amostras/SoundFonts de terceiros.
+Fallback: seno para a voz e triângulo para órgão, em WebViews sem suporte
+à onda personalizada. L23 permanece fora do escopo (não há síntese de letra).
+Verificações concluídas: `NOTKER_INTERFACE_PRONTA=1 cargo test -p notker -p notker-desktop -p notker-render --locked --offline` (216 passaram, 10 ignorados);
+`npm run build`, `npm run test:chords`, `npm run test:drag`,
+`npm run test:toolbar`, `npm run test:traducao`, `npm run test:editor`,
+`npm run test:docs` e `git diff --check` passaram. O ensaio de áudio
+usa projeção Rust de exercício original e relógio Web Audio simulado;
+confere cifras de sílaba/nota, retomada, inversão, extensões, transposição,
+mora, pausa, sustentação, desligamento, ausência de cifras e fallback.
+Na preparação dos testes, corrigidos um símbolo de teste fora da sintaxe
+existente (`CmMaj7` → `Cmmaj7`), uma colisão de nomes JavaScript e a ordem
+dos arquivos de teste que deslocava a referência NABC. A compilação continua
+com aviso de chunks grandes; o ensaio de arrasto emite aviso de muitos
+listeners de teclado do ambiente simulado. Nenhuma falha no resultado final.
+Retomada: testar ouvido, equilíbrio entre voz/órgão, latência e pausas no
+WebKit/WebView2 real, inclusive com a rede desligada, antes de aceitar L7a/L22.
+
+**Retorno do mantenedor L7a/L22 (31/12).** A ausência inicial de órgão
+foi explicada pela opção de acompanhamento desmarcada; após ligar, o
+mantenedor relatou registro muito grave e pediu exatamente uma oitava acima
+da realização anterior. A opção agora aparece junto de Reproduzir e é
+habilitada por padrão nas novas preferências; preferências explícitas
+salvas (inclusive false) continuam válidas. O órgão sobe 12 semitons
+independentemente do tom, mantendo inversões e extensões. A melodia
+permanece na altura escolhida.
+
+Substituídos os timbres principais por seis amostras isoladas (C3, C4, C5)
+de Voice Oohs e Church Organ do FluidR3, via MIDI.js Soundfonts. A fonte
+original é MIT; os MP3 pré-renderizados são CC BY 3.0. Créditos e condições
+em `ui/audio/NOTICE.txt`, também disponíveis em Sobre o Notker.
+Os WAV mono foram normalizados e receberam crossfade no loop; a síntese
+anterior é o fallback. O acesso direto ao pacote Debian falhou por DNS
+restrito; as amostras licenciadas foram obtidas pelo repositório público
+MIDI.js Soundfonts, sem instalar bibliotecas. O script de preparação
+permite reproduzir esse processamento. As seis amostras somam cerca de
+432 KiB e ficam num módulo local sob demanda, sem modificar o CSP.
+Verificações: `npm run build`, `npm run test:startup`,
+`npm run test:drag`, `npm run test:toolbar`, `npm run test:editor`,
+`npm run test:docs`, `npm run test:traducao` e `git diff --check`
+passaram. O relógio Web Audio simulado conferiu leitura dos seis WAV,
+níveis RMS do sustento (aprox. 0,205–0,230), fontes com loop, cache de
+decodificação, transposição do órgão de +12 semitons separada da voz,
+intervalos, parada e fallback. O JS inicial não contém as amostras.
+Persistem os avisos de chunks do Vite e listeners do teste de arrasto.
+Retomada: ouvir ambos os timbres no desktop do mantenedor, confirmar
+equilíbrio, registro da cifra e sustento de notas longas.
+
+**Segundo retorno do mantenedor L22 (31/12).** O Church Organ com vários
+registros encobria a melodia e o Voice Oohs do FluidR3 não soava como a vogal
+pretendida. O banco aberto MS Basic 2.0 do MuseScore ainda utiliza FluidR3
+nos presets sem nova atribuição; Voice Oohs é um deles. Substituímos as
+seis amostras por três recortes de notas sustentadas de um único cantor
+do VocalSet 1.2 (m4, vogal /o/, CC BY 4.0), com afinação medida e sustento
+em loop. O arquivo fonte, blob, licença e processamento constam em
+`ui/audio/NOTICE.txt` e `tools/preparar-amostras.py`. O órgão agora usa um
+único registro flautado sintetizado, quase senoidal, com ganho total
+0,075 dividido pela quantidade de notas. Conserva-se exatamente o
+deslocamento de +12 semitons, sem alterar a melodia nem o GABC. As três
+amostras somam aproximadamente 179 KiB e continuam offline/sob demanda.
+`npm run build`, `npm run test:startup`, `npm run test:drag`,
+`npm run test:editor`, `npm run test:docs` e `git diff --check` passaram; permanecem o aviso
+de chunks do Vite e de listeners no teste de arrasto. O teste de áudio
+simulado verifica os WAV, afinação aproximada, RMS, loop, cache, órgão
+sintetizado, harmônicos fracos, ganho do acorde e transposição. Retomada:
+escuta na janela desktop para confirmar a vogal e o equilíbrio real.
+
+**Terceiro retorno do mantenedor L22/gravura (31/12).** Seleção explícita
+de nota por clique ou setas laterais reutiliza a audição de edição e
+respeita a preferência existente; barras, abertura de documento e avanço
+automático não disparam som adicional. Início assíncrono de audição
+obsoleta é invalidado nas novas ações. A voz mistura amostras adjacentes
+em uma faixa estreita em torno da fronteira de mudança de gravação
+(inclusive fá3–sol3), com pesos de potência constante e afinação comum.
+O órgão sobe de 0,075 para 0,09 (+20%); o slider junto de Cifras controla
+seu próprio barramento de ganho, de 0 a 200%, ajustando acordes já
+sustentados, com persistência e sem mudar a altura. A leitura contextual
+do GABC/GLY limita as alturas pelo número de linhas declarado; em quatro
+linhas, `(nopq)` não produz notas. Os tokens inválidos continuam no
+código; o mapa de posições e a projeção usam os mesmos índices válidos.
+Pautas de cinco linhas continuam a aceitar `n` e `p`.
+Testes: Rust de notker, render e desktop (`--locked --offline`);
+regressão da projeção (primeira tentativa falhou porque a posição era
+`char`, não string; corrigida e passou); `test:render` (175 desenhos,
+32493 primitivas, incluindo WASM), `test:chords`, `test:editor`,
+`test:toolbar`, `test:traducao`, `test:docs`, `test:startup`,
+`test:drag` (repetido após o ajuste final), build e `git diff --check`
+passaram. Avisos preexistentes do Vite e de listeners no teste de arrasto
+permanecem. O check global do rustfmt apontou formatação preexistente
+em módulos fora do escopo, sem reformatação global. Retomada:
+confirmar auditivamente a transição e o novo equilíbrio no desktop,
+inclusive o slider com um acorde em execução.
+
+**Quarto retorno do mantenedor L22 (31/12).** A transição vocal ainda
+parecia brusca. As três gravações e a mistura foram substituídas por
+uma única amostra existente (dó central, 263,211 Hz; raiz +0,104
+semitom). O buffer de 65 KiB do VocalSet é transposto em todas as alturas,
+sem troca de gravação; as outras amostras foram guardadas em `target/`
+e excluídas do bundle. A voz principal mantém a fonte e o envelope ativos
+até uma barra com pausa ou o fim da seleção, com ajuste de altura em
+até 12 ms e uma queda breve de ganho de 20% nas notas repetidas.
+A soltura de até 85 ms, as pausas, o ritmo, as sobreposições, a audição
+isolada e o órgão (inclusive volume e oitava) são preservados. A síntese
+de fallback também usa fonte contínua. Há limite de segurança caso a
+UI deixe de avançar. Ensaios de Web Audio simulado confirmam uma única
+decodificação por contexto, mesma fonte em fá3–sol3, afinação, articulação
+sem silêncio, pausa real, fim de trecho, sobreposições e cifras.
+`npm run build`, `npm run test:drag`, `npm run test:startup`,
+`npm run test:editor`, `npm run test:toolbar`, `npm run test:docs`
+e `git diff --check` passaram; o script de preparação reproduziu o WAV
+byte a byte. Permanecem os avisos conhecidos de chunks e listeners.
+O módulo de áudio sob demanda tem 88,38 kB (66,40 kB gzip). Retomada:
+escuta real pelo mantenedor, particularmente saltos e notas extremas
+(transpor uma única gravação altera também suas formantes).
+
+**Quinto retorno do mantenedor L22 (31/12).** O legato deve se aplicar
+somente a notas consecutivas de alturas diferentes; em notas iguais há
+repercussão audível. O envelope agora solta até zero nos últimos 28 ms
+(no máximo, proporcional à duração) da primeira nota e reataca em até
+32 ms no pulso seguinte, sem inserir pausa nem mudar a fonte. Em alturas
+diferentes, a rampa de pitch de até 12 ms mantém o envelope ligado.
+Como baixar o C4 artificialmente deteriorou o grave, foi recuperado o
+C3 original do mesmo cantor (132,305 Hz, raiz −11,804). A seleção de
+C3/C4 é feita no início de uma frase/trecho, considerando seus extremos
+e penalizando a transposição que escurece o timbre para baixo; não há
+troca de buffer entre notas ligadas nem na repercussão. Na audição
+isolada escolhe-se o registro pela altura. Em frases de tessitura
+muito ampla, a única gravação mantida até a respiração ainda exige
+transposição e pode alterar as formantes. O órgão e os controles não
+mudaram. Os ensaios confirmam escolha C3 para o trecho fá3–sol3–lá3,
+reataque no pulso exato e troca para C4 só depois da barra com pausa.
+`npm run build`, `npm run test:drag`, `npm run test:startup`,
+`npm run test:editor`, `npm run test:toolbar`, `npm run test:docs`
+e `git diff --check` passaram; recortes C3/C4 reproduzidos byte a byte
+pelo script. O módulo de áudio segue sob demanda (169,53 kB; 127,28
+kB gzip). Avisos conhecidos de chunks e listeners permanecem.
+Retomada: escuta do grave, da repercussão e do legato no desktop.
 
 **Implementação L17–L19 (31/12).** `FirstRun` e `SettingsDialog`
 reutilizam `InitialPreferences`: nome para saudação, nome de edição separado

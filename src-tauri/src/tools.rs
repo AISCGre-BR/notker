@@ -217,7 +217,9 @@ fn insert_nabc(
     )?;
     if split.is_some() {
         let target = &score.groups[group];
-        if parse_segments(&target.notation(), score.nabc_lines()) != target.segments {
+        if parse_staff_segments(&target.notation(), score.nabc_lines(), score.staff_lines())
+            != target.segments
+        {
             return Err("A divisão mudaria a leitura da música. Escolha outra nota.".into());
         }
     }
@@ -263,6 +265,7 @@ fn align_nabc(
             "Confira nabc-lines na aba Código. O alinhamento requer uma ou duas camadas.".into(),
         );
     }
+    let staff_lines = score.staff_lines();
     let target = score.groups.get_mut(group).ok_or("Grupo inexistente.")?;
     let mut next = target.clone();
     let Some([a, b, ..]) = next.segments.get_mut(left..) else {
@@ -293,7 +296,7 @@ fn align_nabc(
         next.segments.remove(left + 1);
     }
     // Alterar a fronteira pode juntar tokens antes separados pelo NABC.
-    if parse_segments(&next.notation(), lines) != next.segments {
+    if parse_staff_segments(&next.notation(), lines, staff_lines) != next.segments {
         return Err(
             "A nova fronteira mudaria a leitura da música. Ajuste o GABC na aba Código.".into(),
         );

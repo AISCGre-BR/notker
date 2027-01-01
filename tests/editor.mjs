@@ -17,6 +17,7 @@ const result = await build({
   platform: 'node',
   format: 'esm',
   external: ['vue'],
+  loader: { '.wav': 'dataurl' },
 })
 globalThis.localStorage = { getItem: () => null, setItem: () => {} }
 const {

@@ -13,9 +13,12 @@ export type Preferences = {
   toolbarCollapsed: boolean
   view: keyof typeof startViews
   start: keyof typeof startScreens
-  /** Ouvir a nota ao inserir ou mudar a altura. */
   staffLetters: boolean
   rhythm: boolean
+  playChords: boolean
+  /** Ganho do órgão em % do novo volume padrão. */
+  chordVolume: number
+  /** Ouvir a nota ao selecionar, inserir ou editar a altura. */
   audition: boolean
   tempo: number
   /** Painel lateral aberto. Recolhido, ele mostra só os ícones. */
@@ -44,6 +47,8 @@ export const preferenceDefaults: Preferences = {
   start: 'welcome',
   staffLetters: false,
   rhythm: false,
+  playChords: true,
+  chordVolume: 100,
   audition: true,
   tempo: 90,
   sidebar: true,
@@ -62,6 +67,7 @@ export const symbolDot: InjectionKey<Readonly<Ref<boolean>>> = Symbol('ponto')
 /** Leva o lado da quebra às pautas da janela principal e da janela da sílaba. */
 export const staffLetters: InjectionKey<Readonly<Ref<boolean>>> = Symbol('letras GABC')
 export const breakSide: InjectionKey<Readonly<Ref<BreakSide>>> = Symbol('quebra')
+export const clampChordVolume = (value: number) => Number.isFinite(value) ? Math.max(0, Math.min(200, Math.round(value))) : 100
 export const clampTempo = (value: number) => Math.max(30, Math.min(240, Math.round(value) || 90))
 
 export function changeInterfaceProfile(current: Preferences, profile: InterfaceProfile): Preferences {
@@ -84,13 +90,14 @@ export function parsePreferences(raw: string | null): Preferences {
     if (Object.hasOwn(startViews, saved.view)) next.view = saved.view
     if (Object.hasOwn(startScreens, saved.start)) next.start = saved.start
     if (Object.hasOwn(breakSides, saved.breakSide)) next.breakSide = saved.breakSide
-    for (const key of ['staffLetters', 'rhythm', 'audition', 'sidebar', 'symbolDot', 'embedSource', 'toolbarCollapsed', 'checkUpdates', 'autoSave'] as const)
+    for (const key of ['staffLetters', 'rhythm', 'playChords', 'audition', 'sidebar', 'symbolDot', 'embedSource', 'toolbarCollapsed', 'checkUpdates', 'autoSave'] as const)
       if (typeof saved[key] === 'boolean') next[key] = saved[key]
     if (typeof saved.displayName === 'string') next.displayName = saved.displayName.trim().slice(0, 80)
     if (typeof saved.author === 'string') next.author = saved.author
     // Antes desta opção, fornecer um nome já autorizava os metadados.
     next.includeAuthor = typeof saved.includeAuthor === 'boolean' ? saved.includeAuthor : !!next.author.trim()
     if (typeof saved.scoreFolder === 'string') next.scoreFolder = saved.scoreFolder
+    if (Number.isFinite(saved.chordVolume)) next.chordVolume = clampChordVolume(saved.chordVolume)
     if (Number.isFinite(saved.tempo)) next.tempo = clampTempo(saved.tempo)
   } catch {
     // Dados ilegíveis usam os padrões.

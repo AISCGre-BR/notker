@@ -6,7 +6,7 @@ export type Format = 'gabc' | 'gly' | 'notker'
 export const glySupport: boolean = false
 export type Liquescence = 'Deminutus' | 'AuctusAscending' | 'AuctusDescending'
 export type Orientation = 'Ascending' | 'Descending' | 'Upright'
-export type Chord = { text: string; prefix: string; rubric: string }
+export type Chord = { text: string; prefix: string; rubric: string; voicing?: number[] }
 export type Note = {
   chord?: Chord
   kind: 'note'

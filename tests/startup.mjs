@@ -13,18 +13,24 @@ const preload = [...html.matchAll(/<link\b[^>]*>/g)]
   .filter(Boolean)
 assert(scripts.length, 'Nenhum script no build de produção')
 const initial = new Set([...scripts, ...preload].map((url) => url.replace(/^\//, '')))
+const audioPayload = /data:audio\/[^;,]+;base64,[A-Za-z0-9+/=]{1000}/
 const payload = /data:font\/[^;,]+;base64,[A-Za-z0-9+/=]{1000}/
 let bytes = 0,
   gzip = 0
 for (const path of initial) {
   const data = readFileSync(join('dist', path))
   assert(!payload.test(data.toString()), 'Fonte de exportação carregada na inicialização: ' + path)
+  assert(!audioPayload.test(data.toString()), 'Amostras de áudio carregadas na inicialização: ' + path)
   bytes += data.length
   gzip += gzipSync(data).length
 }
 const local = readdirSync('dist/assets').filter(
   (name) => name.endsWith('.js') && payload.test(readFileSync(join('dist/assets', name), 'utf8')),
 )
+const audioModules = readdirSync('dist/assets').filter(
+  name => name.endsWith('.js') && audioPayload.test(readFileSync(join('dist/assets', name), 'utf8')),
+)
+assert.equal(audioModules.length, 1, 'As amostras devem estar num módulo local sob demanda')
 const bundled = readdirSync('ui/fonts').filter((name) => /\.(otf|ttf)$/.test(name))
 assert.equal(local.length, bundled.length, 'Cada fonte deve ter um módulo local sob demanda')
 console.log(

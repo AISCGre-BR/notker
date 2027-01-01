@@ -12,8 +12,10 @@ pub use element::Element;
 pub use event::*;
 pub use glyph::{Glyph, GlyphKind};
 pub use neume::{Neume, NeumeKind};
-pub(crate) use parser::{next_event, split_fields};
-pub use parser::{parse_events, parse_fields, parse_segments};
+pub(crate) use parser::{next_event, next_staff_event, split_fields};
+pub use parser::{
+    parse_events, parse_fields, parse_segments, parse_staff_fields, parse_staff_segments,
+};
 
 /// A linha registra a origem. O vínculo com a música é dado pelo objeto
 /// que contém o comentário e independe da posição do objeto na página.

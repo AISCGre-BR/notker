@@ -6,7 +6,7 @@ import {
   BookOpenCheck, BookOpen, BookImage, ClipboardPaste, Copy, Scissors, CopyPlus, FilePlus, FolderPlus, FolderInput,
   Save, Search, Printer, Download, Maximize2, MousePointer2, Pencil, Settings2,
   MessageSquareText, Languages, Split, Merge, Type, Heading, Eraser, LayoutTemplate,
-  AlignLeft, GitBranch, Ruler, Palette, Layers, ScanSearch, Music, AudioLines, SkipBack, RotateCcw, SwatchBook, TextCursorInput, PenLine, Music2,
+  AlignLeft, GitBranch, Ruler, Palette, Layers, ScanSearch, Music, AudioLines, SkipBack, RotateCcw, SwatchBook, TextCursorInput, PenLine, Music2, Piano,
 } from '@lucide/vue'
 import { AboveIcon, ScoreIcon, ModernIcon, PorrectusIcon, LyricIcon, InsertIcon } from './scoreIcons'
 import { sectionIcons } from './paletteSections'
@@ -60,7 +60,7 @@ export const toolbarTabs: readonly ToolbarTab[] = [
   ] },
   { id: 'study', label: 'Estudo', groups: [
     group('Leitura', 'view.modern', 'view.score', 'view.staffLetters', 'view.reference'),
-    group('Som', ...(rhythmicInterpretationReady ? ['play.rhythm'] : []), 'play.resetPitch', 'play.start'),
+    group('Som', 'play.chords', ...(rhythmicInterpretationReady ? ['play.rhythm'] : []), 'play.resetPitch', 'play.start'),
     group('Ensaio', 'maestro.panel'),
   ] },
   { id: 'project', label: 'Projeto', groups: [
@@ -149,6 +149,7 @@ const presentation: Record<string, [Component, string?]> = {
   'view.staffLetters': [Music, 'Letras GABC na pauta'],
   'view.reference': [BookImage, 'Referência'],
   'maestro.panel': [PenLine],
+  'play.chords': [Piano],
   'play.rhythm': [AudioLines],
   'play.resetPitch': [RotateCcw, 'Altura original'],
   'play.start': [SkipBack],

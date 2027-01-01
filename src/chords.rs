@@ -1,5 +1,5 @@
 //! Cifras declarativas em ALT. Não é um interpretador de TeX.
-use std::fmt;
+use std::{collections::BTreeMap, fmt};
 
 pub const MACRO: &str = "\\NotkerCifra{";
 pub const FONT: &str = "TeX Gyre Pagella";
@@ -22,6 +22,9 @@ impl Pitch {
             rest = &rest[c.len_utf8()..];
         }
         Some((Self { letter, alter }, rest))
+    }
+    fn semitone(&self) -> i16 {
+        ([0, 2, 4, 5, 7, 9, 11][self.letter] + self.alter as i16).rem_euclid(12)
     }
     fn fifths(&self, steps: i32) -> Self {
         let place = [1, 3, 5, 0, 2, 4, 6][self.letter] + 7 * self.alter + steps;
@@ -109,6 +112,157 @@ impl Chord {
             quality: normalized,
             bass,
         })
+    }
+    /// Acorde fechado para reprodução, em semitons relativos ao dó 4.
+    /// A fundamental fica na terceira oitava; o baixo explícito é a voz mais grave.
+    /// Uma qualidade não interpretável continua editável/imprimível, mas não é tocada.
+    pub fn voicing(&self) -> Option<Vec<i16>> {
+        let mut quality = self.quality.as_str();
+        let mut third = 4;
+        let mut fifth = 7;
+        let mut seventh = 10;
+        let mut implied_seventh = false;
+        for (prefix, t, f, s, implied) in [
+            ("maj", 4, 7, 11, false),
+            ("M", 4, 7, 11, false),
+            ("Δ", 4, 7, 11, true),
+            ("min", 3, 7, 10, false),
+            ("m", 3, 7, 10, false),
+            ("-", 3, 7, 10, false),
+            ("dim", 3, 6, 9, false),
+            ("°", 3, 6, 9, false),
+            ("ø", 3, 6, 10, true),
+            ("aug", 4, 8, 10, false),
+            ("+", 4, 8, 10, false),
+        ] {
+            if let Some(rest) = quality.strip_prefix(prefix) {
+                quality = rest;
+                (third, fifth, seventh, implied_seventh) = (t, f, s, implied);
+                break;
+            }
+        }
+        if third == 3 && fifth == 7 {
+            for prefix in ["maj", "M", "Δ"] {
+                if let Some(rest) = quality.strip_prefix(prefix) {
+                    quality = rest;
+                    seventh = 11;
+                    implied_seventh = prefix == "Δ";
+                    break;
+                }
+            }
+        }
+        let mut degrees = BTreeMap::from([(1, vec![0]), (3, vec![third]), (5, vec![fifth])]);
+        if implied_seventh {
+            degrees.insert(7, vec![seventh]);
+        }
+        let mut changes: Vec<(u8, Option<i16>)> = Vec::new();
+        let mut sixth = false;
+        while !quality.is_empty() {
+            if let Some(rest) = quality.strip_prefix(['(', ')', ',', '/']) {
+                quality = rest;
+                continue;
+            }
+            if let Some(rest) = quality.strip_prefix("sus") {
+                let (degree, pitch, rest) = if let Some(rest) = rest.strip_prefix('2') {
+                    (2, 2, rest)
+                } else {
+                    (4, 5, rest.strip_prefix('4').unwrap_or(rest))
+                };
+                changes.push((3, None));
+                changes.push((degree, Some(pitch)));
+                quality = rest;
+                continue;
+            }
+            let (modifier, rest) = if let Some(rest) = quality.strip_prefix("add") {
+                (1, rest)
+            } else if let Some(rest) = quality
+                .strip_prefix("omit")
+                .or_else(|| quality.strip_prefix("no"))
+            {
+                (2, rest)
+            } else {
+                (0, quality)
+            };
+            let (alter, rest) = if let Some(rest) = rest.strip_prefix(['♭', '-']) {
+                (-1, rest)
+            } else if let Some(rest) = rest.strip_prefix(['♯', '+']) {
+                (1, rest)
+            } else {
+                (0, rest)
+            };
+            let len = rest.bytes().take_while(u8::is_ascii_digit).count();
+            let degree: u8 = rest[..len].parse().ok()?;
+            quality = &rest[len..];
+            let natural = match degree {
+                1 => 0,
+                2 => 2,
+                3 => 4,
+                4 => 5,
+                5 => 7,
+                6 => 9,
+                7 => seventh,
+                9 => 14,
+                11 => 17,
+                13 => 21,
+                _ => return None,
+            };
+            if modifier == 2 {
+                if alter != 0 {
+                    return None;
+                }
+                changes.push((degree, None));
+            } else if modifier == 1 || alter != 0 {
+                changes.push((degree, Some(natural + alter)));
+            } else {
+                match degree {
+                    5 => {
+                        degrees.remove(&3);
+                    }
+                    6 => {
+                        sixth = true;
+                        degrees.insert(6, vec![9]);
+                    }
+                    7 | 9 | 11 | 13 => {
+                        if !sixth || degree != 9 {
+                            degrees.entry(7).or_insert(vec![seventh]);
+                        }
+                        for (extension, pitch) in [(9, 14), (11, 17), (13, 21)] {
+                            if extension <= degree {
+                                degrees.entry(extension).or_insert(vec![pitch]);
+                            }
+                        }
+                    }
+                    _ => {
+                        degrees.insert(degree, vec![natural]);
+                    }
+                }
+            }
+        }
+        // Alterações explícitas substituem o grau natural, mas permitem b9 e #9 juntos.
+        let mut changed = BTreeMap::<u8, Vec<i16>>::new();
+        for (degree, pitch) in changes {
+            let pitches = changed.entry(degree).or_default();
+            if let Some(pitch) = pitch {
+                pitches.push(pitch);
+            } else {
+                pitches.clear();
+            }
+        }
+        degrees.extend(changed);
+        let root = self.root.semitone() - 12;
+        let mut pitches: Vec<i16> = degrees
+            .values()
+            .flatten()
+            .map(|pitch| root + pitch)
+            .collect();
+        if let Some(bass) = &self.bass {
+            let bass = root - (root - bass.semitone()).rem_euclid(12);
+            pitches.retain(|pitch| (pitch - bass).rem_euclid(12) != 0);
+            pitches.push(bass);
+        }
+        pitches.sort_unstable();
+        pitches.dedup();
+        (!pitches.is_empty()).then_some(pitches)
     }
     /// Mesma escolha enarmônica da transposição da pauta moderna.
     pub fn transpose_fifths(&self, steps: i32) -> Self {
@@ -383,6 +537,44 @@ mod tests {
             "C/G"
         );
     }
+    #[test]
+    fn playback_voicings_keep_extensions_and_bass() {
+        for (symbol, expected) in [
+            ("C", vec![-12, -8, -5]),
+            ("Cm", vec![-12, -9, -5]),
+            ("C/E", vec![-20, -12, -5]),
+            ("C/G", vec![-17, -12, -8]),
+            ("Cmaj7", vec![-12, -8, -5, -1]),
+            ("C6/9", vec![-12, -8, -5, -3, 2]),
+            ("Cmmaj7", vec![-12, -9, -5, -1]),
+            ("Cø7", vec![-12, -9, -6, -2]),
+            ("Cdim7", vec![-12, -9, -6, -3]),
+            ("Caug", vec![-12, -8, -4]),
+            ("C7sus4", vec![-12, -7, -5, -2]),
+            ("C7(b9,#9,#11)", vec![-12, -8, -5, -2, 1, 3, 6]),
+            ("Cadd9(no3)", vec![-12, -5, 2]),
+            ("C13", vec![-12, -8, -5, -2, 2, 5, 9]),
+            ("C♯m7/G♯", vec![-16, -11, -8, -1]),
+            ("Bb/F", vec![-7, -2, 2]),
+        ] {
+            assert_eq!(
+                Chord::parse(symbol).unwrap().voicing(),
+                Some(expected),
+                "{symbol}"
+            );
+        }
+        for symbol in ["C99", "Calt", "Cmajmin"] {
+            assert_eq!(Chord::parse(symbol).unwrap().voicing(), None, "{symbol}");
+        }
+        assert_eq!(
+            Chord::parse("C#m7/G#")
+                .unwrap()
+                .transpose_fifths(2)
+                .voicing(),
+            Chord::parse("D#m7/A#").unwrap().voicing()
+        );
+    }
+
     #[test]
     fn native_copy_keeps_music_headers_and_comments() {
         let input = "name: Exercise;\nnabc-lines: 1;\n%%\n(c4) A<alt>\\NotkerCifra{B♭m7} Solo</alt>(g|vi) % comment\nmen<alt>A</alt>(h) (::)\n";

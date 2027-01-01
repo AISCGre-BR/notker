@@ -12,6 +12,7 @@ pub fn from_gabc(source: &gabc::Score<'_>) -> Score {
         });
     }
     let nabc_lines = score.nabc_lines();
+    let staff_lines = score.staff_lines();
     let mut previous_line = None;
     for group in &source.groups {
         let before = if !group.starts_word {
@@ -27,8 +28,10 @@ pub fn from_gabc(source: &gabc::Score<'_>) -> Score {
             before,
             lyric: (!group.lyric.is_empty()).then(|| group.lyric.clone()),
             segments: match group.uncommented_music() {
-                Some(text) => music::parse_segments(&text, nabc_lines),
-                None => music::parse_fields(group.fields.iter().copied(), nabc_lines),
+                Some(text) => music::parse_staff_segments(&text, nabc_lines, staff_lines),
+                None => {
+                    music::parse_staff_fields(group.fields.iter().copied(), nabc_lines, staff_lines)
+                }
             },
         });
         previous_line = Some(group.line);

@@ -262,3 +262,41 @@ fn undeclared_nabc_never_turns_annotation_letters_into_notes() {
     assert_eq!(music.groups[0].notation(), "g|abc|fi");
     assert_eq!(conversion::to_gabc(&music).unwrap().warnings.len(), 1);
 }
+
+#[test]
+fn out_of_staff_gabc_tokens_stay_literal_and_do_not_become_notes() {
+    let source = "%%\n(c4) A(mnopq) B(g) (n+ p#)";
+    let music = score(source);
+    assert_eq!(
+        music
+            .notes()
+            .map(|n| n.position.letter())
+            .collect::<String>(),
+        "mg"
+    );
+    assert_eq!(music.groups[1].notation(), "mnopq");
+    assert_eq!(music.groups[3].notation(), "n+ p#");
+    assert_eq!(
+        gabc::positions(source)
+            .unwrap()
+            .iter()
+            .map(|g| g.notes.len())
+            .collect::<Vec<_>>(),
+        [0, 1, 1, 0]
+    );
+    let five = score("staff-lines: 5;\n%%\n(c4) A(mnopq)");
+    assert_eq!(
+        five.notes()
+            .map(|n| n.position.letter())
+            .collect::<String>(),
+        "mnp"
+    );
+    let three = score("staff-lines: 3;\n%%\n(c3) A(jklm)");
+    assert_eq!(
+        three
+            .notes()
+            .map(|n| n.position.letter())
+            .collect::<String>(),
+        "jk"
+    );
+}

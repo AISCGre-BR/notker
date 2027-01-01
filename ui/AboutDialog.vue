@@ -2,6 +2,7 @@
 import { t as translate } from './i18n'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
+import audioNotice from './audio/NOTICE.txt?raw'
 
 const emit = defineEmits<{ close: [] }>()
 const version = ref('')
@@ -35,6 +36,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
         Software livre sob a licença GPL-3.0, sem garantia. As fontes incluídas seguem as próprias
         licenças (SIL OFL 1.1 e GUST).
       </p>
+      <details class="sc-dialog__body audio-license">
+        <summary>{{ translate('Licença e créditos das amostras sonoras') }}</summary>
+        <pre class="details">{{ audioNotice }}</pre>
+      </details>
       <p class="sc-dialog__body">
         Encontrou um problema? Use Ajuda › Enviar sugestão ou problema. Estes dados já vão no
         relato:
@@ -57,6 +62,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', key))
 .notker-logo {
   width: 220px;
   margin: 0 auto 14px;
+}
+.audio-license > pre {
+  max-height: 14rem;
+  overflow: auto;
 }
 .details {
   white-space: pre-wrap;
